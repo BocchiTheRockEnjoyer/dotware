@@ -25,10 +25,13 @@ PlasmoidItem {
         Row { id: row; anchors.centerIn: parent; DotIcon { rows: root.glyph } }
     }
     fullRepresentation: Item {
-        Layout.preferredWidth: cols.implicitWidth + 12
-        Layout.preferredHeight: cols.implicitHeight + 10
+        // A fixed size, like the other pop-ups, so a size KDE remembered from an older layout can't leave empty space
+        Layout.preferredWidth: cols.implicitWidth + 20
+        Layout.preferredHeight: cols.implicitHeight + 20
         Layout.minimumWidth: Layout.preferredWidth
         Layout.minimumHeight: Layout.preferredHeight
+        Layout.maximumWidth: Layout.preferredWidth
+        Layout.maximumHeight: Layout.preferredHeight
         RowLayout {
             id: cols
             anchors.centerIn: parent
