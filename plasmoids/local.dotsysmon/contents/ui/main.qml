@@ -69,6 +69,9 @@ PlasmoidItem {
 
         property string watts: ""
         property var apps: []
+        // The pop-up opens at its final size: rows keep their space while their numbers arrive
+        property bool gpuGone: false
+        Timer { interval: 3000; running: view.live && !view.has(gpu); onTriggered: view.gpuGone = true }
         P5Support.DataSource {
             engine: "executable"
             interval: 5000
@@ -129,7 +132,7 @@ PlasmoidItem {
                 }
             }
             Row1 { t: "Memory"; v: root.n(mem); sub: view.has(memTotal) ? view.gb(root.n(memUsed)) + " / " + view.gb(root.n(memTotal)) + " GB" : "" }
-            Row1 { t: "GPU"; v: root.n(gpu); visible: view.has(gpu) }
+            Row1 { t: "GPU"; v: root.n(gpu); visible: !view.gpuGone || view.has(gpu) }
             Row1 { t: "Disk"; v: root.n(diskPct); sub: view.has(diskTotal) ? view.gb(root.n(diskUsed)) + " / " + view.gb(root.n(diskTotal)) + " GB" : ""; visible: view.has(diskPct) }
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
             Grid {
@@ -144,17 +147,17 @@ PlasmoidItem {
                     }
                 }
             }
-            Rectangle { visible: view.apps.length > 0; Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
             ColumnLayout {
-                visible: view.apps.length > 0
                 spacing: 1
                 PC.Label { text: "Busiest (% of one core)"; opacity: 0.55; font: Kirigami.Theme.smallFont }
                 Repeater {
-                    model: view.apps
+                    model: 4             // always four lines, so nothing moves when the list arrives
                     RowLayout {
-                        required property var modelData
-                        PC.Label { text: modelData.n; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.preferredWidth: 220 }
-                        PC.Label { text: modelData.c + "%"; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 46 }
+                        required property int index
+                        readonly property var app: view.apps[index]
+                        PC.Label { text: app ? app.n : (index === 0 && view.apps.length === 0 ? "Measuring…" : " "); opacity: app ? 1 : 0.4; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.preferredWidth: 220 }
+                        PC.Label { text: app ? app.c + "%" : ""; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 46 }
                     }
                 }
             }

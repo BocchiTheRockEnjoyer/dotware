@@ -5,7 +5,7 @@
     <entry name="Pattern" type="String"><default>blackhole</default></entry>
     <entry name="Speed" type="Int"><default>100</default></entry>
     <entry name="Brightness" type="Int"><default>100</default></entry>
-    <entry name="Fps" type="Int"><default>30</default></entry>
+    <entry name="Fps" type="Int"><default>20</default></entry>
     <entry name="PauseCovered" type="Bool"><default>true</default></entry>
     <entry name="PauseBattery" type="Bool"><default>false</default></entry>
     <entry name="FollowMode" type="Bool"><default>true</default></entry>

@@ -29,6 +29,31 @@ PlasmoidItem {
     readonly property real length: player?.length ?? 0
     property real pos: 0
     property var levels: [1, 2, 1, 3, 2, 1, 2]
+    // Visualiser styles, changed by clicking the visualiser: bars, mirror, peaks, wave, sparkle
+    readonly property var visNames: ["Bars", "Mirror", "Peaks", "Wave", "Sparkle"]
+    readonly property int visStyle: Math.max(0, Math.min(visNames.length - 1, Plasmoid.configuration.VisStyle))
+    function nextVis() { Plasmoid.configuration.VisStyle = (visStyle + 1) % visNames.length }
+    property var grid: []          // 7 columns x 5 rows: 0 off, 1 on, 2 accent, 3 faint
+    property var peaks: [1, 1, 1, 1, 1, 1, 1]
+    property int phase: 0
+    function paint() {
+        var g = new Array(35).fill(0), lv = levels, st = visStyle
+        function put(c, r, v) { if (r >= 0 && r < 5) g[c * 5 + r] = Math.max(g[c * 5 + r], v) }
+        for (var c = 0; c < 7; c++) {
+            var h = lv[c]
+            if (st === 0) { for (var r = 5 - h; r < 5; r++) put(c, r, r === 5 - h ? 2 : 1) }
+            else if (st === 1) { var half = Math.floor((h - 1) / 2), odd = h % 2 === 0; for (var k = -half - (odd ? 1 : 0); k <= half; k++) put(c, 2 + k, Math.abs(k) === half + (k < 0 && odd ? 1 : 0) ? 2 : 1) }
+            else if (st === 2) { for (var r2 = 5 - h; r2 < 5; r2++) put(c, r2, 1); put(c, 5 - peaks[c], 2) }
+            else if (st === 3) {
+                var y = Math.round(2 + 1.8 * Math.sin((c - phase) * 0.9)), y2 = Math.round(2 + 1.8 * Math.sin((c - phase + 1) * 0.9))
+                put(c, y2, 3); put(c, y, 2)
+            }
+            else { for (var r3 = 0; r3 < 5; r3++) if (Math.random() < h / 9) put(c, r3, Math.random() < 0.25 ? 2 : 1) }
+        }
+        grid = g
+    }
+    onVisStyleChanged: paint()
+    onPlayingChanged: paint()
     Plasmoid.status: track !== "" ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
     toolTipMainText: track
     toolTipSubText: artist + (length > 0 ? "\n" + fmt(pos) + " / " + fmt(length) : "")
@@ -41,7 +66,13 @@ PlasmoidItem {
     Timer {
         // Decorative: not driven by the actual audio
         interval: 220; repeat: true; running: root.playing
-        onTriggered: root.levels = root.levels.map(() => 1 + Math.floor(Math.random() * 5))
+        onTriggered: {
+            root.levels = root.levels.map(() => 1 + Math.floor(Math.random() * 5))
+            // peaks fall back one dot at a time
+            root.peaks = root.peaks.map((p, i) => Math.max(root.levels[i], p - (root.phase % 2 === 0 ? 1 : 0)))
+            root.phase = (root.phase + 1) % 1000
+            root.paint()
+        }
     }
     Timer {
         interval: root.expanded ? 1000 : 5000; repeat: true; running: root.track !== "" && (root.expanded || root.playing); triggeredOnStart: true
@@ -80,27 +111,34 @@ PlasmoidItem {
         }
     }
 
-    component Vis: Row {
+    component Vis: Item {
+        id: vis
         property real pitch: 4
-        spacing: 0
-        Repeater {
-            model: 7
-            Item {
-                id: c
-                required property int index
-                width: pitch; height: pitch * 5
-                Repeater {
-                    model: 5
-                    Rectangle {
-                        required property int index
-                        readonly property bool on: index >= 5 - (root.playing ? root.levels[c.index] : 1)
-                        y: index * pitch; width: pitch * 0.8; height: width; radius: width / 2
-                        color: on && root.playing && index === 5 - root.levels[c.index] ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                        opacity: on ? 1 : 0.18
+        width: dots.width; height: dots.height
+        Row {
+            id: dots
+            spacing: 0
+            Repeater {
+                model: 7
+                Item {
+                    id: c
+                    required property int index
+                    width: vis.pitch; height: vis.pitch * 5
+                    Repeater {
+                        model: 5
+                        Rectangle {
+                            required property int index
+                            readonly property int v: root.playing ? (root.grid[c.index * 5 + index] ?? 0) : (index === 4 ? 1 : 0)
+                            y: index * vis.pitch; width: vis.pitch * 0.8; height: width; radius: width / 2
+                            color: v === 2 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                            opacity: v === 0 ? 0.18 : v === 3 ? 0.5 : 1
+                        }
                     }
                 }
             }
         }
+        // Click the visualiser to try the next style; the rest of the widget still opens the player
+        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.nextVis() }
     }
 
     compactRepresentation: MouseArea {

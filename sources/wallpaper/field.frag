@@ -102,5 +102,7 @@ void main() {
     if (glow > 0.02) v = max(v, glow * ring);
     float hs = hash(cell + 3.0);
     if (dd > 1.3 && hs > 1.0 - 0.012 * stars) v = max(v, (0.05 + 0.16 * fract(hs * 91.0)) * (0.75 + 0.25 * sin(time * 1.3 + hs * 40.0)));
-    fragColor = vec4(v, v, v, 1.0);
+    // the hole's shadow: inside the ring and not lit by the disc in front
+    float hole = step(dd, 1.42) * step(v, 0.035);    // dark cells inside the ring, including the thin gaps beside the hole
+    fragColor = vec4(v, hole, 0.0, 1.0);
 }

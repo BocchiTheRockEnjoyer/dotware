@@ -9,9 +9,14 @@ PlasmoidItem {
     id: root
     toolTipMainText: "Shortcuts"
     readonly property var glyph: ["...........", "###########", "#.........#", "#.#.#.#.#.#", "#.........#", "#.#.#.#.#.#", "#.........#", "#..#####..#", "#.........#", "###########", "..........."]
-    readonly property var keys: [["Desktops", ""], ["Super+Ctrl+1–4", "Go to desktop"], ["Super+Alt+1–4", "Move window to desktop"], ["Super+Ctrl+←/→", "Previous / next desktop"], ["3 or 4 finger swipe", "Switch desktop"],
-        ["Windows", ""], ["Super+W", "Overview"], ["Super+arrows", "Snap to half"], ["Shift+drag", "Drop into a tile"], ["Super+T", "Edit tiles"], ["Super+PgUp / PgDn", "Maximise / minimise"], ["Alt+F4", "Close"],
-        ["System", ""], ["Super", "App menu"], ["Super+D", "Peek at desktop"], ["Super+L", "Lock"], ["Super+G", "Desktop grid"]]
+    // Two columns of sections; each row is [keys, what it does]
+    readonly property var sections: [
+        [["Windows", [["Alt+Tab", "Switch windows on this desktop"], ["Super+Alt+arrows", "Go to the window that way"], ["Alt+`", "Windows of the same app"],
+                      ["Super+W", "Overview"], ["Super+arrows", "Snap to half"], ["Shift+drag", "Drop into a tile"], ["Super+T", "Edit tiles"],
+                      ["Super+PgUp / PgDn", "Maximise / minimise"], ["Alt+F4", "Close"]]]],
+        [["Desktops", [["Super+Ctrl+1–4", "Go to desktop"], ["Super+Alt+1–4", "Move window there"], ["Super+Ctrl+←/→", "Previous / next"],
+                       ["3 or 4 finger swipe", "Switch desktop"], ["Super+G", "Desktop grid"]]],
+         ["System", [["Super", "App menu"], ["Alt+Space", "Search"], ["Super+D", "Peek at desktop"], ["Super+L", "Lock"]]]]]
     compactRepresentation: MouseArea {
         Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth
@@ -20,23 +25,41 @@ PlasmoidItem {
         Row { id: row; anchors.centerIn: parent; DotIcon { rows: root.glyph } }
     }
     fullRepresentation: Item {
-        Layout.preferredWidth: col.implicitWidth + 32
-        Layout.preferredHeight: col.implicitHeight + 32
+        Layout.preferredWidth: cols.implicitWidth + 12
+        Layout.preferredHeight: cols.implicitHeight + 10
         Layout.minimumWidth: Layout.preferredWidth
         Layout.minimumHeight: Layout.preferredHeight
-        ColumnLayout {
-            id: col
+        RowLayout {
+            id: cols
             anchors.centerIn: parent
-            spacing: 6
+            spacing: 20
             Repeater {
-                model: root.keys
-                RowLayout {
+                model: root.sections
+                ColumnLayout {
                     required property var modelData
-                    readonly property bool head: modelData[1] === ""
-                    spacing: 24
-                    Layout.topMargin: head ? 8 : 0
-                    PC.Label { text: modelData[0]; Layout.preferredWidth: 190; color: parent.head ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor; font.bold: parent.head }
-                    PC.Label { text: modelData[1]; opacity: 0.7; Layout.preferredWidth: 200 }
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 7
+                    Repeater {
+                        model: modelData
+                        ColumnLayout {
+                            required property var modelData
+                            spacing: 2
+                            PC.Label { text: modelData[0]; color: Kirigami.Theme.highlightColor; font.bold: true }
+                            GridLayout {
+                                columns: 2; rowSpacing: 0; columnSpacing: 12
+                                Repeater {
+                                    model: modelData[1].length * 2
+                                    PC.Label {
+                                        required property int index
+                                        readonly property var row: parent.parent.modelData[1][Math.floor(index / 2)]
+                                        text: row[index % 2]
+                                        opacity: index % 2 ? 0.7 : 1
+                                        Layout.minimumWidth: index % 2 ? 0 : 150      // keys line up across sections
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

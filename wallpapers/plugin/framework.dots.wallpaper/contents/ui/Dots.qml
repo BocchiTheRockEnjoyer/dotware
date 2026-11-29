@@ -3,7 +3,7 @@ import QtQuick
 // The moving black hole: a tiny picture with one pixel per dot (fed back into itself for the trails), then the dots drawn from it
 Item {
     id: root
-    property real fps: 30
+    property real fps: 20
     property bool running: true
     property real speed: 1
     property color accent: "#f3531a"
@@ -70,7 +70,8 @@ Item {
         property real size: Math.min(1, (root.swirl ? 0.9 : 0.5) * (1 + 0.24 * root.lightness))
         property real unlit: Math.min(1, 0.35 + 0.1 * root.lightness)
         property real square: 0
-        property real gain: root.gain * (root.swirl ? 1.8 : 1)
+        property real gain: root.gain * (root.swirl ? 1.8 : 1) * (1 + 0.55 * root.lightness)    // stronger in light mode, where pale dots vanish
+        property color ink: "#1e1e1e"
         property real fade: root.swirl ? 60 : 1
         property color col: root.accent
         property color hot: root.hotColor
