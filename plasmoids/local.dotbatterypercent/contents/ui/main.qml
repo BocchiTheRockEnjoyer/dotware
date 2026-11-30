@@ -111,6 +111,34 @@ PlasmoidItem {
             root.info = i
         }
     }
+    // charge history from UPower, read only while the pop-up is open
+    property var history: []
+    readonly property int histCols: 72      // 20 minutes each
+    property real histStart: 0
+    P5Support.DataSource {
+        id: hist
+        engine: "executable"
+        readonly property string cmd: "b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && gdbus call --system --dest org.freedesktop.UPower --object-path \"$b\" --method org.freedesktop.UPower.Device.GetHistory charge 90000 500 2>/dev/null"
+        interval: 60000
+        connectedSources: root.expanded ? [cmd] : []
+        onNewData: (src, d) => root.history = root.buildHistory(d.stdout)
+    }
+    function buildHistory(out) {
+        var pts = [], re = /\((?:uint32 )?(\d+), ([\d.]+), (?:uint32 )?(\d+)\)/g, m
+        while ((m = re.exec(out)) !== null) pts.push({ t: +m[1], v: +m[2], s: +m[3] })
+        pts.sort((a, b) => a.t - b.t)
+        var now = Date.now() / 1000, span = 86400, step = span / histCols, cols = [], i = -1
+        histStart = now - span
+        for (var x = 0; x < histCols; x++) {
+            var end = now - span + (x + 1) * step
+            while (i + 1 < pts.length && pts[i + 1].t <= end) i++
+            var p = i >= 0 ? pts[i] : null
+            // the newest column follows the live reading
+            if (x === histCols - 1 && present) p = { v: percent, s: charging ? 1 : 2 }
+            cols.push(p && p.v > 0 ? { level: p.v, charging: p.s === 1 || p.s === 4 || p.s === 5 } : null)
+        }
+        return cols
+    }
     Timer { id: later; interval: 1500; onTriggered: { probe.disconnectSource(probe.cmd); probe.connectSource(probe.cmd) } }
     onExpandedChanged: if (root.expanded) later.restart()
     Plasmoid.status: present ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
@@ -180,6 +208,12 @@ PlasmoidItem {
                 }
             }
             DotBar { cols: 37; rows: 2; pitch: 8; value: root.percent / 100; hot: root.low; Layout.alignment: Qt.AlignHCenter }
+            History {
+                visible: root.history.length > 0
+                Layout.alignment: Qt.AlignHCenter
+                columns: root.history; start: root.histStart; rows: 20; pitch: (300 - axisW) / root.histCols
+                ink: root.ink; accent: Kirigami.Theme.highlightColor
+            }
             RowLayout {
                 visible: root.profile !== ""
                 spacing: 8; Layout.fillWidth: true
