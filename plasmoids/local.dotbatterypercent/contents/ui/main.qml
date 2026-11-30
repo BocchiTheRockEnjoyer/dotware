@@ -227,9 +227,9 @@ PlasmoidItem {
             }
             PC.Label {
                 Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
-                text: [root.info["energy-rate"] ? (root.charging ? "Charging at " : "Using ") + parseFloat(root.info["energy-rate"]).toFixed(1) + " W" : "",
+                text: [root.info["energy-rate"] ? (root.charging ? "Charging " : "Using ") + parseFloat(root.info["energy-rate"]).toFixed(1) + " W" : "",
                        root.info["capacity"] ? "health " + Math.round(parseFloat(root.info["capacity"])) + "%" : "",
-                       root.info["charge-cycles"] && root.info["charge-cycles"] !== "N/A" ? root.info["charge-cycles"] + " cycles" : ""].filter(x => x).join("  ·  ")
+                       root.info["charge-cycles"] && root.info["charge-cycles"] !== "N/A" ? root.info["charge-cycles"] + " cycles" : ""].filter(x => x).join(" · ")
             }
         }
     }

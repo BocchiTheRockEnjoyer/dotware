@@ -55,6 +55,10 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 
 <img src="preview/visualisers.png" width="600" alt="Five dotted visualiser styles">
 
+**Battery**: charge over the last 24 hours, power profiles and keep awake
+
+<img src="preview/battery.png" width="640" alt="Battery pop-up with a dotted 24-hour charge graph, in dark and light">
+
 | Notification center | Volume pop-up |
 |:---:|:---:|
 | <img src="preview/center.png" width="360" alt="Notification center with toggles, sliders, accent colours and notifications"> | <img src="preview/volume.png" width="320" alt="Volume pop-up"> |
@@ -134,6 +138,22 @@ New to Linux? This guide assumes no experience. Copy each grey box into a termin
 You need **KDE Plasma 6**. To check, open the app menu, search for **About this System**, and look for
 **KDE Plasma Version**. If it starts with 6, you're fine. It won't work on GNOME, Cinnamon or XFCE.
 
+### Which distros?
+
+The installer doesn't use a package manager. It only copies files into your home folder and uses KDE's own tools, so
+what matters is having **Plasma 6**, not which distro you run.
+
+| Distro | Works? |
+|---|---|
+| CachyOS | Yes: it was made and tested on it |
+| Arch, EndeavourOS, Manjaro, Garuda | Should work (Plasma 6, same layout as CachyOS) |
+| Fedora KDE 40 or newer, openSUSE Tumbleweed | Should work |
+| KDE neon, Kubuntu 25.04 or newer | Should work |
+| Debian 12, Ubuntu or Kubuntu 24.04 LTS | No: they still have Plasma 5. The installer stops without changing anything |
+| Anything without KDE (GNOME, XFCE, Hyprland and so on) | No, though the still wallpapers are just pictures |
+
+Only CachyOS has actually been tried. If you use another one, please say how it went in an **Issue**.
+
 ### Tested on
 
 I built this on **one computer**, and that's the only one it has been used on:
@@ -142,7 +162,7 @@ I built this on **one computer**, and that's the only one it has been used on:
 |---|---|
 | **Computer** | Framework Laptop 13 Pro (Intel Core Ultra X7 358H, Intel Arc B390 graphics, 32 GB RAM) |
 | **Screen** | One built-in screen, 2880x1920 at 200% scale |
-| **Distro** | CachyOS (based on Arch), kernel 7.3.5 |
+| **Distro** | CachyOS (based on Arch), kernel 7.3.6 |
 | **Desktop** | KDE Plasma 6.8.3 on Wayland (Qt 6.12, KDE Frameworks 6.32) |
 | **Moving wallpaper** | Built in. The optional Waywallen version: Waywallen 0.6.1, KDE plugin 0.4.6, web wallpaper plugin 0.3.4 |
 
@@ -150,7 +170,7 @@ I built this on **one computer**, and that's the only one it has been used on:
 
 | | What to expect |
 |---|---|
-| Other distros (Fedora, Kubuntu, KDE neon and so on) | Should work on any distro with Plasma 6 (Fedora 40+, Kubuntu 25.04+, KDE neon, openSUSE Tumbleweed). Not on Plasma 5 (Debian 12, Ubuntu 24.04 LTS) |
+| Other distros | Should work with Plasma 6; see [Which distros?](#which-distros) |
 | Other Plasma 6 versions | Most things should work. The volume pop-up and widgets are the likeliest to break |
 | X11 | Unknown |
 | Several screens | Unknown |
@@ -221,6 +241,10 @@ Optional. The installer asks about this. If you said no, run it again and say ye
 The bell opens the **notification center**: Wi-Fi, Bluetooth, quiet mode, night light and dark mode, plus volume and
 brightness. Middle-click it for quiet mode. To hide KDE's own bell, right-click the tray arrow, choose
 **Configure System Tray**, then **Entries**, and set **Notifications** to **Always hidden**. Pop-ups still appear.
+
+Click the **battery** for your charge over the last 24 hours (orange where it was charging), the power profile
+(**Saver**, **Balanced** or **Fast**) and **Awake**, which stops the laptop dimming, locking and sleeping. The coffee cup next
+to the battery does the same: it lights up while it's on. Power profiles need `power-profiles-daemon`, which most distros have.
 
 The nine dots in the dock open the **app launcher**. Just start typing to search, or use the arrow keys, **Tab** for the next
 category, **Enter** to open and **Esc** to close. Right-click an app to add it to your favorites.
