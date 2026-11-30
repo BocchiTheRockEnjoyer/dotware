@@ -97,7 +97,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 |---|---|
 | **Light and dark** | Everything follows KDE's light/dark switch |
 | **Any accent colour** | Pick one in the notification center; it recolours icons, widgets, windows, terminal and wallpapers |
-| **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer, Claude Code usage, battery (with a 24-hour charge graph, power profiles, keep awake and brightness) and notification center |
+| **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer, Claude Code usage, battery (with a 24-hour charge graph, power profiles and keep awake) and notification center |
 | **Dock** | Floating, dotted, with one-dot indicators for open apps |
 | **App launcher** | Full screen, with search, categories and favorites |
 | **Desktop boards** | Dotted clock, music player, animated weather with a five-day view, calendar, notes and a big visualiser |

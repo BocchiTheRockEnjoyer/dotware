@@ -225,7 +225,6 @@ PlasmoidItem {
                 }
                 Tile { visible: root.canAwake; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Awake"; glyph: root.cup; active: root.awake; onClicked: root.setAwake(!root.awake) }
             }
-            Loader { Layout.fillWidth: true; source: "Brightness.qml"; visible: status === Loader.Ready && item.available; onLoaded: { item.width = Qt.binding(() => width); item.ink = Qt.binding(() => root.ink) } }
             PC.Label {
                 Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
                 text: [root.info["energy-rate"] ? (root.charging ? "Charging at " : "Using ") + parseFloat(root.info["energy-rate"]).toFixed(1) + " W" : "",
