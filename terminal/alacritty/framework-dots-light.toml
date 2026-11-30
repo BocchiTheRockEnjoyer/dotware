@@ -1,0 +1,32 @@
+# Framework Dots colours for Alacritty (light). framework-dots.toml is a copy of the one matching KDE's mode.
+[colors.primary]
+background = "#f4f4f4"
+foreground = "#252525"
+
+[colors.cursor]
+text = "#141414"
+cursor = "#f3531a"
+
+[colors.selection]
+text = "#141414"
+background = "#f3531a"
+
+[colors.normal]
+black = "#252525"
+red = "#be1e1e"
+green = "#3f7a2a"
+yellow = "#9a5f00"
+blue = "#3a6391"
+magenta = "#8c4569"
+cyan = "#2b7570"
+white = "#5a5a5a"
+
+[colors.bright]
+black = "#767676"
+red = "#d93636"
+green = "#4f9136"
+yellow = "#b87400"
+blue = "#4d7bad"
+magenta = "#a65a80"
+cyan = "#3a8c86"
+white = "#141414"

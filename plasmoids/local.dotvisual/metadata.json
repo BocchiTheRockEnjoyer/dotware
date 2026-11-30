@@ -1,0 +1,1 @@
+{"KPackageStructure":"Plasma/Applet","KPlugin":{"Id":"local.dotvisual","Name":"Dot Board Visualiser","Description":"A big dotted music visualiser; click it for another style","Category":"Multimedia","Icon":"view-media-visualization","License":"GPL-3.0","Version":"1.0","EnabledByDefault":true},"X-Plasma-API-Minimum-Version":"6.0"}

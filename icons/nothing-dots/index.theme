@@ -4,7 +4,7 @@ Comment=Dot-matrix tray icons over Breeze Dark
 Inherits=breeze-dark,breeze,hicolor
 Example=battery-060
 FollowsColorScheme=true
-Directories=tray,settings,places,places@2x,folders,folders@2x,mimes,mimes@2x,mimesbig,mimesbig@2x,actions,traysmall,traysmall@2x,apps
+Directories=tray,settings,places,places@2x,folders,folders@2x,mimes,mimes@2x,mimesbig,mimesbig@2x,actions,traysmall,traysmall@2x,apps,placesbig
 
 [tray]
 Size=22
@@ -108,3 +108,10 @@ MinSize=16
 MaxSize=512
 Type=Scalable
 Context=Applications
+
+[placesbig]
+Size=48
+MinSize=25
+MaxSize=256
+Type=Scalable
+Context=Places

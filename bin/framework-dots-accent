@@ -28,7 +28,7 @@ BASE_FILES = [
     SHARE + "/kwin/tabbox/framework_dots/contents/ui/main.qml", SHARE + "/org.kde.syntax-highlighting/themes/framework-dots*.theme",
     CONF + "/bat/themes/Framework Dots.tmTheme", CONF + "/delta/framework-dots.gitconfig", CONF + "/lazygit/config.yml", CONF + "/eza/theme.yml",
     CONF + "/micro/colorschemes/framework-dots.micro", CONF + "/nvim/colors/framework-dots.lua", CONF + "/fish/conf.d/framework-dots.fish",
-    CONF + "/kitty/kitty.conf", CONF + "/kitty/*-theme.auto.conf", CONF + "/fastfetch/config.jsonc", CONF + "/fastfetch/framework-dots.png",
+    CONF + "/kitty/kitty.conf", CONF + "/kitty/*-theme.auto.conf", CONF + "/alacritty/framework-dots*.toml", SHARE + "/konsole/FrameworkDots*.colorscheme", SHARE + "/konsole/Framework Dots.profile", CONF + "/fastfetch/config.jsonc", CONF + "/fastfetch/framework-dots.png",
     CONF + "/fish/functions/fish_prompt.fish", CONF + "/btop/themes/framework-dots*.theme", CONF + "/cava/framework-dots", HOME + "/.local/bin/cava-dots",
     CONF + "/floorp/*/chrome/user*.css", HOME + "/.floorp/*/chrome/user*.css",
 ] + [HOME + f"/Pictures/Wallpapers/{n}.png" for n in ("dot-matrix-blackhole", "dot-matrix-blackhole-light", "framework-logo-dots", "graphite-orange-dots")]
@@ -103,6 +103,8 @@ def recolour(path, data, p):
     # Text that sits on the accent
     name = os.path.basename(path)
     if "/kitty/" in path: s = re.sub(r"(?m)^((?:selection_foreground|cursor_text_color|active_tab_foreground)\s+)#141414", r"\g<1>" + on, s)
+    elif "/alacritty/framework-dots" in path: s = s.replace('text = "#141414"', f'text = "{on}"')
+    elif name == "Framework Dots.profile": s = s.replace("CustomCursorTextColor=20,20,20", "CustomCursorTextColor=" + ",".join(map(str, p.on)))
     elif name.endswith(".micro"): s = s.replace("#141414,#", on + ",#")
     elif path.endswith("/nvim/colors/framework-dots.lua"): s = s.replace('fg = "#141414", bg = acc', f'fg = "{on}", bg = acc')
     elif name.endswith(".theme"): s = re.sub(r'(theme\[selected_fg\]=")#141414', r"\g<1>" + on, s)
@@ -216,7 +218,7 @@ def refresh():
         run(*kw, "library", "org.kde.breeze"); run(*kw, "theme", "Breeze"); run(*rc); time.sleep(1)
         run(*kw, "library", lib); run(*kw, "theme", th); run(*rc)
     fx = ["busctl", "--user", "call", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects"]
-    for e in ("framework_dots_dissolve", "framework_dots_minimize", "framework_dots_desktops"):
+    for e in ("framework_dots_dissolve", "framework_dots_minimize", "framework_dots_desktops", "framework_dots_maximize"):
         if read("kwinrc", "Plugins", e + "Enabled") == "true": run(*fx, "unloadEffect", "s", e); run(*fx, "loadEffect", "s", e)
     for f in glob.glob(HOME + "/.cache/plasma_theme_breeze-rounded-dock*") + [HOME + "/.cache/ksvg-elements"]:
         try: os.remove(f)

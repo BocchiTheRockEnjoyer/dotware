@@ -1,0 +1,1 @@
+{"KPackageStructure":"Plasma/Applet","KPlugin":{"Id":"local.dotcalendar","Name":"Dot Board Calendar","Description":"LED-matrix month calendar","Category":"Date and Time","Icon":"view-calendar","License":"GPL-3.0","Version":"1.0","EnabledByDefault":true},"X-Plasma-API-Minimum-Version":"6.0"}

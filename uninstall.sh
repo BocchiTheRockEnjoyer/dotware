@@ -85,7 +85,7 @@ if [ -z "${FD_TEST:-}" ]; then
     if (!o || o[0] == "org.kde.image") d.writeConfig("Image", o ? o[1] : ""); d.reloadConfig() })' >/dev/null
   # ---- bar, dock and widgets ----
   ids="$(tr -cs '0-9' ',' < "$state/panels" 2>/dev/null | sed 's/^,*//; s/,*$//')"
-  plasma "var ids = [$ids];"' var mine = ["dotboard", "dotmedia", "dotclock", "dotsysmon", "dotplaying", "dottimer", "dotkeys", "dotdesktops", "dotbatterypercent", "dotcenter", "dotlauncher", "dotweather", "claudeusage"].map(function(x) { return "local." + x });
+  plasma "var ids = [$ids];"' var mine = ["dotboard", "dotmedia", "dotclock", "dotsysmon", "dotplaying", "dottimer", "dotkeys", "dotdesktops", "dotbatterypercent", "dotcenter", "dotlauncher", "dotweather", "dotcalendar", "dotnotes", "dotvisual", "claudeusage"].map(function(x) { return "local." + x });
     function clear(c) { mine.forEach(function(t) { c.widgets(t).forEach(function(w) { w.remove() }) }) }
     panels().forEach(function(p) {
       var bar = p.widgets("local.dotdesktops").length > 0 && p.widgets("local.dotclock").length > 0, dock = ids.indexOf(p.id) >= 0 || (p.location == "bottom" && p.widgets("local.dotlauncher").length > 0 && p.widgets().length == 3);
@@ -163,7 +163,14 @@ if [ "$(ini "$C/kwinrc" Plugins framework_dots_desktopsEnabled || true)" = true 
     if [ "$(ini "$C/kwinrc" Plugins fadedesktopEnabled || true)" = true ]; then fx loadEffect fadedesktop; fi
   fi
 fi
-for x in dissolve minimize desktops; do back kwinrc Plugins framework_dots_${x}Enabled true false; done
+if [ "$(ini "$C/kwinrc" Plugins framework_dots_maximizeEnabled || true)" = true ]; then
+  back kwinrc Plugins maximizeEnabled false
+  if [ -z "${FD_TEST:-}" ]; then
+    fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1; }
+    fx unloadEffect framework_dots_maximize; if [ "$(ini "$C/kwinrc" Plugins maximizeEnabled || true)" != false ]; then fx loadEffect maximize; fi
+  fi
+fi
+for x in dissolve minimize desktops maximize; do back kwinrc Plugins framework_dots_${x}Enabled true false; done
 back kwinrc TabBox LayoutName framework_dots
 back kcminputrc Mouse cursorTheme framework-dots
 g=org.kde.kdecoration2
@@ -202,7 +209,7 @@ else
   esac
 fi
 for f in "$state"/*-theme.auto.conf; do if [ -e "$f" ] && cmp -s "$f" "$C/kitty/$(basename "$f")"; then rm -f "$C/kitty/$(basename "$f")"; fi; done
-for w in dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotweather claudeusage; do rm -rf "$S/plasma/plasmoids/local.$w"; done
+for w in dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotweather dotcalendar dotnotes dotvisual claudeusage; do rm -rf "$S/plasma/plasmoids/local.$w"; done
 if [ -L "$HOME/.icons/framework-dots" ]; then rm -f "$HOME/.icons/framework-dots"; rmdir "$HOME/.icons" 2>/dev/null; fi
 rm -rf "$S/plasma/wallpapers/framework.dots.wallpaper"
 rm -rf "$S/icons/framework-dots" "$S/icons/nothing-dots" "$S/icons/nothing-dots-light" "$S/plasma/desktoptheme/breeze-rounded-dock" "$S/plasma/desktoptheme/breeze-rounded-dock-light"
@@ -216,18 +223,25 @@ if [ -s "$state/pictures.sha256" ]; then
 fi
 rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-wallpaper-fix.service"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
-rm -rf "$S/kwin/effects/framework_dots_dissolve" "$S/kwin/effects/framework_dots_minimize" "$S/kwin/effects/framework_dots_desktops" "$S/kwin/tabbox/framework_dots"
+rm -rf "$S/kwin/effects/framework_dots_dissolve" "$S/kwin/effects/framework_dots_minimize" "$S/kwin/effects/framework_dots_desktops" "$S/kwin/effects/framework_dots_maximize" "$S/kwin/tabbox/framework_dots"
 rm -f "$S/org.kde.syntax-highlighting/themes/framework-dots.theme" "$S/org.kde.syntax-highlighting/themes/framework-dots-light.theme"
 if command -v git >/dev/null; then git config --global --fixed-value --unset-all include.path '~/.config/delta/framework-dots.gitconfig' 2>/dev/null; fi
+# Alacritty: take our import line back out (or the file, if we made it), and Konsole's default if we set it
+if [ -f "$state/alacritty" ]; then
+  a="$C/alacritty/alacritty.toml"
+  if [ "$(cat "$state/alacritty")" = created ] && [ "$(grep -cv '^\[general\]$\|framework-dots.toml' "$a" 2>/dev/null)" = 0 ]; then rm -f "$a"; else sed -i '/framework-dots.toml"\] #framework-dots$/d; /^import = \["~\/.config\/alacritty\/framework-dots.toml"\]$/d' "$a" 2>/dev/null; fi
+fi
+rm -f "$C/alacritty/framework-dots.toml"; rmdir "$C/alacritty" 2>/dev/null
+if [ -f "$state/konsole-default" ] && [ "$(kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile)" = "Framework Dots.profile" ]; then kwriteconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile --delete; fi
 rm -rf "$S/aurorae/themes/framework-dots" "$S/aurorae/themes/framework-dots-light"
 if [ -s "$state/terminal.sha256" ]; then
   while read -r h p; do
-    case "$p" in .config/*|.local/bin/*) ;; *) continue ;; esac
+    case "$p" in .config/*|.local/bin/*|.local/share/konsole/*) ;; *) continue ;; esac
     if [ "$(sha256sum "$HOME/$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ]; then rm -f "$HOME/$p"; elif [ -e "$HOME/$p" ]; then echo "Left ~/$p alone, because it has changed."; fi
   done < "$state/terminal.sha256"
   # btop rewrites its own settings, so that file usually counts as changed
   [ ! -f "$C/btop/btop.conf" ] || sed -i -E 's/^color_theme = "framework-dots(-light)?"$/color_theme = "Default"/' "$C/btop/btop.conf"
-  (cd "$C" && rmdir fastfetch fish/functions fish/conf.d fish btop/themes btop cava bat/themes bat delta lazygit eza micro/colorschemes micro nvim/colors nvim 2>/dev/null)
+  (cd "$S" && rmdir konsole 2>/dev/null); (cd "$C" && rmdir alacritty/themes alacritty/framework-dots fastfetch fish/functions fish/conf.d fish btop/themes btop cava bat/themes bat delta lazygit eza micro/colorschemes micro nvim/colors nvim 2>/dev/null)
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
 rm -f "$HOME/.local/bin/framework-dots-wallpaper-fix" "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"

@@ -1,0 +1,94 @@
+import QtQuick
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+
+// The month on an LED board, in the same dots as the clock board. Today is lit in the accent colour.
+PlasmoidItem {
+    id: root
+    Item { id: scheme; Kirigami.Theme.inherit: false; Kirigami.Theme.colorSet: Kirigami.Theme.Window
+        readonly property color bg: Kirigami.Theme.backgroundColor
+        readonly property bool dark: 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b < 0.5 }
+    readonly property bool dark: scheme.dark
+    readonly property color ink: dark ? "#f6f6f6" : "#1c1c1c"
+    readonly property color edge: dark ? "#4a4a4a" : "#b8b8b8"
+    readonly property color gridInk: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.09)
+    readonly property color accent: Kirigami.Theme.highlightColor
+    function boardColor(o) { return dark ? Qt.rgba(0.047, 0.047, 0.047, o) : Qt.rgba(0.95, 0.95, 0.95, Math.min(1, o + 0.12)) }
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    preferredRepresentation: fullRepresentation
+
+    readonly property int cols: 74
+    readonly property int rows: 52
+    readonly property bool monday: Plasmoid.configuration.mondayFirst
+    property date today: new Date()
+    property var dots: []          // 0 off, 1 lit, 2 accent, 3 dim
+    onMondayChanged: build()
+    onTodayChanged: build()
+    onAccentChanged: build()
+    onDarkChanged: build()
+    // checks once a minute whether the day has changed
+    Timer { interval: 60000; repeat: true; running: true; onTriggered: { var d = new Date(); if (d.getDate() !== root.today.getDate()) root.today = d } }
+
+    readonly property var small: ({
+        A: ".#.#.#####.##.#", B: "##.#.###.#.###.", C: ".###..#..#...##", D: "##.#.##.##.###.", E: "####..##.#..###", F: "####..##.#..#..",
+        G: ".###..#.##.#.##", H: "#.##.#####.##.#", I: "###.#..#..#.###", J: "..#..#..##.#.#.", L: "#..#..#..#..###", M: "#.########.##.#", N: "####.##.##.##.#",
+        O: ".#.#.##.##.#.#.", P: "##.#.###.#..#..", R: "##.#.###.#.##.#", S: ".###...#...###.", T: "###.#..#..#..#.", U: "#.##.##.##.####", V: "#.##.##.##.#.#.",
+        W: "#.##.########.#", Y: "#.##.#.#..#..#.", "0": "####.##.##.####", "1": ".#.##..#..#.###", "2": "##...#.#.#..###", "3": "##...#.#...###.",
+        "4": "#.##.####..#..#", "5": "####..##...###.", "6": ".###..####.####", "7": "###..#.#..#..#.", "8": "####.#####.####", "9": "####.####..###.", " ": "..............." })
+    function build() {
+        var t = new Array(cols * rows).fill(0), d = today
+        function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
+        function word(str, x, y, s) { for (var i = 0; i < str.length; i++) { var g = small[str[i]]; if (g) for (var k = 0; k < 15; k++) if (g[k] === "#") put(x + i * 4 + k % 3, y + Math.floor(k / 3), s) } }
+        var names = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
+        word(names[d.getMonth()], 2, 1, 1)
+        var yr = String(d.getFullYear()); word(yr, cols - 2 - yr.length * 4 + 1, 1, 2)
+        var heads = monday ? "MTWTFSS" : "SMTWTFS"
+        for (var c = 0; c < 7; c++) word(heads[c], 2 + c * 10 + 3, 8, 3)
+        var first = new Date(d.getFullYear(), d.getMonth(), 1), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+        var off = (first.getDay() + (monday ? 6 : 0)) % 7
+        for (var n = 1; n <= days; n++) {
+            var i = off + n - 1, col = i % 7, wk = Math.floor(i / 7), s = n === d.getDate() ? 2 : ((monday ? col >= 5 : (col === 0 || col === 6)) ? 3 : 1)
+            var str = String(n), x = 2 + col * 10 + (str.length === 1 ? 3 : 1)
+            word(str, x, 15 + wk * 6, s)
+            if (n === d.getDate()) for (var u = 0; u < 8; u++) put(2 + col * 10 + 1 + u - (str.length === 1 ? 0 : 0), 15 + wk * 6 + 5, 2)    // underline today
+        }
+        dots = t
+    }
+    Component.onCompleted: build()
+
+    fullRepresentation: Item {
+        id: full
+        Layout.preferredWidth: 481
+        Layout.preferredHeight: 338
+        Layout.minimumWidth: 200
+        Layout.minimumHeight: 160
+        readonly property real pitch: Math.min(width / root.cols, height / root.rows)
+        Rectangle {
+            id: board
+            anchors.centerIn: parent
+            width: full.pitch * root.cols; height: full.pitch * root.rows
+            radius: full.pitch * 2.2
+            border.width: 1.5; border.color: root.edge
+            color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
+            Canvas {
+                id: face
+                anchors.fill: parent
+                property var dots: root.dots
+                onDotsChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onPaint: {
+                    var c = getContext("2d"), p = full.pitch, showGrid = Plasmoid.configuration.grid; c.reset()
+                    for (var y = 1; y < root.rows - 1; y++) for (var x = 1; x < root.cols - 1; x++) {
+                        var s = root.dots[y * root.cols + x] || 0
+                        if (!s && !showGrid) continue
+                        c.globalAlpha = s === 3 ? 0.45 : 1
+                        c.fillStyle = s === 2 ? root.accent : s ? root.ink : root.gridInk
+                        c.beginPath(); c.arc((x + 0.5) * p, (y + 0.5) * p, p * (s ? 0.42 : 0.38), 0, 6.2832); c.fill()
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,8 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": { "Id": "framework_dots_maximize", "Name": "Dot Maximize", "Description": "Windows break into dots and settle at their new size when maximised or restored", "Category": "Appearance", "License": "GPL-3.0-or-later", "Version": "1.0", "EnabledByDefault": false },
+    "X-KDE-Ordering": 60,
+    "X-KWin-Exclusive-Category": "maximize",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

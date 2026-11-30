@@ -39,9 +39,21 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 |:---:|:---:|
 | <img src="preview/music.png" width="330" alt="Music player popup"> | <img src="preview/system.png" width="330" alt="System monitor popup"> |
 
-| Desktop clock and player | Keyboard shortcuts |
-|:---:|:---:|
-| <img src="preview/boards.png" width="380" alt="Desktop clock and media player"> | <img src="preview/shortcuts.png" width="380" alt="Keyboard shortcuts popup"> |
+**Desktop clock and player**
+
+<img src="preview/boards.png" width="420" alt="Desktop clock and media player">
+
+**More boards: calendar, notes and visualiser** (add them from Add Widgets; click the visualiser for another style)
+
+<img src="preview/boards-more.png" width="640" alt="Dotted calendar, notes and visualiser boards">
+
+**Keyboard shortcuts**
+
+<img src="preview/shortcuts.png" width="640" alt="Keyboard shortcuts popup in two columns">
+
+**Visualiser styles** in the bar: Bars, Mirror, Peaks, Wave and Sparkle. Click the visualiser to switch.
+
+<img src="preview/visualisers.png" width="600" alt="Five dotted visualiser styles">
 
 | Notification center | Volume pop-up |
 |:---:|:---:|
@@ -67,6 +79,10 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 
 <img src="preview/pointer.png" width="640" alt="Black and white dotted pointers">
 
+**Konsole and Alacritty**
+
+![Konsole and Alacritty in the Framework Dots colours](preview/terminals.png)
+
 **Editor and terminal tools**
 
 ![KWrite, delta, lazygit and eza](preview/tools.png)
@@ -81,22 +97,22 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 |---|---|
 | **Light and dark** | Everything follows KDE's light/dark switch |
 | **Any accent colour** | Pick one in the notification center; it recolours icons, widgets, windows, terminal and wallpapers |
-| **Top bar** | Workspaces, keyboard shortcuts, system monitor, music, clock, focus timer, Claude Code usage, battery and notification center |
+| **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer, Claude Code usage, battery and notification center |
 | **Dock** | Floating, dotted, with one-dot indicators for open apps |
 | **App launcher** | Full screen, with search, categories and favorites |
-| **Desktop boards** | Dotted clock, music player and animated weather with a five-day view |
+| **Desktop boards** | Dotted clock, music player, animated weather with a five-day view, calendar, notes and a big visualiser |
 | **Notification center** | Quick toggles, volume and brightness sliders, accent colours and notification history |
 | **Pop-ups** | Matching notifications and a dotted volume/brightness pop-up |
 | **Windows** | Dotted title bars and Alt+Tab cards |
-| **Animations** | Windows form from dots, dissolve when closed, and pour into the dock when minimized; switching desktops sweeps them out and in |
+| **Animations** | Windows form from dots, dissolve when closed, break into dots when maximised, and pour into the dock when minimized; switching desktops sweeps them out and in |
 | **KRunner** (Alt+Space) | Dotted search field and highlight |
 | **Pointer** | Black and white dots, with animated busy pointers |
-| **Icons** | Dotted system, tray, folder and file-type icons |
+| **Icons** | Dotted system, tray, folder, file-type and device icons |
 | **Fonts** | Space Mono, and FD Dots for dotted text |
-| **Terminal** | kitty, fish, fastfetch, btop, cava, bat, delta, lazygit, fzf, eza, micro and Neovim |
+| **Terminal** | kitty, Konsole, Alacritty, fish, fastfetch, btop, cava, bat, delta, lazygit, fzf, eza, micro and Neovim |
 | **Editors** | Kate and KWrite themes |
 | **Browser** | Optional Floorp theme |
-| **Wallpapers** | A moving dotted black hole or swirl that pauses behind windows, plus stills in dark and light |
+| **Wallpapers** | A moving dotted black hole or swirl that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
 | **Splash screen** | Dotted, in dark and light |
 | **Installer** | One command, no password, saves your settings first, with an uninstaller |
 
@@ -210,7 +226,9 @@ The nine dots in the dock open the **app launcher**. Just start typing to search
 category, **Enter** to open and **Esc** to close. Right-click an app to add it to your favorites.
 If your dock was made by an older version, right-click its nine dots, remove them, then add **Dot Launcher** from **Add Widgets**.
 
-You can also add single widgets: right-click the desktop, **Add Widgets**, and search for **Dot**.
+You can also add single widgets: right-click the desktop, **Add Widgets**, and search for **Dot**. Three boards aren't added
+by default: **Dot Board Calendar**, **Dot Board Notes** (click it and type; it saves by itself) and **Dot Board Visualiser**
+(it moves while music plays; click it for another style).
 
 ### Light and dark mode
 
@@ -236,7 +254,9 @@ Floorp and btop need reopening. Very dark colours are lightened so you can see t
 
 ### Alt-Tab and editors
 
-**Alt+Tab** shows your windows as cards. To change it, go to System Settings → **Window Management** → **Task Switcher**.
+**Alt+Tab** shows the windows on your desktop as cards; keep holding Alt and press Tab to move along. **Super+Alt+arrow keys** jump to
+the window in that direction, and **Alt+\`** goes through the windows of the same app. The keyboard icon in the top bar lists the rest.
+To change Alt+Tab, go to System Settings → **Window Management** → **Task Switcher**.
 Kate and KWrite pick up the matching editor theme by themselves, unless you've chosen one.
 
 To open the app launcher with the **Meta** (Windows) key: right-click its nine dots, choose **Configure**, then **Keyboard Shortcuts**,
@@ -249,10 +269,10 @@ To change the pointer or its size, go to System Settings → **Cursors**. Switch
 
 ### Window animation
 
-Windows form from dots when they open, dissolve when they close, and pour into the dock when minimized. Switching desktops sweeps the old
-windows away as dots and forms the new ones behind. To change that, go to System Settings → **Window Management** →
-**Desktop Effects**, and pick another under **Window Open/Close Animation**, another minimize effect under **Appearance**,
-or another **Virtual Desktop Switching Animation**.
+Windows form from dots when they open, dissolve when they close, break into dots while they grow or shrink when maximised,
+and pour into the dock when minimized. Switching desktops sweeps the old windows away as dots and forms the new ones behind.
+To change that, go to System Settings → **Window Management** → **Desktop Effects**, and pick another under
+**Window Open/Close Animation**, another maximize or minimize effect under **Appearance**, or another **Virtual Desktop Switching Animation**.
 
 ## 4. Set the wallpaper
 
@@ -362,9 +382,11 @@ Still stuck? Open an **Issue** at the top of this page. Say which system and Pla
 - **Floorp browser:** copy the two files in `floorp` into the `chrome` folder of your Floorp profile, and restart it.
   If nothing changes, open `about:config` and set `toolkit.legacyUserProfileCustomizations.stylesheets` to true.
 - **Terminal looks:** the installer can add a fastfetch logo, a [fish](https://fishshell.com) prompt, and themes for
-  [btop](https://github.com/aristocratos/btop), [cava](https://github.com/karlstav/cava), bat, delta, lazygit, fzf, eza, micro and
-  Neovim. For delta it adds one line to your git settings, which points to its colours. It doesn't install
-  those programs, and never replaces your own configs. Run `cava-dots` for a dotted music visualiser.
+  [btop](https://github.com/aristocratos/btop), [cava](https://github.com/karlstav/cava), bat, delta, lazygit, fzf, eza, micro,
+  Neovim, Konsole and Alacritty. For delta it adds one line to your git settings, and for Alacritty one `import` line to
+  `alacritty.toml`; the uninstaller takes both out. Konsole gets a **Framework Dots** profile, made the default only if you
+  haven't picked one. Alacritty follows light/dark mode straight away; Konsole uses the new mode in new windows. It doesn't
+  install those programs, and never replaces your own configs. Run `cava-dots` for a dotted music visualiser.
 - **Claude Code usage widget:** shows tokens by itself. For plan limits, set `statusLine` in `~/.claude/settings.json` to
   `{"type": "command", "command": "~/.local/bin/claude-usage --record"}`. It only reads files on your computer.
 - **Colours:** orange `#F3531A`, boards `#0C0C0C`, outline `#4A4A4A`, graphite `#252525` and `#1A1A1A`.

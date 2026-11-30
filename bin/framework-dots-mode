@@ -8,6 +8,12 @@ update() {
   b="${XDG_CONFIG_HOME:-$HOME/.config}/btop/btop.conf"; t=framework-dots; [ "$l" = 0 ] || t=framework-dots-light
   # btop picks this up the next time it starts; other btop themes are left alone
   if grep -qsE '^color_theme = "framework-dots(-light)?"$' "$b" && ! grep -qs "^color_theme = \"$t\"$" "$b"; then sed -i "s/^color_theme = .*/color_theme = \"$t\"/" "$b"; fi
+  # Alacritty reloads its colours by itself; Konsole's profile picks the matching scheme for new windows
+  m=dark; [ "$l" = 0 ] || m=light
+  al="${XDG_CONFIG_HOME:-$HOME/.config}/alacritty"
+  if [ -f "$al/framework-dots-$m.toml" ] && ! cmp -s "$al/framework-dots-$m.toml" "$al/framework-dots.toml"; then cp "$al/framework-dots-$m.toml" "$al/.fd.tmp" && mv "$al/.fd.tmp" "$al/framework-dots.toml"; fi
+  kp="${XDG_DATA_HOME:-$HOME/.local/share}/konsole/Framework Dots.profile"; ks=FrameworkDots; [ "$l" = 0 ] || ks=FrameworkDotsLight
+  if [ -f "$kp" ] && ! grep -qx "ColorScheme=$ks" "$kp"; then sed -i "s/^ColorScheme=FrameworkDots\(Light\)\?$/ColorScheme=$ks/" "$kp"; fi
   ac=$("$HOME/.local/bin/framework-dots-accent" colours 2>/dev/null) || ac=null
   new="window.__mode&&__mode($l);window.__accent&&__accent(${ac:-null})"
   for d in "$HOME/.local/share/Steam/steamapps/common/wallpaper_engine/projects/myprojects"/dot-matrix-blackhole \
