@@ -150,7 +150,7 @@ I built this on **one computer**, and that's the only one it has been used on:
 
 | | What to expect |
 |---|---|
-| Other distros (Fedora, Kubuntu, KDE neon and so on) | Should mostly work on Plasma 6. The volume pop-up is skipped if KDE keeps its files somewhere else |
+| Other distros (Fedora, Kubuntu, KDE neon and so on) | Should work on any distro with Plasma 6 (Fedora 40+, Kubuntu 25.04+, KDE neon, openSUSE Tumbleweed). Not on Plasma 5 (Debian 12, Ubuntu 24.04 LTS) |
 | Other Plasma 6 versions | Most things should work. The volume pop-up and widgets are the likeliest to break |
 | X11 | Unknown |
 | Several screens | Unknown |

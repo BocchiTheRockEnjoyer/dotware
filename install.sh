@@ -222,8 +222,12 @@ fi
 # Waywallen looks for this folder layout; Steam itself is not needed
 we="$HOME/FrameworkDots-Wallpapers/steamapps/common/wallpaper_engine/projects/myprojects"; mkdir -p "$we"; cp -a "$here"/wallpapers/live/* "$we/"
 # Dotted volume/brightness pop-up: overrides one QML module for plasmashell only
-sys=/usr/lib/qt6/qml/org/kde/plasma/workspace/osd
-if [ -f "$sys/Osd.qml" ]; then
+# (Arch keeps it in /usr/lib, Fedora and openSUSE in /usr/lib64, Debian and Ubuntu in /usr/lib/<arch>-linux-gnu)
+sys=""
+for q in "$(qtpaths6 --query QT_INSTALL_QML 2>/dev/null || true)" /usr/lib/qt6/qml /usr/lib64/qt6/qml /usr/lib/*-linux-gnu/qt6/qml; do
+  if [ -n "$q" ] && [ -f "$q/org/kde/plasma/workspace/osd/Osd.qml" ]; then sys="$q/org/kde/plasma/workspace/osd"; break; fi
+done
+if [ -n "$sys" ]; then
   o="$S/plasma-qml/org/kde/plasma/workspace/osd"; mkdir -p "$o" "$C/systemd/user/plasma-plasmashell.service.d"
   grep -v '^prefer' "$sys/qmldir" > "$o/qmldir"; cp "$sys/Osd.qml" "$sys/plasmashell_osd.qmltypes" "$o/"; cp "$here/osd/OsdItem.qml" "$o/"; ln -sf "$sys/libplasmashell_osd.so" "$o/"
   printf '[Service]\nEnvironment=QML_IMPORT_PATH=%%h/.local/share/plasma-qml\n' > "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf"

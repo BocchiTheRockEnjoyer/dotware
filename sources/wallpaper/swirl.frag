@@ -63,5 +63,6 @@ void main() {
         }
     }
     float v = texture(prev, qt_TexCoord0).r * keep + e * inject;
-    fragColor = vec4(v, v, v, 1.0);
+    // green stays 0: the dots pass draws green as the dark hole in light mode, and the swirl keeps its middle light
+    fragColor = vec4(v, 0.0, 0.0, 1.0);
 }
