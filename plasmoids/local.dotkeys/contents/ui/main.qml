@@ -12,11 +12,11 @@ PlasmoidItem {
     // Two columns of sections; each row is [keys, what it does]
     readonly property var sections: [
         [["Windows", [["Alt+Tab", "Switch windows on this desktop"], ["Super+Alt+arrows", "Go to the window that way"], ["Alt+`", "Windows of the same app"],
-                      ["Super+W", "Overview"], ["Super+arrows", "Snap to half"], ["Shift+drag", "Drop into a tile"], ["Super+T", "Edit tiles"],
+                      ["Super+W", "Overview"], ["Super+arrows", "Snap to half"], ["Shift+drag", "Drop into a tile"], ["Super+Shift+T", "Edit tiles"],
                       ["Super+PgUp / PgDn", "Maximise / minimise"], ["Alt+F4", "Close"]]]],
-        [["Desktops", [["Super+Ctrl+1–4", "Go to desktop"], ["Super+Alt+1–4", "Move window there"], ["Super+Ctrl+←/→", "Previous / next"],
+        [["Desktops", [["Super+Ctrl+1–4", "Go to desktop"], ["Super+Alt+1–4", "Move window there"], ["Super+Ctrl+←/→", "Previous / next"], ["Super+Ctrl+Shift+←/→", "Move window left / right"],
                        ["3 or 4 finger swipe", "Switch desktop"], ["Super+G", "Desktop grid"]]],
-         ["System", [["Super", "App menu"], ["Alt+Space", "Search"], ["Super+D", "Peek at desktop"], ["Super+L", "Lock"]]]]]
+         ["System", [["Super", "App menu"], ["Super+T", "Terminal"], ["Alt+Space", "Search"], ["Super+D", "Peek at desktop"], ["Super+L", "Lock"]]]]]
     compactRepresentation: MouseArea {
         Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth
@@ -57,7 +57,7 @@ PlasmoidItem {
                                         readonly property var row: parent.parent.modelData[1][Math.floor(index / 2)]
                                         text: row[index % 2]
                                         opacity: index % 2 ? 0.7 : 1
-                                        Layout.minimumWidth: index % 2 ? 0 : 150      // keys line up across sections
+                                        Layout.minimumWidth: index % 2 ? 0 : 190      // keys line up across sections
                                     }
                                 }
                             }

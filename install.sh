@@ -236,6 +236,21 @@ ci="$(find /usr/lib /usr/lib64 /usr/libexec -name plasma-changeicons 2>/dev/null
 if [ -n "$ci" ]; then "$ci" nothing-dots >/dev/null 2>&1 || k kdeglobals Icons Theme nothing-dots; else k kdeglobals Icons Theme nothing-dots; fi
 plasma-apply-cursortheme framework-dots >/dev/null 2>&1 || k kcminputrc Mouse cursorTheme framework-dots
 busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 || true
+# Super+T opens a terminal, and Edit Tiles moves to Super+Shift+T. Only if they're still KDE's defaults and the key is free.
+ga() { busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@" 2>/dev/null; }
+tiles='4 kwin "Edit Tiles" KWin "Toggle Tiles Editor"'
+if [ "$(eval ga shortcutKeys as $tiles)" = "a(ai) 1 4 268435540 0 0 0" ]; then
+  eval ga setForeignShortcutKeys "'asa(ai)'" $tiles 1 4 301989972 0 0 0 >/dev/null && touch "$state/edit-tiles-moved"
+fi
+if [ "$(ga actionList '(ai)' 4 268435540 0 0 0)" = "as 0" ]; then
+  term=""; for t in kitty org.kde.konsole; do for d in "$S/applications" /usr/share/applications /usr/local/share/applications; do [ -z "$term" ] && [ -f "$d/$t.desktop" ] && term="$t.desktop"; done; done
+  if [ -n "$term" ]; then
+    ga doRegister as 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" >/dev/null
+    ga setForeignShortcutKeys 'asa(ai)' 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" 1 4 268435540 0 0 0 >/dev/null && echo "$term" > "$state/terminal-shortcut"
+    # switch it on now; otherwise KDE only starts listening for it at the next login
+    ga setShortcut 'asaiu' 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" 1 268435540 2 >/dev/null
+  fi
+fi
 fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1 || true; }
 for x in scale glide fade squash magiclamp slide fadedesktop maximize; do fx unloadEffect $x; done; for x in dissolve minimize desktops maximize; do fx loadEffect framework_dots_$x; done
 rm -f "$HOME"/.cache/plasma_theme_breeze-rounded-dock* "$HOME/.cache/ksvg-elements"

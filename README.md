@@ -202,7 +202,7 @@ cd framework-dots
 
 </details>
 
-> **What it changes:** KDE colours, icons, pointer, fonts, title bars, window animations, splash screen, the volume pop-up and some Dolphin (file manager) settings,
+> **What it changes:** KDE colours, icons, pointer, fonts, two keyboard shortcuts, title bars, window animations, splash screen, the volume pop-up and some Dolphin (file manager) settings,
 > plus your **kitty** terminal settings if you say yes. It saves your old ones first, in
 > `~/.local/share/framework-dots-backup-…`, so you can [undo it](#5-undo-everything).
 > `~` means your home folder.
@@ -257,6 +257,9 @@ Floorp and btop need reopening. Very dark colours are lightened so you can see t
 **Alt+Tab** shows the windows on your desktop as cards; keep holding Alt and press Tab to move along. **Super+Alt+arrow keys** jump to
 the window in that direction, and **Alt+\`** goes through the windows of the same app. The keyboard icon in the top bar lists the rest.
 To change Alt+Tab, go to System Settings → **Window Management** → **Task Switcher**.
+
+**Super+T** opens a terminal: kitty if you have it, otherwise Konsole. KDE's **Edit Tiles** moves to **Super+Shift+T**. The installer
+only does this if both are still KDE's defaults, and the uninstaller puts them back. Change them in System Settings → **Keyboard** → **Shortcuts**.
 Kate and KWrite pick up the matching editor theme by themselves, unless you've chosen one.
 
 To open the app launcher with the **Meta** (Windows) key: right-click its nine dots, choose **Configure**, then **Keyboard Shortcuts**,

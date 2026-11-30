@@ -116,6 +116,22 @@ if [ "$(now kcminputrc Mouse cursorTheme || true)" = framework-dots ]; then
   [ -n "${FD_TEST:-}" ] || plasma-apply-cursortheme "$cu" >/dev/null 2>&1
 fi
 
+# ---- Super+T and Edit Tiles: back to KDE's defaults, unless you've changed them since ----
+if [ -z "${FD_TEST:-}" ]; then
+  ga() { busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@" 2>/dev/null; }
+  if [ -f "$state/terminal-shortcut" ]; then
+    term="$(cat "$state/terminal-shortcut")"
+    case "$term" in *[!A-Za-z0-9._-]*|"") ;; *)
+      if [ "$(ga shortcutKeys as 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}")" = "a(ai) 1 4 268435540 0 0 0" ]; then
+        ga setForeignShortcutKeys 'asa(ai)' 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" 0 >/dev/null
+      fi ;;
+    esac
+  fi
+  if [ -f "$state/edit-tiles-moved" ] && [ "$(ga shortcutKeys as 4 kwin "Edit Tiles" KWin "Toggle Tiles Editor")" = "a(ai) 1 4 301989972 0 0 0" ] && [ "$(ga actionList '(ai)' 4 268435540 0 0 0)" = "as 0" ]; then
+    ga setForeignShortcutKeys 'asa(ai)' 4 kwin "Edit Tiles" KWin "Toggle Tiles Editor" 1 4 268435540 0 0 0 >/dev/null
+  fi
+fi
+
 # ---- settings (install.sh has the same list) ----
 # file, group, key, then the value or values the theme uses
 back() {
