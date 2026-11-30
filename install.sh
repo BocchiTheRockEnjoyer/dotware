@@ -6,15 +6,17 @@
 #   --wallpaper dots|still|waywallen|none   (dots: the moving dot wallpaper)
 #   --kitty / --no-kitty         use (or don't use) the kitty terminal colours
 #   --terminal / --no-terminal   add (or don't add) the looks for fastfetch, fish, btop, cava, bat, delta, lazygit, fzf, eza, micro and nvim
+#   --fastfetch dots|compact|minimal   the fastfetch design (dots: big dotted logo and the full list)
 set -euo pipefail
 
-yes=0 layout="" wall="" kitty="" term=""
-usage() { sed -n '2,9s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+yes=0 layout="" wall="" kitty="" term="" ff=""
+usage() { sed -n '2,10s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes) yes=1 ;;
     --layout) layout=y ;; --no-layout) layout=n ;;
     --terminal) term=y ;; --no-terminal) term=n ;;
+    --fastfetch) ff="${2:-}"; case "$ff" in dots|compact|minimal) shift ;; *) echo "--fastfetch needs dots, compact or minimal."; exit 2 ;; esac ;;
     --kitty) kitty=y ;; --no-kitty) kitty=n ;;
     --wallpaper) wall="${2:-}"; case "$wall" in moving) wall=dots; shift ;; dots|still|none) shift ;; waywallen) wall=none+moving; shift ;; *) echo "--wallpaper needs dots, still, waywallen or none."; exit 2 ;; esac ;;
     -h|--help) usage; exit 0 ;;
@@ -88,6 +90,19 @@ if [ -z "$term" ]; then
   term=n
   if [ "$yes" = 0 ] && ask "Add the terminal looks (fastfetch, fish, btop, cava, bat, delta, lazygit, fzf, eza, micro, nvim)? (your own configs are never replaced)" y; then term=y; fi
 fi
+if [ "$term" = y ] && [ -z "$ff" ]; then
+  ff=dots
+  if [ "$yes" = 0 ]; then
+    echo "Which fastfetch design?"
+    echo "  1) dots     big dotted logo and the full list, with memory, disk and battery bars"
+    echo "  2) compact  small dotted logo and the essentials"
+    echo "  3) minimal  no logo, a short dotted list"
+    while :; do
+      printf 'Pick 1, 2 or 3 [1] '; read -r a || { echo; echo "No answer, so nothing more was done."; exit 1; }
+      case "${a:-1}" in 1|d*) ff=dots; break ;; 2|c*) ff=compact; break ;; 3|m*) ff=minimal; break ;; *) echo "Please type 1, 2 or 3." ;; esac
+    done
+  fi
+fi
 if [ -z "$wall" ]; then
   wall=none
   if [ "$yes" = 0 ]; then
@@ -99,7 +114,7 @@ if [ "$yes" = 0 ]; then
   echo; echo "  Theme:      yes"
   echo "  Bar, dock:  $([ "$layout" = y ] && echo yes || { [ "$has_layout" = 1 ] && echo "already there" || echo no; })"
   echo "  Kitty:      $([ "$kitty" = y ] && echo yes || echo no)"
-  echo "  Terminal:   $([ "$term" = y ] && echo yes || echo no)"
+  echo "  Terminal:   $([ "$term" = y ] && echo "yes, $ff fastfetch" || echo no)"
   case "$wall" in none) w=no ;; dots) w="moving dots" ;; still) w=picture ;; none+moving) w="Waywallen app" ;; *) w="picture, and the Waywallen app" ;; esac
   echo "  Wallpaper:  $w"; echo
   ask "Install now?" y || { echo "Nothing was changed."; exit 0; }
@@ -161,14 +176,15 @@ if [ "$term" = y ]; then
   skipped=""; new="$state/terminal.new"; : > "$new"
   while IFS= read -r f; do
     case "$f" in bin/*) t=".local/$f" ;; konsole/*) t=".local/share/$f" ;; *) t=".config/$f" ;; esac
-    if [ -e "$HOME/$t" ] && ! cmp -s "$here/terminal/$f" "$HOME/$t"; then
+    src="$here/terminal/$f"; [ "$f" != fastfetch/config.jsonc ] || src="$here/terminal/fastfetch/styles/${ff:-dots}.jsonc"
+    if [ -e "$HOME/$t" ] && ! cmp -s "$src" "$HOME/$t"; then
       h="$(sha256sum < "$HOME/$t" | cut -d' ' -f1)"
       if ! grep -qsF "$h  $t" "$state/terminal.sha256"; then skipped="$skipped ~/$t"; continue; fi
     fi
     # A second Neovim config would clash with the first
     if [ "$f" = nvim/init.lua ] && [ -e "$C/nvim/init.vim" ]; then skipped="$skipped ~/.config/nvim/init.vim"; continue; fi
     if [ ! -e "$HOME/$t" ] || grep -qsF "  $t" "$state/terminal.sha256"; then
-      mkdir -p "$(dirname "$HOME/$t")"; cp "$here/terminal/$f" "$HOME/$t"; (cd "$HOME" && sha256sum "$t") >> "$new"
+      mkdir -p "$(dirname "$HOME/$t")"; cp "$src" "$HOME/$t"; (cd "$HOME" && sha256sum "$t") >> "$new"
     fi
   done < <(cd "$here/terminal" && find . -type f | sed 's#^\./##' | sort)
   mv "$new" "$state/terminal.sha256"

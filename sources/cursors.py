@@ -95,10 +95,10 @@ not-allowed: circle crossed_circle 03b6e0fcb3499374a867c041f52298f0
 text: xterm ibeam
 crosshair: cross tcross diamond_cross cross_reverse
 cell: plus
-size_hor: ew-resize e-resize w-resize h_double_arrow sb_h_double_arrow left_side right_side 028006030e0e7ebffc7f7070c0600140
-size_ver: ns-resize n-resize s-resize v_double_arrow sb_v_double_arrow top_side bottom_side 00008160000006810000408080010102
-size_fdiag: nwse-resize nw-resize se-resize top_left_corner bottom_right_corner ul_angle lr_angle c7088f0f3e6c8088236ef8e1e3e70000
-size_bdiag: nesw-resize ne-resize sw-resize top_right_corner bottom_left_corner ur_angle ll_angle fcf1c3c7cd4491d801f1e1c78f100000
+size_hor: size-hor ew-resize e-resize w-resize h_double_arrow sb_h_double_arrow left_side right_side 028006030e0e7ebffc7f7070c0600140
+size_ver: size-ver ns-resize n-resize s-resize v_double_arrow sb_v_double_arrow top_side bottom_side 00008160000006810000408080010102
+size_fdiag: size-fdiag nwse-resize nw-resize se-resize top_left_corner bottom_right_corner ul_angle lr_angle c7088f0f3e6c8088236ef8e1e3e70000
+size_bdiag: size-bdiag nesw-resize ne-resize sw-resize top_right_corner bottom_left_corner ur_angle ll_angle fcf1c3c7cd4491d801f1e1c78f100000
 col-resize: split_h 14fef782d02440884392942c11205230 043a9f68147c53184671403ffa811cc5
 row-resize: split_v 2870a09082c103050810ffdffffe0204 c07385c7190e701020ff7ffffd08103c
 fleur: size_all all-scroll

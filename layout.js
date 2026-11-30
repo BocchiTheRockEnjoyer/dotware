@@ -1,5 +1,5 @@
 // Adds a top bar, a dock and three desktop widgets. Existing panels are left alone.
-var t = new Panel("org.kde.panel"); t.location = "top"; t.height = 30; t.floating = false; t.opacity = "opaque";
+var t = new Panel("org.kde.panel"); t.location = "top"; t.height = 34; t.floating = false; t.opacity = "opaque";
 var k = t.addWidget("org.kde.plasma.kickoff"); k.currentConfigGroup = ["General"]; k.writeConfig("icon", "framework-logo-dots14-symbolic"); k.reloadConfig();
 ["local.dotdesktops", "local.dotkeys", "local.dotsysmon", "local.dotplaying", "org.kde.plasma.panelspacer", "local.dotclock", "org.kde.plasma.panelspacer", "local.dottimer", "org.kde.plasma.systemtray", "local.claudeusage", "local.dotbatterypercent", "local.dotcenter", "org.kde.plasma.showdesktop"].forEach(function(w) { t.addWidget(w); });
 // Battery, brightness, power profile and keep awake live in the Dot Battery widget, so KDE's own battery and brightness icons are hidden

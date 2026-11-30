@@ -17,7 +17,7 @@ class Dissolve {
         effects.windowDataChanged.connect(this.grabbed.bind(this));
         this.load();
     }
-    load() { this.inTime = animationTime(330); this.outTime = animationTime(380); }
+    load() { this.inTime = animationTime(240); this.outTime = animationTime(300); }     // quick, so apps feel ready sooner
     // The same windows KWin's own Scale effect animates
     static wanted(w) {
         if (w.windowClass == "plasmashell plasmashell" || w.windowClass == "plasmashell org.kde.plasmashell") return w.hasDecoration;

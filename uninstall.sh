@@ -257,7 +257,7 @@ if [ -s "$state/terminal.sha256" ]; then
   done < "$state/terminal.sha256"
   # btop rewrites its own settings, so that file usually counts as changed
   [ ! -f "$C/btop/btop.conf" ] || sed -i -E 's/^color_theme = "framework-dots(-light)?"$/color_theme = "Default"/' "$C/btop/btop.conf"
-  (cd "$S" && rmdir konsole 2>/dev/null); (cd "$C" && rmdir alacritty/themes alacritty/framework-dots fastfetch fish/functions fish/conf.d fish btop/themes btop cava bat/themes bat delta lazygit eza micro/colorschemes micro nvim/colors nvim 2>/dev/null)
+  (cd "$S" && rmdir konsole 2>/dev/null); (cd "$C" && rmdir alacritty/themes alacritty/framework-dots fastfetch/styles fastfetch fish/functions fish/conf.d fish btop/themes btop cava bat/themes bat delta lazygit eza micro/colorschemes micro nvim/colors nvim 2>/dev/null)
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
 rm -f "$HOME/.local/bin/framework-dots-wallpaper-fix" "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"

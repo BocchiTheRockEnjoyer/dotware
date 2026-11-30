@@ -125,7 +125,7 @@ PlasmoidItem {
 
     compactRepresentation: MouseArea {
         onClicked: root.expanded = !root.expanded
-        Layout.minimumWidth: grid.width + (cupIcon.visible ? cupIcon.width + 6 : 0) + Kirigami.Units.smallSpacing * 2
+        Layout.minimumWidth: grid.width + (cupIcon.visible ? cupIcon.width + 14 : 0) + Kirigami.Units.smallSpacing * 2      // the cup sits as far from the battery as tray icons are from each other
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
         Layout.fillHeight: true

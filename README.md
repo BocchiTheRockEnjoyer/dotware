@@ -103,7 +103,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Desktop boards** | Dotted clock, music player, animated weather with a five-day view, calendar, notes and a big visualiser |
 | **Notification center** | Quick toggles, volume and brightness sliders, accent colours and notification history |
 | **Pop-ups** | Matching notifications and a dotted volume/brightness pop-up |
-| **Windows** | Dotted title bars and Alt+Tab cards |
+| **Windows** | Dotted title bars (close, maximise and minimise fill red, green and yellow on hover) and Alt+Tab cards |
 | **Animations** | Windows form from dots, dissolve when closed, break into dots when maximised, and pour into the dock when minimized; switching desktops sweeps them out and in |
 | **KRunner** (Alt+Space) | Dotted search field and highlight |
 | **Pointer** | Black and white dots, with animated busy pointers |
@@ -390,6 +390,9 @@ Still stuck? Open an **Issue** at the top of this page. Say which system and Pla
   `alacritty.toml`; the uninstaller takes both out. Konsole gets a **Framework Dots** profile, made the default only if you
   haven't picked one. Alacritty follows light/dark mode straight away; Konsole uses the new mode in new windows. It doesn't
   install those programs, and never replaces your own configs. Run `cava-dots` for a dotted music visualiser.
+- **Fastfetch designs:** the installer asks which one you want: **dots** (big dotted logo and the full list), **compact**
+  (small logo and the essentials) or **minimal** (no logo, a short list). With `--yes`, add `--fastfetch compact` (or
+  `dots`, `minimal`). All three are in `~/.config/fastfetch/styles`; to try one, run `fastfetch -c ~/.config/fastfetch/styles/compact.jsonc`.
 - **Claude Code usage widget:** shows tokens by itself. For plan limits, set `statusLine` in `~/.claude/settings.json` to
   `{"type": "command", "command": "~/.local/bin/claude-usage --record"}`. It only reads files on your computer.
 - **Colours:** orange `#F3531A`, boards `#0C0C0C`, outline `#4A4A4A`, graphite `#252525` and `#1A1A1A`.

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  // In kitty, the fish function swaps this for framework-dots.png
+  "logo": { "type": "file", "source": "~/.config/fastfetch/framework-dots.txt", "color": { "1": "38;2;243;83;26" }, "padding": { "top": 1, "left": 2, "right": 4 } },
+  "display": {
+    "separator": " ",
+    "color": { "keys": "90" },
+    "key": { "width": 11 },
+    "percent": { "type": 3, "color": { "green": "39", "yellow": "39", "red": "31" } },
+    "bar": { "width": 24, "char": { "elapsed": "●", "total": "●" }, "border": { "left": "", "right": "" }, "color": { "elapsed": "38;2;243;83;26", "total": "2;90" } }
+  },
+  "modules": [
+    "break",
+    { "type": "title", "color": { "user": "1;38;2;243;83;26", "at": "90", "host": "1" } },
+    "break",
+    { "type": "host", "key": "machine", "format": "{name:-28}" },
+    { "type": "os", "key": "system", "format": "{pretty-name}" },
+    { "type": "kernel", "key": "kernel", "format": "{release}" },
+    { "type": "de", "key": "desktop", "format": "{pretty-name} {version}" },
+    { "type": "cpu", "key": "cpu", "format": "{name}" },
+    { "type": "gpu", "key": "gpu", "format": "{name}" },
+    { "type": "packages", "key": "packages" },
+    { "type": "uptime", "key": "uptime" },
+    "break",
+    { "type": "memory", "key": "memory", "format": "{percentage-bar}  {percentage}" },
+    { "type": "disk", "key": "disk", "folders": "/", "format": "{size-percentage-bar}  {size-percentage}" },
+    { "type": "battery", "key": "battery", "format": "{capacity-bar}  {capacity}" },
+    "break"
+  ]
+}

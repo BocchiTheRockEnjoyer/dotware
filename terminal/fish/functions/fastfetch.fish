@@ -1,7 +1,15 @@
 function fastfetch --description 'fastfetch, with the dot-matrix picture when the terminal is kitty'
     set -l png ~/.config/fastfetch/framework-dots.png
+    set -l conf ~/.config/fastfetch/config.jsonc
     if test (count $argv) -gt 0; or not isatty stdout
         command fastfetch $argv
+    else if not grep -qs 'framework-dots.txt' $conf
+        # The compact and minimal designs are small enough as they are
+        if test "$COLUMNS" -lt 52
+            command fastfetch --logo none
+        else
+            command fastfetch
+        end
     else if test "$COLUMNS" -lt 62
         command fastfetch --logo none
     else if test "$TERM" = xterm-kitty; and not set -q SSH_TTY; and not set -q TMUX; and test -e $png
