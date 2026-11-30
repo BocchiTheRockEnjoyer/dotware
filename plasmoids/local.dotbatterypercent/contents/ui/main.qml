@@ -4,6 +4,7 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PC
 
 PlasmoidItem {
     id: root
@@ -74,7 +75,44 @@ PlasmoidItem {
     }
     readonly property var dots: present ? buildDots() : []
 
-    preferredRepresentation: fullRepresentation
+    // ---- the pop-up: charge, power profile, brightness and keep awake, all in one place ----
+    readonly property bool dark: { var b = Kirigami.Theme.backgroundColor; return 0.299 * b.r + 0.587 * b.g + 0.114 * b.b < 0.5 }
+    readonly property color ink: Kirigami.Theme.textColor
+    property var info: ({})          // from upower
+    property string profile: ""      // power-saver, balanced, performance ("" if not available)
+    property bool awake: false       // keep awake is on
+    property bool canAwake: true
+    readonly property string awakeCmd: "kde-inhibit --power --screenSaver sleep 99999998"
+    readonly property var cup: ["..#..#..#..", ".#..#..#...", "...........", "#########..", "#.......###", "#.......#.#", "#.......#.#", "#.......###", ".#.....#...", "..#####....", "..........."]
+    function setAwake(on) {
+        awake = on
+        sh.run(on ? "setsid -f " + awakeCmd + " >/dev/null 2>&1" : "pkill -fx '" + awakeCmd + "'; pkill -fx 'sleep 99999998'")
+        later.restart()
+    }
+    function setProfile(p) { profile = p; sh.run("powerprofilesctl set " + p); later.restart() }
+    function fmtTime(t) { return t ? t.replace(" hours", " h").replace(" minutes", " min").replace(" hour", " h") : "" }
+    P5Support.DataSource { id: sh; engine: "executable"; onNewData: (s, d) => disconnectSource(s); function run(c) { connectSource(c) } }
+    // reads battery details, the power profile and whether keep awake is on
+    P5Support.DataSource {
+        id: probe
+        engine: "executable"
+        readonly property string cmd: "LC_ALL=C; b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && upower -i \"$b\" | sed -n 's/^ *\\(time to empty\\|time to full\\|energy-rate\\|capacity\\|charge-cycles\\|state\\): *\\(.*\\)$/U|\\1|\\2/p'; echo \"P|$(powerprofilesctl get 2>/dev/null)\"; command -v kde-inhibit >/dev/null && echo 'A|1' || echo 'A|0'; pgrep -fx '" + root.awakeCmd + "' >/dev/null && echo 'K|1' || echo 'K|0'"
+        interval: root.expanded ? 5000 : 60000
+        connectedSources: [cmd]
+        onNewData: (src, d) => {
+            var i = {}
+            d.stdout.split("\n").forEach(l => {
+                var f = l.split("|")
+                if (f[0] === "U") i[f[1]] = f[2]
+                else if (f[0] === "P") root.profile = f[1] || ""
+                else if (f[0] === "A") root.canAwake = f[1] === "1"
+                else if (f[0] === "K") root.awake = f[1] === "1"
+            })
+            root.info = i
+        }
+    }
+    Timer { id: later; interval: 1500; onTriggered: { probe.disconnectSource(probe.cmd); probe.connectSource(probe.cmd) } }
+    onExpandedChanged: if (root.expanded) later.restart()
     Plasmoid.status: present ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
     toolTipMainText: i18n("Battery: %1%", percent)
     toolTipSubText: charging ? i18n("Plugged in") : i18n("On battery")
@@ -85,14 +123,25 @@ PlasmoidItem {
         connectedSources: ["Battery", "AC Adapter"]
     }
 
-    fullRepresentation: Item {
-        Layout.minimumWidth: grid.width + Kirigami.Units.smallSpacing * 2
+    compactRepresentation: MouseArea {
+        onClicked: root.expanded = !root.expanded
+        Layout.minimumWidth: grid.width + (cupIcon.visible ? cupIcon.width + 6 : 0) + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
         Layout.fillHeight: true
+        // keep awake: click the cup to switch it; it lights up while it's on
+        DotIcon {
+            id: cupIcon
+            visible: root.canAwake
+            anchors { left: parent.left; leftMargin: Kirigami.Units.smallSpacing; verticalCenter: parent.verticalCenter }
+            rows: root.cup; pitch: 1.8
+            color: root.awake ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+            opacity: root.awake ? 1 : 0.45
+            MouseArea { anchors.fill: parent; anchors.margins: -3; cursorShape: Qt.PointingHandCursor; onClicked: root.setAwake(!root.awake) }
+        }
         Item {
             id: grid
-            anchors.centerIn: parent
+            anchors { right: parent.right; rightMargin: Kirigami.Units.smallSpacing; verticalCenter: parent.verticalCenter }
             width: (root.bodyCols + 1) * root.pitch
             height: 11 * root.pitch
             Repeater {
@@ -106,6 +155,48 @@ PlasmoidItem {
                     color: modelData.k === "red" ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                     opacity: modelData.k === "dim" ? 0.3 : 1
                 }
+            }
+        }
+    }
+    fullRepresentation: Item {
+        Layout.preferredWidth: col.implicitWidth + 28
+        Layout.preferredHeight: col.implicitHeight + 24
+        Layout.minimumWidth: Layout.preferredWidth
+        Layout.minimumHeight: Layout.preferredHeight
+        Layout.maximumWidth: Layout.preferredWidth
+        Layout.maximumHeight: Layout.preferredHeight
+        ColumnLayout {
+            id: col
+            anchors.centerIn: parent
+            width: 300
+            spacing: 12
+            RowLayout {
+                Text { text: root.percent + "%"; font.family: "FD Dots"; font.pointSize: 26; color: root.low ? Kirigami.Theme.highlightColor : root.ink }
+                ColumnLayout {
+                    spacing: 0; Layout.fillWidth: true
+                    PC.Label { Layout.alignment: Qt.AlignRight; text: root.charging ? (root.percent >= 99 ? "Charged" : "Charging") : "On battery" }
+                    PC.Label { Layout.alignment: Qt.AlignRight; opacity: 0.6; font: Kirigami.Theme.smallFont
+                        text: root.charging ? (root.info["time to full"] ? root.fmtTime(root.info["time to full"]) + " to full" : "") : (root.info["time to empty"] ? root.fmtTime(root.info["time to empty"]) + " left" : "") }
+                }
+            }
+            DotBar { cols: 37; rows: 2; pitch: 8; value: root.percent / 100; hot: root.low; Layout.alignment: Qt.AlignHCenter }
+            RowLayout {
+                visible: root.profile !== ""
+                spacing: 8; Layout.fillWidth: true
+                Repeater {
+                    model: [["power-saver", "Saver", [".....#.....", "....###....", "...#####...", "..#######..", "..#######..", ".#########.", ".#########.", ".#########.", "..#######..", "...#####...", "..........."]],
+                            ["balanced", "Balanced", ["...........", ".####.####.", ".#.......#.", ".#.......#.", ".####.####.", "...........", ".####.####.", ".#.......#.", ".#.......#.", ".####.####.", "..........."]],
+                            ["performance", "Fast", ["......##...", ".....##....", "....##.....", "...######..", "......##...", ".....##....", "....##.....", "...##......", "..##.......", ".##........", "..........."]]]
+                    Tile { required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: modelData[1]; glyph: modelData[2]; active: root.profile === modelData[0]; onClicked: root.setProfile(modelData[0]) }
+                }
+                Tile { visible: root.canAwake; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Awake"; glyph: root.cup; active: root.awake; onClicked: root.setAwake(!root.awake) }
+            }
+            Loader { Layout.fillWidth: true; source: "Brightness.qml"; visible: status === Loader.Ready && item.available; onLoaded: { item.width = Qt.binding(() => width); item.ink = Qt.binding(() => root.ink) } }
+            PC.Label {
+                Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
+                text: [root.info["energy-rate"] ? (root.charging ? "Charging at " : "Using ") + parseFloat(root.info["energy-rate"]).toFixed(1) + " W" : "",
+                       root.info["capacity"] ? "health " + Math.round(parseFloat(root.info["capacity"])) + "%" : "",
+                       root.info["charge-cycles"] && root.info["charge-cycles"] !== "N/A" ? root.info["charge-cycles"] + " cycles" : ""].filter(x => x).join("  ·  ")
             }
         }
     }

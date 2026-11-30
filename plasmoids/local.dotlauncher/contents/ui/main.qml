@@ -31,14 +31,32 @@ PlasmoidItem {
         Keys.onReturnPressed: root.toggle(button)
         onClicked: root.toggle(button)
         Connections { target: Plasmoid; function onActivated() { root.toggle(button) } }
+        // An 8x8 LED panel: nine 2x2 blocks lit (apps), the dots between them faint like the boards' unlit dots
         Grid {
             id: nine
             anchors.centerIn: parent
-            readonly property real dot: Math.max(3, Math.round(Math.min(button.width, button.height) * 0.12))
-            columns: 3; spacing: dot * 0.72
-            scale: button.pressed ? 0.9 : button.containsMouse ? 1.08 : 1
+            readonly property real pitch: Math.max(3, Math.min(button.width, button.height) * 0.72 / 8)
+            readonly property bool hot: button.containsMouse || (root.dash && root.dash.visible)
+            columns: 8; spacing: 0
+            scale: button.pressed ? 0.92 : button.containsMouse ? 1.05 : 1
             Behavior on scale { NumberAnimation { duration: 110 } }
-            Repeater { model: 9; Rectangle { required property int index; width: nine.dot; height: width; radius: width / 2; color: index === 4 && (button.containsMouse || (root.dash && root.dash.visible)) ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor } }
+            Repeater {
+                model: 64
+                Item {
+                    required property int index
+                    readonly property int cx: index % 8
+                    readonly property int cy: Math.floor(index / 8)
+                    readonly property bool lit: cx % 3 !== 2 && cy % 3 !== 2
+                    readonly property bool centre: cx >= 3 && cx <= 4 && cy >= 3 && cy <= 4
+                    width: nine.pitch; height: nine.pitch
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: nine.pitch * 0.78; height: width; radius: width / 2
+                        color: parent.centre && nine.hot ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                        opacity: parent.lit ? 1 : 0.14
+                    }
+                }
+            }
         }
     }
 
