@@ -75,6 +75,22 @@ PlasmoidItem {
     }
     readonly property var dots: present ? buildDots() : []
 
+    // While charging, a green wave runs through the battery left to right every two seconds
+    readonly property color waveColor: "#5ec26a"
+    property real wave: -10            // column at the front of the wave
+    property real waveT: 0
+    readonly property bool waving: present && charging && percent < 100
+    Timer {
+        interval: 50; repeat: true; running: root.waving
+        onTriggered: {
+            root.waveT = (root.waveT + 0.05) % 2.0
+            root.wave = root.waveT < 1.2 ? root.waveT / 1.2 * (root.bodyCols + 5) - 1 : -10
+        }
+        onRunningChanged: if (!running) { root.wave = -10; root.waveT = 0 }
+    }
+    // 1 at the front of the wave, fading over the three columns behind it
+    function waveAt(x) { var d = root.wave - x; return root.waving && d >= 0 && d < 4 ? 1 - d / 4 : 0 }
+
     // ---- the pop-up: charge, power profile, brightness and keep awake, all in one place ----
     readonly property bool dark: { var b = Kirigami.Theme.backgroundColor; return 0.299 * b.r + 0.587 * b.g + 0.114 * b.b < 0.5 }
     readonly property color ink: Kirigami.Theme.textColor
@@ -90,7 +106,16 @@ PlasmoidItem {
         later.restart()
     }
     function setProfile(p) { profile = p; sh.run("powerprofilesctl set " + p); later.restart() }
-    function fmtTime(t) { return t ? t.replace(" hours", " h").replace(" minutes", " min").replace(" hour", " h") : "" }
+    // "13.8 minutes" -> "14 min", "1.2 hours" -> "1 h 12 min"
+    function fmtTime(t) {
+        var m = /([\d.]+)\s*(\w+)/.exec(t || ""); if (!m) return ""
+        var n = parseFloat(m[1]), mins = /^h/.test(m[2]) ? n * 60 : /^d/.test(m[2]) ? n * 1440 : /^s/.test(m[2]) ? n / 60 : n
+        mins = Math.max(1, Math.round(mins))
+        var h = Math.floor(mins / 60), r = mins % 60
+        return h ? h + " h" + (r ? " " + r + " min" : "") : r + " min"
+    }
+    // charge or discharge speed, e.g. "31 W" or "7.6 W"
+    readonly property string watts: { var w = parseFloat(info["energy-rate"]); return w > 0.05 ? (w >= 10 ? Math.round(w) : w.toFixed(1)) + " W" : "" }
     P5Support.DataSource { id: sh; engine: "executable"; onNewData: (s, d) => disconnectSource(s); function run(c) { connectSource(c) } }
     // reads battery details, the power profile and whether keep awake is on
     P5Support.DataSource {
@@ -127,7 +152,7 @@ PlasmoidItem {
         var pts = [], re = /\((?:uint32 )?(\d+), ([\d.]+), (?:uint32 )?(\d+)\)/g, m
         while ((m = re.exec(out)) !== null) pts.push({ t: +m[1], v: +m[2], s: +m[3] })
         pts.sort((a, b) => a.t - b.t)
-        var now = Date.now() / 1000, span = 86400, step = span / histCols, cols = [], i = -1
+        var now = Date.now() / 1000, span = 86400, step = span / histCols, cols = [], i = -1, first = 0, prev = null
         histStart = now - span
         for (var x = 0; x < histCols; x++) {
             var end = now - span + (x + 1) * step
@@ -135,7 +160,13 @@ PlasmoidItem {
             var p = i >= 0 ? pts[i] : null
             // the newest column follows the live reading
             if (x === histCols - 1 && present) p = { v: percent, s: charging ? 1 : 2 }
-            cols.push(p && p.v > 0 ? { level: p.v, charging: p.s === 1 || p.s === 4 || p.s === 5 } : null)
+            var ch = false
+            for (var k = first; k <= i; k++) if (pts[k].s === 1 || pts[k].s === 4 || pts[k].s === 5) ch = true
+            if (p && prev && p.v > prev.v) ch = true                   // the charge went up, even if the charger kept dropping out
+            if (x === histCols - 1 && charging) ch = true
+            cols.push(p && p.v > 0 ? { level: p.v, charging: ch } : null)
+            prev = p && p.v > 0 ? p : null
+            first = i + 1
         }
         return cols
     }
@@ -176,12 +207,14 @@ PlasmoidItem {
                 model: root.dots
                 Rectangle {
                     required property var modelData
+                    readonly property real w: root.waveAt(modelData.x)
                     x: modelData.x * root.pitch + (root.pitch - width) / 2
                     y: modelData.y * root.pitch + (root.pitch - height) / 2
                     width: 1.7; height: 1.7; radius: 0.85
                     antialiasing: true
-                    color: modelData.k === "red" ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                    opacity: modelData.k === "dim" ? 0.3 : 1
+                    color: w > 0 ? Qt.tint(modelData.k === "red" ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor, Qt.rgba(root.waveColor.r, root.waveColor.g, root.waveColor.b, Math.min(1, w * 1.4)))
+                         : modelData.k === "red" ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                    opacity: modelData.k === "dim" ? 0.3 + 0.7 * w : 1
                 }
             }
         }
@@ -199,12 +232,20 @@ PlasmoidItem {
             width: 300
             spacing: 12
             RowLayout {
-                Text { text: root.percent + "%"; font.family: "FD Dots"; font.pointSize: 26; color: root.low ? Kirigami.Theme.highlightColor : root.ink }
+                spacing: 12
+                Text { text: root.percent + "%"; font.family: "FD Dots"; font.pointSize: 26; color: root.low ? Kirigami.Theme.highlightColor : root.ink; Layout.alignment: Qt.AlignVCenter }
                 ColumnLayout {
-                    spacing: 0; Layout.fillWidth: true
-                    PC.Label { Layout.alignment: Qt.AlignRight; text: root.charging ? (root.percent >= 99 ? "Charged" : "Charging") : "On battery" }
-                    PC.Label { Layout.alignment: Qt.AlignRight; opacity: 0.6; font: Kirigami.Theme.smallFont
-                        text: root.charging ? (root.info["time to full"] ? root.fmtTime(root.info["time to full"]) + " to full" : "") : (root.info["time to empty"] ? root.fmtTime(root.info["time to empty"]) + " left" : "") }
+                    spacing: 2; Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter
+                    PC.Label {
+                        Layout.fillWidth: true; horizontalAlignment: Text.AlignRight
+                        text: (root.charging ? (root.percent >= 99 ? "Charged" : "Charging") : "On battery") + (root.watts && !(root.charging && root.percent >= 99) ? " · " + root.watts : "")
+                    }
+                    PC.Label {
+                        Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; opacity: 0.6; font: Kirigami.Theme.smallFont
+                        visible: text !== ""
+                        text: root.charging ? (root.info["time to full"] && root.percent < 99 ? root.fmtTime(root.info["time to full"]) + " to full" : "")
+                                            : (root.info["time to empty"] ? root.fmtTime(root.info["time to empty"]) + " to empty" : "")
+                    }
                 }
             }
             DotBar { cols: 37; rows: 2; pitch: 8; value: root.percent / 100; hot: root.low; Layout.alignment: Qt.AlignHCenter }
@@ -227,8 +268,7 @@ PlasmoidItem {
             }
             PC.Label {
                 Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
-                text: [root.info["energy-rate"] ? (root.charging ? "Charging " : "Using ") + parseFloat(root.info["energy-rate"]).toFixed(1) + " W" : "",
-                       root.info["capacity"] ? "health " + Math.round(parseFloat(root.info["capacity"])) + "%" : "",
+                text: [root.info["capacity"] ? "health " + Math.round(parseFloat(root.info["capacity"])) + "%" : "",
                        root.info["charge-cycles"] && root.info["charge-cycles"] !== "N/A" ? root.info["charge-cycles"] + " cycles" : ""].filter(x => x).join(" · ")
             }
         }
