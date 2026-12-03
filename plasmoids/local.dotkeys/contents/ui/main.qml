@@ -16,7 +16,7 @@ PlasmoidItem {
                       ["Super+PgUp / PgDn", "Maximise / minimise"], ["Alt+F4", "Close"]]]],
         [["Desktops", [["Super+Ctrl+1–4", "Go to desktop"], ["Super+Alt+1–4", "Move window there"], ["Super+Ctrl+←/→", "Previous / next"], ["Super+Ctrl+Shift+←/→", "Move window left / right"],
                        ["3 or 4 finger swipe", "Switch desktop"], ["Super+G", "Desktop grid"]]],
-         ["System", [["Super", "App menu"], ["Super+T", "Terminal"], ["Alt+Space", "Search"], ["Super+D", "Peek at desktop"], ["Super+L", "Lock"]]]]]
+         ["System", [["Super", "App menu"], ["Super+T", "Terminal"], ["Alt+Space", "Search"], ["Super+D", "Peek at desktop"], ["Super+L", "Lock"], ["Super+Shift+S", "Screenshot"]]]]]
     compactRepresentation: MouseArea {
         Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth

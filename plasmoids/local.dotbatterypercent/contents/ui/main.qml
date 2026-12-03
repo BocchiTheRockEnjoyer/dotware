@@ -38,7 +38,12 @@ PlasmoidItem {
     readonly property var bat: source.data["Battery"]
     readonly property bool present: !!bat && bat["Has Battery"] !== false && bat["Percent"] !== undefined
     readonly property int percent: present ? bat["Percent"] : 0
-    readonly property bool charging: !!source.data["AC Adapter"] && source.data["AC Adapter"]["Plugged in"] === true
+    // Go by what the battery itself says. UPower's "plugged in" flag can get stuck on after a flaky
+    // charger drops out (it then claims the adapter is online while the battery is discharging).
+    // "NoCharge" = plugged in but held, e.g. at a charge limit, so that one still asks the adapter.
+    readonly property string batState: { var b = (bat && bat["Sources"] || [])[0]; return b && batSource.data[b] ? batSource.data[b]["State"] || "" : "" }
+    readonly property bool acPlugged: !!source.data["AC Adapter"] && source.data["AC Adapter"]["Plugged in"] === true
+    readonly property bool charging: batState === "Charging" || batState === "FullyCharged" || (batState === "NoCharge" && acPlugged) || (batState === "" && acPlugged)
     readonly property bool low: percent <= 20 && !charging
 
     // 5x7 dot digits
@@ -180,6 +185,12 @@ PlasmoidItem {
         id: source
         engine: "powermanagement"
         connectedSources: ["Battery", "AC Adapter"]
+    }
+    // the battery's own source (Battery0 …), on its own so connecting it doesn't loop back into the list above
+    P5Support.DataSource {
+        id: batSource
+        engine: "powermanagement"
+        connectedSources: root.bat && root.bat["Sources"] || []
     }
 
     compactRepresentation: MouseArea {

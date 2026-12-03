@@ -63,9 +63,9 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 |:---:|:---:|
 | <img src="preview/center.png" width="360" alt="Notification center with toggles, sliders, accent colours and notifications"> | <img src="preview/volume.png" width="320" alt="Volume pop-up"> |
 
-| Notification pop-ups | Focus timer |
+| Notification pop-ups | Focus timer, timer and stopwatch |
 |:---:|:---:|
-| <img src="preview/popups.png" width="330" alt="Notification pop-ups"> | <img src="preview/timer.png" width="310" alt="Focus timer popup"> |
+| <img src="preview/popups.png" width="330" alt="Notification pop-ups"> | <img src="preview/timer.png" width="310" alt="Timer popup on the stopwatch tab"> |
 
 **Weather board**
 
@@ -101,7 +101,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 |---|---|
 | **Light and dark** | Everything follows KDE's light/dark switch |
 | **Any accent colour** | Pick one in the notification center; it recolours icons, widgets, windows, terminal and wallpapers |
-| **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer, Claude Code usage, battery (a green wave runs through it while charging; click for a 24-hour charge graph, power profiles and keep awake) and notification center |
+| **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer with countdown timer and stopwatch tabs, Claude Code usage, battery (a green wave runs through it while charging; click for a 24-hour charge graph, power profiles and keep awake) and notification center |
 | **Dock** | Floating, dotted, with one-dot indicators for open apps |
 | **App launcher** | Full screen, with search, categories and favorites |
 | **Desktop boards** | Dotted clock, music player, animated weather with a five-day view, calendar, notes and a big visualiser |

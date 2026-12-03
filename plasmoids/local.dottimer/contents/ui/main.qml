@@ -6,69 +6,263 @@ import org.kde.plasma.components as PC
 import org.kde.kirigami as Kirigami
 import org.kde.notification
 
+// Three tools in one widget, each on its own tab: Focus (work/break rounds), Timer (count down any
+// length) and Stopwatch (with laps). They run independently; the bar shows whichever one is going.
 PlasmoidItem {
     id: root
-    property int minutes: 25
-    property bool resting: false
-    property bool running: false
-    property real endAt: 0
-    property real remain: minutes * 60
-    readonly property real total: minutes * 60
-    readonly property var glyph: ["###########", ".#.......#.", ".#.......#.", "..#.....#..", "...#...#...", "....#.#....", "...#...#...", "..#.....#..", ".#.......#.", ".#.......#.", "###########"]
-    function fmt(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") }
-    function set(m, r) { running = false; minutes = m; resting = r; remain = m * 60 }
-    function toggle() { if (running) { running = false } else { if (remain <= 0) remain = total; endAt = Date.now() + remain * 1000; running = true } }
-    toolTipMainText: resting ? "Break" : "Focus"
-    toolTipSubText: fmt(remain) + (running ? " left" : "")
+    property int tab: 0                       // 0 focus, 1 timer, 2 stopwatch
+    property real now: Date.now()
+
+    // Focus
+    property int fMinutes: 25
+    property bool fBreak: false
+    property bool fRunning: false
+    property real fEnd: 0
+    property real fPaused: fMinutes * 60      // seconds left while paused
+    readonly property real fTotal: fMinutes * 60
+    readonly property real fLeft: fRunning ? (fEnd - now) / 1000 : fPaused
+    readonly property bool fActive: fRunning || fPaused < fTotal
+
+    // Timer
+    property int tMinutes: 10
+    property bool tRunning: false
+    property real tEnd: 0
+    property real tPaused: tMinutes * 60
+    readonly property real tTotal: tMinutes * 60
+    readonly property real tLeft: tRunning ? (tEnd - now) / 1000 : tPaused
+    readonly property bool tActive: tRunning || tPaused < tTotal
+
+    // Stopwatch
+    property bool sRunning: false
+    property real sStart: 0
+    property real sBanked: 0                  // ms from earlier runs before the last pause
+    property var laps: []                     // [{ n, split, total }] newest first, in ms
+    readonly property real sElapsed: sBanked + (sRunning ? now - sStart : 0)
+    readonly property bool sActive: sRunning || sElapsed > 0
+
+    readonly property var names: ["Focus", "Timer", "Stopwatch"]
+    readonly property var glyphs: [
+        ["###########", ".#.......#.", ".#.......#.", "..#.....#..", "...#...#...", "....#.#....", "...#...#...", "..#.....#..", ".#.......#.", ".#.......#.", "###########"],
+        ["...#####...", "..#.....#..", ".#...#...#.", "#....#....#", "#....#....#", "#....###..#", "#.........#", "#.........#", ".#.......#.", "..#.....#..", "...#####..."],
+        ["....###....", ".....#.....", "...#####...", "..#.....#..", ".#...#...#.", ".#...#...#.", ".#...##..#.", ".#.......#.", ".#.......#.", "..#.....#..", "...#####..."]
+    ]
+    function running(m) { return [fRunning, tRunning, sRunning][m] }
+    function active(m) { return [fActive, tActive, sActive][m] }
+    // the one the bar shows: the open tab if it's in use, otherwise the first one that is
+    readonly property int shown: active(tab) ? tab : fActive ? 0 : tActive ? 1 : sActive ? 2 : tab
+    function shownText(m) { return m === 0 ? fmt(fLeft) : m === 1 ? fmt(tLeft) : fmtWatch(sElapsed, false) }
+
+    function fmt(s) {
+        s = Math.max(0, Math.ceil(s))
+        var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = String(s % 60).padStart(2, "0")
+        return h > 0 ? h + ":" + String(m).padStart(2, "0") + ":" + sec : Math.floor(s / 60) + ":" + sec
+    }
+    function fmtWatch(ms, tenths) {
+        var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = String(s % 60).padStart(2, "0")
+        if (h > 0) return h + ":" + String(m).padStart(2, "0") + ":" + sec
+        return m + ":" + sec + (tenths ? "." + Math.floor(ms / 100) % 10 : "")
+    }
+    function tick() { now = Date.now() }
+
+    function fSet(m, brk) { fRunning = false; fMinutes = m; fBreak = brk; fPaused = m * 60 }
+    function fToggle() { tick(); if (fRunning) { fPaused = fLeft; fRunning = false } else { if (fPaused <= 0) fPaused = fTotal; fEnd = now + fPaused * 1000; fRunning = true } }
+    function tSet(m) { tRunning = false; tMinutes = Math.max(1, Math.min(600, m)); tPaused = tMinutes * 60 }
+    function tToggle() { tick(); if (tRunning) { tPaused = tLeft; tRunning = false } else { if (tPaused <= 0) tPaused = tTotal; tEnd = now + tPaused * 1000; tRunning = true } }
+    function sToggle() { tick(); if (sRunning) { sBanked = sElapsed; sRunning = false } else { sStart = now; sRunning = true } }
+    function sLap() { tick(); var t = sElapsed, prev = laps.length ? laps[0].total : 0; laps = [{ n: laps.length + 1, split: t - prev, total: t }].concat(laps) }
+    function sReset() { sRunning = false; sBanked = 0; laps = [] }
+    function toggle(m) { if (m === 0) fToggle(); else if (m === 1) tToggle(); else sToggle() }
+    function notify(title, text) { note.title = title; note.text = text; note.sendEvent() }
+
+    toolTipMainText: active(shown) ? names[shown] + (shown === 0 && fBreak ? " · Break" : "") : "Focus · Timer · Stopwatch"
+    toolTipSubText: active(shown) ? shownText(shown) + (running(shown) ? "" : " · paused") : "Middle-click to start"
+
+    // Each tick lands just after the next whole second (or tenth, while the stopwatch is on screen) of
+    // whatever is on display, so every second shows for exactly a second instead of 0.5 to 1.5.
+    readonly property bool anyRunning: fRunning || tRunning || sRunning
+    readonly property bool fine: expanded && tab === 2 && sRunning
+    function nextDelay() {
+        var step = fine ? 100 : 1000
+        var m = running(shown) ? shown : fRunning ? 0 : tRunning ? 1 : 2
+        var ms = m === 2 ? step - sElapsed % step : ((m === 0 ? fLeft : tLeft) * 1000) % step || step
+        return Math.max(20, Math.round(ms) + 10)
+    }
+    function schedule() { if (!anyRunning) { ticker.stop(); return } tick(); ticker.interval = nextDelay(); ticker.restart() }
+    onAnyRunningChanged: schedule()
+    onFineChanged: schedule()
+    onShownChanged: schedule()
+    onFEndChanged: schedule()
+    onTEndChanged: schedule()
+    onSStartChanged: schedule()
     Timer {
-        interval: 500; repeat: true; running: root.running
+        id: ticker
+        repeat: false
         onTriggered: {
-            root.remain = (root.endAt - Date.now()) / 1000
-            if (root.remain <= 0) { var was = root.resting; note.title = was ? "Break over" : "Focus done"; note.text = was ? "Ready for another round?" : "Time for a break."; note.sendEvent(); root.set(was ? 25 : 5, !was) }
+            root.schedule()
+            if (root.fRunning && root.fLeft <= 0) {
+                var was = root.fBreak
+                root.notify(was ? "Break over" : "Focus done", was ? "Ready for another round?" : "Time for a break.")
+                root.fSet(was ? 25 : 5, !was)
+            }
+            if (root.tRunning && root.tLeft <= 0) {
+                root.notify("Timer done", root.fmt(root.tTotal) + " is up.")
+                root.tSet(root.tMinutes)
+            }
         }
     }
     Notification { id: note; componentName: "plasma_workspace"; eventId: "notification"; iconName: "clock" }
+    onExpandedChanged: if (root.expanded && !active(tab) && shown !== tab) tab = shown
 
     compactRepresentation: MouseArea {
         Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        onClicked: m => { if (m.button === Qt.MiddleButton) root.toggle(); else root.expanded = !root.expanded }
+        onClicked: m => { if (m.button === Qt.MiddleButton) root.toggle(root.shown); else root.expanded = !root.expanded }
         Row {
             id: row
             anchors.centerIn: parent
             spacing: 5
-            DotIcon { rows: root.glyph; color: root.running ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: root.running || root.remain < root.total; text: root.fmt(root.remain); font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
+            DotIcon { rows: root.glyphs[root.shown]; color: root.running(root.shown) ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: root.active(root.shown); text: root.shownText(root.shown); font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
         }
     }
+
     fullRepresentation: Item {
         Layout.preferredWidth: col.implicitWidth + 24
         Layout.preferredHeight: col.implicitHeight + 24
         Layout.minimumWidth: Layout.preferredWidth
         Layout.minimumHeight: Layout.preferredHeight
-        Layout.maximumWidth: Layout.preferredWidth
-        Layout.maximumHeight: Layout.preferredHeight
+
+        component BigTime: Text { font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 30; color: Kirigami.Theme.textColor; Layout.alignment: Qt.AlignHCenter }
+        component Caption: PC.Label { opacity: 0.6; Layout.alignment: Qt.AlignHCenter }
+
         ColumnLayout {
             id: col
             anchors.centerIn: parent
-            spacing: 8
-            PC.Label { text: root.resting ? "Break" : "Focus"; opacity: 0.6; Layout.alignment: Qt.AlignHCenter }
-            Text { text: root.fmt(root.remain); font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 30; color: Kirigami.Theme.textColor; Layout.alignment: Qt.AlignHCenter }
-            DotBar { cols: 26; rows: 4; pitch: 8; value: 1 - root.remain / root.total; Layout.alignment: Qt.AlignHCenter }
+            spacing: 10
+
+            // Tabs: the open one is full strength with accent dots under it; a dot beside a name means it's running
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                PC.Button { text: root.running ? "Pause" : "Start"; onClicked: root.toggle() }
-                PC.Button { text: "Reset"; onClicked: root.set(root.minutes, root.resting) }
-            }
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
+                spacing: 18
                 Repeater {
-                    model: [15, 25, 50]
-                    PC.ToolButton { required property int modelData; text: modelData + " min"; onClicked: root.set(modelData, false) }
+                    model: root.names
+                    MouseArea {
+                        id: tabItem
+                        required property int index
+                        required property string modelData
+                        readonly property bool open: root.tab === index
+                        implicitWidth: lbl.implicitWidth + (live.visible ? live.width + 5 : 0)
+                        implicitHeight: lbl.implicitHeight + 8
+                        cursorShape: Qt.PointingHandCursor
+                        hoverEnabled: true
+                        onClicked: root.tab = index
+                        PC.Label { id: lbl; text: tabItem.modelData; opacity: tabItem.open ? 1 : tabItem.containsMouse ? 0.8 : 0.5 }
+                        Rectangle { id: live; visible: root.running(tabItem.index) && !tabItem.open; width: 5; height: 5; radius: 2.5; color: Kirigami.Theme.highlightColor; x: lbl.implicitWidth + 5; anchors.verticalCenter: lbl.verticalCenter }
+                        Row {
+                            visible: tabItem.open
+                            anchors.horizontalCenter: lbl.horizontalCenter; y: lbl.implicitHeight + 3
+                            spacing: 3
+                            Repeater { model: 3; Rectangle { width: 4; height: 4; radius: 2; color: Kirigami.Theme.highlightColor } }
+                        }
+                    }
                 }
-                PC.ToolButton { text: "Break 5"; onClicked: root.set(5, true) }
+            }
+
+            // the pages, each centred; the box is as big as the biggest so switching tabs doesn't resize the popup
+            Item {
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: Math.max(p0.implicitWidth, p1.implicitWidth, p2.implicitWidth)
+                implicitHeight: Math.max(p0.implicitHeight, p1.implicitHeight, p2.implicitHeight)
+
+                // Focus
+                ColumnLayout {
+                    id: p0; visible: root.tab === 0; anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top
+                    spacing: 8
+                    Caption { text: (root.fBreak ? "Break" : "Work") + (root.fActive && !root.fRunning ? " · paused" : "") }
+                    BigTime { text: root.fmt(root.fLeft) }
+                    DotBar { cols: 26; rows: 4; pitch: 8; value: 1 - root.fLeft / root.fTotal; Layout.alignment: Qt.AlignHCenter }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        PC.Button { text: root.fRunning ? "Pause" : root.fActive ? "Resume" : "Start"; onClicked: root.fToggle() }
+                        PC.Button { text: "Reset"; enabled: root.fActive; onClicked: root.fSet(root.fMinutes, root.fBreak) }
+                    }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        Repeater {
+                            model: [15, 25, 50]
+                            PC.ToolButton { required property int modelData; text: modelData + " min"; checked: !root.fBreak && root.fMinutes === modelData; onClicked: root.fSet(modelData, false) }
+                        }
+                        PC.ToolButton { text: "Break 5"; checked: root.fBreak && root.fMinutes === 5; onClicked: root.fSet(5, true) }
+                    }
+                }
+
+                // Timer
+                ColumnLayout {
+                    id: p1; visible: root.tab === 1; anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top
+                    spacing: 8
+                    Caption { text: root.tRunning ? "Ends at " + Qt.formatTime(new Date(root.tEnd), Qt.locale().timeFormat(Locale.ShortFormat)) : root.tActive ? "Paused" : "Set a time" }
+                    BigTime { text: root.fmt(root.tLeft) }
+                    DotBar { cols: 26; rows: 4; pitch: 8; value: 1 - root.tLeft / root.tTotal; Layout.alignment: Qt.AlignHCenter }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        PC.Button { text: root.tRunning ? "Pause" : root.tActive ? "Resume" : "Start"; onClicked: root.tToggle() }
+                        PC.Button { text: "Reset"; enabled: root.tActive; onClicked: root.tSet(root.tMinutes) }
+                    }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        PC.ToolButton { text: "−"; enabled: !root.tActive && root.tMinutes > 1; onClicked: root.tSet(root.tMinutes - 1); PC.ToolTip.text: "1 minute less"; PC.ToolTip.visible: hovered; PC.ToolTip.delay: 600 }
+                        Repeater {
+                            model: [5, 10, 30, 60]
+                            PC.ToolButton { required property int modelData; text: modelData < 60 ? modelData + " min" : "1 h"; checked: root.tMinutes === modelData; onClicked: root.tSet(modelData) }
+                        }
+                        PC.ToolButton { text: "+"; enabled: !root.tActive; onClicked: root.tSet(root.tMinutes + 1); PC.ToolTip.text: "1 minute more"; PC.ToolTip.visible: hovered; PC.ToolTip.delay: 600 }
+                    }
+                }
+
+                // Stopwatch: the bar sweeps once a minute
+                ColumnLayout {
+                    id: p2; visible: root.tab === 2; anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top
+                    spacing: 8
+                    Caption { text: !root.sActive ? "Ready" : (root.laps.length ? "Lap " + (root.laps.length + 1) : "Running") + (root.sRunning ? "" : " · paused") }
+                    Row {
+                        Layout.alignment: Qt.AlignHCenter
+                        readonly property bool tenths: root.sElapsed < 3600000
+                        BigTime { id: watchMain; text: root.fmtWatch(root.sElapsed, false) }
+                        Item {
+                            visible: parent.tenths; width: 12; height: watchMain.height
+                            Rectangle { width: 5; height: 5; radius: 2.5; color: Kirigami.Theme.textColor; x: 3; y: watchMain.baselineOffset - height }
+                        }
+                        BigTime { visible: parent.tenths; text: Math.floor(root.sElapsed / 100) % 10; opacity: 0.55 }
+                    }
+                    DotBar { cols: 26; rows: 4; pitch: 8; value: (root.sElapsed % 60000) / 60000; Layout.alignment: Qt.AlignHCenter }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        PC.Button { text: root.sRunning ? "Pause" : root.sActive ? "Resume" : "Start"; onClicked: root.sToggle() }
+                        PC.Button {
+                            text: root.sRunning ? "Lap" : "Reset"
+                            enabled: root.sActive
+                            onClicked: root.sRunning ? root.sLap() : root.sReset()
+                        }
+                    }
+                    // newest three laps: number, that lap's time, running total
+                    GridLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        columns: 3; columnSpacing: 22; rowSpacing: 1
+                        visible: root.laps.length > 0
+                        Repeater {
+                            model: root.laps.slice(0, 3).reduce((out, l) => out.concat(["Lap " + l.n, root.fmtWatch(l.split, true), root.fmtWatch(l.total, true)]), [])
+                            PC.Label {
+                                required property string modelData
+                                required property int index
+                                text: modelData; font: Kirigami.Theme.smallFont
+                                opacity: index % 3 === 1 ? 0.9 : 0.55
+                                Layout.alignment: index % 3 === 0 ? Qt.AlignLeft : Qt.AlignRight
+                            }
+                        }
+                    }
+                }
             }
         }
     }
