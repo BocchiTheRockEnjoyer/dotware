@@ -33,12 +33,28 @@ PlasmoidItem {
     readonly property real length: player?.length ?? 0          // microseconds
     readonly property bool playing: (player?.playbackStatus ?? 0) === Mpris.PlaybackStatus.Playing
     // Where the song is: read from the player now and then, counted on by the clock in between
-    property real basePos: 0
-    property double baseAt: 0
-    function sync() { if (!player) return; player.updatePosition(); basePos = player.position; baseAt = Date.now(); place() }
-    function nowMs() { return basePos / 1000 + (playing ? Date.now() - baseAt : 0) - Plasmoid.configuration.offset }
-    onPlayingChanged: sync()
-    Timer { interval: 2500; repeat: true; running: root.playing && root.times.length > 0; onTriggered: root.sync() }
+    property real basePos: 0             // microseconds, as the player last said
+    property double baseAt: 0            // when it said so (0: take the next answer as it is)
+    readonly property real rate: (player?.rate ?? 1) || 1
+    // Asks the player where it is. The answer comes a moment later, as a position change (handled in heard()).
+    function sync() { if (player) player.updatePosition() }
+    function predicted() { return basePos + (playing ? (Date.now() - baseAt) * 1000 * rate : 0) }
+    function heard() {
+        if (!player) return
+        var r = player.position, p = predicted()
+        // Some players refresh their own clock only now and then, so an answer can lag a little behind. Keep counting
+        // smoothly then; follow the player when it's ahead, or clearly somewhere else (a seek, a new song, a pause).
+        if (!playing || baseAt === 0 || r > p || p - r > 1200000) { basePos = r; baseAt = Date.now() }
+        place()
+    }
+    Connections { target: root.player; function onPositionChanged() { root.heard() } }
+    // a line lights up a fifth of a second early, as it starts being sung
+    function nowMs() { return predicted() / 1000 + 200 - Plasmoid.configuration.offset }
+    onPlayingChanged: { baseAt = 0; sync() }
+    onPlayerChanged: { baseAt = 0; sync() }
+    // asked at an uneven interval, so the answers of a player that only ticks once a second land at different moments of
+    // its tick, and the clock above settles on the freshest of them
+    Timer { interval: 1130; repeat: true; running: root.playing && root.times.length > 0; onTriggered: root.sync() }
 
     // The lyrics
     property var lines: []          // texts
@@ -73,7 +89,7 @@ PlasmoidItem {
     function show(entry) {
         if (!entry) { lines = []; times = []; current = -1; return }
         status = entry.status; times = entry.items.map(function (i) { return i[0] }); lines = entry.items.map(function (i) { return i[1] })
-        current = -1; sync()
+        current = -1; baseAt = 0; sync(); place()
     }
     function look() {
         var key = artist + "\u0001" + track
@@ -124,7 +140,7 @@ PlasmoidItem {
         if (playing && i + 1 < times.length) { ticker.interval = Math.max(30, Math.min(2000, times[i + 1] - t + 15)); ticker.restart() } else ticker.stop()
     }
     Timer { id: ticker; repeat: false; onTriggered: root.place() }
-    function seekTo(i) { if (player?.canSeek && i >= 0) { player.position = (times[i] + Plasmoid.configuration.offset) * 1000 + 1000; basePos = player.position; baseAt = Date.now(); place() } }
+    function seekTo(i) { if (player?.canSeek && i >= 0) { var to = (times[i] + Plasmoid.configuration.offset) * 1000 + 1000; player.position = to; basePos = to; baseAt = Date.now(); place() } }
 
     readonly property bool idle: track === "" || (lines.length === 0 && status !== "Looking…")
     fullRepresentation: Item {

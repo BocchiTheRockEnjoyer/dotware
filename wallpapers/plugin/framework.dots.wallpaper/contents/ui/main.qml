@@ -25,10 +25,53 @@ WallpaperItem {
     Loader { id: power; active: root.cfg.PauseBattery; source: "Battery.qml" }
     readonly property string pattern: ["swirl", "dunes", "plate"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     Loader { id: music; active: root.pattern === "dunes"; source: "Music.qml" }
-    // The pointer. The desktop's icon layer sits above the wallpaper and keeps hover to itself, so this listens on the
-    // desktop window's root instead, which sees the pointer everywhere on the desktop without taking anything from it.
-    HoverHandler { id: hover; parent: root.Window.contentItem; enabled: root.cfg.ReactPointer && root.visible; blocking: false }
-    readonly property point pointer: hover.hovered && hover.parent ? root.mapFromItem(hover.parent, hover.point.position.x, hover.point.position.y) : Qt.point(-1e5, -1e5)
+    // The pointer. On Plasma's desktop the icon and widget layers sit above the wallpaper and take mouse presses, and Qt
+    // then sends hover to nothing underneath them, so the wallpaper never hears the pointer by itself. Two small helpers
+    // fix that:
+    // - a catcher in the icon layer (inside its topmost full-size item, the scroll-wheel catcher), or at the bottom of the
+    //   widget layer when there is no icon layer, which takes hover where no widget wants it, and
+    // - a listener on the window's root, which hears the pointer over widgets.
+    // Widgets still get their hover first, the icon layer still hears the pointer (it sits around the catcher), and
+    // neither helper takes clicks. They don't live inside the
+    // wallpaper, so they're made here and removed again with it.
+    Component { id: catcherComp; MouseArea { anchors.fill: parent; z: -1e6; hoverEnabled: true; acceptedButtons: Qt.NoButton } }
+    Component { id: listenerComp; HoverHandler { blocking: false } }
+    property Item catcher: null
+    property var listener: null
+    property Item listenerIn: null
+    readonly property Item desktopRoot: root.cfg.ReactPointer ? root.Window.contentItem : null
+    function findItem(it, name, depth) {
+        if (!it || depth > 8) return null
+        var k = it.children || []
+        for (var i = 0; i < k.length; i++) {
+            if (k[i] === root) continue
+            if (String(k[i]).indexOf(name) === 0) return k[i]
+            var f = findItem(k[i], name, depth + 1); if (f) return f
+        }
+        return null
+    }
+    function catcherSpot() {
+        var icons = findItem(root.parent, "FolderViewLayerLoader", 0)
+        return (icons && findItem(icons, "WheelInterceptor", 0)) || (!icons && findItem(root.parent, "AppletsLayout", 0)) || null
+    }
+    function drop() { if (catcher) catcher.destroy(); if (listener) listener.destroy(); catcher = null; listener = null; listenerIn = null }
+    function relisten() {
+        if (!desktopRoot) { drop(); return }
+        if (listenerIn !== desktopRoot) { if (listener) listener.destroy(); listener = listenerComp.createObject(desktopRoot); listenerIn = desktopRoot }
+        if (!catcher) { var spot = catcherSpot(); if (spot) catcher = catcherComp.createObject(spot) }
+    }
+    onDesktopRootChanged: relisten()
+    Component.onCompleted: relisten()
+    Component.onDestruction: drop()
+    // the layers can turn up after the wallpaper, or be rebuilt (taking the catcher with them): look again
+    Timer { interval: 3000; repeat: true; running: !!root.desktopRoot && !root.catcher; onTriggered: root.relisten() }
+    // over bare desktop the catcher knows where the pointer is; over a widget, the listener does
+    readonly property bool onBare: !!catcher && catcher.containsMouse
+    readonly property bool onWidget: !!listener && listener.hovered
+    readonly property bool hovering: (onBare || onWidget) && root.visible
+    readonly property point pointer: !hovering ? Qt.point(-1e5, -1e5)
+        : onBare ? root.mapFromItem(catcher, catcher.mouseX, catcher.mouseY)
+        : root.mapFromItem(listenerIn, listener.point.position.x, listener.point.position.y)
     // Day of the year, for the plate: checked every 10 minutes
     property int day: 1
     function today() { var n = new Date(); root.day = Math.floor((n - new Date(n.getFullYear(), 0, 0)) / 86400000) }
