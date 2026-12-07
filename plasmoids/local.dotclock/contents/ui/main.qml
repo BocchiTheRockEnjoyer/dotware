@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PC
@@ -37,14 +38,26 @@ PlasmoidItem {
         fog: ["...........", ".#########.", "...........", "#######....", "...........", "..#########", "...........", "########...", "...........", "...#######.", "..........."],
         storm: ["....###....", "..##...#...", ".#......##.", "#.........#", "#.........#", ".#########.", ".....##....", "....##.....", "...#####...", ".....##....", "....##....."] })
     function kind(c, day) { return c <= 1 ? (day === 0 ? "moon" : "sun") : c <= 3 ? "cloud" : c <= 48 ? "fog" : c >= 95 ? "storm" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "snow" : "rain" }
+    // Fetched with curl: Qt's own requests can hang on HTTPS (Qt 6.12 with OpenSSL 4 and HTTP/2)
+    property int calls: 0
     function get(url, cb) {
-        var x = new XMLHttpRequest(), id = req
-        x.onreadystatechange = function() {
-            if (x.readyState !== XMLHttpRequest.DONE || id !== root.req) return
-            if (x.status !== 200) { root.err = "Weather unavailable"; return }
-            try { cb(JSON.parse(x.responseText)) } catch (e) { root.err = "Weather unavailable" }
+        var n = ++calls, id = req
+        fetcher.wanted[n] = function (code, out) {
+            if (id !== root.req) return
+            if (code !== 0) { root.err = "Weather unavailable"; return }
+            try { cb(JSON.parse(out)) } catch (e) { root.err = "Weather unavailable" }
         }
-        x.open("GET", url); x.send()
+        fetcher.connectSource("curl -sf --max-time 15 '" + url.replace(/'/g, "%27") + "' # " + n)
+    }
+    P5Support.DataSource {
+        id: fetcher
+        engine: "executable"
+        property var wanted: ({})
+        onNewData: function (cmd, data) {
+            disconnectSource(cmd)
+            var n = Number(cmd.split("# ").pop()), f = wanted[n]; delete wanted[n]
+            if (f) f(data["exit code"], data["stdout"] || "")
+        }
     }
     function refresh() {
         req++; err = ""

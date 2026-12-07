@@ -157,6 +157,7 @@ for x in "" light.; do put "$here/splash/framework.dots.${x}desktop" "$S/plasma/
 for x in "" Light; do put "$here/colors/FrameworkGraphite$x.colors" "$S/color-schemes"; done
 [ -e "$state/keep-space-mono" ] || put "$here/fonts/space-mono" "$S/fonts"
 put "$here/fonts/fd-dots" "$S/fonts"
+put "$here/fonts/newsreader" "$S/fonts"
 mkdir -p "$HOME/Pictures/Wallpapers"
 for f in "$here"/wallpapers/still/*; do
   t="$HOME/Pictures/Wallpapers/$(basename "$f")"

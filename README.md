@@ -15,9 +15,13 @@ grey and orange.
 
 ![Four desktops in green, blue, pink and purple](preview/accents.png)
 
-**Moving wallpaper: black hole or swirl**
+**Moving wallpaper: black hole, swirl, dunes or plate**
 
 ![The swirl pattern of the moving dot wallpaper](preview/swirl.png)
+
+| Dunes (livelier while music plays) | Plate (a new one every day) |
+|:---:|:---:|
+| <img src="preview/dunes.png" width="400" alt="Dunes pattern: drifting dotted haze at the foot of the screen"> | <img src="preview/plate.png" width="400" alt="Plate pattern: rings of dots running through each other"> |
 
 **Windows and terminal**
 
@@ -71,6 +75,12 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 
 <img src="preview/weather-board.png" width="420" alt="Dotted weather board">
 
+**Lyrics board**
+
+| Dot lettering | Serif italic option |
+|:---:|:---:|
+| <img src="preview/lyrics.png" width="400" alt="Lyrics in dotted capitals floating over the dunes wallpaper"> | <img src="preview/lyrics-serif.png" width="400" alt="Lyrics in serif italic floating over the dunes wallpaper"> |
+
 **Alt+Tab**
 
 ![Alt+Tab window cards](preview/alttab.png)
@@ -104,7 +114,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer with countdown timer and stopwatch tabs, Claude Code usage, battery (a green wave runs through it while charging; click for a 24-hour charge graph, power profiles and keep awake) and notification center |
 | **Dock** | Floating, dotted, with one-dot indicators for open apps |
 | **App launcher** | Full screen, with search, categories and favorites |
-| **Desktop boards** | Dotted clock, music player, animated weather with a five-day view, calendar, notes and a big visualiser |
+| **Desktop boards** | Dotted clock, music player, timed lyrics, animated weather with a five-day view, calendar, notes and a big visualiser |
 | **Notification center** | Quick toggles, volume and brightness sliders, accent colours and notification history |
 | **Pop-ups** | Matching notifications and a dotted volume/brightness pop-up |
 | **Windows** | Dotted title bars (close, maximise and minimise fill red, green and yellow on hover) and Alt+Tab cards |
@@ -112,11 +122,11 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **KRunner** (Alt+Space) | Dotted search field and highlight |
 | **Pointer** | Black and white dots, with animated busy pointers |
 | **Icons** | Dotted system, tray, folder, file-type and device icons |
-| **Fonts** | Space Mono, and FD Dots for dotted text |
+| **Fonts** | Space Mono, FD Dots for dotted text, and Newsreader as a lyrics option |
 | **Terminal** | Ghostty, kitty, Konsole, Alacritty (all with a frosted-glass background), fish, fastfetch, btop, cava, bat, delta, lazygit, fzf, eza, micro and Neovim |
 | **Editors** | Kate and KWrite themes |
 | **Browser** | Optional Floorp theme |
-| **Wallpapers** | A moving dotted black hole or swirl that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
+| **Wallpapers** | A moving dotted black hole, swirl, dunes or plate that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
 | **Splash screen** | Dotted, in dark and light |
 | **Installer** | One command, no password, saves your settings first, with an uninstaller |
 
@@ -233,6 +243,11 @@ Optional. The installer asks about this. If you said no, run it again and say ye
 
 - **Remove your old panel:** right-click it, choose **Show Panel Configuration**, then **Remove** or **Delete**.
 - **Keep apps in the dock:** open an app, right-click it in the dock, choose **Pin to Task Manager**.
+- **Lyrics board:** while a song plays, its words float on the wallpaper in time. The line being sung is bright and the
+  others fade. Click a line to jump to it (if the player allows). It hides itself when nothing is playing, or when the song
+  has no timed lyrics. Lyrics come from [LRCLIB](https://lrclib.net), a free lyrics library, so the song's title, artist and
+  length are sent there. Resize it to change the size of the words. Right-click it and choose **Configure** to change the
+  lettering (dots, serif italic or your system font), how much it quiets the wallpaper behind the words, or the timing.
 - **Turn on weather:** right-click the clock in the top bar, choose **Configure**, and type your city. Do the same for the
   **weather board** on the desktop. Click the board to see the next five days.
   Your city is sent to [open-meteo.com](https://open-meteo.com); without one, nothing is sent.
@@ -311,8 +326,15 @@ A dotted black hole that slowly turns, drawn by your graphics card. It's built i
 
 - It **pauses by itself** when windows cover the desktop: a maximised or full-screen window, or windows side by side.
 - It follows **light and dark mode** and your **accent colour**.
-- To change it, right-click the desktop and choose **Desktop and Wallpaper**. Here you can pick the **Swirl** pattern, and change the
+- To change it, right-click the desktop and choose **Desktop and Wallpaper**. Here you can pick another pattern, and change the
   speed, brightness and frames per second. You can also pause it on battery.
+  - **Swirl:** dots drifting out on a tilted spiral.
+  - **Dunes:** drifting dotted haze at the foot of the screen. It moves faster and thickens while music plays, and the dots part
+    around the pointer.
+  - **Plate:** rings of dots running through each other. Each day of the year has its own plate, and moving the pointer
+    stirs in more rings.
+- **Pointer:** the dots part around the mouse pointer while it's over the desktop, in every pattern. Turn it off with
+  **React to the mouse pointer** in the same settings.
 
 To turn it on later: right-click the desktop, choose **Desktop and Wallpaper**, set **Wallpaper type** to **Framework Dots**, and
 click **Apply**.
@@ -432,10 +454,15 @@ Still stuck? Open an **Issue** at the top of this page. Say which system and Pla
 ## Credits and licence
 
 - Design inspired by [Nothing](https://nothing.tech)'s dot-matrix style
+- The lyrics board, and the dunes and plate wallpapers, are inspired by [seg6](https://github.com/seg6)'s
+  [folio shell](https://github.com/seg6/dotfiles): words floating on the wallpaper, and dots that drift with the music and part
+  around the pointer. The code here is our own.
 - Made with help from [Claude Code](https://claude.com/claude-code), which helped write the
   code, draw the icons and write this guide
 - [KDE](https://kde.org): Plasma and Breeze. `osd/OsdItem.qml` is modified from Plasma (GPL-2.0-or-later)
 - [Space Mono](https://fonts.google.com/specimen/Space+Mono): SIL Open Font License, in `fonts/space-mono/OFL.txt`
+- [Newsreader](https://github.com/productiontype/Newsreader) by Production Type, the lyrics board's serif option: SIL Open
+  Font License, in `fonts/newsreader/OFL.txt`
 - **FD Dots**, the dotted font: a modified version of [Doto](https://github.com/oliverlalan/Doto) by Óliver Lalan, SIL Open
   Font License, in `fonts/fd-dots/OFL.txt`
 - Framework logo shape from [Simple Icons](https://simpleicons.org)

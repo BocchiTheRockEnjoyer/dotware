@@ -13,13 +13,16 @@ Kirigami.FormLayout {
     property alias cfg_PauseCovered: covered.checked
     property alias cfg_PauseBattery: battery.checked
     property alias cfg_FollowMode: follow.checked
+    property alias cfg_ReactPointer: pointer.checked
+    property bool cfg_ReactPointerDefault
     property int cfg_SpeedDefault; property int cfg_BrightnessDefault; property int cfg_FpsDefault
     property bool cfg_PauseCoveredDefault; property bool cfg_PauseBatteryDefault; property bool cfg_FollowModeDefault
 
     QQC2.ComboBox {
         Kirigami.FormData.label: "Pattern:"
         textRole: "text"; valueRole: "value"
-        model: [{ text: "Black hole", value: "blackhole" }, { text: "Swirl", value: "swirl" }]
+        model: [{ text: "Black hole", value: "blackhole" }, { text: "Swirl", value: "swirl" },
+                { text: "Dunes (livelier while music plays)", value: "dunes" }, { text: "Plate (a new one every day)", value: "plate" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_Pattern))
         onActivated: page.cfg_Pattern = currentValue
     }
@@ -28,6 +31,7 @@ Kirigami.FormLayout {
     QQC2.SpinBox { id: fps; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
     QQC2.CheckBox { id: covered; Kirigami.FormData.label: "Pause:"; text: "When windows cover the desktop (maximised, full screen or side by side)" }
     QQC2.CheckBox { id: battery; text: "On battery" }
+    QQC2.CheckBox { id: pointer; Kirigami.FormData.label: "Pointer:"; text: "React to the mouse pointer (the dots part around it)" }
     QQC2.CheckBox { id: follow; Kirigami.FormData.label: "Colours:"; text: "Follow light and dark mode" }
     QQC2.Label { text: "The dots use your accent colour."; opacity: 0.7 }
 }

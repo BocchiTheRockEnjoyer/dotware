@@ -23,6 +23,16 @@ WallpaperItem {
         onLoaded: item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
     }
     Loader { id: power; active: root.cfg.PauseBattery; source: "Battery.qml" }
+    readonly property string pattern: ["swirl", "dunes", "plate"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
+    Loader { id: music; active: root.pattern === "dunes"; source: "Music.qml" }
+    // The pointer. The desktop's icon layer sits above the wallpaper and keeps hover to itself, so this listens on the
+    // desktop window's root instead, which sees the pointer everywhere on the desktop without taking anything from it.
+    HoverHandler { id: hover; parent: root.Window.contentItem; enabled: root.cfg.ReactPointer && root.visible; blocking: false }
+    readonly property point pointer: hover.hovered && hover.parent ? root.mapFromItem(hover.parent, hover.point.position.x, hover.point.position.y) : Qt.point(-1e5, -1e5)
+    // Day of the year, for the plate: checked every 10 minutes
+    property int day: 1
+    function today() { var n = new Date(); root.day = Math.floor((n - new Date(n.getFullYear(), 0, 0)) / 86400000) }
+    Timer { interval: 600000; repeat: true; running: root.pattern === "plate"; triggeredOnStart: true; onTriggered: root.today() }
 
     Dots {
         anchors.fill: parent
@@ -34,6 +44,9 @@ WallpaperItem {
         hotColor: root.mix(root.mix(scheme.accent, "white", 0.38), root.mix(scheme.accent, "black", 0.3), root.mode)
         background: root.mix("#090909", "#ededed", root.mode)
         lightness: root.mode
-        pattern: root.cfg.Pattern === "swirl" ? "swirl" : "blackhole"
+        pattern: root.pattern
+        music: !!(music.item && music.item.playing)
+        pointerPx: root.pointer
+        day: root.day
     }
 }

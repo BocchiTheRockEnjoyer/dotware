@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasma5support as P5Support
 
 PlasmoidItem {
     readonly property color accent: Kirigami.Theme.highlightColor     // follows the colour scheme, no restart needed
@@ -34,14 +35,26 @@ PlasmoidItem {
     property int req: 0
     property int tries: 0
     property double last: 0
+    // Fetched with curl: Qt's own requests can hang on HTTPS (Qt 6.12 with OpenSSL 4 and HTTP/2)
+    property int calls: 0
     function get(url, cb) {
-        var x = new XMLHttpRequest(), id = req
-        x.onreadystatechange = function() {
-            if (x.readyState !== XMLHttpRequest.DONE || id !== root.req) return
-            if (x.status !== 200) return root.failed("NO SIGNAL")
-            try { cb(JSON.parse(x.responseText)) } catch (e) { root.failed("NO SIGNAL") }
+        var n = ++calls, id = req
+        fetcher.wanted[n] = function (code, out) {
+            if (id !== root.req) return
+            if (code !== 0) return root.failed("NO SIGNAL")
+            try { cb(JSON.parse(out)) } catch (e) { root.failed("NO SIGNAL") }
         }
-        x.open("GET", url); x.send()
+        fetcher.connectSource("curl -sf --max-time 15 '" + url.replace(/'/g, "%27") + "' # " + n)
+    }
+    P5Support.DataSource {
+        id: fetcher
+        engine: "executable"
+        property var wanted: ({})
+        onNewData: function (cmd, data) {
+            disconnectSource(cmd)
+            var n = Number(cmd.split("# ").pop()), f = wanted[n]; delete wanted[n]
+            if (f) f(data["exit code"], data["stdout"] || "")
+        }
     }
     // Keeps showing the last weather when there's a hiccup, and tries again soon
     function failed(why) { err = why; tries++; last = Date.now() - 1800000 + Math.min(600000, 30000 * tries); draw() }
