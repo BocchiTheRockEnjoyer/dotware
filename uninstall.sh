@@ -248,6 +248,20 @@ if [ -f "$state/alacritty" ]; then
   if [ "$(cat "$state/alacritty")" = created ] && [ "$(grep -cv '^\[general\]$\|framework-dots.toml' "$a" 2>/dev/null)" = 0 ]; then rm -f "$a"; else sed -i '/framework-dots.toml"\] #framework-dots$/d; /^import = \["~\/.config\/alacritty\/framework-dots.toml"\]$/d' "$a" 2>/dev/null; fi
 fi
 rm -f "$C/alacritty/framework-dots.toml"; rmdir "$C/alacritty" 2>/dev/null
+# Glass Dolphin: the Kvantum style, Dolphin's wrapper and its service override
+rm -rf "$C/Kvantum/FrameworkDots" "$C/Kvantum/FrameworkDotsLight"
+if [ -f "$state/kvantum" ] && grep -qsx 'theme=FrameworkDots\(Light\)\?' "$C/Kvantum/kvantum.kvconfig"; then rm -f "$C/Kvantum/kvantum.kvconfig"; fi
+rmdir "$C/Kvantum" 2>/dev/null
+if grep -qs 'Framework Dots: Dolphin opens in the glass' "$HOME/.local/bin/dolphin"; then rm -f "$HOME/.local/bin/dolphin"; fi
+rm -f "$C/systemd/user/plasma-dolphin.service.d/framework-dots-kvantum.conf"; rmdir "$C/systemd/user/plasma-dolphin.service.d" 2>/dev/null
+# Ghostty: our include line comes back out (or the file, if we made it and it holds nothing else)
+if [ -f "$state/ghostty" ]; then
+  read -r how g < "$state/ghostty"
+  case "$g" in "$C"/ghostty/config|"$C"/ghostty/config.ghostty)
+    if [ "$how" = created ] && [ "$(grep -cv '^config-file = ?framework-dots.ghostty$' "$g" 2>/dev/null)" = 0 ]; then rm -f "$g"
+    else sed -i '/^# Framework Dots (the uninstaller takes these two lines out)$/d; /^config-file = ?framework-dots.ghostty$/d' "$g" 2>/dev/null; fi ;;
+  esac
+fi
 if [ -f "$state/konsole-default" ] && [ "$(kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile)" = "Framework Dots.profile" ]; then kwriteconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile --delete; fi
 rm -rf "$S/aurorae/themes/framework-dots" "$S/aurorae/themes/framework-dots-light"
 if [ -s "$state/terminal.sha256" ]; then
@@ -257,7 +271,7 @@ if [ -s "$state/terminal.sha256" ]; then
   done < "$state/terminal.sha256"
   # btop rewrites its own settings, so that file usually counts as changed
   [ ! -f "$C/btop/btop.conf" ] || sed -i -E 's/^color_theme = "framework-dots(-light)?"$/color_theme = "Default"/' "$C/btop/btop.conf"
-  (cd "$S" && rmdir konsole 2>/dev/null); (cd "$C" && rmdir alacritty/themes alacritty/framework-dots fastfetch/styles fastfetch fish/functions fish/conf.d fish btop/themes btop cava bat/themes bat delta lazygit eza micro/colorschemes micro nvim/colors nvim 2>/dev/null)
+  (cd "$S" && rmdir konsole 2>/dev/null); (cd "$C" && rmdir ghostty/themes ghostty alacritty/themes alacritty/framework-dots fastfetch/styles fastfetch fish/functions fish/conf.d fish btop/themes btop cava bat/themes bat delta lazygit eza micro/colorschemes micro nvim/colors nvim 2>/dev/null)
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
 rm -f "$HOME/.local/bin/framework-dots-wallpaper-fix" "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"

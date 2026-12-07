@@ -28,7 +28,7 @@ BASE_FILES = [
     SHARE + "/kwin/tabbox/framework_dots/contents/ui/main.qml", SHARE + "/org.kde.syntax-highlighting/themes/framework-dots*.theme",
     CONF + "/bat/themes/Framework Dots.tmTheme", CONF + "/delta/framework-dots.gitconfig", CONF + "/lazygit/config.yml", CONF + "/eza/theme.yml",
     CONF + "/micro/colorschemes/framework-dots.micro", CONF + "/nvim/colors/framework-dots.lua", CONF + "/fish/conf.d/framework-dots.fish",
-    CONF + "/kitty/kitty.conf", CONF + "/kitty/*-theme.auto.conf", CONF + "/alacritty/framework-dots*.toml", SHARE + "/konsole/FrameworkDots*.colorscheme", SHARE + "/konsole/Framework Dots.profile", CONF + "/fastfetch/config.jsonc", CONF + "/fastfetch/framework-dots.png",
+    CONF + "/kitty/kitty.conf", CONF + "/kitty/*-theme.auto.conf", CONF + "/alacritty/framework-dots*.toml", CONF + "/ghostty/themes/framework-dots-*", CONF + "/Kvantum/FrameworkDots*/*.svg", CONF + "/Kvantum/FrameworkDots*/*.kvconfig", SHARE + "/konsole/FrameworkDots*.colorscheme", SHARE + "/konsole/Framework Dots.profile", CONF + "/fastfetch/config.jsonc", CONF + "/fastfetch/framework-dots.png",
     CONF + "/fish/functions/fish_prompt.fish", CONF + "/btop/themes/framework-dots*.theme", CONF + "/cava/framework-dots", HOME + "/.local/bin/cava-dots",
     CONF + "/floorp/*/chrome/user*.css", HOME + "/.floorp/*/chrome/user*.css",
 ] + [HOME + f"/Pictures/Wallpapers/{n}.png" for n in ("dot-matrix-blackhole", "dot-matrix-blackhole-light", "framework-logo-dots", "graphite-orange-dots")]
@@ -104,6 +104,8 @@ def recolour(path, data, p):
     name = os.path.basename(path)
     if "/kitty/" in path: s = re.sub(r"(?m)^((?:selection_foreground|cursor_text_color|active_tab_foreground)\s+)#141414", r"\g<1>" + on, s)
     elif "/alacritty/framework-dots" in path: s = s.replace('text = "#141414"', f'text = "{on}"')
+    elif "/Kvantum/FrameworkDots" in path and name.endswith(".kvconfig"): s = re.sub(r"(?m)^((?:highlight\.text|progress\.indicator\.text)\.color=)#141414", r"\g<1>" + on, s)
+    elif "/ghostty/themes/" in path: s = re.sub(r"(?m)^((?:selection-foreground|cursor-text) = )#141414", r"\g<1>" + on, s)
     elif name == "Framework Dots.profile": s = s.replace("CustomCursorTextColor=20,20,20", "CustomCursorTextColor=" + ",".join(map(str, p.on)))
     elif name.endswith(".micro"): s = s.replace("#141414,#", on + ",#")
     elif path.endswith("/nvim/colors/framework-dots.lua"): s = s.replace('fg = "#141414", bg = acc', f'fg = "{on}", bg = acc')
@@ -139,6 +141,8 @@ def undo(path, data, p):
     n = re.sub(r"(?<![\d.])(" + "|".join("[,;] ?".join(map(str, rgb(v))) for v in back) + r")(?![\d.])", lambda m: re.sub(r"^\d+(\D+)\d+(\D+)\d+$", lambda q: str(rgb(back[hexs(map(int, re.findall(r"\d+", m[1])))])[0]) + q[1] + str(rgb(back[hexs(map(int, re.findall(r"\d+", m[1])))])[1]) + q[2] + str(rgb(back[hexs(map(int, re.findall(r"\d+", m[1])))])[2]), m[1]), n)
     on = "#" + hexs(p.on)
     if "/kitty/" in path: n = re.sub(r"(?m)^((?:selection_foreground|cursor_text_color|active_tab_foreground)\s+)" + on, r"\g<1>#141414", n)
+    if "/Kvantum/FrameworkDots" in path and path.endswith(".kvconfig"): n = re.sub(r"(?m)^((?:highlight\.text|progress\.indicator\.text)\.color=)" + on, r"\g<1>#141414", n)
+    if "/ghostty/themes/" in path: n = re.sub(r"(?m)^((?:selection-foreground|cursor-text) = )" + on, r"\g<1>#141414", n)
     return n.encode() if n != s else None
 def recolour_png(data, p):
     """Palette pictures only: the colours are a short list, so the pixels stay as they are."""
@@ -225,6 +229,7 @@ def refresh():
         except OSError: pass
     if os.path.exists(CONF + "/bat/themes/Framework Dots.tmTheme"): run("bat", "cache", "--build")
     run("pkill", "-USR1", "-u", str(os.getuid()), "-x", "kitty")      # kitty reloads its settings
+    run("pkill", "-USR2", "-u", str(os.getuid()), "-x", "ghostty")    # and so does Ghostty
     if os.access(HOME + "/.local/bin/framework-dots-mode", os.X_OK):       # btop and the Waywallen wallpapers; it waits for settings to settle, so not in the way
         subprocess.Popen([HOME + "/.local/bin/framework-dots-mode"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     # The widgets and the wallpaper take the accent from the colour scheme, so the taskbar keeps running.

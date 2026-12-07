@@ -1,0 +1,24 @@
+# Framework Dots colours for Ghostty (light)
+background = #f4f4f4
+foreground = #252525
+cursor-color = #f3531a
+cursor-text = #141414
+selection-background = #f3531a
+selection-foreground = #141414
+split-divider-color = #c4c4c4
+palette = 0=#252525
+palette = 1=#be1e1e
+palette = 2=#3f7a2a
+palette = 3=#9a5f00
+palette = 4=#3a6391
+palette = 5=#8c4569
+palette = 6=#2b7570
+palette = 7=#5a5a5a
+palette = 8=#767676
+palette = 9=#d93636
+palette = 10=#4f9136
+palette = 11=#b87400
+palette = 12=#4d7bad
+palette = 13=#a65a80
+palette = 14=#3a8c86
+palette = 15=#141414

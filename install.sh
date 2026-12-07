@@ -163,7 +163,19 @@ for f in "$here"/wallpapers/still/*; do
   if [ ! -e "$t" ]; then cp "$f" "$t"; fi
   ! cmp -s "$f" "$t" || (cd "$HOME" && sha256sum "Pictures/Wallpapers/$(basename "$f")")
 done > "$state/pictures.sha256"
-for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix; do put "$here/bin/$f" "$HOME/.local/bin"; done; put "$here/applications/framework-dots-accent.desktop" "$S/applications"
+for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix; do put "$here/bin/$f" "$HOME/.local/bin"; done
+# Glass Dolphin: our Kvantum style, used by Dolphin only (needs the kvantum package; other apps keep their look)
+put "$here/kvantum/FrameworkDots" "$C/Kvantum"; put "$here/kvantum/FrameworkDotsLight" "$C/Kvantum"
+kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && kvp=1; done
+if [ -n "$kvp" ]; then
+  if [ ! -e "$HOME/.local/bin/dolphin" ] || grep -qs 'Framework Dots: Dolphin opens in the glass' "$HOME/.local/bin/dolphin"; then
+    cp "$here/kvantum/dolphin" "$HOME/.local/bin/dolphin"; chmod +x "$HOME/.local/bin/dolphin"
+    mkdir -p "$C/systemd/user/plasma-dolphin.service.d"; cp "$here/kvantum/plasma-dolphin-kvantum.conf" "$C/systemd/user/plasma-dolphin.service.d/framework-dots-kvantum.conf"
+  else echo "Kept your own: ~/.local/bin/dolphin (so Dolphin keeps its usual look)"; fi
+  k="$C/Kvantum/kvantum.kvconfig"
+  if [ ! -e "$k" ] || grep -qsx 'theme=FrameworkDots\(Light\)\?' "$k"; then printf '[General]\ntheme=FrameworkDots\n' > "$k"; touch "$state/kvantum"; fi
+fi
+ put "$here/applications/framework-dots-accent.desktop" "$S/applications"
 mkdir -p "$C/systemd/user"; cp "$here"/systemd/* "$C/systemd/user/"
 if [ "$kitty" = y ]; then mkdir -p "$C/kitty"; rm -f "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$state/kitty.conf.ours"
   # kitty switches between these by itself
@@ -176,6 +188,8 @@ if [ "$term" = y ]; then
   skipped=""; new="$state/terminal.new"; : > "$new"
   while IFS= read -r f; do
     case "$f" in bin/*) t=".local/$f" ;; konsole/*) t=".local/share/$f" ;; *) t=".config/$f" ;; esac
+    # Settings for a terminal you don't have would only be clutter
+    case "$f" in alacritty/*) command -v alacritty >/dev/null || continue ;; ghostty/*) command -v ghostty >/dev/null || continue ;; esac
     src="$here/terminal/$f"; [ "$f" != fastfetch/config.jsonc ] || src="$here/terminal/fastfetch/styles/${ff:-dots}.jsonc"
     if [ -e "$HOME/$t" ] && ! cmp -s "$src" "$HOME/$t"; then
       h="$(sha256sum < "$HOME/$t" | cut -d' ' -f1)"
@@ -203,6 +217,15 @@ if [ "$term" = y ]; then
       cp "$a" "$state/alacritty.toml.before"
       if grep -q '^\[general\]' "$a"; then sed -i "0,/^\[general\]/s|^\[general\]|[general]\n$line #framework-dots|" "$a"; else sed -i "1i [general]\n$line #framework-dots\n" "$a"; fi
       echo "added" > "$state/alacritty"
+    fi
+  fi
+  # Ghostty: one include line at the end of your own config points to our settings and colours
+  if command -v ghostty >/dev/null; then
+    g="$C/ghostty/config.ghostty"; [ -e "$g" ] || [ ! -e "$C/ghostty/config" ] || g="$C/ghostty/config"
+    line='config-file = ?framework-dots.ghostty'
+    if [ ! -e "$g" ]; then mkdir -p "$C/ghostty"; printf '%s\n' "$line" > "$g"; echo "created $g" > "$state/ghostty"
+    elif ! grep -qF 'framework-dots.ghostty' "$g"; then
+      cp "$g" "$state/ghostty.before"; printf '\n# Framework Dots (the uninstaller takes these two lines out)\n%s\n' "$line" >> "$g"; echo "added $g" > "$state/ghostty"
     fi
   fi
   # Konsole: our profile becomes the default only if you haven't picked one
@@ -263,7 +286,7 @@ if [ "$(eval ga shortcutKeys as $tiles)" = "a(ai) 1 4 268435540 0 0 0" ]; then
   eval ga setForeignShortcutKeys "'asa(ai)'" $tiles 1 4 301989972 0 0 0 >/dev/null && touch "$state/edit-tiles-moved"
 fi
 if [ "$(ga actionList '(ai)' 4 268435540 0 0 0)" = "as 0" ]; then
-  term=""; for t in kitty org.kde.konsole; do for d in "$S/applications" /usr/share/applications /usr/local/share/applications; do [ -z "$term" ] && [ -f "$d/$t.desktop" ] && term="$t.desktop"; done; done
+  term=""; for t in com.mitchellh.ghostty kitty org.kde.konsole; do for d in "$S/applications" /usr/share/applications /usr/local/share/applications; do [ -z "$term" ] && [ -f "$d/$t.desktop" ] && term="$t.desktop"; done; done
   if [ -n "$term" ]; then
     ga doRegister as 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" >/dev/null
     ga setForeignShortcutKeys 'asa(ai)' 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" 1 4 268435540 0 0 0 >/dev/null && echo "$term" > "$state/terminal-shortcut"

@@ -12,6 +12,9 @@ update() {
   m=dark; [ "$l" = 0 ] || m=light
   al="${XDG_CONFIG_HOME:-$HOME/.config}/alacritty"
   if [ -f "$al/framework-dots-$m.toml" ] && ! cmp -s "$al/framework-dots-$m.toml" "$al/framework-dots.toml"; then cp "$al/framework-dots-$m.toml" "$al/.fd.tmp" && mv "$al/.fd.tmp" "$al/framework-dots.toml"; fi
+  # Dolphin's glass style: the light or dark one, used from the next time Dolphin opens
+  kv="${XDG_CONFIG_HOME:-$HOME/.config}/Kvantum/kvantum.kvconfig"; kt=FrameworkDots; [ "$l" = 0 ] || kt=FrameworkDotsLight
+  if grep -qsx 'theme=FrameworkDots\(Light\)\?' "$kv" && ! grep -qsx "theme=$kt" "$kv"; then sed -i "s/^theme=FrameworkDots\(Light\)\?$/theme=$kt/" "$kv"; fi
   kp="${XDG_DATA_HOME:-$HOME/.local/share}/konsole/Framework Dots.profile"; ks=FrameworkDots; [ "$l" = 0 ] || ks=FrameworkDotsLight
   if [ -f "$kp" ] && ! grep -qx "ColorScheme=$ks" "$kp"; then sed -i "s/^ColorScheme=FrameworkDots\(Light\)\?$/ColorScheme=$ks/" "$kp"; fi
   ac=$("$HOME/.local/bin/framework-dots-accent" colours 2>/dev/null) || ac=null

@@ -30,3 +30,8 @@ blue = "#9db8d6"
 magenta = "#dba9c2"
 cyan = "#a0d0cb"
 white = "#f9f9f9"
+
+# Glass: see-through background, blurred by KWin. opacity = 1.0 for solid.
+[window]
+opacity = 0.30
+blur = true

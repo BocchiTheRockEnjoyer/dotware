@@ -113,7 +113,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Pointer** | Black and white dots, with animated busy pointers |
 | **Icons** | Dotted system, tray, folder, file-type and device icons |
 | **Fonts** | Space Mono, and FD Dots for dotted text |
-| **Terminal** | kitty, Konsole, Alacritty, fish, fastfetch, btop, cava, bat, delta, lazygit, fzf, eza, micro and Neovim |
+| **Terminal** | Ghostty, kitty, Konsole, Alacritty (all with a frosted-glass background), fish, fastfetch, btop, cava, bat, delta, lazygit, fzf, eza, micro and Neovim |
 | **Editors** | Kate and KWrite themes |
 | **Browser** | Optional Floorp theme |
 | **Wallpapers** | A moving dotted black hole or swirl that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
@@ -256,7 +256,7 @@ by default: **Dot Board Calendar**, **Dot Board Notes** (click it and type; it s
 
 ### Light and dark mode
 
-Both are included and follow KDE's light/dark switch. That includes kitty, btop, the terminal looks and the Floorp
+Both are included and follow KDE's light/dark switch. That includes Ghostty, kitty, btop, the terminal looks and the Floorp
 theme; btop changes the next time you open it. You can also pick **Framework Dots** or **Framework Dots Light** in
 System Settings → **Global Theme** (leave the layout option unticked).
 The moving wallpaper switches too (untick **Follow light and dark mode** in its settings to stop that).
@@ -282,7 +282,7 @@ Floorp and btop need reopening. Very dark colours are lightened so you can see t
 the window in that direction, and **Alt+\`** goes through the windows of the same app. The keyboard icon in the top bar lists the rest.
 To change Alt+Tab, go to System Settings → **Window Management** → **Task Switcher**.
 
-**Super+T** opens a terminal: kitty if you have it, otherwise Konsole. KDE's **Edit Tiles** moves to **Super+Shift+T**. The installer
+**Super+T** opens a terminal: Ghostty if you have it, then kitty, otherwise Konsole. KDE's **Edit Tiles** moves to **Super+Shift+T**. The installer
 only does this if both are still KDE's defaults, and the uninstaller puts them back. Change them in System Settings → **Keyboard** → **Shortcuts**.
 Kate and KWrite pick up the matching editor theme by themselves, unless you've chosen one.
 
@@ -410,10 +410,17 @@ Still stuck? Open an **Issue** at the top of this page. Say which system and Pla
   If nothing changes, open `about:config` and set `toolkit.legacyUserProfileCustomizations.stylesheets` to true.
 - **Terminal looks:** the installer can add a fastfetch logo, a [fish](https://fishshell.com) prompt, and themes for
   [btop](https://github.com/aristocratos/btop), [cava](https://github.com/karlstav/cava), bat, delta, lazygit, fzf, eza, micro,
-  Neovim, Konsole and Alacritty. For delta it adds one line to your git settings, and for Alacritty one `import` line to
-  `alacritty.toml`; the uninstaller takes both out. Konsole gets a **Framework Dots** profile, made the default only if you
-  haven't picked one. Alacritty follows light/dark mode straight away; Konsole uses the new mode in new windows. It doesn't
+  Neovim, Ghostty, Konsole and Alacritty. For delta it adds one line to your git settings, for Alacritty one `import` line to
+  `alacritty.toml`, and for [Ghostty](https://ghostty.org) one `config-file` line to `config.ghostty`; the uninstaller takes
+  them out. Ghostty's settings live in `~/.config/ghostty/framework-dots.ghostty`: change them there. Konsole gets a **Framework Dots** profile, made the default only if you
+  haven't picked one. Ghostty and Alacritty follow light/dark mode straight away; Konsole uses the new mode in new windows. It doesn't
   install those programs, and never replaces your own configs. Run `cava-dots` for a dotted music visualiser.
+- **Glass terminals:** Ghostty, kitty, Konsole and Alacritty get a see-through background that KWin blurs, at 30%
+  opacity. For a solid one set it to 1: `background-opacity` in `framework-dots.ghostty`, `background_opacity` in
+  `kitty.conf`, `opacity` in Alacritty's `framework-dots-dark.toml` and `-light.toml`, or Konsole's profile settings.
+- **Glass Dolphin:** with the `kvantum` package installed (`sudo pacman -S kvantum` on Arch), Dolphin gets a frosted-glass
+  sidebar and toolbar in the theme's colours, following light/dark mode. Only Dolphin uses it; every other app keeps its
+  usual look. It works through a small `~/.local/bin/dolphin` launcher, which the uninstaller removes.
 - **Fastfetch designs:** the installer asks which one you want: **dots** (big dotted logo and the full list), **compact**
   (small logo and the essentials) or **minimal** (no logo, a short list). With `--yes`, add `--fastfetch compact` (or
   `dots`, `minimal`). All three are in `~/.config/fastfetch/styles`; to try one, run `fastfetch -c ~/.config/fastfetch/styles/compact.jsonc`.

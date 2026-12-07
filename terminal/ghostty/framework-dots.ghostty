@@ -1,0 +1,25 @@
+# Framework Dots for Ghostty. Your own config.ghostty loads this with one line:
+#   config-file = ?framework-dots.ghostty
+# Ghostty reads this after your own file, so change things here: re-running the installer keeps your edits.
+
+# Colours follow KDE's light/dark mode by themselves
+theme = light:framework-dots-light,dark:framework-dots-dark
+window-theme = auto
+
+font-family = Space Mono
+font-size = 10.5
+
+# Glass: see-through background, blurred by KWin. 1 = solid, no blur.
+background-opacity = 0.30
+background-blur = true
+
+# KDE draws the title bar, so it gets the dot window buttons like everything else
+window-decoration = server
+window-padding-x = 10
+window-padding-y = 8
+window-padding-balance = true
+
+cursor-style = block
+cursor-style-blink = false
+shell-integration-features = no-cursor
+mouse-hide-while-typing = true
