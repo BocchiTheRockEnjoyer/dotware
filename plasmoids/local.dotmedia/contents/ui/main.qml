@@ -34,7 +34,9 @@ PlasmoidItem {
     readonly property var player: mpris.currentPlayer
     readonly property string track: player?.track ?? ""
     readonly property string artist: player?.artist ?? ""
-    readonly property string art: String(player?.artUrl ?? "")
+    readonly property string artUrl: String(player?.artUrl ?? "")
+    ArtCache { id: artCache; url: root.artUrl }      // web pictures go through curl: Qt can hang on HTTPS here
+    readonly property string art: artCache.source
     readonly property bool playing: (player?.playbackStatus ?? 0) === Mpris.PlaybackStatus.Playing
     readonly property real length: player?.length ?? 0
     property real pos: 0
