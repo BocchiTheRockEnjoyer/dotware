@@ -329,8 +329,8 @@ A dotted black hole that slowly turns, drawn by your graphics card. It's built i
 - To change it, right-click the desktop and choose **Desktop and Wallpaper**. Here you can pick another pattern, and change the
   speed, brightness and frames per second. You can also pause it on battery.
   - **Swirl:** dots drifting out on a tilted spiral.
-  - **Dunes:** drifting dotted haze at the foot of the screen. It moves faster and thickens while music plays, and the dots part
-    around the pointer.
+  - **Dunes:** drifting dotted haze at the foot of the screen. While music plays the dunes rise, glow and churn faster, and
+    embers drift up out of them. The dots part around the pointer.
   - **Plate:** rings of dots running through each other. Each day of the year has its own plate, and moving the pointer
     stirs in more rings.
 - **Pointer:** the dots part around the mouse pointer while it's over the desktop, in every pattern. Turn it off with

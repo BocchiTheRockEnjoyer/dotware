@@ -41,7 +41,7 @@ Item {
             root.gale += ((root.music ? 1 : 0) - root.gale) * Math.min(1, dt / 2.5)
             root.stir *= Math.exp(-dt * 1.2)
             root.near += ((root.pointerPx.x < -1e4 ? 0 : 1) - root.near) * Math.min(1, dt * 5)
-            root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes ? 1 + 1.6 * root.gale : 1)) % 655.36     // repeats seamlessly, keeps the numbers small
+            root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes ? 1 + 1.8 * root.gale : 1)) % 655.36     // repeats seamlessly, keeps the numbers small
             feedback.scheduleUpdate()                                              // one new frame, only when the timer says so
         }
     }
