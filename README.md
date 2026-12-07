@@ -265,9 +265,10 @@ The nine dots in the dock open the **app launcher**. Just start typing to search
 category, **Enter** to open and **Esc** to close. Right-click an app to add it to your favorites.
 If your dock was made by an older version, right-click its nine dots, remove them, then add **Dot Launcher** from **Add Widgets**.
 
-You can also add single widgets: right-click the desktop, **Add Widgets**, and search for **Dot**. Three boards aren't added
-by default: **Dot Board Calendar**, **Dot Board Notes** (click it and type; it saves by itself) and **Dot Board Visualiser**
-(it moves while music plays; click it for another style).
+You can also add single widgets: right-click the desktop, **Add Widgets**, and search for **Dot**. Four boards aren't added
+by default: **Dot Board Calendar**, **Dot Board Notes** (click it and type; it saves by itself), **Dot Board Visualiser**
+(it moves while music plays; click it for another style) and **Dense Dot Clock**, the board clock with four times the dots
+(same digits, finer dots).
 
 ### Light and dark mode
 

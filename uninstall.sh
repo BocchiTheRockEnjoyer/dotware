@@ -85,7 +85,7 @@ if [ -z "${FD_TEST:-}" ]; then
     if (!o || o[0] == "org.kde.image") d.writeConfig("Image", o ? o[1] : ""); d.reloadConfig() })' >/dev/null
   # ---- bar, dock and widgets ----
   ids="$(tr -cs '0-9' ',' < "$state/panels" 2>/dev/null | sed 's/^,*//; s/,*$//')"
-  plasma "var ids = [$ids];"' var mine = ["dotboard", "dotmedia", "dotclock", "dotsysmon", "dotplaying", "dottimer", "dotkeys", "dotdesktops", "dotbatterypercent", "dotcenter", "dotlauncher", "dotweather", "dotcalendar", "dotnotes", "dotvisual", "claudeusage"].map(function(x) { return "local." + x });
+  plasma "var ids = [$ids];"' var mine = ["dotboard", "dotmedia", "dotclock", "dotsysmon", "dotplaying", "dottimer", "dotkeys", "dotdesktops", "dotbatterypercent", "dotcenter", "dotlauncher", "dotweather", "dotcalendar", "dotnotes", "dotvisual", "dotlyrics", "dotdense", "claudeusage"].map(function(x) { return "local." + x });
     function clear(c) { mine.forEach(function(t) { c.widgets(t).forEach(function(w) { w.remove() }) }) }
     panels().forEach(function(p) {
       var bar = p.widgets("local.dotdesktops").length > 0 && p.widgets("local.dotclock").length > 0, dock = ids.indexOf(p.id) >= 0 || (p.location == "bottom" && p.widgets("local.dotlauncher").length > 0 && p.widgets().length == 3);
@@ -225,7 +225,7 @@ else
   esac
 fi
 for f in "$state"/*-theme.auto.conf; do if [ -e "$f" ] && cmp -s "$f" "$C/kitty/$(basename "$f")"; then rm -f "$C/kitty/$(basename "$f")"; fi; done
-for w in dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotweather dotcalendar dotnotes dotvisual dotlyrics claudeusage; do rm -rf "$S/plasma/plasmoids/local.$w"; done
+for w in dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotweather dotcalendar dotnotes dotvisual dotlyrics dotdense claudeusage; do rm -rf "$S/plasma/plasmoids/local.$w"; done
 if [ -L "$HOME/.icons/framework-dots" ]; then rm -f "$HOME/.icons/framework-dots"; rmdir "$HOME/.icons" 2>/dev/null; fi
 rm -rf "$S/plasma/wallpapers/framework.dots.wallpaper"
 rm -rf "$S/icons/framework-dots" "$S/icons/nothing-dots" "$S/icons/nothing-dots-light" "$S/plasma/desktoptheme/breeze-rounded-dock" "$S/plasma/desktoptheme/breeze-rounded-dock-light"
