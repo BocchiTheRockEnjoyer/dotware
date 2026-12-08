@@ -36,21 +36,30 @@ Kicker.DashboardWindow {
         return ["", (name || "").toUpperCase()]
     }
     function rebuild() {
-        var out = []
-        var most = spot.most
+        var out = [], q = input.text
+        var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
+        var most = spot.most - (web ? 1 : 0)
         for (var i = 0; i < groups.count && out.length < most; i++) {
             var g = groups.objectAt(i); if (!g || !g.m) continue
-            var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3
-            for (var j = 0; j < g.count && j < cap && out.length < most; j++) {
+            var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3, shown = 0
+            if (web && w[1] === "WEB") continue                          // KDE's web search: the browser's own replaces it
+            for (var j = 0; j < g.count && shown < cap && out.length < most; j++) {
                 var r = g.objectAt(j); if (!r || !r.title) continue
                 if (w[1] === "OPEN NOW" && r.title === "plasmashell") continue     // the desktop and panels themselves
-                out.push({ m: g.m, i: j, title: r.title, sub: r.sub, verb: w[0], label: w[1], eq: !!w[2], first: j === 0 })
+                out.push({ m: g.m, i: j, title: r.title, sub: r.sub, verb: w[0], label: w[1], eq: !!w[2], first: shown === 0 })
+                shown++
             }
         }
+        if (web) out.push({ web: true, title: q.trim() + " in " + browser.name, sub: "", verb: "Search", label: "WEB", first: true })
         rows = out
         pick = Math.min(pick, Math.max(0, out.length - 1))
     }
-    function run(k) { var r = rows[k]; if (!r) return; r.m.trigger(r.i, "", null); done() }
+    function run(k) {
+        var r = rows[k]; if (!r) return
+        if (r.web) browser.connectSource("setsid -f " + browser.exec + " --search '" + input.text.trim().replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
+        else r.m.trigger(r.i, "", null)
+        done()
+    }
     // the shortcut again while open: from typing on the desktop (text is waiting) add it; from Alt+Space, close
     function poke() { handoff.closeIfNone = true; handoff.connectSource(handoff.cmd) }
     function take(t) {
@@ -62,7 +71,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd) } else runner.query = ""
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find) } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -74,7 +83,7 @@ Kicker.DashboardWindow {
         readonly property bool dark: { var b = Kirigami.Theme.backgroundColor; return 0.299 * b.r + 0.587 * b.g + 0.114 * b.b < 0.5 }
         // sizes follow the system font (Space Mono 9 pt), like the rest of the theme
         readonly property real pt: Kirigami.Theme.defaultFont.pointSize > 0 ? Kirigami.Theme.defaultFont.pointSize : 9
-        FontMetrics { id: listMetrics; font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 1.75 }
+        FontMetrics { id: listMetrics; font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 1.45 }
         readonly property real rowH: listMetrics.height * 1.85
         readonly property real dotW: listMetrics.averageCharacterWidth
         readonly property real gutter: dotW * 10                 // room for the longest label, "OPEN NOW", and the dot
@@ -105,6 +114,21 @@ Kicker.DashboardWindow {
             onObjectRemoved: Qt.callLater(spot.rebuild)
         }
         // typing on the desktop: the helper leaves what was typed here just before opening us
+        // the default browser: Firefox-based ones (Floorp, Firefox, LibreWolf, Zen...) search with their own engine
+        P5Support.DataSource {
+            id: browser
+            engine: "executable"
+            property string name: ""
+            property string exec: ""
+            readonly property bool search: exec !== "" && /(floorp|firefox|librewolf|zen|waterfox|mullvad)/i.test(exec)
+            readonly property string find: "d=$(xdg-settings get default-web-browser 2>/dev/null); for a in \"${XDG_DATA_HOME:-$HOME/.local/share}/applications\" /usr/local/share/applications /usr/share/applications; do if [ -n \"$d\" ] && [ -f \"$a/$d\" ]; then grep -m1 '^Name=' \"$a/$d\" | cut -d= -f2-; grep -m1 '^Exec=' \"$a/$d\" | cut -d= -f2- | sed 's/ *%[a-zA-Z]//g'; break; fi; done"
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                if (c !== find) return
+                var l = (data["stdout"] || "").split("\n")
+                if (l.length >= 2 && l[1]) { name = l[0] || "the browser"; exec = l[1] }
+            }
+        }
         P5Support.DataSource {
             id: handoff
             engine: "executable"
@@ -128,7 +152,7 @@ Kicker.DashboardWindow {
             id: input
             width: 1; height: 1; opacity: 0
             focus: true
-            onTextChanged: { runner.query = text; spot.pick = 0 }
+            onTextChanged: { runner.query = text; spot.pick = 0; Qt.callLater(spot.rebuild) }
             Keys.onUpPressed: spot.pick = Math.max(0, spot.pick - 1)
             Keys.onDownPressed: spot.pick = Math.min(spot.rows.length - 1, spot.pick + 1)
             Keys.onTabPressed: if (sentence.ghost) { text = text + sentence.ghost; cursorPosition = text.length }
@@ -151,7 +175,7 @@ Kicker.DashboardWindow {
                 x: page.gutter; width: parent.width - page.gutter
                 elide: Text.ElideRight
                 textFormat: Text.StyledText
-                font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 3.3
+                font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 2.7
                 color: page.ink
                 readonly property string q: input.text
                 readonly property var r: spot.top
@@ -192,7 +216,7 @@ Kicker.DashboardWindow {
                             anchors { right: parent.left; rightMargin: -(page.gutter - page.dotW * 3.4); verticalCenter: parent.verticalCenter }
                             visible: row.modelData.first
                             text: row.modelData.label
-                            font.family: "FD Dots"; font.pointSize: page.pt * 1.35; font.letterSpacing: 1
+                            font.family: "FD Dots"; font.pointSize: page.pt * 1.15; font.letterSpacing: 1
                             color: page.ink; opacity: 0.55
                         }
                         Rectangle {
@@ -205,7 +229,7 @@ Kicker.DashboardWindow {
                             x: page.gutter; width: parent.width - x - page.dotW * 3
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight; textFormat: Text.StyledText
-                            font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 1.75
+                            font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 1.45
                             color: page.ink; opacity: row.on ? 1 : 0.72
                             text: (row.modelData.verb ? row.modelData.verb + " " : "") + spot.esc(row.modelData.title)
                                   + (row.modelData.sub ? "&nbsp;&nbsp;<font color='" + sentence.faint + "'><i>" + spot.esc(row.modelData.sub) + "</i></font>" : "")
@@ -213,7 +237,7 @@ Kicker.DashboardWindow {
                         Text {
                             anchors { right: parent.right; rightMargin: page.dotW; verticalCenter: parent.verticalCenter }
                             text: "↵"; visible: row.on
-                            font.pointSize: page.pt * 1.6; color: page.ink; opacity: 0.5
+                            font.pointSize: page.pt * 1.35; color: page.ink; opacity: 0.5
                         }
                     }
                 }
@@ -225,7 +249,7 @@ Kicker.DashboardWindow {
             id: hints
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: page.rowH * 1.5 }
             text: "↑ ↓ CHOOSE    ENTER OPEN    TAB FINISH THE WORD    ESC CLOSE"
-            font.family: "FD Dots"; font.pointSize: page.pt * 1.3; font.letterSpacing: 1
+            font.family: "FD Dots"; font.pointSize: page.pt * 1.1; font.letterSpacing: 1
             color: page.ink; opacity: 0.35
         }
     }

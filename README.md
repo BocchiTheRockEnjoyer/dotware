@@ -314,7 +314,8 @@ click the button and press Meta. Say yes to reassigning it. **Alt+F1** still ope
 **Alt+Space** opens **Dot Search**: what you type becomes a sentence, like *Open fir|efox, Web Browser.*, with the rest of the
 best match in faint italics (**Tab** finishes the word). Below it are the other matches, each labelled with where it came from:
 an app, an open window ("Go to …"), a setting, a file, or maths (*Copy 12\*7 = 84.*). **↑ ↓** choose, **Enter** opens,
-**Esc** closes. It uses KRunner's own search, so the results are the same. The dock's grid button still opens the full launcher.
+**Esc** closes. It uses KRunner's own search, so the results are the same. The last row searches the web in your
+browser; with a Firefox-based one (Floorp, Firefox, LibreWolf, Zen) it uses the browser's own search engine. The dock's grid button still opens the full launcher.
 
 KRunner itself stays, on **Alt+F2** and the Search key. The installer also asks whether **typing on the desktop** should open
 Dot Search instead of KRunner (off unless you say yes; add `--desktop-search` to choose it without the question). If yes,
