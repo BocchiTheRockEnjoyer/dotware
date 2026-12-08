@@ -2,7 +2,7 @@
 translucent_windows=true
 blurring=true
 popup_blurring=true
-reduce_window_opacity=70
+reduce_window_opacity=30
 reduce_menu_opacity=15
 author=Tsu Jan
 comment=Framework Dots (dark), frosted glass. Made from Tsu Jan's KvFlat.
