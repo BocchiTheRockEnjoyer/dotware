@@ -7,10 +7,11 @@
 #   --kitty / --no-kitty         use (or don't use) the kitty terminal colours
 #   --terminal / --no-terminal   add (or don't add) the looks for fastfetch, fish, btop, cava, bat, delta, lazygit, fzf, eza, micro and nvim
 #   --fastfetch dots|compact|minimal   the fastfetch design (dots: big dotted logo and the full list)
+#   --desktop-search / --no-desktop-search   typing on the desktop opens Dot Search instead of KRunner
 set -euo pipefail
 
-yes=0 layout="" wall="" kitty="" term="" ff=""
-usage() { sed -n '2,10s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+yes=0 layout="" wall="" kitty="" term="" ff="" dsearch=""
+usage() { sed -n '2,11s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes) yes=1 ;;
@@ -18,6 +19,7 @@ while [ $# -gt 0 ]; do
     --terminal) term=y ;; --no-terminal) term=n ;;
     --fastfetch) ff="${2:-}"; case "$ff" in dots|compact|minimal) shift ;; *) echo "--fastfetch needs dots, compact or minimal."; exit 2 ;; esac ;;
     --kitty) kitty=y ;; --no-kitty) kitty=n ;;
+    --desktop-search) dsearch=y ;; --no-desktop-search) dsearch=n ;;
     --wallpaper) wall="${2:-}"; case "$wall" in moving) wall=dots; shift ;; dots|still|none) shift ;; waywallen) wall=none+moving; shift ;; *) echo "--wallpaper needs dots, still, waywallen or none."; exit 2 ;; esac ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1"; usage; exit 2 ;;
@@ -110,13 +112,21 @@ if [ -z "$wall" ]; then
     elif ask "Use the black hole picture instead?" y; then wall=still; fi
   fi
 fi
+if [ -z "$dsearch" ]; then
+  dsearch=n
+  # Alt+Space always opens Dot Search (it's part of the launcher); this is only about typing on the desktop
+  if [ "$yes" = 0 ] && { [ "$layout" = y ] || [ "$has_layout" = 1 ]; }; then
+    ! ask "Open Dot Search when you type on the desktop too? (it stands in for KRunner, which stays installed)" n || dsearch=y
+  fi
+fi
 if [ "$yes" = 0 ]; then
   echo; echo "  Theme:      yes"
   echo "  Bar, dock:  $([ "$layout" = y ] && echo yes || { [ "$has_layout" = 1 ] && echo "already there" || echo no; })"
   echo "  Kitty:      $([ "$kitty" = y ] && echo yes || echo no)"
   echo "  Terminal:   $([ "$term" = y ] && echo "yes, $ff fastfetch" || echo no)"
   case "$wall" in none) w=no ;; dots) w="moving dots" ;; still) w=picture ;; none+moving) w="Waywallen app" ;; *) w="picture, and the Waywallen app" ;; esac
-  echo "  Wallpaper:  $w"; echo
+  echo "  Wallpaper:  $w"
+  echo "  Typing on the desktop opens: $([ "$dsearch" = y ] && echo "Dot Search" || echo KRunner)"; echo
   ask "Install now?" y || { echo "Nothing was changed."; exit 0; }
 fi
 
@@ -164,7 +174,7 @@ for f in "$here"/wallpapers/still/*; do
   if [ ! -e "$t" ]; then cp "$f" "$t"; fi
   ! cmp -s "$f" "$t" || (cd "$HOME" && sha256sum "Pictures/Wallpapers/$(basename "$f")")
 done > "$state/pictures.sha256"
-for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix; do put "$here/bin/$f" "$HOME/.local/bin"; done
+for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix framework-dots-search; do put "$here/bin/$f" "$HOME/.local/bin"; done
 # Glass Dolphin: our Kvantum style, used by Dolphin only (needs the kvantum package; other apps keep their look)
 put "$here/kvantum/FrameworkDots" "$C/Kvantum"; put "$here/kvantum/FrameworkDotsLight" "$C/Kvantum"
 kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && kvp=1; done
@@ -311,6 +321,18 @@ if [ "$ready" = 1 ]; then
     ids="$(plasma "$(cat "$here/layout.js")" | sed -n 's/.*FDIDS \([0-9]* [0-9]*\).*/\1/p' || true)"
     case "$ids" in *[0-9]*) echo "$ids" >> "$state/panels"; echo "Added the bar, dock and widgets." ;; *) echo "The bar and dock may not have been added. Run this installer again to retry." ;; esac
   fi
+  # Alt+Space opens Dot Search (the Dot Launcher's shortcut). KRunner keeps Alt+F2 and the Search key.
+  if [ ! -e "$state/alt-space" ] && plasma 'var n = 0; panels().forEach(function(p) { n += p.widgets("local.dotlauncher").length }); print("FDL" + n)' | grep -q 'FDL[1-9]'; then
+    kr="4 org.kde.krunner.desktop _launch KRunner KRunner"
+    k0="$(eval ga shortcutKeys as $kr || true)"
+    case "$k0" in *" 4 134217760 0 0 0"*)
+      rest="$(echo "${k0#a(ai) }" | cut -d' ' -f2- | sed 's/\(^\| \)4 134217760 0 0 0\( \|$\)/ /; s/^ *//; s/ *$//')"
+      eval ga setForeignShortcutKeys "'asa(ai)'" $kr $(( $(echo $rest | wc -w) / 5 )) $rest >/dev/null && echo "$k0" > "$state/krunner-keys" ;;
+    esac
+    if [ "$(ga actionList '(ai)' 4 134217760 0 0 0)" = "as 0" ]; then
+      plasma 'var done = false; panels().forEach(function(p) { p.widgets("local.dotlauncher").forEach(function(w) { if (!done) { w.globalShortcut = "Alt+Space"; done = true } }) })' >/dev/null && touch "$state/alt-space"
+    else echo "Alt+Space is used by something else, so Dot Search has no shortcut. Set one: right-click the launcher button, Configure, Keyboard Shortcuts."; fi
+  fi
   case "$wall" in still*|dots)
     # Remember the old wallpaper, unless it's already ours
     if [ ! -e "$state/wallpaper" ]; then
@@ -324,6 +346,20 @@ if [ "$ready" = 1 ]; then
   esac
 elif [ "$layout" = y ]; then
   echo "The taskbar took too long to come back, so the bar and dock weren't added. Log in again and rerun this."
+fi
+# Typing on the desktop: Plasma sends it to whatever answers as KRunner; with this, that's our helper
+if [ "$dsearch" = y ]; then
+  # KRunner is started on demand as plasma-krunner.service; this makes that service run our helper instead
+  d="$C/systemd/user/plasma-krunner.service.d"; mkdir -p "$d"
+  printf '# Framework Dots: Dot Search stands in for KRunner. Delete this file to get KRunner back.\n[Service]\nExecStart=\nExecStart=/usr/bin/env python3 %%h/.local/bin/framework-dots-search\n' > "$d/framework-dots-search.conf"
+  systemctl --user daemon-reload 2>/dev/null || true
+  systemctl --user stop plasma-krunner.service 2>/dev/null || true
+  pkill -x krunner 2>/dev/null || true             # one started some other way still holds the name
+  sleep 1
+  systemctl --user start plasma-krunner.service 2>/dev/null && touch "$state/desktop-search" || echo "Dot Search couldn't take over typing on the desktop (KRunner still does it)."
+elif [ -e "$state/desktop-search" ]; then      # chosen before, not this time: KRunner again
+  rm -f "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf" "$state/desktop-search"; rmdir "$C/systemd/user/plasma-krunner.service.d" 2>/dev/null || true
+  systemctl --user daemon-reload 2>/dev/null || true; systemctl --user stop plasma-krunner.service 2>/dev/null || true
 fi
 trap - ERR
 case "$wall" in *moving) bash "$here/wallpaper-setup.sh" || echo "The moving wallpaper didn't install. Everything else did." ;; esac

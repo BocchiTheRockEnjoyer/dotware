@@ -119,7 +119,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Pop-ups** | Matching notifications and a dotted volume/brightness pop-up |
 | **Windows** | Dotted title bars (close, maximise and minimise fill red, green and yellow on hover) and Alt+Tab cards |
 | **Animations** | Windows form from dots, dissolve when closed, break into dots when maximised, and pour into the dock when minimized; switching desktops sweeps them out and in |
-| **KRunner** (Alt+Space) | Dotted search field and highlight |
+| **Dot Search** (Alt+Space) | A search that reads as a sentence, floating over the dimmed desktop: "Open fir\|efox, Web Browser." Same results as KRunner: apps, windows, settings, maths, files. Optionally opens when you type on the desktop too |
 | **Pointer** | Black and white dots, with animated busy pointers |
 | **Icons** | Dotted system, tray, folder, file-type and device icons |
 | **Fonts** | Space Mono, FD Dots for dotted text, and Newsreader as a lyrics option |
@@ -232,7 +232,7 @@ cd framework-dots
 
 </details>
 
-> **What it changes:** KDE colours, icons, pointer, fonts, two keyboard shortcuts, title bars, window animations, splash screen, the volume pop-up and some Dolphin (file manager) settings,
+> **What it changes:** KDE colours, icons, pointer, fonts, three keyboard shortcuts (Alt+Space moves from KRunner to Dot Search), title bars, window animations, splash screen, the volume pop-up and some Dolphin (file manager) settings,
 > plus your **kitty** terminal settings if you say yes. It saves your old ones first, in
 > `~/.local/share/framework-dots-backup-…`, so you can [undo it](#5-undo-everything).
 > `~` means your home folder.
@@ -309,9 +309,19 @@ Kate and KWrite pick up the matching editor theme by themselves, unless you've c
 To open the app launcher with the **Meta** (Windows) key: right-click its nine dots, choose **Configure**, then **Keyboard Shortcuts**,
 click the button and press Meta. Say yes to reassigning it. **Alt+F1** still opens KDE's menu.
 
-### KRunner and the pointer
+### Dot Search, KRunner and the pointer
 
-**Alt+Space** opens KRunner, which picks up the theme by itself. The dotted highlight also appears in KDE's own pop-up lists.
+**Alt+Space** opens **Dot Search**: what you type becomes a sentence, like *Open fir|efox, Web Browser.*, with the rest of the
+best match in faint italics (**Tab** finishes the word). Below it are the other matches, each labelled with where it came from:
+an app, an open window ("Go to …"), a setting, a file, or maths (*Copy 12\*7 = 84.*). **↑ ↓** choose, **Enter** opens,
+**Esc** closes. It uses KRunner's own search, so the results are the same. The dock's grid button still opens the full launcher.
+
+KRunner itself stays, on **Alt+F2** and the Search key. The installer also asks whether **typing on the desktop** should open
+Dot Search instead of KRunner (off unless you say yes; add `--desktop-search` to choose it without the question). If yes,
+a small helper answers in KRunner's place; KRunner isn't changed or removed, and uninstalling brings it back. Then Alt+F2
+opens Dot Search too.
+
+The dotted highlight also appears in KDE's own pop-up lists.
 To change the pointer or its size, go to System Settings → **Cursors**. Switching between light and dark sets the dotted one again.
 
 ### Window animation

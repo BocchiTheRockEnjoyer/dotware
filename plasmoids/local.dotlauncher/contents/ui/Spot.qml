@@ -1,0 +1,233 @@
+import QtQuick
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.private.kicker as Kicker
+import org.kde.plasma.plasma5support as P5Support
+
+// Dot Search: a search that reads as a sentence, floating over the dimmed desktop. It uses the same search engines as
+// KRunner (apps, windows, settings, the calculator, files...). What you type becomes part of a sentence: "Open fir|efox,
+// web browser." The best match finishes your word in faint italics (Tab takes it); the rest are listed below, each with
+// a small label for where it came from. Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
+// typing on the desktop: whatever was typed is waiting in ~/.cache/framework-dots/search when it opens.
+Kicker.DashboardWindow {
+    id: spot
+    required property var owner
+    signal done()
+    backgroundColor: "transparent"
+    keyEventProxy: input
+    property var rows: []               // [{ m, i, title, sub, group, verb, label, first }]
+    property int pick: 0
+    readonly property var top: rows.length ? rows[pick] : null
+    property int most: 8                // as many rows as fit above the key hints
+
+    function word(name) {
+        var n = (name || "").toLowerCase()
+        if (n.indexOf("window") >= 0) return ["Go to", "OPEN NOW"]
+        if (n.indexOf("application") >= 0) return ["Open", "APP"]
+        if (n.indexOf("setting") >= 0 || n === "kcms") return ["Open", "SETTING"]
+        if (n.indexOf("calc") >= 0) return ["Copy", "MATHS", "="]
+        if (n.indexOf("unit") >= 0) return ["Copy", "CONVERT", "="]
+        if (n.indexOf("power") >= 0 || n.indexOf("session") >= 0) return ["", "SYSTEM"]
+        if (n.indexOf("command") >= 0 || n.indexOf("shell") >= 0) return ["Run", "COMMAND"]
+        if (n.indexOf("recent") >= 0) return ["Open", "RECENT"]
+        if (n.indexOf("search") >= 0 && n.indexOf("web") < 0) return ["Open", "FILE"]
+        if (n.indexOf("place") >= 0 || n.indexOf("location") >= 0) return ["Open", "PLACE"]
+        if (n.indexOf("dictionary") >= 0) return ["Define", "WORD"]
+        if (n.indexOf("web") >= 0) return ["", "WEB"]
+        return ["", (name || "").toUpperCase()]
+    }
+    function rebuild() {
+        var out = []
+        var most = spot.most
+        for (var i = 0; i < groups.count && out.length < most; i++) {
+            var g = groups.objectAt(i); if (!g || !g.m) continue
+            var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3
+            for (var j = 0; j < g.count && j < cap && out.length < most; j++) {
+                var r = g.objectAt(j); if (!r || !r.title) continue
+                if (w[1] === "OPEN NOW" && r.title === "plasmashell") continue     // the desktop and panels themselves
+                out.push({ m: g.m, i: j, title: r.title, sub: r.sub, verb: w[0], label: w[1], eq: !!w[2], first: j === 0 })
+            }
+        }
+        rows = out
+        pick = Math.min(pick, Math.max(0, out.length - 1))
+    }
+    function run(k) { var r = rows[k]; if (!r) return; r.m.trigger(r.i, "", null); done() }
+    // the shortcut again while open: from typing on the desktop (text is waiting) add it; from Alt+Space, close
+    function poke() { handoff.closeIfNone = true; handoff.connectSource(handoff.cmd) }
+    function take(t) {
+        if (t.indexOf(input.text) === 0) input.text = t                  // the helper sends everything typed so far
+        else input.text += t
+        input.cursorPosition = input.text.length
+    }
+    function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+
+    onKeyEscapePressed: input.text !== "" ? input.clear() : done()
+    onActiveChanged: if (!active && visible) done()
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd) } else runner.query = ""
+
+    mainItem: MouseArea {
+        id: page
+        anchors.fill: parent
+        Kirigami.Theme.colorSet: Kirigami.Theme.Window
+        Kirigami.Theme.inherit: false
+        readonly property color ink: Kirigami.Theme.textColor
+        readonly property color accent: Kirigami.Theme.highlightColor
+        readonly property bool dark: { var b = Kirigami.Theme.backgroundColor; return 0.299 * b.r + 0.587 * b.g + 0.114 * b.b < 0.5 }
+        readonly property real px: Math.max(15, Math.min(width / 46, height / 30))     // the list's text size
+        onClicked: spot.done()
+        Kicker.RunnerModel {
+            id: runner
+            appletInterface: spot.owner
+            mergeResults: false             // one model per search engine, so each result knows where it came from
+            // KRunner's own engines (an empty list would mean none)
+            runners: ["krunner_services", "windows", "krunner_systemsettings", "krunner_sessions", "krunner_powerdevil", "calculator", "unitconverter", "krunner_placesrunner", "krunner_recentdocuments", "baloosearch", "locations", "krunner_webshortcuts"]
+            onCountChanged: Qt.callLater(spot.rebuild)
+            onQueryingChanged: Qt.callLater(spot.rebuild)
+        }
+        // the results of every search engine, read through delegates (the models' roles aren't reachable from script)
+        Instantiator {
+            id: groups
+            model: runner.count
+            delegate: Instantiator {
+                id: g
+                required property int index
+                readonly property var m: runner.modelForRow(index)
+                model: m
+                delegate: QtObject { required property int index; required property var model; readonly property string title: model.display || ""; readonly property string sub: model.description || "" }
+                onObjectAdded: Qt.callLater(spot.rebuild)
+                onObjectRemoved: Qt.callLater(spot.rebuild)
+            }
+            onObjectAdded: Qt.callLater(spot.rebuild)
+            onObjectRemoved: Qt.callLater(spot.rebuild)
+        }
+        // typing on the desktop: the helper leaves what was typed here just before opening us
+        P5Support.DataSource {
+            id: handoff
+            engine: "executable"
+            property bool closeIfNone: false
+            readonly property string cmd: "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/search\"; if [ -e \"$f\" ]; then echo FDHAND; cat \"$f\"; rm -f \"$f\"; fi"
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                var out = data["stdout"] || "", close = closeIfNone; closeIfNone = false
+                if (out.indexOf("FDHAND\n") === 0) { var t = out.slice(7).replace(/\n+$/, ""); if (t) spot.take(t) }
+                else if (close) spot.done()
+            }
+        }
+
+        NumberAnimation { id: appear; target: page; property: "opacity"; from: 0; to: 1; duration: 160; easing.type: Easing.OutCubic }
+
+        // the desktop shows through, dimmed, with a softer pool of shade behind the words
+        Rectangle { anchors.fill: parent; color: page.dark ? "#000000" : "#f4f4f4"; opacity: page.dark ? 0.55 : 0.7 }
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter; y: column.y - page.px * 6
+            width: column.width * 1.5; height: column.height + page.px * 12; radius: height / 2
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "transparent" }
+                GradientStop { position: 0.5; color: page.dark ? "#a0000000" : "#a0f4f4f4" }
+                GradientStop { position: 1; color: "transparent" } }
+        }
+
+        // the keyboard goes here; it's never seen, the sentence shows what's typed
+        TextInput {
+            id: input
+            width: 1; height: 1; opacity: 0
+            focus: true
+            onTextChanged: { runner.query = text; spot.pick = 0 }
+            Keys.onUpPressed: spot.pick = Math.max(0, spot.pick - 1)
+            Keys.onDownPressed: spot.pick = Math.min(spot.rows.length - 1, spot.pick + 1)
+            Keys.onTabPressed: if (sentence.ghost) { text = text + sentence.ghost; cursorPosition = text.length }
+            Keys.onReturnPressed: spot.run(spot.pick)
+            Keys.onEnterPressed: spot.run(spot.pick)
+        }
+
+        Column {
+            id: column
+            width: Math.min(parent.width * 0.72, page.px * 52)
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height * 0.24
+            spacing: page.px * 1.4
+
+            // the sentence: "Go to hel|ium, Firefox on desk 2."
+            Text {
+                id: sentence
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                textFormat: Text.StyledText
+                font.family: Kirigami.Theme.defaultFont.family; font.pixelSize: page.px * 1.75
+                color: page.ink
+                readonly property string q: input.text
+                readonly property var r: spot.top
+                readonly property bool prefix: !!r && q !== "" && r.title.toLowerCase().indexOf(q.toLowerCase()) === 0
+                readonly property string ghost: prefix ? r.title.slice(q.length) : ""
+                property bool blink: true
+                Timer { interval: 530; running: spot.visible; repeat: true; onTriggered: sentence.blink = !sentence.blink }
+                readonly property string faint: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, 0.42).toString()
+                readonly property string caret: "<font color='" + (blink ? page.accent : Qt.rgba(page.accent.r, page.accent.g, page.accent.b, 0.3)) + "'>|</font>"
+                text: {
+                    if (q === "") return "<font color='" + faint + "'><i>Find something</i></font>" + caret
+                    var s = r && r.verb ? "<font color='" + faint + "'>" + r.verb + "</font> " : ""
+                    s += "<u>" + spot.esc(q) + "</u>" + caret
+                    if (!r) return s + (runner.querying ? "" : "<font color='" + faint + "'><i> — nothing found.</i></font>")
+                    var sub = r.sub && r.sub.length <= 40 ? ", " + spot.esc(r.sub) : ""     // long descriptions stay in the list
+                    s += "<font color='" + faint + "'><i>" + (prefix ? spot.esc(ghost) : r.eq ? " = " + spot.esc(r.title) : " — " + spot.esc(r.title)) + sub + ".</i></font>"
+                    return s
+                }
+            }
+
+            // the matches: a label in the margin for each source, the chosen one marked with the accent
+            Column {
+                width: parent.width
+                Repeater {
+                    model: spot.rows
+                    MouseArea {
+                        id: row
+                        required property var modelData
+                        required property int index
+                        readonly property bool on: index === spot.pick
+                        width: parent.width; height: page.px * 2.05
+                        hoverEnabled: true
+                        onEntered: spot.pick = index
+                        onClicked: spot.run(index)
+                        Rectangle { anchors.fill: parent; radius: 2; color: page.ink; opacity: row.on ? 0.07 : 0 }
+                        opacity: row.on ? 1 : 0.78
+                        Text {
+                            x: page.px * 0.6; anchors.verticalCenter: parent.verticalCenter
+                            visible: row.modelData.first
+                            text: row.modelData.label
+                            font.family: "FD Dots"; font.pixelSize: page.px * 0.62; font.letterSpacing: 1
+                            color: page.ink; opacity: 0.5
+                        }
+                        Rectangle {
+                            x: page.px * 8.2; anchors.verticalCenter: parent.verticalCenter
+                            width: page.px * 0.42; height: width; radius: width / 2
+                            color: page.accent; visible: row.on
+                        }
+                        Text {
+                            x: page.px * 9.4; width: parent.width - x - page.px * 2.6
+                            anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideRight; textFormat: Text.StyledText
+                            font.family: Kirigami.Theme.defaultFont.family; font.pixelSize: page.px * 0.98
+                            color: page.ink
+                            text: (row.modelData.verb ? row.modelData.verb + " " : "") + spot.esc(row.modelData.title)
+                                  + (row.modelData.sub ? "&nbsp;&nbsp;<font color='" + sentence.faint + "'><i>" + spot.esc(row.modelData.sub) + "</i></font>" : "")
+                        }
+                        Text {
+                            anchors { right: parent.right; rightMargin: page.px * 0.8; verticalCenter: parent.verticalCenter }
+                            text: "↵"; visible: row.on
+                            font.pixelSize: page.px; color: page.ink; opacity: 0.55
+                        }
+                    }
+                }
+            }
+        }
+
+        Binding { target: spot; property: "most"; value: Math.max(3, Math.min(8, Math.floor((hints.y - page.px * 2 - column.y - page.px * 2.1 * 2 - column.spacing) / (page.px * 2.05)))) }
+        Text {
+            id: hints
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: page.px * 3 }
+            text: "↑ ↓ CHOOSE    ENTER OPEN    TAB FINISH THE WORD    ESC CLOSE"
+            font.family: "FD Dots"; font.pixelSize: page.px * 0.6; font.letterSpacing: 1
+            color: page.ink; opacity: 0.35
+        }
+    }
+}

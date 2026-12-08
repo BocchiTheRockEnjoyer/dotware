@@ -9,6 +9,7 @@ PlasmoidItem {
     id: root
     signal refreshed()
     property var dash: null
+    property var spot: null
     preferredRepresentation: fullRepresentation      // we open our own window, so Plasma shouldn't
     toolTipMainText: "Apps"
     toolTipSubText: "Search and open your apps"
@@ -17,6 +18,13 @@ PlasmoidItem {
     function toggle(item) {
         if (!dash) dash = dashComponent.createObject(item, { visualParent: item })
         if (dash) dash.toggle()
+    }
+    // the widget's shortcut (Alt+Space) opens Dot Search; clicking the button opens the full launcher
+    function search(item) {
+        if (dash && dash.visible) dash.toggle()
+        if (!spot) spot = spotComponent.createObject(item, { visualParent: item })
+        if (spot && spot.visible) spot.poke()     // more typing from the desktop, or Alt+Space again to close
+        else if (spot) spot.toggle()
     }
 
     fullRepresentation: MouseArea {
@@ -30,7 +38,7 @@ PlasmoidItem {
         Keys.onSpacePressed: root.toggle(button)
         Keys.onReturnPressed: root.toggle(button)
         onClicked: root.toggle(button)
-        Connections { target: Plasmoid; function onActivated() { root.toggle(button) } }
+        Connections { target: Plasmoid; function onActivated() { root.search(button) } }
         // An 8x8 LED panel: nine 2x2 blocks lit (apps), the dots between them faint like the boards' unlit dots
         Grid {
             id: nine
@@ -60,6 +68,7 @@ PlasmoidItem {
         }
     }
 
+    Component { id: spotComponent; Spot { owner: root; onDone: toggle() } }
     Component { id: dashComponent; Dash { rootModel: apps; runnerModel: runner; systemModel: power; owner: root; onDone: toggle() } }
 
     Kicker.RootModel {

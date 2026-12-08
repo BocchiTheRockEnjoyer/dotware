@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+# Framework Dots: typing on the desktop opens Dot Search instead of KRunner.
+# Plasma hands what you type on the desktop to whatever answers as "org.kde.krunner" on the session bus. This answers
+# instead (only if you chose it when installing): it leaves the text in ~/.cache/framework-dots/search and presses
+# the Dot Launcher widget's shortcut, which opens Dot Search with the text already typed. KRunner itself isn't changed
+# or removed: a systemd override (~/.config/systemd/user/plasma-krunner.service.d/framework-dots-search.conf) runs this
+# in its place. Uninstalling, or deleting that file and logging out and in, brings KRunner back.
+import os
+import sys
+import time
+from gi.repository import Gio, GLib
+
+NAME = "org.kde.krunner"
+XML = """<node>
+  <interface name="org.kde.krunner.App">
+    <method name="display"/>
+    <method name="displaySingleRunner"><arg type="s" direction="in"/></method>
+    <method name="displayWithClipboardContents"/>
+    <method name="query"><arg type="s" direction="in"/></method>
+    <method name="querySingleRunner"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+    <method name="toggleDisplay"/>
+  </interface>
+  <interface name="org.freedesktop.Application">
+    <method name="Activate"><arg type="a{sv}" direction="in"/></method>
+    <method name="Open"><arg type="as" direction="in"/><arg type="a{sv}" direction="in"/></method>
+    <method name="ActivateAction"><arg type="s" direction="in"/><arg type="av" direction="in"/><arg type="a{sv}" direction="in"/></method>
+  </interface>
+</node>"""
+cache = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "framework-dots", "search")
+
+
+last = {"text": "", "at": 0.0}
+
+
+def gather(text):
+    # Keys typed before Dot Search has the keyboard arrive as more calls: keep them all, in order
+    now = time.monotonic()
+    if text and now - last["at"] < 1.0:          # a burst of typing
+        text = text if text.startswith(last["text"]) else last["text"] + text
+    last["text"], last["at"] = text, now
+    return text
+
+
+def leave(text):
+    try:
+        if text:
+            os.makedirs(os.path.dirname(cache), exist_ok=True)
+            with open(cache, "w") as f:
+                f.write(text)
+        elif os.path.exists(cache):
+            os.remove(cache)
+    except OSError:
+        pass
+
+
+def open_search(bus):
+    # the widget's shortcut action is "activate widget N"; find the Dot Launcher's by its friendly name
+    try:
+        infos = bus.call_sync("org.kde.kglobalaccel", "/component/plasmashell", "org.kde.kglobalaccel.Component",
+                              "allShortcutInfos", None, None, Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
+        action = next((i[0] for i in infos if "Dot Launcher" in i[1]), None)
+        if action:
+            bus.call_sync("org.kde.kglobalaccel", "/component/plasmashell", "org.kde.kglobalaccel.Component",
+                          "invokeShortcut", GLib.Variant("(s)", (action,)), None, Gio.DBusCallFlags.NONE, 2000, None)
+            return
+    except GLib.Error as e:
+        print("framework-dots-search:", e.message, file=sys.stderr)
+    print("framework-dots-search: no Dot Launcher widget found, so there's nothing to open", file=sys.stderr)
+
+
+def on_call(bus, sender, path, iface, method, params, inv):
+    args = params.unpack() if params is not None else ()
+    text = ""
+    if method == "query":
+        text = args[0]
+    elif method == "querySingleRunner":
+        text = args[1]
+    leave(gather(text))
+    inv.return_value(None)
+    open_search(bus)
+
+
+def main():
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    node = Gio.DBusNodeInfo.new_for_xml(XML)
+    for p in ("/App", "/org/kde/krunner"):   # /App: Plasma's calls; /org/kde/krunner: a second "krunner" handing over
+        for i in node.interfaces:
+            bus.register_object(p, i, on_call, None, None)
+    loop = GLib.MainLoop()
+    Gio.bus_own_name_on_connection(bus, NAME, Gio.BusNameOwnerFlags.NONE, None, lambda *a: loop.quit())
+    loop.run()
+
+
+if __name__ == "__main__":
+    main()

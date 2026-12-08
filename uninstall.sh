@@ -84,6 +84,8 @@ if [ -z "${FD_TEST:-}" ]; then
     d.wallpaperPlugin = o ? o[0] : "org.kde.image"; d.currentConfigGroup = ["Wallpaper", d.wallpaperPlugin, "General"];
     if (!o || o[0] == "org.kde.image") d.writeConfig("Image", o ? o[1] : ""); d.reloadConfig() })' >/dev/null
   # ---- bar, dock and widgets ----
+  # first free Alt+Space from the launcher, so KRunner can have it back
+  plasma 'panels().forEach(function(p) { p.widgets("local.dotlauncher").forEach(function(w) { if (w.globalShortcut == "Alt+Space") w.globalShortcut = "" }) })' >/dev/null
   ids="$(tr -cs '0-9' ',' < "$state/panels" 2>/dev/null | sed 's/^,*//; s/,*$//')"
   plasma "var ids = [$ids];"' var mine = ["dotboard", "dotmedia", "dotclock", "dotsysmon", "dotplaying", "dottimer", "dotkeys", "dotdesktops", "dotbatterypercent", "dotcenter", "dotlauncher", "dotweather", "dotcalendar", "dotnotes", "dotvisual", "dotlyrics", "dotdense", "claudeusage"].map(function(x) { return "local." + x });
     function clear(c) { mine.forEach(function(t) { c.widgets(t).forEach(function(w) { w.remove() }) }) }
@@ -126,6 +128,17 @@ if [ -z "${FD_TEST:-}" ]; then
         ga setForeignShortcutKeys 'asa(ai)' 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" 0 >/dev/null
       fi ;;
     esac
+  fi
+  # Alt+Space: back to KRunner, as it was (only if nothing else has taken it since)
+  if [ -f "$state/krunner-keys" ] && [ "$(ga actionList '(ai)' 4 134217760 0 0 0)" = "as 0" ]; then
+    k0="$(cat "$state/krunner-keys")"
+    case "$k0" in "a(ai) "*) case "${k0#a(ai) }" in *[!0-9\ ]*) ;; *)
+      ga setForeignShortcutKeys 'asa(ai)' 4 org.kde.krunner.desktop _launch KRunner KRunner ${k0#a(ai) } >/dev/null ;; esac ;; esac
+  fi
+  # typing on the desktop: KRunner again
+  if [ -f "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf" ]; then
+    rm -f "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf"; rmdir "$C/systemd/user/plasma-krunner.service.d" 2>/dev/null
+    systemctl --user daemon-reload >/dev/null 2>&1; systemctl --user stop plasma-krunner.service >/dev/null 2>&1
   fi
   if [ -f "$state/edit-tiles-moved" ] && [ "$(ga shortcutKeys as 4 kwin "Edit Tiles" KWin "Toggle Tiles Editor")" = "a(ai) 1 4 301989972 0 0 0" ] && [ "$(ga actionList '(ai)' 4 268435540 0 0 0)" = "as 0" ]; then
     ga setForeignShortcutKeys 'asa(ai)' 4 kwin "Edit Tiles" KWin "Toggle Tiles Editor" 1 4 268435540 0 0 0 >/dev/null
@@ -275,7 +288,7 @@ if [ -s "$state/terminal.sha256" ]; then
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
 rm -f "$HOME/.local/bin/framework-dots-wallpaper-fix" "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"
-rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage"
+rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$HOME/.local/bin/framework-dots-search"
 if grep -qs 'claude-usage' "$HOME/.claude/settings.json"; then echo "Note: ~/.claude/settings.json still mentions claude-usage. Remove that statusLine yourself."; fi
 if [ "$ways" = 1 ]; then
   rm -f "$C/autostart/waywallen.desktop" "$S/applications/waywallen.desktop" "$HOME/Applications/waywallen.AppImage"
