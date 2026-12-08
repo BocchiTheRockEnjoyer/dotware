@@ -34,7 +34,7 @@ Kirigami.FormLayout {
     QQC2.SpinBox { id: fps; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
     QQC2.CheckBox { id: covered; Kirigami.FormData.label: "Pause:"; text: "When windows cover the desktop (maximised, full screen or side by side)" }
     QQC2.CheckBox { id: battery; text: "On battery" }
-    QQC2.CheckBox { id: hear; Kirigami.FormData.label: "Music:"; text: "Dunes move with the beat (listens only while music plays and you can see the desktop)" }
+    QQC2.CheckBox { id: hear; Kirigami.FormData.label: "Music:"; text: "Move with the beat: Dunes, and the disc (listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: pointer; visible: false; Kirigami.FormData.label: "Pointer:"; text: "React to the mouse pointer (the dots part around it)" }
     QQC2.CheckBox { id: follow; Kirigami.FormData.label: "Colours:"; text: "Follow light and dark mode" }
     QQC2.Label { text: "The dots use your accent colour."; opacity: 0.7 }

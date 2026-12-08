@@ -7,7 +7,7 @@ grey and orange.
 
 ![Full desktop in dark mode](preview/desktop-dark.png)
 
-**Light**
+**Light (beta)**
 
 ![Full desktop in light mode](preview/desktop-light.png)
 
@@ -109,7 +109,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 
 | | |
 |---|---|
-| **Light and dark** | Everything follows KDE's light/dark switch |
+| **Light and dark** | Everything follows KDE's light/dark switch (light mode is in beta) |
 | **Any accent colour** | Pick one in the notification center; it recolours icons, widgets, windows, terminal and wallpapers |
 | **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer with countdown timer and stopwatch tabs, Claude Code usage, battery (a green wave runs through it while charging; click for a 24-hour charge graph, power profiles and keep awake) and notification center |
 | **Dock** | Floating, dotted, with one-dot indicators for open apps |
@@ -273,6 +273,9 @@ by default: **Dot Board Calendar**, **Dot Board Notes** (click it and type; it s
 
 ### Light and dark mode
 
+> **Light mode is in beta.** Dark mode is the main look and the one that gets the most care. Light mode works, but
+> it's less polished and can be harsh on the eyes, so expect rough edges.
+
 Both are included and follow KDE's light/dark switch. That includes Ghostty, kitty, btop, the terminal looks and the Floorp
 theme; btop changes the next time you open it. You can also pick **Framework Dots** or **Framework Dots Light** in
 System Settings → **Global Theme** (leave the layout option unticked).
@@ -336,7 +339,7 @@ A dotted black hole that slowly turns, drawn by your graphics card. Its gas orbi
     snare or clap makes the crests flare and sends a spray of sparks up out of them. To hear it, a small script taps the sound going to your speakers through
     `parec` (part of PipeWire's Pulse support), only while music plays and at least half of the desktop shows. It keeps no
     sound and sends nothing anywhere; it only passes loudness, bass and hits to the wallpaper. Turn it off with
-    **Dunes move with the beat** in the wallpaper settings. The dots part around the pointer.
+    **Move with the beat** in the wallpaper settings.
   - **Black hole → Disc:** the black hole, until music has played for a second and a half; then you dive into the bottom of its
     glowing ring, which flattens into a horizon as you close in, and come out level with it, inside the accretion disc:
     glowing gas streaming sideways as it orbits, sheared into long filaments. With music the gas flows faster and glows

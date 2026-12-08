@@ -68,7 +68,7 @@ KWin.TabBoxSwitcher {
                         spacing: 7
                         Kirigami.Icon { source: card.model.icon; Layout.preferredWidth: 20; Layout.preferredHeight: 20 }
                         Text { text: card.caption; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.fillWidth: true; font: Kirigami.Theme.smallFont; color: box.ink; opacity: card.on ? 1 : 0.65 }
-                        Rectangle { visible: card.on; width: 7; height: 7; radius: 3.5; color: Kirigami.Theme.highlightColor }
+                        Rectangle { visible: card.on; Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5; color: Kirigami.Theme.highlightColor }
                     }
                     TapHandler { onSingleTapped: { if (card.index === grid.currentIndex) grid.model.activate(card.index); else grid.currentIndex = card.index } onDoubleTapped: grid.model.activate(card.index) }
                 }

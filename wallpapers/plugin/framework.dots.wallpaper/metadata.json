@@ -7,7 +7,7 @@
         "Id": "framework.dots.wallpaper",
         "License": "GPL-3.0-or-later",
         "Name": "Framework Dots",
-        "Version": "1.18"
+        "Version": "1.19"
     },
     "X-KDE-ParentApp": "org.kde.plasmashell"
 }

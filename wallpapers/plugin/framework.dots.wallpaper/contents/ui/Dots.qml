@@ -113,7 +113,7 @@ Item {
             }
             // one new frame, only when the timer says so; while diving, only the pictures that can be seen
             if (!root.diving || root.sand < 1) feedback.scheduleUpdate()
-            if (root.diving && root.dive > 0.5) feedback2.scheduleUpdate()
+            if (root.diving && root.sand > 0) feedback2.scheduleUpdate()
         }
     }
     ShaderEffect {

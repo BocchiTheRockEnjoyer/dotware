@@ -28,10 +28,10 @@ WallpaperItem {
     }
     Loader { id: power; active: root.cfg.PauseBattery; source: "Battery.qml" }
     readonly property string pattern: ["swirl", "dunes", "dive"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
-    Loader { id: music; active: root.pattern === "dunes" || root.pattern === "dive"; source: "Music.qml" }
-    // Hearing the music (dunes only): only while it plays and at least half of the desktop can be seen, so the sound
+    Loader { id: musicWatch; active: root.pattern === "dunes" || root.pattern === "dive"; source: "Music.qml" }
+    // Hearing the music (dunes, and the disc once the dive is wanted): only while it plays and at least half of the desktop can be seen, so the sound
     // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
-    readonly property bool hearing: root.cfg.HearMusic && (root.pattern === "dunes" || (root.pattern === "dive" && dots.diveWant)) && root.visible && !!(music.item && music.item.playing)
+    readonly property bool hearing: root.cfg.HearMusic && (root.pattern === "dunes" || (root.pattern === "dive" && dots.diveWant)) && root.visible && !!(musicWatch.item && musicWatch.item.playing)
         && (!cover.item || cover.item.seen >= 0.5) && !(power.item && power.item.onBattery)
     Loader { id: ears; active: root.cfg.HearMusic && (root.pattern === "dunes" || root.pattern === "dive"); source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
     Connections { target: ears.item; function onHit(strength) { dots.burst(strength) } }
@@ -88,7 +88,8 @@ WallpaperItem {
     Dots {
         id: dots
         anchors.fill: parent
-        running: root.visible && !(cover.item && cover.item.covered) && !(power.item && power.item.onBattery)
+        // the cover watcher also runs for hearing, so pausing behind windows checks its own setting
+        running: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !(power.item && power.item.onBattery)
         fps: Math.max(10, Math.min(60, root.cfg.Fps))
         speed: root.cfg.Speed / 100
         gain: 2.6 * root.cfg.Brightness / 100
@@ -97,7 +98,7 @@ WallpaperItem {
         background: root.mix("#090909", "#ededed", root.mode)
         lightness: root.mode
         pattern: root.pattern
-        music: !!(music.item && music.item.playing)
+        music: !!(musicWatch.item && musicWatch.item.playing)
         heard: !!(ears.item && ears.item.live)
         level: ears.item ? ears.item.level : 0
         bass: ears.item ? ears.item.bass : 0

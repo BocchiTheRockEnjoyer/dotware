@@ -268,7 +268,7 @@ PlasmoidItem {
             property rect board: Qt.rect(-x - full.pad, -y - full.pad, full.width + 2 * full.pad, full.height + 2 * full.pad)
             property real sink: full.sink
             property real cw: Math.max(3, full.px * 0.16)
-            property color glow: "#ff8a3d"
+            property color glow: Qt.lighter(Kirigami.Theme.highlightColor, 1.2)       // the accent, a touch brighter
             property real spin: full.spin
             property real horizon: root.wallItem ? height * root.wallItem.fdHorizon : height
             fragmentShader: Qt.resolvedUrl("gather.frag.qsb")

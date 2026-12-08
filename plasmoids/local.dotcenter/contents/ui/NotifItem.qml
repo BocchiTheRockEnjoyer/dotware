@@ -41,9 +41,9 @@ Rectangle {
             Item {
                 Layout.preferredWidth: 16; Layout.preferredHeight: 16
                 Accessible.role: Accessible.Button; Accessible.name: "Dismiss"; Accessible.onPressAction: it.closed()
-                DotIcon { anchors.centerIn: parent; pitch: 1.2; color: x.containsMouse ? Kirigami.Theme.highlightColor : it.ink; opacity: x.containsMouse ? 1 : 0.5
+                DotIcon { anchors.centerIn: parent; pitch: 1.2; color: dismiss.containsMouse ? Kirigami.Theme.highlightColor : it.ink; opacity: dismiss.containsMouse ? 1 : 0.5
                     rows: ["#.........#", ".#.......#.", "..#.....#..", "...#...#...", "....#.#....", ".....#.....", "....#.#....", "...#...#...", "..#.....#..", ".#.......#.", "#.........#"] }
-                MouseArea { id: x; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: it.closed() }
+                MouseArea { id: dismiss; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: it.closed() }
             }
         }
         PC.Label { text: it.plain(it.model.summary); textFormat: Text.PlainText; visible: text !== ""; font.bold: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true }

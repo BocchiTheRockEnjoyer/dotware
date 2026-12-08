@@ -5,7 +5,7 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 
 // The Dot Board Clock with four times the dots: the same digits, each pixel drawn as 4x4 dots, a 5x7 dot font for the
-// date, and two dots per second on the track.
+// date, and two dots per second on the track (two dots tall).
 PlasmoidItem {
     id: root
 
@@ -24,7 +24,7 @@ PlasmoidItem {
     readonly property int cols: 128
     readonly property int rows: 62
             readonly property int timeY: 16
-    readonly property int trackY: 53
+    readonly property int trackY: 52      // the seconds track's top row (it's two dots tall)
     readonly property bool use24: Plasmoid.configuration.use24
     readonly property bool secs: Plasmoid.configuration.seconds
     onUse24Changed: tick()
@@ -174,10 +174,10 @@ PlasmoidItem {
                 visible: !root.secs || root.second % 2 === 0
                 Repeater { model: 32; Dot { required property int index; col: root.colonX + index % 4; row: root.timeY + (index < 16 ? 8 : 16) + Math.floor(index % 16 / 4); color: root.accent } }
             }
-            // the seconds track: two dots per second
+            // the seconds track: two dots per second, two dots tall
             Repeater {
-                model: root.secs ? 120 : 0
-                Dot { required property int index; readonly property int s: index >> 1; col: 4 + index; row: root.trackY; visible: s <= root.second; color: s === root.second ? root.accent : root.ink }
+                model: root.secs ? 240 : 0
+                Dot { required property int index; readonly property int s: (index % 120) >> 1; col: 4 + index % 120; row: root.trackY + (index >= 120 ? 1 : 0); visible: s <= root.second; color: s === root.second ? root.accent : root.ink }
             }
         }
     }
