@@ -1,11 +1,14 @@
 "use strict";
 // Dot Wipe: switching virtual desktops sweeps the old windows away as dots and forms the new ones behind.
+// A touchpad or touchscreen swipe drives the sweep as you move, then finishes it (or turns it back) when you let go.
 // Which windows take part follows KWin's Fade Desktop effect, SPDX-FileCopyrightText: 2018 Vlad Zahorodnii, GPL-2.0-or-later
 const ACCENT = "#f3531a";
 
 class DotWipe {
     constructor() {
         this.shader = 0;
+        this.blurred = [];      // see-through windows given blur for the sweep
+        this.swipe = null;      // during a swipe: { from, to, way, p, held: [[window, arriving]] }
         try {
             this.shader = effect.addFragmentShader(Effect.MapTexture, "wipe.frag");
             if (this.shader) effect.setUniform(this.shader, "accent", ACCENT);
@@ -13,12 +16,22 @@ class DotWipe {
         effect.configChanged.connect(this.load.bind(this));
         effect.isActiveFullScreenEffectChanged.connect(this.blur.bind(this));
         effects.desktopChanged.connect(this.changed.bind(this));
+        effects.desktopChanging.connect(this.changing.bind(this));
+        effects.desktopChangingCancelled.connect(this.cancelled.bind(this));
         this.load();
     }
-    load() { this.time = animationTime(420); }
+    load() { this.time = animationTime(1430); }   // about 1 s with KDE's animation speed at 0.7; the speed slider scales it
+    // While a full-screen effect runs KWin drops the blur of every window not marked to keep it, so the glass would
+    // vanish for the whole switch. Mark the windows on screen; KWin still only blurs where a window asked for it.
     blur() {
-        const on = effect.isActiveFullScreenEffect;
-        for (const w of effects.stackingOrder) { w.setData(Effect.WindowForceBlurRole, on); w.setData(Effect.WindowForceBackgroundContrastRole, on); }
+        if (effect.isActiveFullScreenEffect) return;
+        for (const w of this.blurred) { if (!w.deleted) { w.setData(Effect.WindowForceBlurRole, null); w.setData(Effect.WindowForceBackgroundContrastRole, null); } }
+        this.blurred = [];
+    }
+    glass(w) {
+        if (this.blurred.indexOf(w) >= 0) return;
+        w.setData(Effect.WindowForceBlurRole, true); w.setData(Effect.WindowForceBackgroundContrastRole, true);
+        this.blurred.push(w);
     }
     // Which way the desktops are laid out: [1, 0] is to the right, [0, 1] is down
     static way(from, to) {
@@ -33,7 +46,17 @@ class DotWipe {
         const y = (g.y - s.y) / s.height, d = g.height / s.height;
         return way[1] > 0 ? [1 - y, 0, -d] : [y, 0, d];
     }
-    run(w, arriving, way) {
+    // The animations for one window, from one point of the sweep to another (0: not started, 1: done)
+    parts(w, arriving, way, from, to) {
+        if (!this.shader) return [{ type: Effect.Opacity, from: arriving ? from : 1 - from, to: arriving ? to : 1 - to }];
+        const p = DotWipe.place(w, way), fixed = (uniform, v) => ({ type: Effect.ShaderUniform, fragmentShader: this.shader, uniform: uniform, from: v, to: v });
+        return [{ type: Effect.ShaderUniform, fragmentShader: this.shader, uniform: "wipe", from: from, to: to },
+                fixed("arriving", arriving ? 1 : 0), fixed("start", p[0]), fixed("across", p[1]), fixed("down", p[2]),
+                // The shader ignores this, but it makes KWin treat the window as see-through and redraw what's behind it
+                { type: Effect.Opacity, from: arriving ? from : 1 - from, to: arriving ? to : 1 - to }];
+    }
+    run(w, arriving, way, start) {
+        start = start || 0;
         const other = arriving ? "wipeOut" : "wipeIn", mine = arriving ? "wipeIn" : "wipeOut";
         if (w[other]) {
             if (redirect(w[other], Effect.Backward)) return;    // switched back halfway: turn around
@@ -43,24 +66,90 @@ class DotWipe {
             if (redirect(w[mine], Effect.Forward)) return;
             cancel(w[mine]); delete w[mine];
         }
-        let a;
-        if (this.shader) {
-            const p = DotWipe.place(w, way), fixed = (uniform, v) => ({ type: Effect.ShaderUniform, fragmentShader: this.shader, uniform: uniform, from: v, to: v });
-            a = [{ type: Effect.ShaderUniform, fragmentShader: this.shader, uniform: "wipe", from: 0, to: 1 },
-                 fixed("arriving", arriving ? 1 : 0), fixed("start", p[0]), fixed("across", p[1]), fixed("down", p[2])];
-            // The shader ignores this, but it makes KWin treat the window as see-through and redraw what's behind it
-            a.push({ type: Effect.Opacity, from: arriving ? 0 : 1, to: arriving ? 1 : 0, curve: arriving ? QEasingCurve.InQuart : QEasingCurve.OutQuart });
-        } else a = [{ type: Effect.Opacity, from: arriving ? 0 : 1, to: arriving ? 1 : 0 }];
-        w[mine] = animate({ window: w, curve: QEasingCurve.InOutSine, duration: this.time, fullScreen: true, keepAlive: false, animations: a });
+        this.glass(w);
+        // a swipe already took it partway: finish from there
+        w[mine] = animate({ window: w, curve: start > 0 ? QEasingCurve.OutSine : QEasingCurve.InOutSine, duration: start > 0 ? this.rest(1 - start) : this.time,
+                            fullScreen: true, keepAlive: false, animations: this.parts(w, arriving, way, start, 1) });
+    }
+    // How long to finish the part of the sweep a swipe left over: in step with the distance, but never a snap
+    rest(left) { return Math.round(this.time * (0.3 + 0.7 * Math.max(0, Math.min(1, left)))); }
+    // ---- swipes ----
+    static neighbour(desk, way) {
+        const cols = Math.max(1, effects.desktopGridWidth || 1), rows = Math.max(1, effects.desktopGridHeight || 1), i = desk.x11DesktopNumber - 1;
+        const c = i % cols + way[0], r = Math.floor(i / cols) + way[1];
+        if (c < 0 || c >= cols || r < 0 || r >= rows) return null;
+        const n = r * cols + c + 1;
+        return effects.desktops.find(d => d.x11DesktopNumber === n) || null;
+    }
+    unhold(w) { if (w.held !== undefined) { cancel(w.held); delete w.held; } }
+    // A touchscreen reports the swipe far more often than a touchpad: move the held sweep to the new point
+    // rather than rebuilding it, which made the windows lag and flicker
+    hold(w, arriving, way, p) {
+        if (w.held !== undefined && w.heldArriving === arriving) {
+            if (Math.abs(p - w.heldAt) < 0.004) return;
+            const ids = [].concat(w.held), wipe = ids[0], fade = ids[ids.length - 1], glide = this.glide;
+            let ok = retarget(wipe, this.shader ? p : arriving ? p : 1 - p, glide);
+            if (ok && fade !== wipe) ok = retarget(fade, arriving ? p : 1 - p, glide);
+            if (ok) { w.heldAt = p; return; }
+        }
+        this.unhold(w);
+        for (const k of ["wipeIn", "wipeOut"]) if (w[k]) { cancel(w[k]); delete w[k]; }
+        this.glass(w);
+        w.held = set({ window: w, duration: 1, fullScreen: true, keepAlive: false, animations: this.parts(w, arriving, way, p, p) });
+        w.heldArriving = arriving; w.heldAt = p;
+    }
+    dropSwipe() { if (this.swipe) for (const h of this.swipe.held) this.unhold(h[0]); this.swipe = null; this.lastStep = 0; }
+    // offset: how far the swipe has gone, in desktops (x across, y down)
+    changing(cur, offset, moving) {
+        if (effects.hasActiveFullScreenEffect && !effect.isActiveFullScreenEffect) return;
+        if (!cur || !offset) return;
+        // A touchpad reports less often, and less evenly, than the screen draws: glide to each new point over about
+        // the time until the next one is due, so the sweep keeps moving instead of jumping and stopping
+        const now = Date.now(), gap = this.lastStep ? now - this.lastStep : 16;
+        this.lastStep = now;
+        this.glide = Math.round(Math.max(16, Math.min(60, (this.glide || 16) * 0.6 + gap * 1.5 * 0.4)));
+        const across = Math.abs(offset.x) >= Math.abs(offset.y), d = across ? offset.x : offset.y;
+        const way = across ? [d < 0 ? -1 : 1, 0] : [0, d < 0 ? -1 : 1];
+        const to = d === 0 ? null : DotWipe.neighbour(cur, way), p = Math.min(1, Math.abs(d));
+        if (!to) { this.dropSwipe(); return; }                    // at the edge, or back at the start
+        if (this.swipe && (this.swipe.from !== cur || this.swipe.to !== to)) this.dropSwipe();   // changed direction
+        const held = [];
+        for (const w of effects.stackingOrder) {
+            if (w == moving || w.minimized || !w.isOnActivity(effects.currentActivity)) continue;
+            const before = w.isOnDesktop(cur), after = w.isOnDesktop(to);
+            if (before != after) { this.hold(w, after, way, p); held.push([w, after]); }
+            else if (before) this.glass(w);                        // staying put, like the bar and dock: keep its glass
+        }
+        this.swipe = { from: cur, to: to, way: way, p: p, held: held };
+    }
+    // let go before switching: the sweep runs back
+    cancelled() {
+        const sw = this.swipe; if (!sw) return;
+        this.swipe = null; this.lastStep = 0;
+        for (const h of sw.held) {
+            const w = h[0]; if (w.deleted) { this.unhold(w); continue; }
+            const held = w.held; delete w.held;                     // start the way back, then let go of the hold, so nothing flashes
+            const back = animate({ window: w, curve: QEasingCurve.OutSine, duration: this.rest(sw.p), fullScreen: true, keepAlive: false,
+                                   animations: this.parts(w, h[1], sw.way, sw.p, 0) });
+            w[h[1] ? "wipeIn" : "wipeOut"] = back;
+            if (held !== undefined) cancel(held);
+        }
     }
     changed(from, to, moving, screen) {
-        if (effects.hasActiveFullScreenEffect && !effect.isActiveFullScreenEffect) return;
-        const way = DotWipe.way(from, to);
+        // the end of a swipe to the desktop it was showing: carry on from where the finger left it
+        const sw = this.swipe, carry = sw && sw.from === from && sw.to === to ? sw : null;
+        this.swipe = null; this.lastStep = 0;
+        const held = sw ? sw.held.map(h => h[0]) : [], olds = held.map(w => { const a = w.held; delete w.held; return a; });
+        const letGo = () => olds.forEach(a => { if (a !== undefined) cancel(a); });   // after the new sweep has started
+        if (effects.hasActiveFullScreenEffect && !effect.isActiveFullScreenEffect) { letGo(); return; }
+        const way = carry ? carry.way : DotWipe.way(from, to);
         for (const w of effects.stackingOrder) {
             if (w == moving || (screen && w.screen !== screen) || w.minimized || !w.isOnActivity(effects.currentActivity)) continue;
             const before = w.isOnDesktop(from), after = w.isOnDesktop(to);
-            if (before != after) this.run(w, after, way);
+            if (before != after) this.run(w, after, way, carry ? carry.p : 0);
+            else if (before) this.glass(w);
         }
+        letGo();
     }
 }
 new DotWipe();

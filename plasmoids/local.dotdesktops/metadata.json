@@ -1,1 +1,1 @@
-{"KPackageStructure":"Plasma/Applet","KPlugin":{"Id":"local.dotdesktops","Name":"Dot Desktops","Description":"Virtual desktops as dots","Category":"Windows and Tasks","Icon":"user-desktop","License":"GPL-3.0","Version": "1.1","EnabledByDefault":true},"X-Plasma-API-Minimum-Version":"6.0"}
+{"KPackageStructure":"Plasma/Applet","KPlugin":{"Id":"local.dotdesktops","Name":"Dot Desktops","Description":"Virtual desktops as dots","Category":"Windows and Tasks","Icon":"user-desktop","License":"GPL-3.0","Version": "1.2","EnabledByDefault":true},"X-Plasma-API-Minimum-Version":"6.0"}
