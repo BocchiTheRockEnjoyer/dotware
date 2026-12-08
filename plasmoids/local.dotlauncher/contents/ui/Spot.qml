@@ -72,7 +72,12 @@ Kicker.DashboardWindow {
         readonly property color ink: Kirigami.Theme.textColor
         readonly property color accent: Kirigami.Theme.highlightColor
         readonly property bool dark: { var b = Kirigami.Theme.backgroundColor; return 0.299 * b.r + 0.587 * b.g + 0.114 * b.b < 0.5 }
-        readonly property real px: Math.max(15, Math.min(width / 46, height / 30))     // the list's text size
+        // sizes follow the system font (Space Mono 9 pt), like the rest of the theme
+        readonly property real pt: Kirigami.Theme.defaultFont.pointSize > 0 ? Kirigami.Theme.defaultFont.pointSize : 9
+        FontMetrics { id: listMetrics; font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 1.75 }
+        readonly property real rowH: listMetrics.height * 1.85
+        readonly property real dotW: listMetrics.averageCharacterWidth
+        readonly property real gutter: dotW * 10                 // room for the longest label, "OPEN NOW", and the dot
         onClicked: spot.done()
         Kicker.RunnerModel {
             id: runner
@@ -115,16 +120,8 @@ Kicker.DashboardWindow {
 
         NumberAnimation { id: appear; target: page; property: "opacity"; from: 0; to: 1; duration: 160; easing.type: Easing.OutCubic }
 
-        // the desktop shows through, dimmed, with a softer pool of shade behind the words
-        Rectangle { anchors.fill: parent; color: page.dark ? "#000000" : "#f4f4f4"; opacity: page.dark ? 0.55 : 0.7 }
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter; y: column.y - page.px * 6
-            width: column.width * 1.5; height: column.height + page.px * 12; radius: height / 2
-            gradient: Gradient { orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 0.5; color: page.dark ? "#a0000000" : "#a0f4f4f4" }
-                GradientStop { position: 1; color: "transparent" } }
-        }
+        // the desktop shows through, evenly dimmed
+        Rectangle { anchors.fill: parent; color: page.dark ? "#000000" : "#f4f4f4"; opacity: page.dark ? 0.62 : 0.75 }
 
         // the keyboard goes here; it's never seen, the sentence shows what's typed
         TextInput {
@@ -139,21 +136,22 @@ Kicker.DashboardWindow {
             Keys.onEnterPressed: spot.run(spot.pick)
         }
 
+        // one grid: labels right-aligned in a gutter, the accent dot, then the text; the sentence starts on the same edge
         Column {
             id: column
-            width: Math.min(parent.width * 0.72, page.px * 52)
+            width: Math.min(parent.width * 0.7, page.gutter + listMetrics.averageCharacterWidth * 72)
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.24
-            spacing: page.px * 1.4
+            anchors.horizontalCenterOffset: -page.gutter / 2      // the text column, not the gutter, sits in the middle
+            y: parent.height * 0.26
+            spacing: page.rowH * 0.7
 
-            // the sentence: "Go to hel|ium, Firefox on desk 2."
+            // the sentence: "Open fir|efox, Web Browser."
             Text {
                 id: sentence
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
+                x: page.gutter; width: parent.width - page.gutter
                 elide: Text.ElideRight
                 textFormat: Text.StyledText
-                font.family: Kirigami.Theme.defaultFont.family; font.pixelSize: page.px * 1.75
+                font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 3.3
                 color: page.ink
                 readonly property string q: input.text
                 readonly property var r: spot.top
@@ -174,7 +172,7 @@ Kicker.DashboardWindow {
                 }
             }
 
-            // the matches: a label in the margin for each source, the chosen one marked with the accent
+            // the matches
             Column {
                 width: parent.width
                 Repeater {
@@ -184,49 +182,50 @@ Kicker.DashboardWindow {
                         required property var modelData
                         required property int index
                         readonly property bool on: index === spot.pick
-                        width: parent.width; height: page.px * 2.05
+                        width: parent.width; height: page.rowH
                         hoverEnabled: true
                         onEntered: spot.pick = index
                         onClicked: spot.run(index)
-                        Rectangle { anchors.fill: parent; radius: 2; color: page.ink; opacity: row.on ? 0.07 : 0 }
-                        opacity: row.on ? 1 : 0.78
+                        // the band starts at the text column, so the gutter stays clean
+                        Rectangle { x: page.gutter - page.dotW * 2.4; width: parent.width - x; height: parent.height; radius: 2; color: page.ink; opacity: row.on ? 0.07 : 0 }
                         Text {
-                            x: page.px * 0.6; anchors.verticalCenter: parent.verticalCenter
+                            anchors { right: parent.left; rightMargin: -(page.gutter - page.dotW * 3.4); verticalCenter: parent.verticalCenter }
                             visible: row.modelData.first
                             text: row.modelData.label
-                            font.family: "FD Dots"; font.pixelSize: page.px * 0.62; font.letterSpacing: 1
-                            color: page.ink; opacity: 0.5
+                            font.family: "FD Dots"; font.pointSize: page.pt * 1.35; font.letterSpacing: 1
+                            color: page.ink; opacity: 0.55
                         }
                         Rectangle {
-                            x: page.px * 8.2; anchors.verticalCenter: parent.verticalCenter
-                            width: page.px * 0.42; height: width; radius: width / 2
+                            x: page.gutter - page.dotW * 1.2 - width / 2; anchors.verticalCenter: parent.verticalCenter
+                            width: page.dotW * 0.6; height: width; radius: width / 2
                             color: page.accent; visible: row.on
                         }
                         Text {
-                            x: page.px * 9.4; width: parent.width - x - page.px * 2.6
+                            id: title
+                            x: page.gutter; width: parent.width - x - page.dotW * 3
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight; textFormat: Text.StyledText
-                            font.family: Kirigami.Theme.defaultFont.family; font.pixelSize: page.px * 0.98
-                            color: page.ink
+                            font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 1.75
+                            color: page.ink; opacity: row.on ? 1 : 0.72
                             text: (row.modelData.verb ? row.modelData.verb + " " : "") + spot.esc(row.modelData.title)
                                   + (row.modelData.sub ? "&nbsp;&nbsp;<font color='" + sentence.faint + "'><i>" + spot.esc(row.modelData.sub) + "</i></font>" : "")
                         }
                         Text {
-                            anchors { right: parent.right; rightMargin: page.px * 0.8; verticalCenter: parent.verticalCenter }
+                            anchors { right: parent.right; rightMargin: page.dotW; verticalCenter: parent.verticalCenter }
                             text: "↵"; visible: row.on
-                            font.pixelSize: page.px; color: page.ink; opacity: 0.55
+                            font.pointSize: page.pt * 1.6; color: page.ink; opacity: 0.5
                         }
                     }
                 }
             }
         }
 
-        Binding { target: spot; property: "most"; value: Math.max(3, Math.min(8, Math.floor((hints.y - page.px * 2 - column.y - page.px * 2.1 * 2 - column.spacing) / (page.px * 2.05)))) }
+        Binding { target: spot; property: "most"; value: Math.max(3, Math.min(8, Math.floor((hints.y - page.rowH - column.y - sentence.height - column.spacing) / page.rowH))) }
         Text {
             id: hints
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: page.px * 3 }
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: page.rowH * 1.5 }
             text: "↑ ↓ CHOOSE    ENTER OPEN    TAB FINISH THE WORD    ESC CLOSE"
-            font.family: "FD Dots"; font.pixelSize: page.px * 0.6; font.letterSpacing: 1
+            font.family: "FD Dots"; font.pointSize: page.pt * 1.3; font.letterSpacing: 1
             color: page.ink; opacity: 0.35
         }
     }
