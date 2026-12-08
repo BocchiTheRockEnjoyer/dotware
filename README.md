@@ -183,7 +183,7 @@ I built this on **one computer**, and that's the only one it has been used on:
 | Other distros | Should work with Plasma 6; see [Which distros?](#which-distros) |
 | Other Plasma 6 versions | Most things should work. The volume pop-up and widgets are the likeliest to break |
 | X11 | Unknown |
-| Several screens | Unknown |
+| Several screens | Tried on two hidden test screens: the bar, dock and desktop boards go on the main screen, and every screen gets the moving wallpaper (each pauses by itself) |
 | 100% or 125% scale | Looked right on a hidden 1920x1200 test screen. At 100%, small icons are more like lines than dots |
 | NVIDIA or AMD graphics | Should be fine, but only Intel graphics have been tried. For the Waywallen version, see Waywallen's notes on NVIDIA |
 | Plasma 5, GNOME, XFCE, Hyprland and others | Won't work, though the still wallpapers are just pictures |

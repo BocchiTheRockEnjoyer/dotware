@@ -8,7 +8,8 @@ var d = new Panel("org.kde.panel"); d.location = "bottom"; d.height = 60; d.leng
 var k2 = d.addWidget("org.kde.plasma.icontasks"); k2.currentConfigGroup = ["General"]; k2.writeConfig("launchers", ["preferred://filemanager", "preferred://browser", "applications:systemsettings.desktop"]); k2.reloadConfig();
 d.addWidget("org.kde.plasma.marginsseparator");
 d.addWidget("local.dotlauncher");
-var desk = desktops()[0];
+// The main screen's desktop (Plasma numbers the main screen 0); the first desktop if that can't be asked
+var desk = (typeof desktopForScreen === "function" && desktopForScreen(0)) || desktops()[0];
 if (desk) { desk.addWidget("local.dotboard", 64, 64, 416, 208); desk.addWidget("local.dotmedia", 64, 304, 464, 208);
   var g = screenGeometry(desk.screen), low = g && g.height < 840;   // beside the clock on short screens, so it stays clear of the dock
   desk.addWidget("local.dotweather", low ? 512 : 64, low ? 64 : 544, 416, 208);
