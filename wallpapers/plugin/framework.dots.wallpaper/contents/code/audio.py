@@ -46,9 +46,25 @@ conn.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnect
               "Sec-WebSocket-Accept: %s\r\n\r\n" % accept).encode())
 conn.settimeout(None)
 
+def graph_latency_ms():
+    # PipeWire runs all audio in one shared buffer size (the "quantum") and resizes it for the stream that asks for the
+    # least latency; resizing makes playing music hiccup. So ask for exactly the size it already uses: then nothing
+    # changes when listening starts or stops. (1024 samples at 48 kHz, 22 ms, unless the system is set otherwise.)
+    try:
+        out = subprocess.run(["pw-metadata", "-n", "settings", "0"], capture_output=True, text=True, timeout=2).stdout
+        val = {}
+        for line in out.splitlines():
+            if "key:'" in line and "value:'" in line:
+                val[line.split("key:'")[1].split("'")[0]] = line.split("value:'")[1].split("'")[0]
+        q = int(val.get("clock.force-quantum", "0")) or int(val.get("clock.quantum", "1024"))
+        rate = int(val.get("clock.force-rate", "0")) or int(val.get("clock.rate", "48000"))
+        return max(5, min(200, int(q * 1000 / rate) + 1))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 22
+
 try:
     tap = subprocess.Popen(["parec", "--device=@DEFAULT_MONITOR@", "--format=s16le", "--rate=%d" % RATE, "--channels=1",
-                            "--latency-msec=50", "--client-name=Framework Dots wallpaper"],
+                            "--latency-msec=%d" % graph_latency_ms(), "--client-name=Framework Dots wallpaper"],
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 except OSError:
     sys.exit(2)                              # no parec: the dunes just don't hear the music
