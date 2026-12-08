@@ -33,5 +33,5 @@ white = "#141414"
 
 # Glass: see-through background, blurred by KWin. opacity = 1.0 for solid.
 [window]
-opacity = 0.30
+opacity = 0.85
 blur = true

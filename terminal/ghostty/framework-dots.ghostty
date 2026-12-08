@@ -10,7 +10,7 @@ font-family = Space Mono
 font-size = 10.5
 
 # Glass: see-through background, blurred by KWin. 1 = solid, no blur.
-background-opacity = 0.30
+background-opacity = 0.85
 background-blur = true
 
 # KDE draws the title bar, so it gets the dot window buttons like everything else

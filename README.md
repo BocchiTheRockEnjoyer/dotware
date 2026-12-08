@@ -466,8 +466,8 @@ Still stuck? Open an **Issue** at the top of this page. Say which system and Pla
   them out. Ghostty's settings live in `~/.config/ghostty/framework-dots.ghostty`: change them there. Konsole gets a **Framework Dots** profile, made the default only if you
   haven't picked one. Ghostty and Alacritty follow light/dark mode straight away; Konsole uses the new mode in new windows. It doesn't
   install those programs, and never replaces your own configs. Run `cava-dots` for a dotted music visualiser.
-- **Glass terminals:** Ghostty, kitty, Konsole and Alacritty get a see-through background that KWin blurs, at 30%
-  opacity. For a solid one set it to 1: `background-opacity` in `framework-dots.ghostty`, `background_opacity` in
+- **Glass terminals:** Ghostty, kitty, Konsole and Alacritty get a slightly see-through background that KWin blurs,
+  at 85% opacity (solid enough to read over a white window). For a fully solid one set it to 1: `background-opacity` in `framework-dots.ghostty`, `background_opacity` in
   `kitty.conf`, `opacity` in Alacritty's `framework-dots-dark.toml` and `-light.toml`, or Konsole's profile settings.
 - **Glass Dolphin:** with the `kvantum` package installed (`sudo pacman -S kvantum` on Arch), Dolphin gets a frosted-glass
   sidebar and toolbar in the theme's colours, following light/dark mode. Only Dolphin uses it; every other app keeps its
