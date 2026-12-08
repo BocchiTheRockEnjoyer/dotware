@@ -11,5 +11,6 @@
     <entry name="FollowMode" type="Bool"><default>true</default></entry>
     <entry name="ReactPointer" type="Bool"><default>true</default></entry>
     <entry name="HearMusic" type="Bool"><default>true</default></entry>
+    <entry name="AutoTall" type="Bool"><default>true</default></entry>
   </group>
 </kcfg>

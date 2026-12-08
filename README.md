@@ -15,7 +15,7 @@ grey and orange.
 
 ![Four desktops in green, blue, pink and purple](preview/accents.png)
 
-**Moving wallpaper: black hole, swirl, dunes, or black hole → disc**
+**Moving wallpaper: black hole, swirl, dunes, black hole → disc, or a jet for tall screens**
 
 ![The swirl pattern of the moving dot wallpaper](preview/swirl.png)
 
@@ -126,7 +126,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Terminal** | Ghostty, kitty, Konsole, Alacritty (all with a frosted-glass background), fish, fastfetch, btop, cava, bat, delta, lazygit, fzf, eza, micro and Neovim |
 | **Editors** | Kate and KWrite themes |
 | **Browser** | Optional Floorp theme |
-| **Wallpapers** | A moving dotted black hole, swirl or dunes, or a black hole that dives into its disc while music plays, that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
+| **Wallpapers** | A moving dotted black hole, swirl or dunes, or a black hole that dives into its disc while music plays (and a jet for portrait screens), that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
 | **Splash screen** | Dotted, in dark and light |
 | **Installer** | One command, no password, saves your settings first, with an uninstaller |
 
@@ -183,7 +183,7 @@ I built this on **one computer**, and that's the only one it has been used on:
 | Other distros | Should work with Plasma 6; see [Which distros?](#which-distros) |
 | Other Plasma 6 versions | Most things should work. The volume pop-up and widgets are the likeliest to break |
 | X11 | Unknown |
-| Several screens | Tried on two hidden test screens: the bar, dock and desktop boards go on the main screen, and every screen gets the moving wallpaper (each pauses by itself) |
+| Several screens | Tried on two hidden test screens: the bar, dock and desktop boards go on the main screen, and every screen gets the moving wallpaper (each pauses by itself). Portrait screens get the Jet |
 | 100% or 125% scale | Looked right on a hidden 1920x1200 test screen. At 100%, small icons are more like lines than dots |
 | NVIDIA or AMD graphics | Should be fine, but only Intel graphics have been tried. For the Waywallen version, see Waywallen's notes on NVIDIA |
 | Plasma 5, GNOME, XFCE, Hyprland and others | Won't work, though the still wallpapers are just pictures |
@@ -347,6 +347,12 @@ A dotted black hole that slowly turns, drawn by your graphics card. Its gas orbi
     the disc towards you (real discs flare like this). When the music has
     been stopped for 4 seconds, you rise back out. Gaps between songs and quick play/pause presses don't set it off,
     and if the music changes its mind halfway, the move just turns round.
+  - **Jet:** for tall (portrait) screens. A black hole seen from the side, its disc a thin glowing band across the middle,
+    firing a jet straight up and down out of its poles, as real ones do (M87's is about 5,000 light-years long). Bright
+    knots drift out along the beams. With music the jets swell and stream faster, and every kick, snare or clap flashes
+    the core and fires a bright knot up and down them.
+  - **Tall screens: Auto** (on by default) shows the Jet on any portrait screen, whatever you picked for the wide ones.
+    So a laptop with a vertical monitor beside it gets the black hole on the laptop and the jet on the monitor.
 
 To turn it on later: right-click the desktop, choose **Desktop and Wallpaper**, set **Wallpaper type** to **Framework Dots**, and
 click **Apply**.

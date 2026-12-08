@@ -27,13 +27,16 @@ WallpaperItem {
         onLoaded: item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
     }
     Loader { id: power; active: root.cfg.PauseBattery; source: "Battery.qml" }
-    readonly property string pattern: ["swirl", "dunes", "dive"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
-    Loader { id: musicWatch; active: root.pattern === "dunes" || root.pattern === "dive"; source: "Music.qml" }
+    readonly property string chosen: ["swirl", "dunes", "dive", "jet"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
+    // Auto: a tall (portrait) screen shows the jet, whatever is picked for the wide ones
+    readonly property bool tall: root.height > root.width * 1.05
+    readonly property string pattern: root.cfg.AutoTall && tall ? "jet" : chosen
+    Loader { id: musicWatch; active: ["dunes", "dive", "jet"].indexOf(root.pattern) >= 0; source: "Music.qml" }
     // Hearing the music (dunes, and the disc once the dive is wanted): only while it plays and at least half of the desktop can be seen, so the sound
     // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
-    readonly property bool hearing: root.cfg.HearMusic && (root.pattern === "dunes" || (root.pattern === "dive" && dots.diveWant)) && root.visible && !!(musicWatch.item && musicWatch.item.playing)
+    readonly property bool hearing: root.cfg.HearMusic && (root.pattern === "dunes" || root.pattern === "jet" || (root.pattern === "dive" && dots.diveWant)) && root.visible && !!(musicWatch.item && musicWatch.item.playing)
         && (!cover.item || cover.item.seen >= 0.5) && !(power.item && power.item.onBattery)
-    Loader { id: ears; active: root.cfg.HearMusic && (root.pattern === "dunes" || root.pattern === "dive"); source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
+    Loader { id: ears; active: root.cfg.HearMusic && ["dunes", "dive", "jet"].indexOf(root.pattern) >= 0; source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
     Connections { target: ears.item; function onHit(strength) { dots.burst(strength) } }
     // The pointer. On Plasma's desktop the icon and widget layers sit above the wallpaper and take mouse presses, and Qt
     // then sends hover to nothing underneath them, so the wallpaper never hears the pointer by itself. Two small helpers
