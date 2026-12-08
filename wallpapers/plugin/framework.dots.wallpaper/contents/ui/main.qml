@@ -18,13 +18,19 @@ WallpaperItem {
 
     Loader {
         id: cover
-        active: root.cfg.PauseCovered
+        active: root.cfg.PauseCovered || root.cfg.HearMusic
         source: "Covered.qml"
         onLoaded: item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
     }
     Loader { id: power; active: root.cfg.PauseBattery; source: "Battery.qml" }
     readonly property string pattern: ["swirl", "dunes", "plate"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     Loader { id: music; active: root.pattern === "dunes"; source: "Music.qml" }
+    // Hearing the music (dunes only): only while it plays and at least half of the desktop can be seen, so the sound
+    // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
+    readonly property bool hearing: root.cfg.HearMusic && root.pattern === "dunes" && root.visible && !!(music.item && music.item.playing)
+        && (!cover.item || cover.item.seen >= 0.5) && !(power.item && power.item.onBattery)
+    Loader { id: ears; active: root.cfg.HearMusic && root.pattern === "dunes"; source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
+    Connections { target: ears.item; function onHit(strength) { dots.burst(strength) } }
     // The pointer. On Plasma's desktop the icon and widget layers sit above the wallpaper and take mouse presses, and Qt
     // then sends hover to nothing underneath them, so the wallpaper never hears the pointer by itself. Two small helpers
     // fix that:
@@ -78,6 +84,7 @@ WallpaperItem {
     Timer { interval: 600000; repeat: true; running: root.pattern === "plate"; triggeredOnStart: true; onTriggered: root.today() }
 
     Dots {
+        id: dots
         anchors.fill: parent
         running: root.visible && !(cover.item && cover.item.covered) && !(power.item && power.item.onBattery)
         fps: Math.max(10, Math.min(60, root.cfg.Fps))
@@ -89,6 +96,9 @@ WallpaperItem {
         lightness: root.mode
         pattern: root.pattern
         music: !!(music.item && music.item.playing)
+        heard: !!(ears.item && ears.item.live)
+        level: ears.item ? ears.item.level : 0
+        bass: ears.item ? ears.item.bass : 0
         pointerPx: root.pointer
         day: root.day
     }

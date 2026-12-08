@@ -8,6 +8,9 @@ Item {
     property rect screen
     readonly property bool covered: _covered && !KWindowSystem.showingDesktop
     property bool _covered: false
+    // how much of the desktop shows through the windows, 0..1
+    readonly property real seen: KWindowSystem.showingDesktop ? 1 : _seen
+    property real _seen: 1
 
     TaskManager.ActivityInfo { id: activityInfo }
     TaskManager.VirtualDesktopInfo { id: desktopInfo }
@@ -32,10 +35,10 @@ Item {
     function role(i, name) { return tasks.data(tasks.makeModelIndex(i), TaskManager.AbstractTasksModel[name]) }
     function check() {
         var s = cv.screen, rects = []
-        if (s.width <= 0) { _covered = false; return }
+        if (s.width <= 0) { _covered = false; _seen = 1; return }
         for (var i = 0; i < tasks.count; i++) {
             if (role(i, "IsWindow") !== true || role(i, "IsMinimized") === true) continue
-            if (role(i, "IsFullScreen") === true || role(i, "IsMaximized") === true) { _covered = true; return }
+            if (role(i, "IsFullScreen") === true || role(i, "IsMaximized") === true) { _covered = true; _seen = 0; return }
             var g = role(i, "Geometry")
             if (g && g.width > 0) rects.push(g)
         }
@@ -47,5 +50,6 @@ Item {
             total++; if (!hit) seen++
         }
         _covered = rects.length > 0 && seen / total < 0.08
+        _seen = seen / total
     }
 }

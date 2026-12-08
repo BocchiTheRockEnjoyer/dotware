@@ -15,6 +15,8 @@ Kirigami.FormLayout {
     property alias cfg_FollowMode: follow.checked
     property alias cfg_ReactPointer: pointer.checked
     property bool cfg_ReactPointerDefault
+    property alias cfg_HearMusic: hear.checked
+    property bool cfg_HearMusicDefault
     property int cfg_SpeedDefault; property int cfg_BrightnessDefault; property int cfg_FpsDefault
     property bool cfg_PauseCoveredDefault; property bool cfg_PauseBatteryDefault; property bool cfg_FollowModeDefault
 
@@ -31,6 +33,7 @@ Kirigami.FormLayout {
     QQC2.SpinBox { id: fps; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
     QQC2.CheckBox { id: covered; Kirigami.FormData.label: "Pause:"; text: "When windows cover the desktop (maximised, full screen or side by side)" }
     QQC2.CheckBox { id: battery; text: "On battery" }
+    QQC2.CheckBox { id: hear; Kirigami.FormData.label: "Music:"; text: "Dunes move with the beat (listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: pointer; Kirigami.FormData.label: "Pointer:"; text: "React to the mouse pointer (the dots part around it)" }
     QQC2.CheckBox { id: follow; Kirigami.FormData.label: "Colours:"; text: "Follow light and dark mode" }
     QQC2.Label { text: "The dots use your accent colour."; opacity: 0.7 }

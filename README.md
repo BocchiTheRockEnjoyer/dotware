@@ -331,7 +331,11 @@ A dotted black hole that slowly turns, drawn by your graphics card. It's built i
   speed, brightness and frames per second. You can also pause it on battery.
   - **Swirl:** dots drifting out on a tilted spiral.
   - **Dunes:** drifting dotted haze at the foot of the screen. While music plays the dunes rise, glow and churn faster, and
-    embers drift up out of them. The dots part around the pointer.
+    embers drift up out of them. They also move with the music itself: the bass lifts and brightens them, and every kick,
+    snare or clap makes the crests flare and sends a spray of sparks up out of them. To hear it, a small script taps the sound going to your speakers through
+    `parec` (part of PipeWire's Pulse support), only while music plays and at least half of the desktop shows. It keeps no
+    sound and sends nothing anywhere; it only passes loudness, bass and hits to the wallpaper. Turn it off with
+    **Dunes move with the beat** in the wallpaper settings. The dots part around the pointer.
   - **Plate:** rings of dots running through each other. Each day of the year has its own plate, and moving the pointer
     stirs in more rings.
 - **Pointer:** the dots part around the mouse pointer while it's over the desktop, in every pattern. Turn it off with

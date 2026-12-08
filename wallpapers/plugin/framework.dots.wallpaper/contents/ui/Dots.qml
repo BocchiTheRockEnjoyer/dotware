@@ -13,10 +13,30 @@ Item {
     readonly property bool swirl: pattern === "swirl"
     readonly property bool dunes: pattern === "dunes"
     readonly property bool plate: pattern === "plate"
-    property real density: swirl ? 180 : dunes ? 200 : plate ? 210 : 224   // dots across
+    property real density: swirl ? 180 : dunes ? 280 : plate ? 210 : 224   // dots across
     // Dunes and plate: music and the pointer
     property bool music: false           // something is playing
     property real gale: 0                // follows music, over a few seconds
+    property bool heard: false           // the music itself can be heard (see Audio.qml)
+    property real level: 0               // its loudness and bass as heard, 0..1
+    property real bass: 0
+    property real ear: 0                 // eases in and out with "heard"
+    property real lvl: 0                 // the heard numbers, smoothed per frame
+    property real thump: 0
+    property real kick: 0                // a flash on each hit, fading out
+    // Each hit sends up a spray of sparks; the last four are followed, each with its age (seconds), seed and strength
+    property vector4d sprayAge: Qt.vector4d(9, 9, 9, 9)
+    property vector4d spraySeed: Qt.vector4d(0, 0, 0, 0)
+    property vector4d sprayPow: Qt.vector4d(0, 0, 0, 0)
+    property int spraySlot: 0
+    function burst(strength) {
+        if (!dunes) return
+        kick = Math.max(kick, strength)
+        var i = spraySlot = (spraySlot + 1) % 4, a = [sprayAge.x, sprayAge.y, sprayAge.z, sprayAge.w],
+            s = [spraySeed.x, spraySeed.y, spraySeed.z, spraySeed.w], p = [sprayPow.x, sprayPow.y, sprayPow.z, sprayPow.w]
+        a[i] = 0; s[i] = Math.floor(Math.random() * 997); p[i] = strength
+        sprayAge = Qt.vector4d(a[0], a[1], a[2], a[3]); spraySeed = Qt.vector4d(s[0], s[1], s[2], s[3]); sprayPow = Qt.vector4d(p[0], p[1], p[2], p[3])
+    }
     property point pointerPx: Qt.point(-1e5, -1e5)  // in item pixels
     property real stir: 0                // 1 when the pointer has just moved, fading out
     property real near: 0                // 1 while the pointer is over the desktop, eased in and out
@@ -39,9 +59,15 @@ Item {
         onTriggered: {
             var n = Date.now(), dt = last ? Math.min(0.1, (n - last) / 1000) : 1 / root.fps; last = n
             root.gale += ((root.music ? 1 : 0) - root.gale) * Math.min(1, dt / 2.5)
+            root.ear += ((root.heard ? 1 : 0) - root.ear) * Math.min(1, dt / 1.5)
+            root.lvl += (root.level - root.lvl) * Math.min(1, dt * 6)
+            root.thump += (root.bass - root.thump) * Math.min(1, dt * (root.bass > root.thump ? 25 : 8))
+            root.kick *= Math.exp(-dt * 5)
+            if (root.sprayAge.x < 9 || root.sprayAge.y < 9 || root.sprayAge.z < 9 || root.sprayAge.w < 9)
+                root.sprayAge = Qt.vector4d(Math.min(9, root.sprayAge.x + dt), Math.min(9, root.sprayAge.y + dt), Math.min(9, root.sprayAge.z + dt), Math.min(9, root.sprayAge.w + dt))
             root.stir *= Math.exp(-dt * 1.2)
             root.near += ((root.pointerPx.x < -1e4 ? 0 : 1) - root.near) * Math.min(1, dt * 5)
-            root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes ? 1 + 1.8 * root.gale : 1)) % 655.36     // repeats seamlessly, keeps the numbers small
+            root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes ? 1 + 1.8 * root.gale + 1.6 * root.ear * root.lvl : 1)) % 655.36     // repeats seamlessly, keeps the numbers small
             feedback.scheduleUpdate()                                              // one new frame, only when the timer says so
         }
     }
@@ -62,6 +88,11 @@ Item {
         property real tilt: (root.swirl ? -18 : 12) * Math.PI / 180
         property point centre: root.swirl ? Qt.point(0.27, 0.5) : Qt.point(0.5, 0.52)
         property real gale: root.gale
+        property real thump: root.ear * root.thump
+        property real kick: root.ear * root.kick
+        property vector4d sprayAge: root.sprayAge
+        property vector4d spraySeed: root.spraySeed
+        property vector4d sprayPow: root.sprayPow
         property point pointer: Qt.point(root.pointerPx.x * root.dpr / root.pitch, root.pointerPx.y * root.dpr / root.pitch)
         property real stir: root.stir
         property real day: root.day
