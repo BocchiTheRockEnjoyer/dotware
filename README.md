@@ -15,7 +15,7 @@ grey and orange.
 
 ![Four desktops in green, blue, pink and purple](preview/accents.png)
 
-**Moving wallpaper: black hole, swirl, dunes or plate**
+**Moving wallpaper: black hole, swirl, dunes, plate, or black hole → disc**
 
 ![The swirl pattern of the moving dot wallpaper](preview/swirl.png)
 
@@ -245,7 +245,8 @@ Optional. The installer asks about this. If you said no, run it again and say ye
 - **Keep apps in the dock:** open an app, right-click it in the dock, choose **Pin to Task Manager**.
 - **Lyrics board:** while a song plays, its words float on the wallpaper in time. The line being sung is bright and the
   others fade. Click a line to jump to it (if the player allows). It hides itself when nothing is playing, or when the song
-  has no timed lyrics. Lyrics come from [LRCLIB](https://lrclib.net), a free lyrics library, so the song's title, artist and
+  has no timed lyrics. With the **Black hole → Disc** wallpaper it only shows once you've dived into the disc: its dots
+  rise out of the horizon with the disc's flow and gather into the words, and drop back into it, drifting right, when the music stops or you zoom out (turn that off in its settings). Lyrics come from [LRCLIB](https://lrclib.net), a free lyrics library, so the song's title, artist and
   length are sent there. Resize it to change the size of the words. Right-click it and choose **Configure** to change the
   lettering (dots, serif italic or your system font), how much it quiets the wallpaper behind the words, or the timing.
 - **Turn on weather:** right-click the clock in the top bar, choose **Configure**, and type your city. Do the same for the
@@ -323,7 +324,7 @@ The installer asks about this. Say yes to the **moving dot wallpaper**, or no to
 
 ### Moving dot wallpaper
 
-A dotted black hole that slowly turns, drawn by your graphics card. It's built into the theme, so there's nothing to download.
+A dotted black hole that slowly turns, drawn by your graphics card. Its gas orbits by Kepler's law, and its bending of light shows the far side of the disc over the top. (A real disc would also be brighter on the side coming towards you; it's kept evenly lit because it looks better as a wallpaper.) It's built into the theme, so there's nothing to download.
 
 - It **pauses by itself** when windows cover the desktop: a maximised or full-screen window, or windows side by side.
 - It follows **light and dark mode** and your **accent colour**.
@@ -338,8 +339,13 @@ A dotted black hole that slowly turns, drawn by your graphics card. It's built i
     **Dunes move with the beat** in the wallpaper settings. The dots part around the pointer.
   - **Plate:** rings of dots running through each other. Each day of the year has its own plate, and moving the pointer
     stirs in more rings.
-- **Pointer:** the dots part around the mouse pointer while it's over the desktop, in every pattern. Turn it off with
-  **React to the mouse pointer** in the same settings.
+  - **Black hole → Disc:** the black hole, until music has played for a second and a half; then you dive into the bottom of its
+    glowing ring, which flattens into a horizon as you close in, and come out level with it, inside the accretion disc:
+    glowing gas streaming sideways as it orbits, sheared into long filaments. With music the gas flows faster and glows
+    brighter, the horizon pulses with the bass, and every kick, snare or clap sets off a flare and sends a ripple across
+    the disc towards you (real discs flare like this). When the music has
+    been stopped for 4 seconds, you rise back out. Gaps between songs and quick play/pause presses don't set it off,
+    and if the music changes its mind halfway, the move just turns round.
 
 To turn it on later: right-click the desktop, choose **Desktop and Wallpaper**, set **Wallpaper type** to **Framework Dots**, and
 click **Apply**.

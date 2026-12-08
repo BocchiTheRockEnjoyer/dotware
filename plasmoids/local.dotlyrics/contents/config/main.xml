@@ -4,4 +4,5 @@
 <entry name="backOpacity" type="Int"><default>60</default></entry>
 <entry name="hideIdle" type="Bool"><default>true</default></entry>
 <entry name="offset" type="Int"><default>0</default></entry>
+<entry name="withDisc" type="Bool"><default>true</default></entry>
 </group></kcfg>

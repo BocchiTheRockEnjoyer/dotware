@@ -9,11 +9,38 @@ Item {
     property color accent: "#f3531a"
     property color hotColor: "#ff8f57"
     property color background: "#090909"
-    property string pattern: "blackhole" // or "swirl", "dunes", "plate"
+    property string pattern: "blackhole" // or "swirl", "dunes", "plate", "dive"
     readonly property bool swirl: pattern === "swirl"
     readonly property bool dunes: pattern === "dunes"
     readonly property bool plate: pattern === "plate"
-    property real density: swirl ? 180 : dunes ? 280 : plate ? 210 : 224   // dots across
+    // Dive: the black hole, until music has played for a few seconds; then you dive into its ring and come out inside
+    // the accretion disc (disc.frag). When the music has stopped for a while, you rise back out. "dive" goes 0 (black hole) to 1 (dunes) at a
+    // steady pace and simply turns round if the music changes its mind halfway, so play/pause spam can't upset it.
+    readonly property bool diving: pattern === "dive"
+    readonly property real diveIn: 1.5       // seconds of music before diving in
+    readonly property real diveOut: 4       // seconds of quiet before rising back out (gaps between songs don't count)
+    readonly property real diveTime: 5      // seconds the whole move takes
+    property real dive: 0
+    property bool diveWant: false
+    property double musicSince: Date.now()  // when the music last started or stopped
+    readonly property double born: Date.now()
+    onMusicChanged: musicSince = Date.now()
+    // a moment after starting up (or when the pattern is picked), just show whichever fits, without the zoom
+    property int settle: 2500
+    Timer { interval: root.settle; running: root.diving; onTriggered: { root.diveWant = root.music; root.dive = root.music ? 1 : 0 } }
+    // One camera move: the zoom keeps going all the way. It aims at the bottom of the ring, which flattens into a straight
+    // line as you close in, and that line is where the disc's horizon sits, so you arrive level with it; halfway through
+    // the disc starts showing, still coming towards you.
+    readonly property real zoom: diving ? Math.pow(14, ease(dive)) : 1                // how far into the ring
+    readonly property real sand: diving ? ease(Math.max(0, (dive - 0.4) / 0.6)) : 0   // how much of the disc shows
+    function ease(t) { return t * t * (3 - 2 * t) }
+    // The dive aims at the bottom of the bright ring; that point stays put on screen while everything grows around it,
+    // so the hole slides up and away and the ring flattens into the horizon. (The ring is round, so its lowest point is
+    // straight below the centre: focusR hole radii down.)
+    property real focusR: 1.14         // the ring is drawn at 1.14 hole radii
+    readonly property point aim: Qt.point(0.5 * gw, 0.52 * gh + focusR * 0.092 * gw)        // in dots
+    readonly property point holeCentre: Qt.point((aim.x + (0.5 * gw - aim.x) * zoom) / gw, (aim.y + (0.52 * gh - aim.y) * zoom) / gh)
+    property real density: swirl ? 180 : dunes || diving ? 280 : plate ? 210 : 224   // dots across
     // Dunes and plate: music and the pointer
     property bool music: false           // something is playing
     property real gale: 0                // follows music, over a few seconds
@@ -30,7 +57,7 @@ Item {
     property vector4d sprayPow: Qt.vector4d(0, 0, 0, 0)
     property int spraySlot: 0
     function burst(strength) {
-        if (!dunes) return
+        if (!dunes && !diving) return
         kick = Math.max(kick, strength)
         var i = spraySlot = (spraySlot + 1) % 4, a = [sprayAge.x, sprayAge.y, sprayAge.z, sprayAge.w],
             s = [spraySeed.x, spraySeed.y, spraySeed.z, spraySeed.w], p = [sprayPow.x, sprayPow.y, sprayPow.z, sprayPow.w]
@@ -50,12 +77,22 @@ Item {
     readonly property int gw: Math.ceil(width * dpr / pitch)
     readonly property int gh: Math.ceil(height * dpr / pitch)
     property real time: 3
+    property real time2: 3               // the dunes' clock, while diving
     property real step: 1 / fps          // real seconds since the last frame
 
     Timer {
         interval: Math.round(1000 / root.fps); repeat: true; running: root.running && root.visible
         property double last: 0
-        onRunningChanged: last = 0
+        // after a pause (windows covered the desktop), skip the zoom nobody saw
+        onRunningChanged: {
+            last = 0
+            if (running && root.diving) {
+                var held = (Date.now() - root.musicSince) / 1000
+                if (root.music && held >= root.diveIn) root.diveWant = true
+                if (!root.music && held >= root.diveOut) root.diveWant = false
+                root.dive = root.diveWant ? 1 : 0
+            }
+        }
         onTriggered: {
             var n = Date.now(), dt = last ? Math.min(0.1, (n - last) / 1000) : 1 / root.fps; last = n
             root.gale += ((root.music ? 1 : 0) - root.gale) * Math.min(1, dt / 2.5)
@@ -67,8 +104,18 @@ Item {
                 root.sprayAge = Qt.vector4d(Math.min(9, root.sprayAge.x + dt), Math.min(9, root.sprayAge.y + dt), Math.min(9, root.sprayAge.z + dt), Math.min(9, root.sprayAge.w + dt))
             root.stir *= Math.exp(-dt * 1.2)
             root.near += ((root.pointerPx.x < -1e4 ? 0 : 1) - root.near) * Math.min(1, dt * 5)
-            root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes ? 1 + 1.8 * root.gale + 1.6 * root.ear * root.lvl : 1)) % 655.36     // repeats seamlessly, keeps the numbers small
-            feedback.scheduleUpdate()                                              // one new frame, only when the timer says so
+            var hurry = 1 + 1.8 * root.gale + 1.6 * root.ear * root.lvl     // the dunes run faster with music
+            root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes ? hurry : 1)) % 655.36     // repeats seamlessly, keeps the numbers small
+            if (root.diving) {
+                var held = (n - root.musicSince) / 1000
+                if (root.music && held >= root.diveIn) root.diveWant = true
+                if (!root.music && held >= root.diveOut) root.diveWant = false
+                root.dive = Math.max(0, Math.min(1, root.dive + (root.diveWant ? dt : -dt) / root.diveTime))
+                root.time2 = (root.time2 + dt * root.speed * hurry) % 655.36
+            }
+            // one new frame, only when the timer says so; while diving, only the pictures that can be seen
+            if (!root.diving || root.sand < 1) feedback.scheduleUpdate()
+            if (root.diving && root.dive > 0.5) feedback2.scheduleUpdate()
         }
     }
     ShaderEffect {
@@ -79,14 +126,15 @@ Item {
         property real time: root.time
         property real keep: Math.pow(root.trail, root.step * 9)
         property real inject: Math.max(0.08, 1 - keep) * (root.swirl ? 1.15 : 0.95)
-        property real holeSize: root.swirl ? 0.35 : 0.092
+        property real holeSize: root.swirl ? 0.35 : 0.092 * root.zoom
+        property real grow: Math.sqrt(root.zoom)      // up close, the orbiting dots smear into streaks
         property real bend: 1
         property real ring: 1
         property real stars: 0.5
         property real spread: root.swirl ? 1.3 : 1
         property real flat_: root.swirl ? 0.38 : 0.65
         property real tilt: (root.swirl ? -18 : 12) * Math.PI / 180
-        property point centre: root.swirl ? Qt.point(0.27, 0.5) : Qt.point(0.5, 0.52)
+        property point centre: root.swirl ? Qt.point(0.27, 0.5) : root.diving ? root.holeCentre : Qt.point(0.5, 0.52)
         property real gale: root.gale
         property real thump: root.ear * root.thump
         property real kick: root.ear * root.kick
@@ -109,13 +157,46 @@ Item {
         textureSize: Qt.size(root.gw, root.gh)
         width: 1; height: 1; opacity: 0
     }
+    // the accretion disc, while diving (otherwise a single unused dot)
+    ShaderEffect {
+        id: field2
+        width: root.diving ? root.gw : 1; height: root.diving ? root.gh : 1
+        property var prev: feedback2
+        property size grid: Qt.size(width, height)
+        property real time: root.time2
+        property real keep: Math.pow(0.5, root.step * 9)
+        property real gale: root.gale
+        property real thump: root.ear * root.thump
+        property real kick: root.ear * root.kick
+        property vector4d sprayAge: root.sprayAge
+        property vector4d spraySeed: root.spraySeed
+        property vector4d sprayPow: root.sprayPow
+        property real horizon: root.aim.y / root.gh
+        fragmentShader: Qt.resolvedUrl("../shaders/disc.frag.qsb")
+    }
+    ShaderEffectSource {
+        id: feedback2
+        sourceItem: field2
+        hideSource: true
+        recursive: true
+        live: false
+        smooth: false
+        format: ShaderEffectSource.RGBA16F
+        textureSize: Qt.size(field2.width, field2.height)
+        width: 1; height: 1; opacity: 0
+    }
     ShaderEffect {
         anchors.fill: parent
         property var field: feedback
+        property var field2: root.diving ? feedback2 : feedback
+        property real sand: root.diving ? root.sand : 0
+        property point sandFocus: root.aim
+        property real sandScale: 1 + 2.5 * (1 - sand)
+        property real sandDrop: 0
         property size grid: Qt.size(root.gw, root.gh)
         property size res: Qt.size(width * root.dpr, height * root.dpr)
         property real pitch: root.pitch
-        property real size: Math.min(1, (root.swirl ? 0.9 : root.dunes ? 0.82 : root.plate ? 0.8 : 0.5) * (1 + 0.24 * root.lightness))
+        property real size: Math.min(1, (root.swirl ? 0.9 : root.dunes ? 0.82 : root.plate ? 0.8 : 0.5 + 0.32 * sand) * (1 + 0.24 * root.lightness))
         property real unlit: Math.min(1, 0.35 + 0.1 * root.lightness)
         property real square: 0
         property real gain: root.gain * (root.swirl ? 1.8 : 1) * (1 + 0.55 * root.lightness)    // stronger in light mode, where pale dots vanish

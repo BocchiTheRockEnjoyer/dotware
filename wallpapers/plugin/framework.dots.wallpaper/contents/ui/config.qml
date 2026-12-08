@@ -24,7 +24,8 @@ Kirigami.FormLayout {
         Kirigami.FormData.label: "Pattern:"
         textRole: "text"; valueRole: "value"
         model: [{ text: "Black hole", value: "blackhole" }, { text: "Swirl", value: "swirl" },
-                { text: "Dunes (livelier while music plays)", value: "dunes" }, { text: "Plate (a new one every day)", value: "plate" }]
+                { text: "Dunes (livelier while music plays)", value: "dunes" }, { text: "Plate (a new one every day)", value: "plate" },
+                { text: "Black hole → Disc (dives into the accretion disc while music plays)", value: "dive" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_Pattern))
         onActivated: page.cfg_Pattern = currentValue
     }
@@ -34,7 +35,7 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: covered; Kirigami.FormData.label: "Pause:"; text: "When windows cover the desktop (maximised, full screen or side by side)" }
     QQC2.CheckBox { id: battery; text: "On battery" }
     QQC2.CheckBox { id: hear; Kirigami.FormData.label: "Music:"; text: "Dunes move with the beat (listens only while music plays and you can see the desktop)" }
-    QQC2.CheckBox { id: pointer; Kirigami.FormData.label: "Pointer:"; text: "React to the mouse pointer (the dots part around it)" }
+    QQC2.CheckBox { id: pointer; visible: false; Kirigami.FormData.label: "Pointer:"; text: "React to the mouse pointer (the dots part around it)" }
     QQC2.CheckBox { id: follow; Kirigami.FormData.label: "Colours:"; text: "Follow light and dark mode" }
     QQC2.Label { text: "The dots use your accent colour."; opacity: 0.7 }
 }

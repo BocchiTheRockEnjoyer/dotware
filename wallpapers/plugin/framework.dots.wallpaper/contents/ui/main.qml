@@ -15,6 +15,10 @@ WallpaperItem {
     Behavior on mode { NumberAnimation { duration: 450; easing.type: Easing.InOutSine } }
     function mix(a, b, t) { a = Qt.color(a); b = Qt.color(b); return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }
     accentColor: scheme.accent
+    // For desktop widgets that follow the dive (the lyrics board): how much of the disc shows, 0..1, or -1 when this
+    // isn't the Black hole → Disc pattern. They find it by looking for this name on the desktop.
+    readonly property real fdDisc: dots.diving ? dots.sand : -1
+    readonly property real fdHorizon: dots.diving ? dots.aim.y / dots.gh : 0.68     // the disc's horizon, 0 top .. 1 bottom
 
     Loader {
         id: cover
@@ -23,13 +27,13 @@ WallpaperItem {
         onLoaded: item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
     }
     Loader { id: power; active: root.cfg.PauseBattery; source: "Battery.qml" }
-    readonly property string pattern: ["swirl", "dunes", "plate"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
-    Loader { id: music; active: root.pattern === "dunes"; source: "Music.qml" }
+    readonly property string pattern: ["swirl", "dunes", "plate", "dive"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
+    Loader { id: music; active: root.pattern === "dunes" || root.pattern === "dive"; source: "Music.qml" }
     // Hearing the music (dunes only): only while it plays and at least half of the desktop can be seen, so the sound
     // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
-    readonly property bool hearing: root.cfg.HearMusic && root.pattern === "dunes" && root.visible && !!(music.item && music.item.playing)
+    readonly property bool hearing: root.cfg.HearMusic && (root.pattern === "dunes" || (root.pattern === "dive" && dots.diveWant)) && root.visible && !!(music.item && music.item.playing)
         && (!cover.item || cover.item.seen >= 0.5) && !(power.item && power.item.onBattery)
-    Loader { id: ears; active: root.cfg.HearMusic && root.pattern === "dunes"; source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
+    Loader { id: ears; active: root.cfg.HearMusic && (root.pattern === "dunes" || root.pattern === "dive"); source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
     Connections { target: ears.item; function onHit(strength) { dots.burst(strength) } }
     // The pointer. On Plasma's desktop the icon and widget layers sit above the wallpaper and take mouse presses, and Qt
     // then sends hover to nothing underneath them, so the wallpaper never hears the pointer by itself. Two small helpers
@@ -45,7 +49,9 @@ WallpaperItem {
     property Item catcher: null
     property var listener: null
     property Item listenerIn: null
-    readonly property Item desktopRoot: root.cfg.ReactPointer ? root.Window.contentItem : null
+    // The pointer reaction is switched off for now (the setting is hidden too); set this to true to bring it back.
+    readonly property bool pointerFeature: false
+    readonly property Item desktopRoot: pointerFeature && root.cfg.ReactPointer ? root.Window.contentItem : null
     function findItem(it, name, depth) {
         if (!it || depth > 8) return null
         var k = it.children || []
