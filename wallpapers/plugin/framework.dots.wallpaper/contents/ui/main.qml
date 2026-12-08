@@ -27,7 +27,7 @@ WallpaperItem {
         onLoaded: item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
     }
     Loader { id: power; active: root.cfg.PauseBattery; source: "Battery.qml" }
-    readonly property string pattern: ["swirl", "dunes", "plate", "dive"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
+    readonly property string pattern: ["swirl", "dunes", "dive"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     Loader { id: music; active: root.pattern === "dunes" || root.pattern === "dive"; source: "Music.qml" }
     // Hearing the music (dunes only): only while it plays and at least half of the desktop can be seen, so the sound
     // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
@@ -84,10 +84,6 @@ WallpaperItem {
     readonly property point pointer: !hovering ? Qt.point(-1e5, -1e5)
         : onBare ? root.mapFromItem(catcher, catcher.mouseX, catcher.mouseY)
         : root.mapFromItem(listenerIn, listener.point.position.x, listener.point.position.y)
-    // Day of the year, for the plate: checked every 10 minutes
-    property int day: 1
-    function today() { var n = new Date(); root.day = Math.floor((n - new Date(n.getFullYear(), 0, 0)) / 86400000) }
-    Timer { interval: 600000; repeat: true; running: root.pattern === "plate"; triggeredOnStart: true; onTriggered: root.today() }
 
     Dots {
         id: dots
@@ -106,6 +102,5 @@ WallpaperItem {
         level: ears.item ? ears.item.level : 0
         bass: ears.item ? ears.item.bass : 0
         pointerPx: root.pointer
-        day: root.day
     }
 }

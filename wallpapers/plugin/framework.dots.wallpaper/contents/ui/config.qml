@@ -24,7 +24,7 @@ Kirigami.FormLayout {
         Kirigami.FormData.label: "Pattern:"
         textRole: "text"; valueRole: "value"
         model: [{ text: "Black hole", value: "blackhole" }, { text: "Swirl", value: "swirl" },
-                { text: "Dunes (livelier while music plays)", value: "dunes" }, { text: "Plate (a new one every day)", value: "plate" },
+                { text: "Dunes (livelier while music plays)", value: "dunes" },
                 { text: "Black hole → Disc (dives into the accretion disc while music plays)", value: "dive" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_Pattern))
         onActivated: page.cfg_Pattern = currentValue

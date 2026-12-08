@@ -15,13 +15,13 @@ grey and orange.
 
 ![Four desktops in green, blue, pink and purple](preview/accents.png)
 
-**Moving wallpaper: black hole, swirl, dunes, plate, or black hole → disc**
+**Moving wallpaper: black hole, swirl, dunes, or black hole → disc**
 
 ![The swirl pattern of the moving dot wallpaper](preview/swirl.png)
 
-| Dunes (livelier while music plays) | Plate (a new one every day) |
-|:---:|:---:|
-| <img src="preview/dunes.png" width="400" alt="Dunes pattern: drifting dotted haze at the foot of the screen"> | <img src="preview/plate.png" width="400" alt="Plate pattern: rings of dots running through each other"> |
+| Dunes (livelier while music plays) |
+|:---:|
+| <img src="preview/dunes.png" width="400" alt="Dunes pattern: drifting dotted haze at the foot of the screen"> |
 
 **Windows and terminal**
 
@@ -126,7 +126,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Terminal** | Ghostty, kitty, Konsole, Alacritty (all with a frosted-glass background), fish, fastfetch, btop, cava, bat, delta, lazygit, fzf, eza, micro and Neovim |
 | **Editors** | Kate and KWrite themes |
 | **Browser** | Optional Floorp theme |
-| **Wallpapers** | A moving dotted black hole, swirl, dunes or plate that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
+| **Wallpapers** | A moving dotted black hole, swirl or dunes, or a black hole that dives into its disc while music plays, that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
 | **Splash screen** | Dotted, in dark and light |
 | **Installer** | One command, no password, saves your settings first, with an uninstaller |
 
@@ -337,8 +337,6 @@ A dotted black hole that slowly turns, drawn by your graphics card. Its gas orbi
     `parec` (part of PipeWire's Pulse support), only while music plays and at least half of the desktop shows. It keeps no
     sound and sends nothing anywhere; it only passes loudness, bass and hits to the wallpaper. Turn it off with
     **Dunes move with the beat** in the wallpaper settings. The dots part around the pointer.
-  - **Plate:** rings of dots running through each other. Each day of the year has its own plate, and moving the pointer
-    stirs in more rings.
   - **Black hole → Disc:** the black hole, until music has played for a second and a half; then you dive into the bottom of its
     glowing ring, which flattens into a horizon as you close in, and come out level with it, inside the accretion disc:
     glowing gas streaming sideways as it orbits, sheared into long filaments. With music the gas flows faster and glows
@@ -465,7 +463,7 @@ Still stuck? Open an **Issue** at the top of this page. Say which system and Pla
 ## Credits and licence
 
 - Design inspired by [Nothing](https://nothing.tech)'s dot-matrix style
-- The lyrics board, and the dunes and plate wallpapers, are inspired by [seg6](https://github.com/seg6)'s
+- The lyrics board and the dunes wallpaper are inspired by [seg6](https://github.com/seg6)'s
   [folio shell](https://github.com/seg6/dotfiles): words floating on the wallpaper, and dots that drift with the music and part
   around the pointer. The code here is our own.
 - Made with help from [Claude Code](https://claude.com/claude-code), which helped write the
