@@ -9,7 +9,9 @@ import org.kde.plasma.plasma5support as P5Support
 // a small label for where it came from. Open browser tabs come from KDE's Plasma Integration add-on (when the browser has
 // it), and bookmarks are read from the default browser's profile (Firefox-based ones) by framework-dots-bookmarks.
 // Recent files and folders come from KDE's activity history (framework-dots-recent); before anything is typed, the
-// latest few are listed. Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
+// latest few are listed. Under the web search, rows search sites directly (YouTube, Amazon...); each site has a keyword
+// ("yt lofi") that puts it first. The sites are in ~/.config/framework-dots/search-sites, one per line:
+// keyword  Name  https://address-with-%s-where-the-words-go Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
 // typing on the desktop: whatever was typed is waiting in ~/.cache/framework-dots/search when it opens.
 Kicker.DashboardWindow {
     id: spot
@@ -20,6 +22,17 @@ Kicker.DashboardWindow {
     property var rows: []               // [{ m, i, title, sub, group, verb, label, first }], or { mark, url } for bookmarks
     property var marks: []              // the browser's bookmarks: [[title, url]], most used first
     property var recent: []             // recently used files and folders: [[path, is folder, where]], newest first
+    // sites to search directly; ~/.config/framework-dots/search-sites replaces this list when it exists
+    readonly property var siteDefaults: [
+        ["yt", "YouTube", "https://www.youtube.com/results?search_query=%s"],
+        ["am", "Amazon", "https://www.amazon.com/s?k=%s"],
+        ["gh", "GitHub", "https://github.com/search?q=%s&type=repositories"],
+        ["r", "Reddit", "https://www.reddit.com/search/?q=%s"],
+        ["sp", "Spotify", "https://open.spotify.com/search/%s"],
+        ["eb", "eBay", "https://www.ebay.com/sch/i.html?_nkw=%s"],
+        ["w", "Wikipedia", "https://en.wikipedia.org/w/index.php?search=%s"],
+        ["aw", "Arch Wiki", "https://wiki.archlinux.org/index.php?search=%s"]]
+    property var sites: siteDefaults
     property int pick: 0
     readonly property var top: rows.length ? rows[pick] : null
     property int most: 8                // as many rows as fit above the key hints
@@ -75,6 +88,16 @@ Kicker.DashboardWindow {
         return { file: true, path: path, title: path.slice(cut + 1), sub: String(recent[i][2] || path.slice(0, cut) || "/"), verb: "Open", label: recent[i][1] ? "FOLDER" : "RECENT", score: score }
     }
     function labelled(list) { for (var k = 0; k < list.length; k++) list[k].first = k === 0 || list[k - 1].label !== list[k].label; return list }
+    function siteRow(site, words, keyed) {
+        return { site: true, url: site[2].replace(/%s/g, encodeURIComponent(words)), title: words + " on " + site[1], sub: "", verb: "Search",
+                 label: "SEARCH", say: keyed ? " on " + site[1] : "" }
+    }
+    // "yt lofi": a site's keyword, then the words to search for
+    function keyedSite(q) {
+        var m = /^\s*(\S+)\s+(\S.*)$/.exec(q); if (!m) return null
+        for (var i = 0; i < sites.length; i++) if (sites[i][0].toLowerCase() === m[1].toLowerCase()) return siteRow(sites[i], m[2].trim(), true)
+        return null
+    }
     function rebuild() {
         var out = [], q = input.text
         if (q.trim() === "") {                                         // nothing typed yet: the latest files and folders
@@ -84,8 +107,8 @@ Kicker.DashboardWindow {
             return
         }
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
-        var found = findMarks(q), files = findRecent(q)
-        var most = spot.most - (web ? 1 : 0) - found.length - files.length
+        var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q)
+        var most = spot.most - (web ? 1 : 0) - found.length - files.length - (keyedNow ? 1 : Math.min(2, sites.length))   // room for site rows
         for (var i = 0; i < groups.count && out.length < most; i++) {
             var g = groups.objectAt(i); if (!g || !g.m) continue
             var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3, shown = 0
@@ -103,14 +126,21 @@ Kicker.DashboardWindow {
         out = found.length && found[0].score === 3 && !topStarts ? bm.concat(out) : out.concat(bm)
         var fr = files.map(function (f) { return fileRow(f.i, f.score) })
         out = files.length && files[0].score === 3 && !topStarts && !(found.length && found[0].score === 3) ? fr.concat(out) : out.concat(fr)
+        var keyed = keyedSite(q)
+        if (keyed) out = [keyed].concat(out)
         out = labelled(out)
-        if (web) out.push({ web: true, title: q.trim() + " in " + browser.name, sub: "", verb: "Search", label: "WEB", first: true })
+        if (web) out.push({ web: true, title: q.trim() + " in " + browser.name, sub: "", verb: "Search", label: "WEB", first: true, say: " in " + browser.name })
+        // the space that's left: search a few sites for the same words
+        if (!keyed && q.trim() !== "") for (var k = 0; k < sites.length && k < 3 && out.length < spot.most; k++) {
+            var sr = siteRow(sites[k], q.trim(), false); sr.first = k === 0; out.push(sr)
+        }
         rows = out
         pick = Math.min(pick, Math.max(0, out.length - 1))
     }
     function run(k) {
         var r = rows[k]; if (!r) return
-        if (r.file) browser.connectSource("setsid -f xdg-open '" + String(r.path).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
+        if (r.site) browser.connectSource("setsid -f " + (browser.exec || "xdg-open") + " '" + String(r.url).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
+        else if (r.file) browser.connectSource("setsid -f xdg-open '" + String(r.path).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else if (r.mark) browser.connectSource("setsid -f " + browser.exec + " '" + String(r.url).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else if (r.web) browser.connectSource("setsid -f " + browser.exec + " --search '" + input.text.trim().replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else r.m.trigger(r.i, "", null)
@@ -127,7 +157,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()) } else runner.query = ""
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()) } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -183,6 +213,23 @@ Kicker.DashboardWindow {
                 if (c !== find) return
                 var l = (data["stdout"] || "").split("\n")
                 if (l.length >= 2 && l[1]) { name = l[0] || "the browser"; exec = l[1]; bookmarks.connectSource(bookmarks.cmd()) }
+            }
+        }
+        // the sites to search directly, if you've written your own list
+        P5Support.DataSource {
+            id: siteList
+            engine: "executable"
+            function cmd() { return "f=\"${XDG_CONFIG_HOME:-$HOME/.config}/framework-dots/search-sites\"; [ -f \"$f\" ] && echo FDSITES && cat \"$f\" # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                var out = data["stdout"] || ""
+                if (out.indexOf("FDSITES\n") !== 0) { spot.sites = spot.siteDefaults; return }
+                var list = []
+                out.slice(8).split("\n").forEach(function (l) {
+                    l = l.trim(); if (!l || l[0] === "#") return
+                    var m = /^(\S+)\s+(.+?)\s+(\S*%s\S*)$/.exec(l); if (m) list.push([m[1], m[2], m[3]])
+                })
+                spot.sites = list.length ? list : spot.siteDefaults
             }
         }
         // recent files and folders, read again each time Dot Search opens
@@ -258,7 +305,7 @@ Kicker.DashboardWindow {
                 color: page.ink
                 readonly property string q: input.text
                 readonly property var r: spot.top
-                readonly property bool prefix: !!r && q !== "" && r.title.toLowerCase().indexOf(q.toLowerCase()) === 0
+                readonly property bool prefix: !!r && !r.say && q !== "" && r.title.toLowerCase().indexOf(q.toLowerCase()) === 0
                 readonly property string ghost: prefix ? r.title.slice(q.length) : ""
                 property bool blink: true
                 Timer { interval: 530; running: spot.visible; repeat: true; onTriggered: sentence.blink = !sentence.blink }
@@ -270,7 +317,7 @@ Kicker.DashboardWindow {
                     s += "<u>" + spot.esc(q) + "</u>" + caret
                     if (!r) return s + (runner.querying ? "" : "<font color='" + faint + "'><i> — nothing found.</i></font>")
                     var sub = r.sub && r.sub.length <= 40 ? ", " + spot.esc(r.sub) : ""     // long descriptions stay in the list
-                    s += "<font color='" + faint + "'><i>" + (prefix ? spot.esc(ghost) : r.eq ? " = " + spot.esc(r.title) : " — " + spot.esc(r.title)) + sub + ".</i></font>"
+                    s += "<font color='" + faint + "'><i>" + (r.say ? spot.esc(r.say) : prefix ? spot.esc(ghost) : r.eq ? " = " + spot.esc(r.title) : " — " + spot.esc(r.title)) + sub + ".</i></font>"
                     return s
                 }
             }

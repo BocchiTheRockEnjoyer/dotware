@@ -325,6 +325,11 @@ It also knows your **recent files and folders** (whatever KDE recorded as opened
 so on). Before you type, the latest few are listed; as you type, matching folders and files join the results. Folders
 open in Dolphin, files in their usual app.
 
+Below the web search are rows that search a site directly (YouTube, Amazon, GitHub, Reddit, Spotify, eBay, Wikipedia,
+the Arch Wiki). Each has a keyword that puts it first: `yt lofi`, `am usb c hub`, `gh kitty`, `r`, `sp`, `eb`, `w`, `aw`.
+To choose your own, write them in `~/.config/framework-dots/search-sites`, one per line: a keyword, a name, and the
+address with `%s` where the words go, e.g. `ik  IKEA  https://www.ikea.com/us/en/search/?q=%s`.
+
 KRunner itself stays, on **Alt+F2** and the Search key. The installer also asks whether **typing on the desktop** should open
 Dot Search instead of KRunner (off unless you say yes; add `--desktop-search` to choose it without the question). If yes,
 a small helper answers in KRunner's place; KRunner isn't changed or removed, and uninstalling brings it back. Then Alt+F2
