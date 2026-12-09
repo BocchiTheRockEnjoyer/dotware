@@ -79,15 +79,26 @@ def rms(chunk):
     return math.sqrt(sum(x * x for x in a) / max(1, len(a)))
 
 
-def whisper(model, audio, language):
+def joined(phrases):
+    """live phrases into one text: a phrase that starts in lower case carries on the sentence before it"""
+    text = ""
+    for p in phrases:
+        if text and p[:1].islower() and text.endswith("."):
+            text = text[:-1]
+        text = (text + " " + p).strip()
+    return text
+
+
+def whisper(model, audio, language, short_window=True):
     """speech (16 kHz mono s16) to text"""
     with tempfile.TemporaryDirectory(prefix="fd-dictate-") as d:
         path = os.path.join(d, "speech.wav")
         with wave.open(path, "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(audio)
         # whisper always works on 30 s of audio; telling it the clip's real length (50 steps a second, plus a second
-        # to spare) makes a short sentence about five times quicker
-        ctx = min(1500, int(len(audio) / (RATE * 2) * 50) + 50)
+        # to spare) makes a short sentence about twice as quick. Only for the big model: the small live one then gets
+        # stuck repeating a sentence (tested on a speech: 8 repeats with it, none without)
+        ctx = min(1500, int(len(audio) / (RATE * 2) * 50) + 50) if short_window else 1500
         if os.path.basename(model).split("-q")[0].endswith(".en"):
             language = "en"
         r = subprocess.run(["whisper-cli", "-m", model, "-f", path, "-nt", "-np", "-nf", "-ac", str(ctx),
@@ -222,7 +233,7 @@ class Dictate:
             call.return_value(None)
         elif method == "Status":
             mode = self.mode if self.state != "idle" else settings()["mode"]
-            text = " ".join(self.done + ([self.partial] if self.partial else []))
+            text = joined(self.done + ([self.partial] if self.partial else []))
             call.return_value(GLib.Variant("(s)", (json.dumps({"state": self.state, "level": round(self.level, 2),
                                                                 "mode": mode, "text": text}),)))
 
@@ -334,7 +345,7 @@ class Dictate:
             with self.lock:
                 piece = bytes(self.audio[start * CHUNK:(end if end is not None else len(loud)) * CHUNK])
             speech = any(x >= q * 1.5 for x in loud[start:end if end is not None else len(loud)])
-            text = whisper(model, piece, lang) if speech else ""
+            text = whisper(model, piece, lang, short_window=False) if speech else ""
             if end is not None:
                 if text:
                     self.done.append(text)
@@ -367,9 +378,9 @@ class Dictate:
                 self.live.join()                      # let it finish the phrase it's on
             rest = bytes(self.audio[self.cut:])
             loud = self.loud[self.cut // CHUNK:]
-            last = whisper(self.model("live_model"), rest, settings()["language"]) if any(x >= self.quiet() * 1.5 for x in loud) else ""
+            last = whisper(self.model("live_model"), rest, settings()["language"], short_window=False) if any(x >= self.quiet() * 1.5 for x in loud) else ""
             self.partial = last
-            text = " ".join(self.done + ([last] if last else []))
+            text = joined(self.done + ([last] if last else []))
         else:
             text = whisper(self.model("model"), bytes(self.audio), settings()["language"])
         GLib.idle_add(self.paste, text)
