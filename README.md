@@ -337,7 +337,9 @@ right-click one, choose **Copy link**, and put a name and the link on a line in 
 With a phone paired through **KDE Connect** (over Wi-Fi, or Bluetooth where the network keeps devices apart), its
 **contacts** show up: type a name for **Call** (the phone opens its dialer with the number) or **Text**, or write
 `text sam running late` to send that text through the phone (only when you press Enter on it). The phone's KDE
-Connect app needs permission to read contacts, and to send texts.
+Connect app needs permission to read contacts, and to send texts. If the contacts never arrive (KDE Connect's Bluetooth
+link can't carry a long contact list), export them from the phone's Contacts app as a `.vcf` file and put it in
+`~/.local/share/framework-dots/contacts/`; calls and texts still go through the phone.
 
 KRunner itself stays, on **Alt+F2** and the Search key. The installer also asks whether **typing on the desktop** should open
 Dot Search instead of KRunner (off unless you say yes; add `--desktop-search` to choose it without the question). If yes,

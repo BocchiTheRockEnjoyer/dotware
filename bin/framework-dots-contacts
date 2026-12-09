@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # Framework Dots: your phone's contacts for Dot Search, as JSON: [[name, [[number, kind], ...], device id, reachable], ...].
 # KDE Connect copies a paired phone's contacts to ~/.local/share/kpeoplevcard/kdeconnect-<device id>/ as vCards (once the
-# phone's KDE Connect app may read contacts). Calls and texts then go through that phone.
-import glob, json, os, re, subprocess
+# phone's KDE Connect app may read contacts). Contacts exported from the phone as a .vcf file and put in
+# ~/.local/share/framework-dots/contacts/ work too (for when that sync can't reach the laptop). Calls and texts go through
+# the paired phone.
+import glob, json, os, quopri, re, subprocess
 
 HOME = os.path.expanduser("~")
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
@@ -10,6 +12,7 @@ KINDS = {"cell": "mobile", "mobile": "mobile", "home": "home", "work": "work", "
 
 
 def unfold(text):
+    text = re.sub(r"=\r?\n", "=", re.sub(r"(ENCODING=QUOTED-PRINTABLE[^\n]*?)=\r?\n", r"\1", text))   # quoted-printable soft breaks
     return re.sub(r"\r?\n[ \t]", "", text)        # vCard lines can continue on the next line after a space
 
 
@@ -20,6 +23,8 @@ def card(text):
         head = key.split(";")
         field = head[0].split(".")[-1].upper()     # "item1.TEL" -> TEL
         if field == "FN" and value.strip():
+            if any(h.upper() == "ENCODING=QUOTED-PRINTABLE" for h in head[1:]):     # older Android exports
+                value = quopri.decodestring(value.encode()).decode("utf-8", "replace")
             name = value.strip().replace("\\,", ",").replace("\\;", ";")
         elif field == "TEL" and value.strip():
             types = [t.split("=", 1)[-1].lower() for t in head[1:]]
@@ -30,12 +35,23 @@ def card(text):
     return name, nums
 
 
-def main():
+def cards(text):
+    """every vCard in a file (an export holds them all in one)"""
+    return re.findall(r"BEGIN:VCARD.*?END:VCARD", text, re.S | re.I) or [text]
+
+
+def ids(*flags):
     try:
-        r = subprocess.run(["kdeconnect-cli", "--list-available", "--id-only"], capture_output=True, text=True, timeout=3)
-        reachable = set(r.stdout.split())
+        r = subprocess.run(["kdeconnect-cli", *flags, "--id-only"], capture_output=True, text=True, timeout=3)
+        return r.stdout.split()
     except (OSError, subprocess.SubprocessError):
-        reachable = set()
+        return []
+
+
+def main():
+    reachable = set(ids("--list-available"))
+    paired = ids("--list-devices")
+    phone = next((d for d in paired if d in reachable), paired[0] if paired else "")   # for exported contacts
     out, seen = [], set()
     for d in sorted(glob.glob(os.path.join(DATA, "kpeoplevcard", "kdeconnect-*"))):
         dev = os.path.basename(d)[len("kdeconnect-"):]
@@ -49,6 +65,18 @@ def main():
                 continue
             seen.add((name, dev))
             out.append([name, nums, dev, dev in reachable])
+    for f in sorted(glob.glob(os.path.join(DATA, "framework-dots", "contacts", "*.vcf"))):
+        try:
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        for c in cards(text):
+            name, nums = card(c)
+            if not name or not nums or (name, phone) in seen:
+                continue
+            seen.add((name, phone))
+            out.append([name, nums, phone, phone in reachable])
     out.sort(key=lambda c: c[0].lower())
     print(json.dumps(out))
 
