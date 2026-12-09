@@ -6,7 +6,8 @@ import org.kde.plasma.plasma5support as P5Support
 // Dot Search: a search that reads as a sentence, floating over the dimmed desktop. It uses the same search engines as
 // KRunner (apps, windows, settings, the calculator, files...). What you type becomes part of a sentence: "Open fir|efox,
 // web browser." The best match finishes your word in faint italics (Tab takes it); the rest are listed below, each with
-// a small label for where it came from. Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
+// a small label for where it came from. Open browser tabs come from KDE's Plasma Integration add-on (when the browser has
+// it), and bookmarks are read from the default browser's profile (Firefox-based ones) by framework-dots-bookmarks. Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
 // typing on the desktop: whatever was typed is waiting in ~/.cache/framework-dots/search when it opens.
 Kicker.DashboardWindow {
     id: spot
@@ -14,13 +15,15 @@ Kicker.DashboardWindow {
     signal done()
     backgroundColor: "transparent"
     keyEventProxy: input
-    property var rows: []               // [{ m, i, title, sub, group, verb, label, first }]
+    property var rows: []               // [{ m, i, title, sub, group, verb, label, first }], or { mark, url } for bookmarks
+    property var marks: []              // the browser's bookmarks: [[title, url]], most used first
     property int pick: 0
     readonly property var top: rows.length ? rows[pick] : null
     property int most: 8                // as many rows as fit above the key hints
 
     function word(name) {
         var n = (name || "").toLowerCase()
+        if (n.indexOf("tab") >= 0) return ["Go to", "TAB"]
         if (n.indexOf("window") >= 0) return ["Go to", "OPEN NOW"]
         if (n.indexOf("application") >= 0) return ["Open", "APP"]
         if (n.indexOf("setting") >= 0 || n === "kcms") return ["Open", "SETTING"]
@@ -35,10 +38,26 @@ Kicker.DashboardWindow {
         if (n.indexOf("web") >= 0) return ["", "WEB"]
         return ["", (name || "").toUpperCase()]
     }
+    // bookmarks whose title or address has every word typed; a title starting with the words comes first
+    function findMarks(q) {
+        var words = q.toLowerCase().split(/\s+/).filter(function (w) { return w !== "" })
+        if (!words.length || q.trim().length < 2) return []
+        var found = []
+        for (var i = 0; i < marks.length && found.length < 40; i++) {
+            var t = String(marks[i][0]).toLowerCase(), u = String(marks[i][1]).toLowerCase().replace(/^[a-z]+:\/\/(www\.)?/, "")
+            if (!words.every(function (w) { return t.indexOf(w) >= 0 || u.indexOf(w) >= 0 })) continue
+            var lead = q.trim().toLowerCase()
+            var score = t.indexOf(lead) === 0 ? 3 : (" " + t).indexOf(" " + words[0]) >= 0 ? 2 : t.indexOf(words[0]) >= 0 ? 1 : 0
+            found.push({ score: score, i: i, title: marks[i][0], url: marks[i][1], host: u.split("/")[0] })
+        }
+        found.sort(function (a, b) { return b.score - a.score || a.i - b.i })
+        return found.slice(0, 3)
+    }
     function rebuild() {
         var out = [], q = input.text
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
-        var most = spot.most - (web ? 1 : 0)
+        var found = findMarks(q)
+        var most = spot.most - (web ? 1 : 0) - found.length
         for (var i = 0; i < groups.count && out.length < most; i++) {
             var g = groups.objectAt(i); if (!g || !g.m) continue
             var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3, shown = 0
@@ -50,13 +69,18 @@ Kicker.DashboardWindow {
                 shown++
             }
         }
+        var bm = found.map(function (f, k) { return { mark: true, url: f.url, title: f.title, sub: f.host, verb: "Open", label: "BOOKMARK", first: k === 0 } })
+        // a bookmark whose title starts with what's typed goes first, unless the best result already does too
+        var lead = q.trim().toLowerCase(), topStarts = out.length && String(out[0].title).toLowerCase().indexOf(lead) === 0
+        out = found.length && found[0].score === 3 && !topStarts ? bm.concat(out) : out.concat(bm)
         if (web) out.push({ web: true, title: q.trim() + " in " + browser.name, sub: "", verb: "Search", label: "WEB", first: true })
         rows = out
         pick = Math.min(pick, Math.max(0, out.length - 1))
     }
     function run(k) {
         var r = rows[k]; if (!r) return
-        if (r.web) browser.connectSource("setsid -f " + browser.exec + " --search '" + input.text.trim().replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
+        if (r.mark) browser.connectSource("setsid -f " + browser.exec + " '" + String(r.url).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
+        else if (r.web) browser.connectSource("setsid -f " + browser.exec + " --search '" + input.text.trim().replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else r.m.trigger(r.i, "", null)
         done()
     }
@@ -93,7 +117,7 @@ Kicker.DashboardWindow {
             appletInterface: spot.owner
             mergeResults: false             // one model per search engine, so each result knows where it came from
             // KRunner's own engines (an empty list would mean none)
-            runners: ["krunner_services", "windows", "krunner_systemsettings", "krunner_sessions", "krunner_powerdevil", "calculator", "unitconverter", "krunner_placesrunner", "krunner_recentdocuments", "baloosearch", "locations", "krunner_webshortcuts"]
+            runners: ["krunner_services", "windows", "browsertabs", "krunner_systemsettings", "krunner_sessions", "krunner_powerdevil", "calculator", "unitconverter", "krunner_placesrunner", "krunner_recentdocuments", "baloosearch", "locations", "krunner_webshortcuts"]
             onCountChanged: Qt.callLater(spot.rebuild)
             onQueryingChanged: Qt.callLater(spot.rebuild)
         }
@@ -126,7 +150,18 @@ Kicker.DashboardWindow {
                 disconnectSource(c)
                 if (c !== find) return
                 var l = (data["stdout"] || "").split("\n")
-                if (l.length >= 2 && l[1]) { name = l[0] || "the browser"; exec = l[1] }
+                if (l.length >= 2 && l[1]) { name = l[0] || "the browser"; exec = l[1]; bookmarks.connectSource(bookmarks.cmd()) }
+            }
+        }
+        // the default browser's bookmarks, read again each time Dot Search opens (cached until they change)
+        P5Support.DataSource {
+            id: bookmarks
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-bookmarks\" '" + browser.exec.replace(/'/g, "") + "' 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                try { var l = JSON.parse(data["stdout"] || "[]"); spot.marks = Array.isArray(l) ? l : [] } catch (e) { spot.marks = [] }
+                Qt.callLater(spot.rebuild)
             }
         }
         P5Support.DataSource {

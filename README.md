@@ -119,7 +119,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Pop-ups** | Matching notifications and a dotted volume/brightness pop-up |
 | **Windows** | Dotted title bars (close, maximise and minimise fill red, green and yellow on hover) and Alt+Tab cards |
 | **Animations** | Windows form from dots, dissolve when closed, break into dots when maximised, and pour into the dock when minimized; switching desktops sweeps them out and in |
-| **Dot Search** (Alt+Space) | A search that reads as a sentence, floating over the dimmed desktop: "Open fir\|efox, Web Browser." Same results as KRunner: apps, windows, settings, maths, files. Optionally opens when you type on the desktop too |
+| **Dot Search** (Alt+Space) | A search that reads as a sentence, floating over the dimmed desktop: "Open fir\|efox, Web Browser." Same results as KRunner: apps, windows, settings, maths, files, plus your browser's bookmarks and open tabs. Optionally opens when you type on the desktop too |
 | **Pointer** | Black and white dots, with animated busy pointers |
 | **Icons** | Dotted system, tray, folder, file-type and device icons |
 | **Fonts** | Space Mono, FD Dots for dotted text, and Newsreader as a lyrics option |
@@ -316,6 +316,10 @@ best match in faint italics (**Tab** finishes the word). Below it are the other 
 an app, an open window ("Go to …"), a setting, a file, or maths (*Copy 12\*7 = 84.*). **↑ ↓** choose, **Enter** opens,
 **Esc** closes. It uses KRunner's own search, so the results are the same. The last row searches the web in your
 browser; with a Firefox-based one (Floorp, Firefox, LibreWolf, Zen) it uses the browser's own search engine. The dock's grid button still opens the full launcher.
+
+With a Firefox-based browser, Dot Search also finds your **bookmarks** (by title or address; nothing to set up). To find
+**open tabs** and jump straight to one, add KDE's [Plasma Integration](https://addons.mozilla.org/firefox/addon/plasma-integration/)
+add-on to the browser (it also puts the browser's media and downloads in KDE's controls).
 
 KRunner itself stays, on **Alt+F2** and the Search key. The installer also asks whether **typing on the desktop** should open
 Dot Search instead of KRunner (off unless you say yes; add `--desktop-search` to choose it without the question). If yes,

@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+# Framework Dots: prints the bookmarks of a Firefox-based browser (Floorp, Firefox, LibreWolf, Zen, Waterfox) as JSON,
+# for Dot Search. Usage: framework-dots-bookmarks <browser command>, e.g. "floorp". Output: [[title, url], ...], most
+# used first. The browser keeps its database locked, so a copy is read; the result is cached until the bookmarks change.
+import configparser, json, os, shutil, sqlite3, sys, tempfile
+
+HOME = os.path.expanduser("~")
+XDG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "framework-dots", "bookmarks.json")
+ROOTS = {   # where each browser keeps profiles.ini, newest layout first
+    "floorp": [os.path.join(XDG, "floorp"), os.path.join(HOME, ".floorp")],
+    "firefox": [os.path.join(XDG, "mozilla", "firefox"), os.path.join(HOME, ".mozilla", "firefox")],
+    "librewolf": [os.path.join(XDG, "librewolf", "librewolf"), os.path.join(XDG, "librewolf"), os.path.join(HOME, ".librewolf")],
+    "zen": [os.path.join(XDG, "zen"), os.path.join(HOME, ".zen")],
+    "waterfox": [os.path.join(XDG, "waterfox"), os.path.join(HOME, ".waterfox")],
+}
+
+
+def profile(browser):
+    for root in ROOTS.get(browser, []):
+        ini = os.path.join(root, "profiles.ini")
+        if not os.path.isfile(ini):
+            continue
+        c = configparser.ConfigParser(interpolation=None)
+        try:
+            c.read(ini)
+        except configparser.Error:
+            continue
+        paths, chosen = {}, None
+        for s in c.sections():
+            if s.startswith("Profile") and c.has_option(s, "Path"):
+                p = c.get(s, "Path")
+                p = os.path.join(root, p) if c.get(s, "IsRelative", fallback="1") == "1" else p
+                paths[c.get(s, "Path")] = p
+                if c.get(s, "Default", fallback="0") == "1" and chosen is None:
+                    chosen = p
+        for s in c.sections():          # the profile this install actually opens wins
+            if s.startswith("Install") and c.get(s, "Default", fallback="") in paths:
+                chosen = paths[c.get(s, "Default")]
+                break
+        for p in [chosen] + list(paths.values()):
+            if p and os.path.isfile(os.path.join(p, "places.sqlite")):
+                return p
+    return None
+
+
+def read(prof):
+    with tempfile.TemporaryDirectory(prefix="fd-bookmarks-") as tmp:
+        for ext in ("", "-wal"):
+            src = os.path.join(prof, "places.sqlite" + ext)
+            if os.path.exists(src):
+                shutil.copyfile(src, os.path.join(tmp, "places.sqlite" + ext))
+        db = sqlite3.connect(os.path.join(tmp, "places.sqlite"))
+        try:
+            rows = db.execute(
+                "SELECT COALESCE(NULLIF(b.title, ''), NULLIF(p.title, ''), p.url), p.url FROM moz_bookmarks b "
+                "JOIN moz_places p ON p.id = b.fk WHERE b.type = 1 AND p.url NOT LIKE 'place:%' "
+                "AND p.url NOT LIKE 'javascript:%' GROUP BY p.url ORDER BY MAX(p.frecency) DESC LIMIT 3000").fetchall()
+        finally:
+            db.close()
+    return [[t, u] for t, u in rows]
+
+
+def main():
+    browser = os.path.basename(sys.argv[1] if len(sys.argv) > 1 else "").split()[0:1]
+    browser = next((b for b in ROOTS if browser and b in browser[0].lower()), None)
+    prof = profile(browser) if browser else None
+    if not prof:
+        print("[]")
+        return
+    stamp = max(os.path.getmtime(os.path.join(prof, f)) for f in ("places.sqlite", "places.sqlite-wal") if os.path.exists(os.path.join(prof, f)))
+    try:
+        with open(CACHE) as f:
+            c = json.load(f)
+        if c.get("profile") == prof and c.get("stamp") == stamp:
+            print(json.dumps(c["bookmarks"]))
+            return
+    except (OSError, ValueError, KeyError):
+        pass
+    try:
+        marks = read(prof)
+    except (OSError, sqlite3.Error):
+        print("[]")
+        return
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    tmp = CACHE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump({"profile": prof, "stamp": stamp, "bookmarks": marks}, f)
+    os.replace(tmp, CACHE)
+    print(json.dumps(marks))
+
+
+if __name__ == "__main__":
+    main()
