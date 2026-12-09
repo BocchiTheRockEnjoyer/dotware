@@ -111,7 +111,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 |---|---|
 | **Light and dark** | Everything follows KDE's light/dark switch (light mode is in beta) |
 | **Any accent colour** | Pick one in the notification center; it recolours icons, widgets, windows, terminal and wallpapers |
-| **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer with countdown timer and stopwatch tabs, Claude Code usage, battery (a green wave runs through it while charging; click for a 24-hour charge graph, power profiles and keep awake), a network icon that a VPN kill switch can't confuse, and notification center |
+| **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer with countdown timer and stopwatch tabs, Claude Code usage, battery (a green wave runs through it while charging; click for a 24-hour charge graph, power profiles and keep awake), a network icon that a VPN kill switch can't confuse, dictation (Super+H) and notification center |
 | **Dock** | Floating, dotted, with one-dot indicators for open apps |
 | **App launcher** | Full screen, with search, categories and favorites |
 | **Desktop boards** | Dotted clock, music player, timed lyrics, animated weather with a five-day view, calendar, notes and a big visualiser |
@@ -266,6 +266,13 @@ The **network** icon in the tray is the theme's own (**Dot Network**). It shows 
 is on, and click it to switch networks. It replaces KDE's network icon, which shows "no network" while a VPN kill switch
 (Proton VPN's, for example) is on. The uninstaller puts KDE's back.
 
+**Dictation:** press **Super+H** (the Windows-logo key and H) anywhere and talk. Tap it to start and tap again to finish, or hold it while you talk and
+let go. The text is pasted where you're typing. A dotted level meter shows in the tray while it listens. Speech is turned
+into text on your computer by [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing is sent online. It needs
+the `whisper-cpp` package (Arch and CachyOS: `sudo pacman -S whisper-cpp`) and `ydotool`; the first time, it downloads
+the speech model (about 550 MB). Change the shortcut in **System Settings → Keyboard → Shortcuts → Framework Dots** (KDE lists Super as Meta there). To
+pick a language instead of detecting it, put `language=en` (or another code) in `~/.config/framework-dots/dictate`.
+
 The nine dots in the dock open the **app launcher**. Just start typing to search, or use the arrow keys, **Tab** for the next
 category, **Enter** to open and **Esc** to close. Right-click an app to add it to your favorites.
 If your dock was made by an older version, right-click its nine dots, remove them, then add **Dot Launcher** from **Add Widgets**.
@@ -310,8 +317,8 @@ To change Alt+Tab, go to System Settings → **Window Management** → **Task Sw
 only does this if both are still KDE's defaults, and the uninstaller puts them back. Change them in System Settings → **Keyboard** → **Shortcuts**.
 Kate and KWrite pick up the matching editor theme by themselves, unless you've chosen one.
 
-To open the app launcher with the **Meta** (Windows) key: right-click its nine dots, choose **Configure**, then **Keyboard Shortcuts**,
-click the button and press Meta. Say yes to reassigning it. **Alt+F1** still opens KDE's menu.
+To open the app launcher with the **Super** (Windows-logo) key: right-click its nine dots, choose **Configure**, then **Keyboard Shortcuts**,
+click the button and press Super (KDE calls it Meta). Say yes to reassigning it. **Alt+F1** still opens KDE's menu.
 
 ### Dot Search, KRunner and the pointer
 

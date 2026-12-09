@@ -87,14 +87,14 @@ if [ -z "${FD_TEST:-}" ]; then
   back="$(sed 's/^FDT//' "$state/tray-network" 2>/dev/null | tr -cs '0-9' ',' | sed 's/^,*//; s/,*$//')"
   plasma "var back = [$back];"' panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) {
     t.currentConfigGroup = ["General"]; var e = t.readConfig("extraItems") || []; if (typeof e === "string") e = e ? e.split(",") : [];
-    if (e.indexOf("local.dotnetwork") < 0 && back.indexOf(t.id) < 0) return;
-    e = e.filter(function(x) { return x !== "local.dotnetwork" }); if (back.indexOf(t.id) >= 0 && e.indexOf("org.kde.plasma.networkmanagement") < 0) e.push("org.kde.plasma.networkmanagement");
+    if (e.indexOf("local.dotnetwork") < 0 && e.indexOf("local.dotdictate") < 0 && back.indexOf(t.id) < 0) return;
+    e = e.filter(function(x) { return x !== "local.dotnetwork" && x !== "local.dotdictate" }); if (back.indexOf(t.id) >= 0 && e.indexOf("org.kde.plasma.networkmanagement") < 0) e.push("org.kde.plasma.networkmanagement");
     t.writeConfig("extraItems", e); t.reloadConfig() }) })' >/dev/null
   # ---- bar, dock and widgets ----
   # first free Alt+Space from the launcher, so KRunner can have it back
   plasma 'panels().forEach(function(p) { p.widgets("local.dotlauncher").forEach(function(w) { if (w.globalShortcut == "Alt+Space") w.globalShortcut = "" }) })' >/dev/null
   ids="$(tr -cs '0-9' ',' < "$state/panels" 2>/dev/null | sed 's/^,*//; s/,*$//')"
-  plasma "var ids = [$ids];"' var mine = ["dotboard", "dotmedia", "dotclock", "dotsysmon", "dotplaying", "dottimer", "dotkeys", "dotdesktops", "dotbatterypercent", "dotcenter", "dotlauncher", "dotweather", "dotcalendar", "dotnotes", "dotvisual", "dotlyrics", "dotdense", "dotnetwork", "claudeusage"].map(function(x) { return "local." + x });
+  plasma "var ids = [$ids];"' var mine = ["dotboard", "dotmedia", "dotclock", "dotsysmon", "dotplaying", "dottimer", "dotkeys", "dotdesktops", "dotbatterypercent", "dotcenter", "dotlauncher", "dotweather", "dotcalendar", "dotnotes", "dotvisual", "dotlyrics", "dotdense", "dotnetwork", "dotdictate", "claudeusage"].map(function(x) { return "local." + x });
     function clear(c) { mine.forEach(function(t) { c.widgets(t).forEach(function(w) { w.remove() }) }) }
     panels().forEach(function(p) {
       var bar = p.widgets("local.dotdesktops").length > 0 && p.widgets("local.dotclock").length > 0, dock = ids.indexOf(p.id) >= 0 || (p.location == "bottom" && p.widgets("local.dotlauncher").length > 0 && p.widgets().length == 3);
@@ -106,7 +106,8 @@ if [ -z "${FD_TEST:-}" ]; then
     desktops().forEach(clear)' >/dev/null
   sleep 2
   case "$(plasma 'print("FDN" + panels().length + ".")' || true)" in *FDN0.*) plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null; echo "Added KDE's standard panel, because there was no other one."; sleep 2 ;; esac
-  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-wallpaper-fix.service >/dev/null 2>&1
+  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-wallpaper-fix.service framework-dots-dictate.service >/dev/null 2>&1
+  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-dictate dictate >/dev/null 2>&1 || true
 
   # ---- colours and icons ----
   if ours_cs "$(now kdeglobals General ColorScheme || true)"; then
@@ -245,7 +246,7 @@ else
   esac
 fi
 for f in "$state"/*-theme.auto.conf; do if [ -e "$f" ] && cmp -s "$f" "$C/kitty/$(basename "$f")"; then rm -f "$C/kitty/$(basename "$f")"; fi; done
-for w in dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotweather dotcalendar dotnotes dotvisual dotlyrics dotdense dotnetwork claudeusage; do rm -rf "$S/plasma/plasmoids/local.$w"; done
+for w in dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotweather dotcalendar dotnotes dotvisual dotlyrics dotdense dotnetwork dotdictate claudeusage; do rm -rf "$S/plasma/plasmoids/local.$w"; done
 if [ -L "$HOME/.icons/framework-dots" ]; then rm -f "$HOME/.icons/framework-dots"; rmdir "$HOME/.icons" 2>/dev/null; fi
 rm -rf "$S/plasma/wallpapers/framework.dots.wallpaper"
 rm -rf "$S/icons/framework-dots" "$S/icons/nothing-dots" "$S/icons/nothing-dots-light" "$S/plasma/desktoptheme/breeze-rounded-dock" "$S/plasma/desktoptheme/breeze-rounded-dock-light"
@@ -257,7 +258,7 @@ rm -f "$S/color-schemes/FrameworkGraphite.colors" "$S/color-schemes/FrameworkGra
 if [ -s "$state/pictures.sha256" ]; then
   while read -r h p; do case "$p" in Pictures/Wallpapers/*) if [ "$(sha256sum "$HOME/$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ]; then rm -f "$HOME/$p"; fi ;; esac; done < "$state/pictures.sha256"
 fi
-rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-wallpaper-fix.service"
+rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-wallpaper-fix.service" "$C/systemd/user/framework-dots-dictate.service"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
 rm -rf "$S/kwin/effects/framework_dots_dissolve" "$S/kwin/effects/framework_dots_minimize" "$S/kwin/effects/framework_dots_desktops" "$S/kwin/effects/framework_dots_maximize" "$S/kwin/tabbox/framework_dots"
 rm -f "$S/org.kde.syntax-highlighting/themes/framework-dots.theme" "$S/org.kde.syntax-highlighting/themes/framework-dots-light.theme"
@@ -295,7 +296,7 @@ if [ -s "$state/terminal.sha256" ]; then
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
 rm -f "$HOME/.local/bin/framework-dots-wallpaper-fix" "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"
-rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$HOME/.local/bin/framework-dots-search" "$HOME/.local/bin/framework-dots-bookmarks" "$HOME/.local/bin/framework-dots-recent" "$HOME/.local/bin/framework-dots-slack" "$HOME/.local/bin/framework-dots-contacts" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/bookmarks.json"
+rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$HOME/.local/bin/framework-dots-search" "$HOME/.local/bin/framework-dots-bookmarks" "$HOME/.local/bin/framework-dots-recent" "$HOME/.local/bin/framework-dots-slack" "$HOME/.local/bin/framework-dots-contacts" "$HOME/.local/bin/framework-dots-dictate" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/bookmarks.json"
 if grep -qs 'claude-usage' "$HOME/.claude/settings.json"; then echo "Note: ~/.claude/settings.json still mentions claude-usage. Remove that statusLine yourself."; fi
 if [ "$ways" = 1 ]; then
   rm -f "$C/autostart/waywallen.desktop" "$S/applications/waywallen.desktop" "$HOME/Applications/waywallen.AppImage"

@@ -174,7 +174,7 @@ for f in "$here"/wallpapers/still/*; do
   if [ ! -e "$t" ]; then cp "$f" "$t"; fi
   ! cmp -s "$f" "$t" || (cd "$HOME" && sha256sum "Pictures/Wallpapers/$(basename "$f")")
 done > "$state/pictures.sha256"
-for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-slack framework-dots-contacts; do put "$here/bin/$f" "$HOME/.local/bin"; done
+for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-slack framework-dots-contacts framework-dots-dictate; do put "$here/bin/$f" "$HOME/.local/bin"; done
 # Glass Dolphin: our Kvantum style, used by Dolphin only (needs the kvantum package; other apps keep their look)
 put "$here/kvantum/FrameworkDots" "$C/Kvantum"; put "$here/kvantum/FrameworkDotsLight" "$C/Kvantum"
 kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && kvp=1; done
@@ -310,6 +310,9 @@ for x in scale glide fade squash magiclamp slide fadedesktop maximize; do fx unl
 rm -f "$HOME"/.cache/plasma_theme_breeze-rounded-dock* "$HOME/.cache/ksvg-elements"
 systemctl --user daemon-reload 2>/dev/null || true
 systemctl --user enable --now framework-dots-mode.path framework-dots-mode.service >/dev/null 2>&1 || true
+# dictation (Super+H); it tells you to install whisper-cpp the first time if it's missing
+systemctl --user enable framework-dots-dictate.service >/dev/null 2>&1 || true
+systemctl --user restart framework-dots-dictate.service >/dev/null 2>&1 || true
 systemctl --user enable framework-dots-wallpaper-fix.service >/dev/null 2>&1 || true
 echo "Restarting the taskbar ..."
 systemctl --user restart plasma-plasmashell 2>/dev/null || echo "Couldn't restart the taskbar. Logging out and back in will do it."
@@ -340,6 +343,12 @@ if [ "$ready" = 1 ]; then
       if (e.indexOf("org.kde.plasma.networkmanagement") >= 0) out += " " + t.id;
       e = e.filter(function(x) { return x !== "org.kde.plasma.networkmanagement" }); if (e.indexOf("local.dotnetwork") < 0) e.push("local.dotnetwork");
       t.writeConfig("extraItems", e); t.reloadConfig() }) }); print(out)' | grep -o 'FDT[0-9 ]*' > "$state/tray-network" || true
+  fi
+  # Dot Dictate in the tray: it stays out of sight until you press Super+H
+  if [ ! -e "$state/tray-dictate" ]; then
+    plasma 'panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) {
+      t.currentConfigGroup = ["General"]; var e = t.readConfig("extraItems") || []; if (typeof e === "string") e = e ? e.split(",") : [];
+      if (e.indexOf("local.dotdictate") < 0) { e.push("local.dotdictate"); t.writeConfig("extraItems", e); t.reloadConfig() } }) }); print("FDD")' | grep -q FDD && touch "$state/tray-dictate" || true
   fi
   case "$wall" in still*|dots)
     # Remember the old wallpaper, unless it's already ours
