@@ -13,10 +13,12 @@ PlasmoidItem {
     readonly property var sections: [
         [["Windows", [["Alt+Tab", "Switch windows on this desktop"], ["Super+Alt+arrows", "Go to the window that way"], ["Alt+`", "Windows of the same app"],
                       ["Super+W", "Overview"], ["Super+arrows", "Snap to half"], ["Shift+drag", "Drop into a tile"], ["Super+Shift+T", "Edit tiles"],
-                      ["Super+PgUp / PgDn", "Maximise / minimise"], ["Alt+F4", "Close"]]]],
+                      ["Super+PgUp / PgDn", "Maximise / minimise"], ["Alt+F4", "Close"]]],
+         ["In Dot Search", [["Tab", "Finish the grey suggestion"], ["yt / gh / w + words", "Search that site (yt = YouTube)"],
+                            ["call / text + name", "Your phone, through KDE Connect"]]]],
         [["Desktops", [["Super+Ctrl+1–4", "Go to desktop"], ["Super+Alt+1–4", "Move window there"], ["Super+Ctrl+←/→", "Previous / next"], ["Super+Ctrl+Shift+←/→", "Move window left / right"],
                        ["3 or 4 finger swipe", "Switch desktop"], ["Super+G", "Desktop grid"]]],
-         ["System", [["Super", "App menu"], ["Super+T", "Terminal"], ["Alt+Space", "Search"], ["Super+D", "Peek at desktop"], ["Super+L", "Lock"], ["Super+Shift+S", "Screenshot"]]]]]
+         ["System", [["Super", "App menu"], ["Super+T", "Terminal"], ["Alt+Space", "Search"], ["Super+H", "Dictate: hold, or tap on / off"], ["Super+D", "Peek at desktop"], ["Super+L", "Lock"], ["Super+Shift+S", "Screenshot"]]]]]
     compactRepresentation: MouseArea {
         Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth

@@ -118,8 +118,9 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Notification center** | Quick toggles, volume and brightness sliders, accent colours and notification history |
 | **Pop-ups** | Matching notifications and a dotted volume/brightness pop-up |
 | **Windows** | Dotted title bars (close, maximise and minimise fill red, green and yellow on hover) and Alt+Tab cards |
-| **Animations** | Windows form from dots, dissolve when closed, break into dots when maximised, and pour into the dock when minimized; switching desktops sweeps them out and in |
-| **Dot Search** (Alt+Space) | A search that reads as a sentence, floating over the dimmed desktop: "Open fir\|efox, Web Browser." Same results as KRunner: apps, windows, settings, maths, files, plus your browser's bookmarks and open tabs, and recent files and folders. Optionally opens when you type on the desktop too |
+| **Animations** | Windows form from dots, dissolve when closed, break into dots when maximised, and pour into the dock when minimized; switching desktops sweeps them out and in, following your fingers on a three- or four-finger swipe |
+| **Dot Search** (Alt+Space) | A search that reads as a sentence, floating over the dimmed desktop: "Open fir\|efox, Web Browser." Same results as KRunner: apps, windows, settings, maths, files, plus your browser's bookmarks and open tabs, recent files and folders, site search by keyword (`yt cats`), Slack channels and people, and calling or texting your phone's contacts through KDE Connect. Optionally opens when you type on the desktop too |
+| **Dictation** (Super+H) | Talk anywhere and the text is typed where you are. Hold the keys while you talk, or tap to start and stop. Runs on your computer with whisper.cpp; a live mode shows your words as you talk |
 | **Pointer** | Black and white dots, with animated busy pointers |
 | **Icons** | Dotted system, tray, folder, file-type and device icons |
 | **Fonts** | Space Mono, FD Dots for dotted text, and Newsreader as a lyrics option |
@@ -128,9 +129,10 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Browser** | Optional Floorp theme |
 | **Wallpapers** | A moving dotted black hole, swirl or dunes, or a black hole that dives into its disc while music plays (and a jet for portrait screens), that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
 | **Splash screen** | Dotted, in dark and light |
-| **Installer** | One command, no password, saves your settings first, with an uninstaller |
+| **Installer** | One command, no password, saves your settings first, with an uninstaller. Dictation needs one extra package |
 
-The lock and login screens are left alone. Everything installs in your home folder, so no system files are changed.
+The lock and login screens are left alone. Everything installs in your home folder, so no system files are changed. (The one
+exception is optional: on a Framework laptop, `sudo framework-dots-fan-access` adds a rule so dictation can start the fan.)
 
 New to Linux? This guide assumes no experience. Copy each grey box into a terminal and press Enter.
 
@@ -172,8 +174,8 @@ I built this on **one computer**, and that's the only one it has been used on:
 |---|---|
 | **Computer** | Framework Laptop 13 Pro (Intel Core Ultra X7 358H, Intel Arc B390 graphics, 32 GB RAM) |
 | **Screen** | One built-in screen, 2880x1920 at 200% scale |
-| **Distro** | CachyOS (based on Arch), kernel 7.3.6 |
-| **Desktop** | KDE Plasma 6.8.3 on Wayland (Qt 6.12, KDE Frameworks 6.32) |
+| **Distro** | CachyOS (based on Arch), kernel 7.3.8 |
+| **Desktop** | KDE Plasma 6.8.4 on Wayland (Qt 6.12, KDE Frameworks 6.32) |
 | **Moving wallpaper** | Built in. The optional Waywallen version: Waywallen 0.6.1, KDE plugin 0.4.6, web wallpaper plugin 0.3.4 |
 
 **Not tested:**
@@ -232,7 +234,7 @@ cd framework-dots
 
 </details>
 
-> **What it changes:** KDE colours, icons, pointer, fonts, three keyboard shortcuts (Alt+Space moves from KRunner to Dot Search), title bars, window animations, splash screen, the volume pop-up and some Dolphin (file manager) settings,
+> **What it changes:** KDE colours, icons, pointer, fonts, four keyboard shortcuts (Alt+Space moves from KRunner to Dot Search, Super+H dictates), the network icon in the tray, title bars, window animations, splash screen, the volume pop-up and some Dolphin (file manager) settings,
 > plus your **kitty** terminal settings if you say yes. It saves your old ones first, in
 > `~/.local/share/framework-dots-backup-…`, so you can [undo it](#5-undo-everything).
 > `~` means your home folder.
@@ -271,7 +273,7 @@ let go. The text is pasted where you're typing. A dotted level meter shows in th
 into text on your computer by [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing is sent online. It needs
 the `whisper-cpp` package (Arch and CachyOS: `sudo pacman -S whisper-cpp`) and `ydotool`; the first time, it downloads
 the speech model (about 550 MB). For words as you talk, click the microphone in the tray (or find it under the tray's
-arrow) and switch on **Live text**: a bubble shows what you're saying, and the text is ready sooner when you finish. Live
+arrow) and choose **Live**: a bubble shows what you're saying, and the text is ready sooner when you finish. Live
 text uses a smaller English-only model (about 190 MB), so it's a little less accurate.
 
 **On a Framework laptop**, run `sudo framework-dots-fan-access` once, and the fan starts while you talk, so it's already
@@ -465,8 +467,11 @@ curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/framework-dots
 **What it does:** removes the theme, its widgets, and the bar and dock, and puts back the settings the theme changed.
 Anything you've changed yourself since installing stays as it is. If there'd be no panel left, it adds KDE's standard one.
 
+It also removes dictation and its speech models, and puts KDE's own network icon back in the tray.
+
 **What it can't do:** bring back a panel you removed yourself, or undo the optional Floorp theme. Copies of your old settings
-stay in `~/.local/share/framework-dots-backup-…`.
+stay in `~/.local/share/framework-dots-backup-…`. If you gave dictation the fan, remove that rule with
+`sudo framework-dots-fan-access --remove` *before* uninstalling (the uninstaller removes that script too).
 
 ## 6. Something went wrong
 
