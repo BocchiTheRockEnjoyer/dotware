@@ -234,8 +234,11 @@ class Dictate:
         elif method == "Status":
             mode = self.mode if self.state != "idle" else settings()["mode"]
             text = joined(self.done + ([self.partial] if self.partial else []))
+            cfg = settings()
             call.return_value(GLib.Variant("(s)", (json.dumps({"state": self.state, "level": round(self.level, 2),
-                                                                "mode": mode, "text": text}),)))
+                                                                "mode": mode, "text": text,
+                                                                "model": cfg["live_model" if mode == "live" else "model"],
+                                                                "fan": self.fan.level() if self.fan.usable() else 0}),)))
 
     def serve(self):
         info = Gio.DBusNodeInfo.new_for_xml(IFACE)
