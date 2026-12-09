@@ -336,6 +336,15 @@ if [ "$ready" = 1 ]; then
       plasma 'var done = false; panels().forEach(function(p) { p.widgets("local.dotlauncher").forEach(function(w) { if (!done) { w.globalShortcut = "Alt+Space"; done = true } }) })' >/dev/null && touch "$state/alt-space"
     else echo "Alt+Space is used by something else, so Dot Search has no shortcut. Set one: right-click the launcher button, Configure, Keyboard Shortcuts."; fi
   fi
+  # Super on its own opens the app menu: that's KDE's default (Super and Alt+F1 on "Activate Application Launcher"), but it
+  # can go missing. Put Super back if nothing else uses it, keeping the action's other keys.
+  if [ "$(ga actionList '(ai)' 4 16777250 0 0 0)" = "as 0" ]; then
+    al='4 plasmashell "activate application launcher" plasmashell "Activate Application Launcher"'
+    k0="$(eval ga shortcutKeys as $al || true)"
+    case "$k0" in "a(ai) "*) case "${k0#a(ai) }" in *[!0-9\ ]*) ;; *)
+      n="${k0#a(ai) }"; rest="${n#"${n%% *}"}"
+      eval ga setShortcutKeys "'asa(ai)u'" $al $(( ${n%% *} + 1 )) 4 16777250 0 0 0 $rest 6 >/dev/null && echo "Super opens the app menu again." ;; esac ;; esac
+  fi
   # Dot Network takes the network icon's place in the tray. KDE's own shows "no network" while a VPN kill switch is on.
   if [ ! -e "$state/tray-network" ]; then
     plasma 'var out = "FDT"; panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) {

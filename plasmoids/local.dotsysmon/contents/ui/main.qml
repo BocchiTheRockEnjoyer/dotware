@@ -26,13 +26,16 @@ PlasmoidItem {
             anchors.centerIn: parent
             spacing: 10
             Repeater {
-                model: [{ t: "C", v: root.n(cpu) }, { t: "M", v: root.n(mem) }]
+                // A fixed list, so a new reading only repaints the meters. (A list holding the readings rebuilt both
+                // meters on every update, and a fresh canvas is blank for a frame: the bar flashed.)
+                model: ["C", "M"]
                 Row {
-                    required property var modelData
+                    required property string modelData
+                    readonly property real v: modelData === "C" ? root.n(cpu) : root.n(mem)
                     spacing: 5
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                    Text { text: modelData.t; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 12; color: Kirigami.Theme.textColor; opacity: 0.6; anchors.verticalCenter: parent.verticalCenter }
-                    DotBar { cols: 6; rows: 3; pitch: 5; value: modelData.v / 100; hot: modelData.v >= 85; anchors.verticalCenter: parent.verticalCenter }
+                    Text { text: modelData; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 12; color: Kirigami.Theme.textColor; opacity: 0.6; anchors.verticalCenter: parent.verticalCenter }
+                    DotBar { cols: 6; rows: 3; pitch: 5; value: parent.v / 100; hot: parent.v >= 85; anchors.verticalCenter: parent.verticalCenter }
                 }
             }
             Text { text: Math.round(root.n(temp)) + "°"; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: root.n(temp) >= 85 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
@@ -138,12 +141,16 @@ PlasmoidItem {
             Grid {
                 columns: 2; rowSpacing: 5
                 Repeater {
-                    model: [["Download", view.rate(root.n(down))], ["Upload", view.rate(root.n(up))], ["Power", view.watts], ["Fan", view.has(fan) ? Math.round(root.n(fan)) + " rpm" : ""], ["Uptime", view.has(upt) ? view.dur(root.n(upt)) : ""]].filter(x => x[1] !== "")
+                    model: ["Download", "Upload", "Power", "Fan", "Uptime"]    // fixed, so readings update the text in place
                     Column {
-                        required property var modelData
+                        required property string modelData
+                        readonly property string value: modelData === "Download" ? view.rate(root.n(down)) : modelData === "Upload" ? view.rate(root.n(up))
+                            : modelData === "Power" ? view.watts : modelData === "Fan" ? (view.has(fan) ? Math.round(root.n(fan)) + " rpm" : "")
+                            : (view.has(upt) ? view.dur(root.n(upt)) : "")
+                        visible: value !== ""
                         width: 136
-                        PC.Label { text: modelData[0]; opacity: 0.55; font: Kirigami.Theme.smallFont }
-                        PC.Label { text: modelData[1] }
+                        PC.Label { text: modelData; opacity: 0.55; font: Kirigami.Theme.smallFont }
+                        PC.Label { text: parent.value }
                     }
                 }
             }
