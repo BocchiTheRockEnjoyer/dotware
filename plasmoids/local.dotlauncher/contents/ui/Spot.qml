@@ -7,7 +7,9 @@ import org.kde.plasma.plasma5support as P5Support
 // KRunner (apps, windows, settings, the calculator, files...). What you type becomes part of a sentence: "Open fir|efox,
 // web browser." The best match finishes your word in faint italics (Tab takes it); the rest are listed below, each with
 // a small label for where it came from. Open browser tabs come from KDE's Plasma Integration add-on (when the browser has
-// it), and bookmarks are read from the default browser's profile (Firefox-based ones) by framework-dots-bookmarks. Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
+// it), and bookmarks are read from the default browser's profile (Firefox-based ones) by framework-dots-bookmarks.
+// Recent files and folders come from KDE's activity history (framework-dots-recent); before anything is typed, the
+// latest few are listed. Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
 // typing on the desktop: whatever was typed is waiting in ~/.cache/framework-dots/search when it opens.
 Kicker.DashboardWindow {
     id: spot
@@ -17,6 +19,7 @@ Kicker.DashboardWindow {
     keyEventProxy: input
     property var rows: []               // [{ m, i, title, sub, group, verb, label, first }], or { mark, url } for bookmarks
     property var marks: []              // the browser's bookmarks: [[title, url]], most used first
+    property var recent: []             // recently used files and folders: [[path, is folder, where]], newest first
     property int pick: 0
     readonly property var top: rows.length ? rows[pick] : null
     property int most: 8                // as many rows as fit above the key hints
@@ -53,11 +56,36 @@ Kicker.DashboardWindow {
         found.sort(function (a, b) { return b.score - a.score || a.i - b.i })
         return found.slice(0, 3)
     }
+    // recent files and folders whose name (or folder) has every word typed; names starting with the words come first
+    function findRecent(q) {
+        var words = q.toLowerCase().split(/\s+/).filter(function (w) { return w !== "" }), lead = q.trim().toLowerCase()
+        if (!words.length) return []
+        var found = []
+        for (var i = 0; i < recent.length; i++) {
+            var path = String(recent[i][0]), cut = path.lastIndexOf("/"), name = path.slice(cut + 1).toLowerCase(), dir = path.slice(0, cut).toLowerCase()
+            if (!words.every(function (w) { return name.indexOf(w) >= 0 || dir.indexOf(w) >= 0 })) continue
+            var score = name.indexOf(lead) === 0 ? 3 : /[^a-z0-9]/.test(name) && (" " + name.replace(/[^a-z0-9]+/g, " ")).indexOf(" " + words[0]) >= 0 ? 2 : name.indexOf(words[0]) >= 0 ? 1 : 0
+            found.push({ score: score, i: i })
+        }
+        found.sort(function (a, b) { return b.score - a.score || a.i - b.i })
+        return found.slice(0, 4)
+    }
+    function fileRow(i, score) {
+        var path = String(recent[i][0]), cut = path.lastIndexOf("/")
+        return { file: true, path: path, title: path.slice(cut + 1), sub: String(recent[i][2] || path.slice(0, cut) || "/"), verb: "Open", label: recent[i][1] ? "FOLDER" : "RECENT", score: score }
+    }
+    function labelled(list) { for (var k = 0; k < list.length; k++) list[k].first = k === 0 || list[k - 1].label !== list[k].label; return list }
     function rebuild() {
         var out = [], q = input.text
+        if (q.trim() === "") {                                         // nothing typed yet: the latest files and folders
+            for (var n = 0; n < recent.length && n < 5; n++) { var fr0 = fileRow(n, 0); fr0.label = "RECENT"; out.push(fr0) }
+            rows = labelled(out)
+            pick = Math.min(pick, Math.max(0, out.length - 1))
+            return
+        }
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
-        var found = findMarks(q)
-        var most = spot.most - (web ? 1 : 0) - found.length
+        var found = findMarks(q), files = findRecent(q)
+        var most = spot.most - (web ? 1 : 0) - found.length - files.length
         for (var i = 0; i < groups.count && out.length < most; i++) {
             var g = groups.objectAt(i); if (!g || !g.m) continue
             var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3, shown = 0
@@ -73,13 +101,17 @@ Kicker.DashboardWindow {
         // a bookmark whose title starts with what's typed goes first, unless the best result already does too
         var lead = q.trim().toLowerCase(), topStarts = out.length && String(out[0].title).toLowerCase().indexOf(lead) === 0
         out = found.length && found[0].score === 3 && !topStarts ? bm.concat(out) : out.concat(bm)
+        var fr = files.map(function (f) { return fileRow(f.i, f.score) })
+        out = files.length && files[0].score === 3 && !topStarts && !(found.length && found[0].score === 3) ? fr.concat(out) : out.concat(fr)
+        out = labelled(out)
         if (web) out.push({ web: true, title: q.trim() + " in " + browser.name, sub: "", verb: "Search", label: "WEB", first: true })
         rows = out
         pick = Math.min(pick, Math.max(0, out.length - 1))
     }
     function run(k) {
         var r = rows[k]; if (!r) return
-        if (r.mark) browser.connectSource("setsid -f " + browser.exec + " '" + String(r.url).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
+        if (r.file) browser.connectSource("setsid -f xdg-open '" + String(r.path).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
+        else if (r.mark) browser.connectSource("setsid -f " + browser.exec + " '" + String(r.url).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else if (r.web) browser.connectSource("setsid -f " + browser.exec + " --search '" + input.text.trim().replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else r.m.trigger(r.i, "", null)
         done()
@@ -95,7 +127,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find) } else runner.query = ""
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()) } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -117,7 +149,7 @@ Kicker.DashboardWindow {
             appletInterface: spot.owner
             mergeResults: false             // one model per search engine, so each result knows where it came from
             // KRunner's own engines (an empty list would mean none)
-            runners: ["krunner_services", "windows", "browsertabs", "krunner_systemsettings", "krunner_sessions", "krunner_powerdevil", "calculator", "unitconverter", "krunner_placesrunner", "krunner_recentdocuments", "baloosearch", "locations", "krunner_webshortcuts"]
+            runners: ["krunner_services", "windows", "browsertabs", "krunner_systemsettings", "krunner_sessions", "krunner_powerdevil", "calculator", "unitconverter", "krunner_placesrunner", "baloosearch", "locations", "krunner_webshortcuts"]
             onCountChanged: Qt.callLater(spot.rebuild)
             onQueryingChanged: Qt.callLater(spot.rebuild)
         }
@@ -151,6 +183,17 @@ Kicker.DashboardWindow {
                 if (c !== find) return
                 var l = (data["stdout"] || "").split("\n")
                 if (l.length >= 2 && l[1]) { name = l[0] || "the browser"; exec = l[1]; bookmarks.connectSource(bookmarks.cmd()) }
+            }
+        }
+        // recent files and folders, read again each time Dot Search opens
+        P5Support.DataSource {
+            id: recents
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-recent\" 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                try { var l = JSON.parse(data["stdout"] || "[]"); spot.recent = Array.isArray(l) ? l : [] } catch (e) { spot.recent = [] }
+                Qt.callLater(spot.rebuild)
             }
         }
         // the default browser's bookmarks, read again each time Dot Search opens (cached until they change)

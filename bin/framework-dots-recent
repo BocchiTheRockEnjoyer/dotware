@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+# Framework Dots: prints recently used files and folders as JSON, for Dot Search. Output: [[path, is_folder, where], ...]
+# (where: the folder it's in, with ~ for home, or Home when it's right in it),
+# newest first. It reads KDE's activity database (what Dolphin, the file picker, Gwenview and the rest record as used),
+# from a copy, since KDE keeps it open. Only things that still exist are listed.
+import json, os, shutil, sqlite3, tempfile
+from urllib.parse import unquote, urlparse
+
+HOME = os.path.expanduser("~")
+DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
+DB = os.path.join(DATA, "kactivitymanagerd", "resources", "database")
+SKIP = ("/.cache/", "/.local/share/Trash/")                 # inside home
+SYSTEM = ("/tmp/", "/proc/", "/run/", "/dev/", "/sys/")       # outside home
+
+
+def path_of(r):
+    if r.startswith("file://"):
+        r = unquote(urlparse(r).path)
+    return r if r.startswith("/") else None
+
+
+def main():
+    if not os.path.isfile(DB):
+        print("[]")
+        return
+    try:
+        with tempfile.TemporaryDirectory(prefix="fd-recent-") as tmp:
+            for ext in ("", "-wal"):
+                if os.path.exists(DB + ext):
+                    shutil.copyfile(DB + ext, os.path.join(tmp, "database" + ext))
+            db = sqlite3.connect(os.path.join(tmp, "database"))
+            try:
+                rows = db.execute("SELECT targettedResource, MAX(lastUpdate) FROM ResourceScoreCache "
+                                  "GROUP BY targettedResource ORDER BY MAX(lastUpdate) DESC LIMIT 600").fetchall()
+            finally:
+                db.close()
+    except (OSError, sqlite3.Error):
+        print("[]")
+        return
+    out, seen = [], set()
+    for r, _ in rows:
+        p = path_of(r)
+        if not p:
+            continue
+        p = os.path.normpath(p)
+        inside = p.startswith(HOME + "/")
+        if p in seen or p == HOME or (inside and (p[len(HOME):] + "/").startswith(SKIP)) or (not inside and (p + "/").startswith(SYSTEM)):
+            continue
+        seen.add(p)
+        where = os.path.dirname(p) or "/"
+        if where == HOME:
+            where = "Home"
+        elif where.startswith(HOME + "/"):
+            where = "~" + where[len(HOME):]
+        if os.path.isdir(p):
+            out.append([p, True, where])
+        elif os.path.isfile(p):
+            out.append([p, False, where])
+        if len(out) >= 150:
+            break
+    print(json.dumps(out))
+
+
+if __name__ == "__main__":
+    main()
