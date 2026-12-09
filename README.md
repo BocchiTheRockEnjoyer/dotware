@@ -334,6 +334,11 @@ With the Slack app installed, your **Slack workspaces** show up too, and you can
 right-click one, choose **Copy link**, and put a name and the link on a line in `~/.config/framework-dots/slack-links`
 (e.g. `standup  https://myteam.slack.com/archives/C0123ABCD`). Typing the name opens it straight in the app.
 
+With a phone paired through **KDE Connect** (over Wi-Fi, or Bluetooth where the network keeps devices apart), its
+**contacts** show up: type a name for **Call** (the phone opens its dialer with the number) or **Text**, or write
+`text sam running late` to send that text through the phone (only when you press Enter on it). The phone's KDE
+Connect app needs permission to read contacts, and to send texts.
+
 KRunner itself stays, on **Alt+F2** and the Search key. The installer also asks whether **typing on the desktop** should open
 Dot Search instead of KRunner (off unless you say yes; add `--desktop-search` to choose it without the question). If yes,
 a small helper answers in KRunner's place; KRunner isn't changed or removed, and uninstalling brings it back. Then Alt+F2

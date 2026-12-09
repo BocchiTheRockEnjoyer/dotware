@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+# Framework Dots: your phone's contacts for Dot Search, as JSON: [[name, [[number, kind], ...], device id, reachable], ...].
+# KDE Connect copies a paired phone's contacts to ~/.local/share/kpeoplevcard/kdeconnect-<device id>/ as vCards (once the
+# phone's KDE Connect app may read contacts). Calls and texts then go through that phone.
+import glob, json, os, re, subprocess
+
+HOME = os.path.expanduser("~")
+DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
+KINDS = {"cell": "mobile", "mobile": "mobile", "home": "home", "work": "work", "main": "main", "voice": "", "pref": ""}
+
+
+def unfold(text):
+    return re.sub(r"\r?\n[ \t]", "", text)        # vCard lines can continue on the next line after a space
+
+
+def card(text):
+    name, nums = "", []
+    for line in unfold(text).splitlines():
+        key, _, value = line.partition(":")
+        head = key.split(";")
+        field = head[0].split(".")[-1].upper()     # "item1.TEL" -> TEL
+        if field == "FN" and value.strip():
+            name = value.strip().replace("\\,", ",").replace("\\;", ";")
+        elif field == "TEL" and value.strip():
+            types = [t.split("=", 1)[-1].lower() for t in head[1:]]
+            types = [x for t in types for x in t.split(",")]
+            kind = next((KINDS[t] for t in types if KINDS.get(t)), "")
+            nums.append([value.strip(), kind])
+    nums.sort(key=lambda n: n[1] != "mobile")     # a mobile number first, for texts
+    return name, nums
+
+
+def main():
+    try:
+        r = subprocess.run(["kdeconnect-cli", "--list-available", "--id-only"], capture_output=True, text=True, timeout=3)
+        reachable = set(r.stdout.split())
+    except (OSError, subprocess.SubprocessError):
+        reachable = set()
+    out, seen = [], set()
+    for d in sorted(glob.glob(os.path.join(DATA, "kpeoplevcard", "kdeconnect-*"))):
+        dev = os.path.basename(d)[len("kdeconnect-"):]
+        for f in glob.glob(os.path.join(d, "*.vcf")):
+            try:
+                with open(f, encoding="utf-8", errors="replace") as fh:
+                    name, nums = card(fh.read())
+            except OSError:
+                continue
+            if not name or not nums or (name, dev) in seen:
+                continue
+            seen.add((name, dev))
+            out.append([name, nums, dev, dev in reachable])
+    out.sort(key=lambda c: c[0].lower())
+    print(json.dumps(out))
+
+
+if __name__ == "__main__":
+    main()

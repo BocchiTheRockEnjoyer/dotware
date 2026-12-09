@@ -13,7 +13,9 @@ import org.kde.plasma.plasma5support as P5Support
 // ("yt lofi") that puts it first. The sites are in ~/.config/framework-dots/search-sites, one per line:
 // keyword  Name  https://address-with-%s-where-the-words-go
 // Slack: workspaces, plus the channels and people listed in ~/.config/framework-dots/slack-links (framework-dots-slack)
-// open straight in the Slack app. Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
+// open straight in the Slack app.
+// Contacts come from a phone paired with KDE Connect (framework-dots-contacts): "Call Sam" opens the phone's dialer with
+// the number, "text sam running late" sends that text through the phone (only on Enter, and the sentence shows it). Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
 // typing on the desktop: whatever was typed is waiting in ~/.cache/framework-dots/search when it opens.
 Kicker.DashboardWindow {
     id: spot
@@ -36,6 +38,7 @@ Kicker.DashboardWindow {
         ["aw", "Arch Wiki", "https://wiki.archlinux.org/index.php?search=%s"]]
     property var sites: siteDefaults
     property var slack: []              // Slack shortcuts: [[name, slack:// link, where]]
+    property var contacts: []           // the phone's contacts: [[name, [[number, kind]], device, reachable]]
     property int pick: 0
     readonly property var top: rows.length ? rows[pick] : null
     property int most: 8                // as many rows as fit above the key hints
@@ -103,6 +106,38 @@ Kicker.DashboardWindow {
             return { slackLink: e[1], title: e[0], sub: ws ? "in Slack" : e[2], verb: ws ? "Open" : "Go to", label: "SLACK", score: f.score }
         })
     }
+    // contacts: "sam" (call or text), "call sam", "text sam running late" (send that text)
+    function findContacts(q) {
+        if (!contacts.length || q.trim().length < 2) return []
+        var words = q.trim().split(/\s+/), lower = words.map(function (w) { return w.toLowerCase() }), mode = ""
+        if (["call", "ring", "phone"].indexOf(lower[0]) >= 0) mode = "call"
+        else if (["text", "sms", "message", "msg"].indexOf(lower[0]) >= 0) mode = "text"
+        var rest = mode ? words.slice(1) : words
+        if (!rest.length) return []
+        function matches(c, ws) {
+            var parts = String(c[0]).toLowerCase().split(/[\s.,'-]+/)
+            return ws.every(function (w) { w = w.toLowerCase(); return parts.some(function (p) { return p.indexOf(w) === 0 }) })
+        }
+        // the longest run of words that names someone; after "text", whatever follows is the message
+        var people = [], used = 0
+        for (var n = mode === "text" ? rest.length : Math.min(rest.length, 3); n >= 1 && !people.length; n--) {
+            var ws = rest.slice(0, n)
+            people = contacts.filter(function (c) { return matches(c, ws) }); used = n
+        }
+        if (!people.length || (!mode && used < rest.length)) return []
+        var message = mode === "text" ? rest.slice(used).join(" ") : ""
+        var out = []
+        people.slice(0, 2).forEach(function (c, k) {
+            var num = c[1][0][0], sub = c[2] && !c[3] ? "phone not connected" : (c[1][0][1] ? c[1][0][1] + " " : "") + num
+            var base = { contact: true, title: c[0], sub: sub, num: num, dev: c[2], label: "CONTACT" }
+            if (mode) base.lead = ""
+            function row(extra) { var r = {}; for (var x in base) r[x] = base[x]; for (var y in extra) r[y] = extra[y]; return r }
+            if (mode !== "text") out.push(row({ act: "call", verb: "Call", say: mode ? " \u2192 " + c[0] : "" }))
+            if (mode === "text" && message) out.push(row({ act: "send", message: message, verb: "Send", title: "\u201c" + message + "\u201d to " + c[0], say: " \u2192 " + c[0] }))
+            else if (mode === "text" || (!mode && k === 0)) out.push(row({ act: "sms", verb: "Text", say: mode ? " \u2192 " + c[0] : "" }))
+        })
+        return out.slice(0, 3).map(function (r) { r.score = mode ? 4 : String(r.title).toLowerCase().indexOf(q.trim().toLowerCase()) === 0 ? 3 : 1; return r })
+    }
     function fileRow(i, score) {
         var path = String(recent[i][0]), cut = path.lastIndexOf("/")
         return { file: true, path: path, title: path.slice(cut + 1), sub: String(recent[i][2] || path.slice(0, cut) || "/"), verb: "Open", label: recent[i][1] ? "FOLDER" : "RECENT", score: score }
@@ -127,8 +162,8 @@ Kicker.DashboardWindow {
             return
         }
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
-        var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q), slk = findSlack(q)
-        var most = spot.most - (web ? 1 : 0) - found.length - files.length - slk.length - (keyedNow ? 1 : Math.min(2, sites.length))   // room for site rows
+        var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q), slk = findSlack(q), ppl = findContacts(q)
+        var most = spot.most - (web ? 1 : 0) - found.length - files.length - slk.length - ppl.length - (keyedNow ? 1 : Math.min(2, sites.length))   // room for site rows
         for (var i = 0; i < groups.count && out.length < most; i++) {
             var g = groups.objectAt(i); if (!g || !g.m) continue
             var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3, shown = 0
@@ -147,6 +182,7 @@ Kicker.DashboardWindow {
         var fr = files.map(function (f) { return fileRow(f.i, f.score) })
         out = files.length && files[0].score === 3 && !topStarts && !(found.length && found[0].score === 3) ? fr.concat(out) : out.concat(fr)
         out = slk.length && slk[0].score === 3 && !topStarts ? slk.concat(out) : out.concat(slk)
+        out = ppl.length && (ppl[0].score === 4 || (ppl[0].score === 3 && !topStarts)) ? ppl.concat(out) : out.concat(ppl)
         var keyed = keyedSite(q)
         if (keyed) out = [keyed].concat(out)
         out = labelled(out)
@@ -160,7 +196,14 @@ Kicker.DashboardWindow {
     }
     function run(k) {
         var r = rows[k]; if (!r) return
-        if (r.slackLink) browser.connectSource("setsid -f xdg-open '" + String(r.slackLink).replace(/'/g, "") + "' >/dev/null 2>&1 # " + Date.now())
+        if (r.contact) {
+            var qq = function (t) { return "'" + String(t).replace(/'/g, "'\\''") + "'" }
+            var cmd = r.act === "call" ? "kdeconnect-cli -d " + qq(r.dev) + " --share " + qq("tel:" + String(r.num).replace(/[^0-9+*#]/g, ""))
+                    : r.act === "send" ? "kdeconnect-cli -d " + qq(r.dev) + " --send-sms " + qq(r.message) + " --destination " + qq(r.num)
+                    : "setsid -f kdeconnect-sms --device " + qq(r.dev)
+            browser.connectSource(cmd + " >/dev/null 2>&1 # " + Date.now())
+        }
+        else if (r.slackLink) browser.connectSource("setsid -f xdg-open '" + String(r.slackLink).replace(/'/g, "") + "' >/dev/null 2>&1 # " + Date.now())
         else if (r.site) browser.connectSource("setsid -f " + (browser.exec || "xdg-open") + " '" + String(r.url).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else if (r.file) browser.connectSource("setsid -f xdg-open '" + String(r.path).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else if (r.mark) browser.connectSource("setsid -f " + browser.exec + " '" + String(r.url).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
@@ -179,7 +222,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()) } else runner.query = ""
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()) } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -265,6 +308,17 @@ Kicker.DashboardWindow {
                 Qt.callLater(spot.rebuild)
             }
         }
+        // the paired phone's contacts, read again each time Dot Search opens
+        P5Support.DataSource {
+            id: people
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-contacts\" 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                try { var l = JSON.parse(data["stdout"] || "[]"); spot.contacts = Array.isArray(l) ? l : [] } catch (e) { spot.contacts = [] }
+                Qt.callLater(spot.rebuild)
+            }
+        }
         // recent files and folders, read again each time Dot Search opens
         P5Support.DataSource {
             id: recents
@@ -346,10 +400,11 @@ Kicker.DashboardWindow {
                 readonly property string caret: "<font color='" + (blink ? page.accent : Qt.rgba(page.accent.r, page.accent.g, page.accent.b, 0.3)) + "'>|</font>"
                 text: {
                     if (q === "") return "<font color='" + faint + "'><i>Find something</i></font>" + caret
-                    var s = r && r.verb ? "<font color='" + faint + "'>" + r.verb + "</font> " : ""
+                    var lead = r && r.lead !== undefined ? r.lead : r ? r.verb : ""          // a typed verb ("call sam") isn't said twice
+                    var s = lead ? "<font color='" + faint + "'>" + lead + "</font> " : ""
                     s += "<u>" + spot.esc(q) + "</u>" + caret
                     if (!r) return s + (runner.querying ? "" : "<font color='" + faint + "'><i> — nothing found.</i></font>")
-                    var sub = r.sub && r.sub.length <= 40 ? ", " + spot.esc(r.sub) : ""     // long descriptions stay in the list
+                    var sub = !r.say && r.sub && r.sub.length <= 40 ? ", " + spot.esc(r.sub) : ""     // long descriptions stay in the list
                     s += "<font color='" + faint + "'><i>" + (r.say ? spot.esc(r.say) : prefix ? spot.esc(ghost) : r.eq ? " = " + spot.esc(r.title) : " — " + spot.esc(r.title)) + sub + ".</i></font>"
                     return s
                 }
