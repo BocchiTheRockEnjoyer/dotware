@@ -160,7 +160,7 @@ Kicker.DashboardWindow {
             Keys.onEnterPressed: spot.run(spot.pick)
         }
 
-        // one grid: labels right-aligned in a gutter, the accent dot, then the text; the sentence starts on the same edge
+        // one grid: labels right-aligned in a gutter, the accent dot, then the text; the sentence is centred over the text
         Column {
             id: column
             width: Math.min(parent.width * 0.7, page.gutter + listMetrics.averageCharacterWidth * 72)
@@ -173,6 +173,7 @@ Kicker.DashboardWindow {
             Text {
                 id: sentence
                 x: page.gutter; width: parent.width - page.gutter
+                horizontalAlignment: Text.AlignHCenter                // the text column sits in the middle of the screen
                 elide: Text.ElideRight
                 textFormat: Text.StyledText
                 font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 2.7
