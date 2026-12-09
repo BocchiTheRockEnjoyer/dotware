@@ -103,11 +103,15 @@ PlasmoidItem {
     property string profile: ""      // power-saver, balanced, performance ("" if not available)
     property bool awake: false       // keep awake is on
     property bool canAwake: true
-    readonly property string awakeCmd: "kde-inhibit --power --screenSaver sleep 99999998"
+    readonly property string awakeCmd: "kde-inhibit --power --screenSaver sleep 99999998"   // how older versions ran it
+    // Keep awake runs as its own little user service, so restarting the taskbar doesn't end it (as a child of plasmashell
+    // it was stopped along with it). It ends at logout.
+    readonly property string awakeUnit: "framework-dots-awake"
     readonly property var cup: ["..#..#..#..", ".#..#..#...", "...........", "#########..", "#.......###", "#.......#.#", "#.......#.#", "#.......###", ".#.....#...", "..#####....", "..........."]
     function setAwake(on) {
         awake = on
-        sh.run(on ? "setsid -f " + awakeCmd + " >/dev/null 2>&1" : "pkill -fx '" + awakeCmd + "'; pkill -fx 'sleep 99999998'")
+        sh.run(on ? "systemd-run --user --quiet --collect --unit=" + awakeUnit + " kde-inhibit --power --screenSaver sleep infinity >/dev/null 2>&1 || setsid -f " + awakeCmd + " >/dev/null 2>&1"
+                  : "systemctl --user stop " + awakeUnit + " 2>/dev/null; pkill -fx '" + awakeCmd + "'; pkill -fx 'sleep 99999998'")
         later.restart()
     }
     function setProfile(p) { profile = p; sh.run("powerprofilesctl set " + p); later.restart() }
@@ -126,7 +130,7 @@ PlasmoidItem {
     P5Support.DataSource {
         id: probe
         engine: "executable"
-        readonly property string cmd: "LC_ALL=C; b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && upower -i \"$b\" | sed -n 's/^ *\\(time to empty\\|time to full\\|energy-rate\\|capacity\\|charge-cycles\\|state\\): *\\(.*\\)$/U|\\1|\\2/p'; echo \"P|$(powerprofilesctl get 2>/dev/null)\"; command -v kde-inhibit >/dev/null && echo 'A|1' || echo 'A|0'; pgrep -fx '" + root.awakeCmd + "' >/dev/null && echo 'K|1' || echo 'K|0'"
+        readonly property string cmd: "LC_ALL=C; b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && upower -i \"$b\" | sed -n 's/^ *\\(time to empty\\|time to full\\|energy-rate\\|capacity\\|charge-cycles\\|state\\): *\\(.*\\)$/U|\\1|\\2/p'; echo \"P|$(powerprofilesctl get 2>/dev/null)\"; command -v kde-inhibit >/dev/null && echo 'A|1' || echo 'A|0'; { systemctl --user is-active --quiet " + root.awakeUnit + " || pgrep -fx '" + root.awakeCmd + "' >/dev/null; } && echo 'K|1' || echo 'K|0'"
         interval: root.expanded ? 5000 : 60000
         connectedSources: [cmd]
         onNewData: (src, d) => {
