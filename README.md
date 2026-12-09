@@ -330,6 +330,10 @@ the Arch Wiki). Each has a keyword that puts it first: `yt lofi`, `am usb c hub`
 To choose your own, write them in `~/.config/framework-dots/search-sites`, one per line: a keyword, a name, and the
 address with `%s` where the words go, e.g. `ik  IKEA  https://www.ikea.com/us/en/search/?q=%s`.
 
+With the Slack app installed, your **Slack workspaces** show up too, and you can add **channels and people**: in Slack,
+right-click one, choose **Copy link**, and put a name and the link on a line in `~/.config/framework-dots/slack-links`
+(e.g. `standup  https://myteam.slack.com/archives/C0123ABCD`). Typing the name opens it straight in the app.
+
 KRunner itself stays, on **Alt+F2** and the Search key. The installer also asks whether **typing on the desktop** should open
 Dot Search instead of KRunner (off unless you say yes; add `--desktop-search` to choose it without the question). If yes,
 a small helper answers in KRunner's place; KRunner isn't changed or removed, and uninstalling brings it back. Then Alt+F2

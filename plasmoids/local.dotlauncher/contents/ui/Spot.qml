@@ -11,7 +11,9 @@ import org.kde.plasma.plasma5support as P5Support
 // Recent files and folders come from KDE's activity history (framework-dots-recent); before anything is typed, the
 // latest few are listed. Under the web search, rows search sites directly (YouTube, Amazon...); each site has a keyword
 // ("yt lofi") that puts it first. The sites are in ~/.config/framework-dots/search-sites, one per line:
-// keyword  Name  https://address-with-%s-where-the-words-go Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
+// keyword  Name  https://address-with-%s-where-the-words-go
+// Slack: workspaces, plus the channels and people listed in ~/.config/framework-dots/slack-links (framework-dots-slack)
+// open straight in the Slack app. Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
 // typing on the desktop: whatever was typed is waiting in ~/.cache/framework-dots/search when it opens.
 Kicker.DashboardWindow {
     id: spot
@@ -33,6 +35,7 @@ Kicker.DashboardWindow {
         ["w", "Wikipedia", "https://en.wikipedia.org/w/index.php?search=%s"],
         ["aw", "Arch Wiki", "https://wiki.archlinux.org/index.php?search=%s"]]
     property var sites: siteDefaults
+    property var slack: []              // Slack shortcuts: [[name, slack:// link, where]]
     property int pick: 0
     readonly property var top: rows.length ? rows[pick] : null
     property int most: 8                // as many rows as fit above the key hints
@@ -83,6 +86,23 @@ Kicker.DashboardWindow {
         found.sort(function (a, b) { return b.score - a.score || a.i - b.i })
         return found.slice(0, 4)
     }
+    // Slack channels, people and workspaces whose name has every word typed
+    function findSlack(q) {
+        var words = q.toLowerCase().split(/\s+/).filter(function (w) { return w !== "" }), lead = q.trim().toLowerCase()
+        if (!words.length || q.trim().length < 2) return []
+        var found = []
+        for (var i = 0; i < slack.length; i++) {
+            var name = String(slack[i][0]).toLowerCase(), where = String(slack[i][2]).toLowerCase()
+            if (!words.every(function (w) { return name.indexOf(w) >= 0 || (w.length > 2 && w === "slack") })) continue
+            var score = name.indexOf(lead) === 0 ? 3 : (" " + name).indexOf(" " + words[0]) >= 0 ? 2 : 1
+            found.push({ score: score, i: i })
+        }
+        found.sort(function (a, b) { return b.score - a.score || a.i - b.i })
+        return found.slice(0, 3).map(function (f) {
+            var e = slack[f.i], ws = String(e[1]).indexOf("slack://open") === 0
+            return { slackLink: e[1], title: e[0], sub: ws ? "in Slack" : e[2], verb: ws ? "Open" : "Go to", label: "SLACK", score: f.score }
+        })
+    }
     function fileRow(i, score) {
         var path = String(recent[i][0]), cut = path.lastIndexOf("/")
         return { file: true, path: path, title: path.slice(cut + 1), sub: String(recent[i][2] || path.slice(0, cut) || "/"), verb: "Open", label: recent[i][1] ? "FOLDER" : "RECENT", score: score }
@@ -107,8 +127,8 @@ Kicker.DashboardWindow {
             return
         }
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
-        var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q)
-        var most = spot.most - (web ? 1 : 0) - found.length - files.length - (keyedNow ? 1 : Math.min(2, sites.length))   // room for site rows
+        var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q), slk = findSlack(q)
+        var most = spot.most - (web ? 1 : 0) - found.length - files.length - slk.length - (keyedNow ? 1 : Math.min(2, sites.length))   // room for site rows
         for (var i = 0; i < groups.count && out.length < most; i++) {
             var g = groups.objectAt(i); if (!g || !g.m) continue
             var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3, shown = 0
@@ -126,6 +146,7 @@ Kicker.DashboardWindow {
         out = found.length && found[0].score === 3 && !topStarts ? bm.concat(out) : out.concat(bm)
         var fr = files.map(function (f) { return fileRow(f.i, f.score) })
         out = files.length && files[0].score === 3 && !topStarts && !(found.length && found[0].score === 3) ? fr.concat(out) : out.concat(fr)
+        out = slk.length && slk[0].score === 3 && !topStarts ? slk.concat(out) : out.concat(slk)
         var keyed = keyedSite(q)
         if (keyed) out = [keyed].concat(out)
         out = labelled(out)
@@ -139,7 +160,8 @@ Kicker.DashboardWindow {
     }
     function run(k) {
         var r = rows[k]; if (!r) return
-        if (r.site) browser.connectSource("setsid -f " + (browser.exec || "xdg-open") + " '" + String(r.url).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
+        if (r.slackLink) browser.connectSource("setsid -f xdg-open '" + String(r.slackLink).replace(/'/g, "") + "' >/dev/null 2>&1 # " + Date.now())
+        else if (r.site) browser.connectSource("setsid -f " + (browser.exec || "xdg-open") + " '" + String(r.url).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else if (r.file) browser.connectSource("setsid -f xdg-open '" + String(r.path).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else if (r.mark) browser.connectSource("setsid -f " + browser.exec + " '" + String(r.url).replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
         else if (r.web) browser.connectSource("setsid -f " + browser.exec + " --search '" + input.text.trim().replace(/'/g, "'\\''") + "' >/dev/null 2>&1 # " + Date.now())
@@ -157,7 +179,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()) } else runner.query = ""
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()) } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -230,6 +252,17 @@ Kicker.DashboardWindow {
                     var m = /^(\S+)\s+(.+?)\s+(\S*%s\S*)$/.exec(l); if (m) list.push([m[1], m[2], m[3]])
                 })
                 spot.sites = list.length ? list : spot.siteDefaults
+            }
+        }
+        // Slack workspaces and the channels you've added, read again each time Dot Search opens
+        P5Support.DataSource {
+            id: slackList
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-slack\" 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                try { var l = JSON.parse(data["stdout"] || "[]"); spot.slack = Array.isArray(l) ? l : [] } catch (e) { spot.slack = [] }
+                Qt.callLater(spot.rebuild)
             }
         }
         // recent files and folders, read again each time Dot Search opens
