@@ -7,9 +7,12 @@
 #   accurate  Whisper's best model reads it all once you finish. Best with names, accents and other languages.
 #   live      A small English model writes as you talk, in a bubble under the tray; each phrase is done when you pause,
 #             so the text is ready sooner when you finish.
-# While whisper works, the laptop is held in power-saver mode: a little slower, but no burst of heat and fan.
+# Whisper makes the CPU hot for a moment. On a Framework laptop, after `sudo framework-dots-fan-access` once, the fan
+# starts while you talk and keeps a steady 40% while whisper works, then goes back to the laptop's own curve. (Tested: more
+# fan doesn't make whisper faster or cooler, the CPU sits at its power limit either way; it's only louder.)
 # Settings, optional, in ~/.config/framework-dots/dictate:
-#   mode=accurate|live   language=auto (or en, de, ...)   cool=no (let it run at full speed)   model= / live_model=
+#   mode=accurate|live   language=auto (or en, de, ...)   fan=40 (its speed in percent, or no to leave it alone)
+#   cool=yes (power-saver while whisper works: about half the speed, but hardly any heat)   model= / live_model=
 import array, json, math, os, shutil, signal, subprocess, tempfile, threading, time, wave
 import gi
 gi.require_version("Gio", "2.0")
@@ -20,13 +23,14 @@ DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "framework-dots", "dictate")
 MODELS = os.path.join(DATA, "framework-dots", "whisper")
 MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"
-DEFAULTS = {"mode": "accurate", "language": "auto", "cool": "yes",
+DEFAULTS = {"mode": "accurate", "language": "auto", "cool": "no", "fan": "40",
             "model": "ggml-large-v3-turbo-q5_0.bin", "live_model": "ggml-small.en-q5_1.bin"}
 RATE = 16000
 CHUNK = 1600                     # bytes read at a time: 50 ms
 ACTION = ["framework-dots-dictate", "dictate", "Framework Dots", "Dictate (tap to start and stop, or hold while you talk)"]
 KEY = 0x10000000 | 0x48          # Super+H
 HOLD = 0.45                      # held longer than this (seconds) = push-to-talk; shorter = a tap
+FAN_MARK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "framework-dots-dictate-fan")   # we have the fan
 IFACE = """<node><interface name="org.frameworkdots.Dictate">
   <method name="Toggle"/>
   <method name="Status"><arg type="s" direction="out"/></method>
@@ -96,6 +100,64 @@ def whisper(model, audio, language):
     return text
 
 
+class Fan:
+    """the Framework fan (cros_ec): set a speed while dictating, then give it back to the laptop's own curve"""
+    def __init__(self):
+        self.dir = next((h for h in sorted(os.listdir("/sys/class/hwmon")) if self.read(h, "name") == "cros_ec"
+                         and os.path.exists(f"/sys/class/hwmon/{h}/pwm1")), None)
+        self.back = None
+        if os.path.exists(FAN_MARK):           # left on manual by a crash: hand it back
+            self.auto()
+
+    def read(self, h, f):
+        try:
+            with open(f"/sys/class/hwmon/{h}/{f}") as fh:
+                return fh.read().strip()
+        except OSError:
+            return ""
+
+    def usable(self):
+        return bool(self.dir) and settings()["fan"] != "no" and os.access(f"/sys/class/hwmon/{self.dir}/pwm1", os.W_OK)
+
+    def write(self, f, v):
+        try:
+            with open(f"/sys/class/hwmon/{self.dir}/{f}", "w") as fh:
+                fh.write(str(v))
+            return True
+        except OSError:
+            return False
+
+    def level(self):
+        v = settings()["fan"]
+        return 40 if v == "yes" else max(20, min(100, int(v))) if v.isdigit() else 40
+
+    def set(self, percent=None):
+        percent = percent or self.level()
+        if self.back:
+            GLib.source_remove(self.back); self.back = None
+        if not self.usable():
+            return
+        open(FAN_MARK, "w").close()
+        if self.write("pwm1_enable", 1):       # 1 = manual
+            self.write("pwm1", round(255 * percent / 100))
+
+    def auto(self, after=0):
+        """back to the laptop's own fan curve, now or in a few seconds"""
+        def go():
+            self.back = None
+            if self.dir:
+                self.write("pwm1_enable", 2)       # 2 = automatic
+            try: os.remove(FAN_MARK)
+            except OSError: pass
+            return False
+        if self.back:
+            GLib.source_remove(self.back); self.back = None
+        if after:
+            self.back = GLib.timeout_add(int(after * 1000), go)
+        else:
+            go()
+
+
 class Dictate:
     def __init__(self):
         self.state = "idle"          # idle, listening, working
@@ -114,6 +176,7 @@ class Dictate:
         self.downloading = set()
         self.lock = threading.Lock()
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        self.fan = Fan()
 
     # ---- the shortcut ----
     def accel(self, method, sig, *args):
@@ -226,6 +289,7 @@ class Dictate:
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         threading.Thread(target=self.read, args=(self.rec,), daemon=True).start()
         self.state = "listening"
+        self.fan.set()                            # get it moving while you talk, before whisper heats the CPU
         if self.mode == "live":
             self.cool(True)
             self.live = threading.Thread(target=self.write_live, daemon=True)
@@ -290,9 +354,11 @@ class Dictate:
         if len(self.audio) < RATE * 2 * 0.3:          # under 0.3 s: nothing said
             self.state = "idle"
             self.cool(False)
+            self.fan.auto()
             return
         self.state = "working"
         self.cool(True)
+        self.fan.set()
         threading.Thread(target=self.finish, daemon=True).start()
 
     def finish(self):
@@ -312,6 +378,7 @@ class Dictate:
     def paste(self, text):
         self.state = "idle"
         self.cool(False)
+        self.fan.auto(after=4)                    # a little longer, to carry the heat away
         self.done, self.partial = [], ""
         if not text:
             return False
@@ -350,7 +417,12 @@ def main():
     d = Dictate()
     d.serve()
     d.register()
-    GLib.MainLoop().run()
+    loop = GLib.MainLoop()
+    def quit():
+        d.fan.auto(); d.cool(False); loop.quit(); return False
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, quit)
+    loop.run()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,29 @@
+#!/bin/sh
+# Framework Dots: lets your account set the laptop fan's speed, so dictation (Super+H) can start the fan before whisper
+# makes the CPU hot. Run it once with sudo:  sudo framework-dots-fan-access
+# It adds one udev rule for the fan of a Framework laptop (its embedded controller, "cros_ec"), giving your user's own
+# group write access to the fan speed and fan mode, and nothing else. To undo it:  sudo framework-dots-fan-access --remove
+set -e
+rule=/etc/udev/rules.d/70-framework-dots-fan.rules
+if [ "$(id -u)" != 0 ]; then echo "Run it with sudo:  sudo $0 $*"; exit 1; fi
+if [ "${1:-}" = "--remove" ]; then
+  rm -f "$rule"; udevadm control --reload; udevadm trigger --subsystem-match=hwmon
+  echo "Removed. The fan speed is root's only again (after a restart at the latest)."; exit 0
+fi
+user="${SUDO_USER:-}"
+if [ -z "$user" ] || [ "$user" = root ]; then echo "Run it with sudo from your own account, so it knows who you are."; exit 1; fi
+group="$(id -gn "$user")"
+found=""; for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = cros_ec ] && [ -e "$h/pwm1" ] && found="$h"; done
+if [ -z "$found" ]; then echo "No Framework fan control found (the cros_ec_hwmon driver, with pwm1). Nothing was changed."; exit 1; fi
+cat > "$rule" <<EOF
+# Framework Dots: dictation may set the fan speed (framework-dots-fan-access)
+ACTION=="add|change", SUBSYSTEM=="hwmon", ATTR{name}=="cros_ec", RUN+="/bin/sh -c 'chgrp $group /sys%p/pwm1 /sys%p/pwm1_enable && chmod g+w /sys%p/pwm1 /sys%p/pwm1_enable'"
+EOF
+udevadm control --reload
+udevadm trigger --subsystem-match=hwmon --action=change
+sleep 1
+if [ -w "$found/pwm1" ] || su "$user" -s /bin/sh -c "test -w '$found/pwm1'"; then
+  echo "Done. Dictation can now start the fan for $user."
+else
+  echo "The rule is in place but didn't take effect yet; it will after a restart."
+fi

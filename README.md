@@ -272,9 +272,12 @@ into text on your computer by [whisper.cpp](https://github.com/ggml-org/whisper.
 the `whisper-cpp` package (Arch and CachyOS: `sudo pacman -S whisper-cpp`) and `ydotool`; the first time, it downloads
 the speech model (about 550 MB). For words as you talk, click the microphone in the tray (or find it under the tray's
 arrow) and switch on **Live text**: a bubble shows what you're saying, and the text is ready sooner when you finish. Live
-text uses a smaller English-only model (about 190 MB), so it's a little less accurate. While it works, the laptop goes
-into power-saver mode, so it doesn't heat up and spin the fan; put `cool=no` in the settings file below to let it run at
-full speed. Change the shortcut in **System Settings → Keyboard → Shortcuts → Framework Dots** (KDE lists Super as Meta there). To
+text uses a smaller English-only model (about 190 MB), so it's a little less accurate.
+
+**On a Framework laptop**, run `sudo framework-dots-fan-access` once, and the fan starts while you talk, so it's already
+moving when whisper makes the CPU hot (a steady 40%; change it with `fan=60` and so on, or `fan=no`); afterwards the laptop's own fan curve takes over again (undo it with
+`sudo framework-dots-fan-access --remove`). For hardly any heat at about half the speed, put `cool=yes` in the settings
+file below (power-saver mode while it works). Change the shortcut in **System Settings → Keyboard → Shortcuts → Framework Dots** (KDE lists Super as Meta there). To
 pick a language instead of detecting it, put `language=en` (or another code) in `~/.config/framework-dots/dictate`.
 
 The nine dots in the dock open the **app launcher**. Just start typing to search, or use the arrow keys, **Tab** for the next
