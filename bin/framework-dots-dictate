@@ -2,31 +2,42 @@
 # Framework Dots dictation: press Super+H anywhere and talk. Tap it to start and tap again to finish, or hold it while you
 # talk and let go. whisper.cpp turns the speech into text on this computer (nothing is sent online), and the text is
 # pasted where you're typing. Runs in the background (framework-dots-dictate.service); the tray's Dot Dictate shows it.
-# Settings, optional, in ~/.config/framework-dots/dictate:  language=auto (or en, de, ...)  model=<file in the model folder>
-import array, math, os, sys, shutil, signal, subprocess, tempfile, threading, time, wave
+#
+# Two modes (switch in Dot Dictate's pop-up):
+#   accurate  Whisper's best model reads it all once you finish. Best with names, accents and other languages.
+#   live      A small English model writes as you talk, in a bubble under the tray; each phrase is done when you pause,
+#             so the text is ready sooner when you finish.
+# While whisper works, the laptop is held in power-saver mode: a little slower, but no burst of heat and fan.
+# Settings, optional, in ~/.config/framework-dots/dictate:
+#   mode=accurate|live   language=auto (or en, de, ...)   cool=no (let it run at full speed)   model= / live_model=
+import array, json, math, os, shutil, signal, subprocess, tempfile, threading, time, wave
 import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib
 
 HOME = os.path.expanduser("~")
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
+CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "framework-dots", "dictate")
 MODELS = os.path.join(DATA, "framework-dots", "whisper")
-DEFAULT_MODEL = "ggml-large-v3-turbo-q5_0.bin"
 MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"
+DEFAULTS = {"mode": "accurate", "language": "auto", "cool": "yes",
+            "model": "ggml-large-v3-turbo-q5_0.bin", "live_model": "ggml-small.en-q5_1.bin"}
 RATE = 16000
+CHUNK = 1600                     # bytes read at a time: 50 ms
 ACTION = ["framework-dots-dictate", "dictate", "Framework Dots", "Dictate (tap to start and stop, or hold while you talk)"]
 KEY = 0x10000000 | 0x48          # Super+H
 HOLD = 0.45                      # held longer than this (seconds) = push-to-talk; shorter = a tap
 IFACE = """<node><interface name="org.frameworkdots.Dictate">
   <method name="Toggle"/>
   <method name="Status"><arg type="s" direction="out"/></method>
+  <method name="SetMode"><arg type="s" direction="in"/></method>
 </interface></node>"""
 
 
 def settings():
-    s = {"language": "auto", "model": DEFAULT_MODEL}
+    s = dict(DEFAULTS)
     try:
-        with open(os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "framework-dots", "dictate")) as f:
+        with open(CONF) as f:
             for line in f:
                 k, _, v = line.partition("=")
                 if v.strip() and not k.strip().startswith("#"):
@@ -36,9 +47,53 @@ def settings():
     return s
 
 
+def save_setting(key, value):
+    lines, done = [], False
+    try:
+        with open(CONF) as f:
+            for line in f:
+                if line.partition("=")[0].strip() == key:
+                    line, done = f"{key}={value}\n", True
+                lines.append(line)
+    except OSError:
+        pass
+    if not done:
+        lines.append(f"{key}={value}\n")
+    os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    with open(CONF, "w") as f:
+        f.writelines(lines)
+
+
 def notify(text, body=""):
     subprocess.Popen(["notify-send", "-a", "Dictation", "-i", "audio-input-microphone", text, body],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return False
+
+
+def rms(chunk):
+    a = array.array("h", chunk[: len(chunk) // 2 * 2])
+    return math.sqrt(sum(x * x for x in a) / max(1, len(a)))
+
+
+def whisper(model, audio, language):
+    """speech (16 kHz mono s16) to text"""
+    with tempfile.TemporaryDirectory(prefix="fd-dictate-") as d:
+        path = os.path.join(d, "speech.wav")
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(audio)
+        # whisper always works on 30 s of audio; telling it the clip's real length (50 steps a second, plus a second
+        # to spare) makes a short sentence about five times quicker
+        ctx = min(1500, int(len(audio) / (RATE * 2) * 50) + 50)
+        if os.path.basename(model).split("-q")[0].endswith(".en"):
+            language = "en"
+        r = subprocess.run(["whisper-cli", "-m", model, "-f", path, "-nt", "-np", "-nf", "-ac", str(ctx),
+                            "-l", language, "-t", str(os.cpu_count() or 8)], capture_output=True, text=True)
+    lines = [l.strip() for l in r.stdout.splitlines()]
+    # whisper marks silence and noises like [BLANK_AUDIO] or (wind blowing); leave those out
+    text = " ".join(l for l in lines if l and not (l[0] in "[(" and l[-1] in "])")).strip()
+    if r.returncode != 0 and not text:
+        GLib.idle_add(notify, "Dictation failed", (r.stderr.strip().splitlines() or [""])[-1][:200])
+    return text
 
 
 class Dictate:
@@ -47,9 +102,17 @@ class Dictate:
         self.level = 0.0
         self.rec = None
         self.audio = bytearray()
+        self.loud = []               # loudness of each 50 ms of self.audio
+        self.done = []               # live: phrases already written
+        self.cut = 0                 # live: where the unwritten audio starts (bytes)
+        self.partial = ""            # live: the phrase you're saying, so far
+        self.live = None             # live: the thread writing as you talk
+        self.mode = "accurate"
+        self.hold = None
         self.pressed_at = 0.0
         self.started_by_press = False
-        self.downloading = False
+        self.downloading = set()
+        self.lock = threading.Lock()
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 
     # ---- the shortcut ----
@@ -82,75 +145,138 @@ class Dictate:
             self.started_by_press = False
 
     # ---- D-Bus, for the tray icon ----
-    def on_call(self, _conn, _sender, _path, _iface, method, _params, call):
+    def on_call(self, _conn, _sender, _path, _iface, method, params, call):
         if method == "Toggle":
             if self.state == "idle":
                 self.start()
             elif self.state == "listening":
                 self.stop()
             call.return_value(None)
+        elif method == "SetMode":
+            m = params.unpack()[0]
+            if m in ("accurate", "live"):
+                save_setting("mode", m)
+            call.return_value(None)
         elif method == "Status":
-            call.return_value(GLib.Variant("(s)", (f"{self.state} {self.level:.2f}",)))   # "listening 0.42"
+            mode = self.mode if self.state != "idle" else settings()["mode"]
+            text = " ".join(self.done + ([self.partial] if self.partial else []))
+            call.return_value(GLib.Variant("(s)", (json.dumps({"state": self.state, "level": round(self.level, 2),
+                                                                "mode": mode, "text": text}),)))
 
     def serve(self):
         info = Gio.DBusNodeInfo.new_for_xml(IFACE)
         self.bus.register_object("/Dictate", info.interfaces[0], self.on_call, None, None)
         Gio.bus_own_name_on_connection(self.bus, "org.frameworkdots.Dictate", Gio.BusNameOwnerFlags.NONE, None, None)
 
-    # ---- recording ----
-    def model(self):
-        return os.path.join(MODELS, os.path.basename(settings()["model"]))
+    # ---- models ----
+    def model(self, key):
+        return os.path.join(MODELS, os.path.basename(settings()[key]))
 
-    def ready(self):
+    def ready(self, key):
         if not shutil.which("whisper-cli"):
             notify("Dictation needs whisper.cpp", "Install the whisper-cpp package from your distro, then try again.")
             return False
-        if not os.path.exists(self.model()):
-            self.download()
+        if not os.path.exists(self.model(key)):
+            self.download(self.model(key))
             return False
         return True
 
-    def download(self):
-        if self.downloading:
+    def download(self, path):
+        name = os.path.basename(path)
+        if name in self.downloading:
             notify("Still downloading the speech model", "Dictation works once it's done.")
             return
-        self.downloading = True
-        name = os.path.basename(self.model())
-        notify("Downloading the speech model", f"{name}, once. Dictation works when it's done.")
+        self.downloading.add(name)
+        notify("Downloading a speech model", f"{name}, once. Dictation works when it's done.")
 
         def run():
             os.makedirs(MODELS, exist_ok=True)
-            part = f"{self.model()}.part{os.getpid()}"         # its own file, so two downloads can't mix
+            part = f"{path}.part{os.getpid()}"         # its own file, so two downloads can't mix
             ok = subprocess.run(["curl", "-fsSL", "-o", part, MODEL_URL + name]).returncode == 0
             if ok:
-                os.replace(part, self.model())
+                os.replace(part, path)
             else:
                 try: os.remove(part)
                 except OSError: pass
-            self.downloading = False
+            self.downloading.discard(name)
             GLib.idle_add(notify, "Dictation is ready" if ok else "Couldn't download the speech model",
                           "Press Super+H and talk." if ok else "Check the internet connection, then press Super+H to try again.")
         threading.Thread(target=run, daemon=True).start()
 
+    # ---- staying cool: power-saver while whisper works, so the CPU doesn't spike to 100 °C ----
+    def cool(self, on):
+        if on and not self.hold and settings()["cool"] != "no" and shutil.which("powerprofilesctl"):
+            self.hold = subprocess.Popen(["powerprofilesctl", "launch", "-p", "power-saver", "-r", "Dictation", "--",
+                                          "sleep", "600"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        elif not on and self.hold:
+            self.hold.terminate()
+            try:
+                self.hold.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.hold.kill()
+            self.hold = None
+
+    # ---- recording ----
     def start(self):
-        if not self.ready():
+        self.mode = settings()["mode"]
+        if not self.ready("live_model" if self.mode == "live" else "model"):
             return False
-        self.audio = bytearray()
+        self.audio, self.loud, self.done, self.cut, self.partial = bytearray(), [], [], 0, ""
         self.rec = subprocess.Popen(["pw-record", "--rate", str(RATE), "--channels", "1", "--format", "s16", "--raw", "-"],
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         threading.Thread(target=self.read, args=(self.rec,), daemon=True).start()
         self.state = "listening"
+        if self.mode == "live":
+            self.cool(True)
+            self.live = threading.Thread(target=self.write_live, daemon=True)
+            self.live.start()
         return True
 
     def read(self, rec):
         while True:
-            chunk = rec.stdout.read(1600)        # 50 ms
+            chunk = rec.stdout.read(CHUNK)
             if not chunk:
                 break
-            self.audio += chunk
-            a = array.array("h", chunk[: len(chunk) // 2 * 2])
-            rms = math.sqrt(sum(x * x for x in a) / max(1, len(a)))
-            self.level = min(1.0, math.sqrt(rms / 6000))
+            r = rms(chunk)
+            with self.lock:
+                self.audio += chunk
+                self.loud.append(r)
+            self.level = min(1.0, math.sqrt(r / 6000))
+
+    def quiet(self):
+        """the loudness under which it's a pause: a little over the room's own noise"""
+        ls = sorted(self.loud) or [0]
+        return max(250, ls[len(ls) // 5] * 2.5)
+
+    def write_live(self):
+        """while you talk: write each phrase when you pause, and show the one you're in the middle of"""
+        model, lang = self.model("live_model"), settings()["language"]
+        while self.state == "listening":
+            with self.lock:
+                start, loud = self.cut // CHUNK, list(self.loud)
+            if len(loud) - start < 10:
+                time.sleep(0.15)
+                continue
+            q, end = self.quiet(), None
+            # a pause of half a second, with speech before it: the phrase ends in the middle of the pause
+            run = 0
+            for i in range(start, len(loud)):
+                run = run + 1 if loud[i] < q else 0
+                if run >= 10 and any(x >= q * 1.5 for x in loud[start:i - 9]):
+                    end = i - 5
+            if end is None and len(loud) - start > 300:                 # 15 s without a pause: cut at the quietest bit
+                tail = range(len(loud) - 60, len(loud) - 2)
+                end = min(tail, key=lambda i: loud[i])
+            with self.lock:
+                piece = bytes(self.audio[start * CHUNK:(end if end is not None else len(loud)) * CHUNK])
+            speech = any(x >= q * 1.5 for x in loud[start:end if end is not None else len(loud)])
+            text = whisper(model, piece, lang) if speech else ""
+            if end is not None:
+                if text:
+                    self.done.append(text)
+                self.cut, self.partial = end * CHUNK, ""
+            else:
+                self.partial = text
 
     def stop(self):
         rec, self.rec = self.rec, None
@@ -161,34 +287,32 @@ class Dictate:
             except subprocess.TimeoutExpired:
                 rec.kill()
         self.level = 0.0
-        audio = bytes(self.audio)
-        if len(audio) < RATE * 2 * 0.3:          # under 0.3 s: nothing said
+        if len(self.audio) < RATE * 2 * 0.3:          # under 0.3 s: nothing said
             self.state = "idle"
+            self.cool(False)
             return
         self.state = "working"
-        threading.Thread(target=self.transcribe, args=(audio,), daemon=True).start()
+        self.cool(True)
+        threading.Thread(target=self.finish, daemon=True).start()
 
-    def transcribe(self, audio):
-        text = ""
-        with tempfile.TemporaryDirectory(prefix="fd-dictate-") as d:
-            path = os.path.join(d, "speech.wav")
-            with wave.open(path, "wb") as w:
-                w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(audio)
-            # whisper always works on 30 s of audio; telling it the clip's real length (50 steps a second, plus a second
-            # to spare) makes a short sentence about five times quicker on a CPU
-            ctx = min(1500, int(len(audio) / (RATE * 2) * 50) + 50)
-            r = subprocess.run(["whisper-cli", "-m", self.model(), "-f", path, "-nt", "-np", "-nf", "-ac", str(ctx),
-                                "-l", settings()["language"], "-t", str(os.cpu_count() or 8)], capture_output=True, text=True)
-            lines = [l.strip() for l in r.stdout.splitlines()]
-            # whisper marks silence and noises like [BLANK_AUDIO] or (wind blowing); leave those out
-            text = " ".join(l for l in lines if l and not (l[0] in "[(" and l[-1] in "])")).strip()
-            if r.returncode != 0 and not text:
-                GLib.idle_add(notify, "Dictation failed", (r.stderr.strip().splitlines() or [""])[-1][:200])
+    def finish(self):
+        if self.mode == "live":
+            if self.live:
+                self.live.join()                      # let it finish the phrase it's on
+            rest = bytes(self.audio[self.cut:])
+            loud = self.loud[self.cut // CHUNK:]
+            last = whisper(self.model("live_model"), rest, settings()["language"]) if any(x >= self.quiet() * 1.5 for x in loud) else ""
+            self.partial = last
+            text = " ".join(self.done + ([last] if last else []))
+        else:
+            text = whisper(self.model("model"), bytes(self.audio), settings()["language"])
         GLib.idle_add(self.paste, text)
 
     # ---- typing it ----
     def paste(self, text):
         self.state = "idle"
+        self.cool(False)
+        self.done, self.partial = [], ""
         if not text:
             return False
         try:
@@ -226,8 +350,7 @@ def main():
     d = Dictate()
     d.serve()
     d.register()
-    loop = GLib.MainLoop()
-    loop.run()
+    GLib.MainLoop().run()
 
 
 if __name__ == "__main__":

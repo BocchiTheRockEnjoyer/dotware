@@ -270,7 +270,11 @@ is on, and click it to switch networks. It replaces KDE's network icon, which sh
 let go. The text is pasted where you're typing. A dotted level meter shows in the tray while it listens. Speech is turned
 into text on your computer by [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing is sent online. It needs
 the `whisper-cpp` package (Arch and CachyOS: `sudo pacman -S whisper-cpp`) and `ydotool`; the first time, it downloads
-the speech model (about 550 MB). Change the shortcut in **System Settings → Keyboard → Shortcuts → Framework Dots** (KDE lists Super as Meta there). To
+the speech model (about 550 MB). For words as you talk, click the microphone in the tray (or find it under the tray's
+arrow) and switch on **Live text**: a bubble shows what you're saying, and the text is ready sooner when you finish. Live
+text uses a smaller English-only model (about 190 MB), so it's a little less accurate. While it works, the laptop goes
+into power-saver mode, so it doesn't heat up and spin the fan; put `cool=no` in the settings file below to let it run at
+full speed. Change the shortcut in **System Settings → Keyboard → Shortcuts → Framework Dots** (KDE lists Super as Meta there). To
 pick a language instead of detecting it, put `language=en` (or another code) in `~/.config/framework-dots/dictate`.
 
 The nine dots in the dock open the **app launcher**. Just start typing to search, or use the arrow keys, **Tab** for the next
