@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PC
 
 // The tray side of framework-dots-dictate: hidden until you press Super+H, then a dotted level meter that moves with your
-// voice, and a sweep while the speech turns into text. Click it to start or finish too. In live mode a bubble under it
+// voice, and a sweep while the speech turns into text. Click it for its pop-up, or to finish while it listens. In live mode a bubble under it
 // shows the words as you say them.
 PlasmoidItem {
     id: root
@@ -55,7 +55,7 @@ PlasmoidItem {
                    : phase === "off" ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.PassiveStatus
     Plasmoid.icon: "audio-input-microphone"
     toolTipMainText: "Dictation"
-    toolTipSubText: phase === "listening" ? "Listening. Tap Super+H (or click) to finish." : phase === "working" ? "Writing it down…" : "Press Super+H and talk. Hold it, or tap it to start and stop."
+    toolTipSubText: phase === "listening" ? "Listening. Tap Super+H (or click here) to finish." : phase === "working" ? "Writing it down…" : "Press Super+H and talk. Hold it, or tap it to start and stop."
 
     // the tray only uses the drawing below when there's a pop-up too; this one opens from the tray's hidden-icons list
     fullRepresentation: ColumnLayout {
@@ -102,7 +102,8 @@ PlasmoidItem {
     compactRepresentation: MouseArea {
         Component.onCompleted: root.anchorItem = this
         Layout.minimumWidth: icon.implicitWidth; Layout.minimumHeight: icon.implicitHeight
-        onClicked: root.call("Toggle")
+        // while it listens a click finishes; otherwise it opens the pop-up (Live text, Start)
+        onClicked: root.phase === "listening" ? root.call("Toggle") : (root.expanded = !root.expanded)
         DotIcon {
             id: icon
             anchors.centerIn: parent
