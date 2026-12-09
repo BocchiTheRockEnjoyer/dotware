@@ -20,7 +20,7 @@ class DotWipe {
         effects.desktopChangingCancelled.connect(this.cancelled.bind(this));
         this.load();
     }
-    load() { this.time = animationTime(1430); }   // about 1 s with KDE's animation speed at 0.7; the speed slider scales it
+    load() { this.time = animationTime(1140); }   // about 0.8 s with KDE's animation speed at 0.7; the speed slider scales it
     // While a full-screen effect runs KWin drops the blur of every window not marked to keep it, so the glass would
     // vanish for the whole switch. Mark the windows on screen; KWin still only blurs where a window asked for it.
     blur() {
@@ -106,13 +106,18 @@ class DotWipe {
         // A touchpad reports less often, and less evenly, than the screen draws: glide to each new point over about
         // the time until the next one is due, so the sweep keeps moving instead of jumping and stopping
         const now = Date.now(), gap = this.lastStep ? now - this.lastStep : 16;
-        this.lastStep = now;
         this.glide = Math.round(Math.max(16, Math.min(60, (this.glide || 16) * 0.6 + gap * 1.5 * 0.4)));
         const across = Math.abs(offset.x) >= Math.abs(offset.y), d = across ? offset.x : offset.y;
         const way = across ? [d < 0 ? -1 : 1, 0] : [0, d < 0 ? -1 : 1];
-        const to = d === 0 ? null : DotWipe.neighbour(cur, way), p = Math.min(1, Math.abs(d));
+        const to = d === 0 ? null : DotWipe.neighbour(cur, way), want = Math.min(1, Math.abs(d));
         if (!to) { this.dropSwipe(); return; }                    // at the edge, or back at the start
         if (this.swipe && (this.swipe.from !== cur || this.swipe.to !== to)) this.dropSwipe();   // changed direction
+        // A touchscreen reaches the end of the swipe after a short drag, so following it exactly finished the sweep
+        // before the fingers lifted and it looked instant. Follow at most one whole sweep per 0.4 of the switch time;
+        // a fast flick then leaves the rest for the finish.
+        const was = this.swipe ? this.swipe.p : 0, most = Math.min(gap, 100) / (this.time * 0.4);
+        const p = Math.max(was - most, Math.min(was + most, want));
+        this.lastStep = now;
         const held = [];
         for (const w of effects.stackingOrder) {
             if (w == moving || w.minimized || !w.isOnActivity(effects.currentActivity)) continue;
