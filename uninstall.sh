@@ -83,11 +83,18 @@ if [ -z "${FD_TEST:-}" ]; then
     if (o && o[0] == "org.kde.image" && /Pictures\/Wallpapers\/(dot-matrix-blackhole|framework-logo-dots|graphite-orange-dots)/.test(o[1])) o = null;
     d.wallpaperPlugin = o ? o[0] : "org.kde.image"; d.currentConfigGroup = ["Wallpaper", d.wallpaperPlugin, "General"];
     if (!o || o[0] == "org.kde.image") d.writeConfig("Image", o ? o[1] : ""); d.reloadConfig() })' >/dev/null
+  # ---- the tray's network icon: KDE's own back where Dot Network replaced it ----
+  back="$(sed 's/^FDT//' "$state/tray-network" 2>/dev/null | tr -cs '0-9' ',' | sed 's/^,*//; s/,*$//')"
+  plasma "var back = [$back];"' panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) {
+    t.currentConfigGroup = ["General"]; var e = t.readConfig("extraItems") || []; if (typeof e === "string") e = e ? e.split(",") : [];
+    if (e.indexOf("local.dotnetwork") < 0 && back.indexOf(t.id) < 0) return;
+    e = e.filter(function(x) { return x !== "local.dotnetwork" }); if (back.indexOf(t.id) >= 0 && e.indexOf("org.kde.plasma.networkmanagement") < 0) e.push("org.kde.plasma.networkmanagement");
+    t.writeConfig("extraItems", e); t.reloadConfig() }) })' >/dev/null
   # ---- bar, dock and widgets ----
   # first free Alt+Space from the launcher, so KRunner can have it back
   plasma 'panels().forEach(function(p) { p.widgets("local.dotlauncher").forEach(function(w) { if (w.globalShortcut == "Alt+Space") w.globalShortcut = "" }) })' >/dev/null
   ids="$(tr -cs '0-9' ',' < "$state/panels" 2>/dev/null | sed 's/^,*//; s/,*$//')"
-  plasma "var ids = [$ids];"' var mine = ["dotboard", "dotmedia", "dotclock", "dotsysmon", "dotplaying", "dottimer", "dotkeys", "dotdesktops", "dotbatterypercent", "dotcenter", "dotlauncher", "dotweather", "dotcalendar", "dotnotes", "dotvisual", "dotlyrics", "dotdense", "claudeusage"].map(function(x) { return "local." + x });
+  plasma "var ids = [$ids];"' var mine = ["dotboard", "dotmedia", "dotclock", "dotsysmon", "dotplaying", "dottimer", "dotkeys", "dotdesktops", "dotbatterypercent", "dotcenter", "dotlauncher", "dotweather", "dotcalendar", "dotnotes", "dotvisual", "dotlyrics", "dotdense", "dotnetwork", "claudeusage"].map(function(x) { return "local." + x });
     function clear(c) { mine.forEach(function(t) { c.widgets(t).forEach(function(w) { w.remove() }) }) }
     panels().forEach(function(p) {
       var bar = p.widgets("local.dotdesktops").length > 0 && p.widgets("local.dotclock").length > 0, dock = ids.indexOf(p.id) >= 0 || (p.location == "bottom" && p.widgets("local.dotlauncher").length > 0 && p.widgets().length == 3);
@@ -238,7 +245,7 @@ else
   esac
 fi
 for f in "$state"/*-theme.auto.conf; do if [ -e "$f" ] && cmp -s "$f" "$C/kitty/$(basename "$f")"; then rm -f "$C/kitty/$(basename "$f")"; fi; done
-for w in dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotweather dotcalendar dotnotes dotvisual dotlyrics dotdense claudeusage; do rm -rf "$S/plasma/plasmoids/local.$w"; done
+for w in dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotweather dotcalendar dotnotes dotvisual dotlyrics dotdense dotnetwork claudeusage; do rm -rf "$S/plasma/plasmoids/local.$w"; done
 if [ -L "$HOME/.icons/framework-dots" ]; then rm -f "$HOME/.icons/framework-dots"; rmdir "$HOME/.icons" 2>/dev/null; fi
 rm -rf "$S/plasma/wallpapers/framework.dots.wallpaper"
 rm -rf "$S/icons/framework-dots" "$S/icons/nothing-dots" "$S/icons/nothing-dots-light" "$S/plasma/desktoptheme/breeze-rounded-dock" "$S/plasma/desktoptheme/breeze-rounded-dock-light"

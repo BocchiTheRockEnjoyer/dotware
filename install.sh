@@ -333,6 +333,14 @@ if [ "$ready" = 1 ]; then
       plasma 'var done = false; panels().forEach(function(p) { p.widgets("local.dotlauncher").forEach(function(w) { if (!done) { w.globalShortcut = "Alt+Space"; done = true } }) })' >/dev/null && touch "$state/alt-space"
     else echo "Alt+Space is used by something else, so Dot Search has no shortcut. Set one: right-click the launcher button, Configure, Keyboard Shortcuts."; fi
   fi
+  # Dot Network takes the network icon's place in the tray. KDE's own shows "no network" while a VPN kill switch is on.
+  if [ ! -e "$state/tray-network" ]; then
+    plasma 'var out = "FDT"; panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) {
+      t.currentConfigGroup = ["General"]; var e = t.readConfig("extraItems") || []; if (typeof e === "string") e = e ? e.split(",") : [];
+      if (e.indexOf("org.kde.plasma.networkmanagement") >= 0) out += " " + t.id;
+      e = e.filter(function(x) { return x !== "org.kde.plasma.networkmanagement" }); if (e.indexOf("local.dotnetwork") < 0) e.push("local.dotnetwork");
+      t.writeConfig("extraItems", e); t.reloadConfig() }) }); print(out)' | grep -o 'FDT[0-9 ]*' > "$state/tray-network" || true
+  fi
   case "$wall" in still*|dots)
     # Remember the old wallpaper, unless it's already ours
     if [ ! -e "$state/wallpaper" ]; then

@@ -111,7 +111,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 |---|---|
 | **Light and dark** | Everything follows KDE's light/dark switch (light mode is in beta) |
 | **Any accent colour** | Pick one in the notification center; it recolours icons, widgets, windows, terminal and wallpapers |
-| **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer with countdown timer and stopwatch tabs, Claude Code usage, battery (a green wave runs through it while charging; click for a 24-hour charge graph, power profiles and keep awake) and notification center |
+| **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer with countdown timer and stopwatch tabs, Claude Code usage, battery (a green wave runs through it while charging; click for a 24-hour charge graph, power profiles and keep awake), a network icon that a VPN kill switch can't confuse, and notification center |
 | **Dock** | Floating, dotted, with one-dot indicators for open apps |
 | **App launcher** | Full screen, with search, categories and favorites |
 | **Desktop boards** | Dotted clock, music player, timed lyrics, animated weather with a five-day view, calendar, notes and a big visualiser |
@@ -261,6 +261,10 @@ brightness. Middle-click it for quiet mode. To hide KDE's own bell, right-click 
 While the laptop charges, a green wave runs through the battery icon. Click the **battery** for your charge over the last 24 hours (orange where it was charging), the power profile
 (**Saver**, **Balanced** or **Fast**) and **Awake**, which stops the laptop dimming, locking and sleeping. The coffee cup next
 to the battery does the same: it lights up while it's on. Power profiles need `power-profiles-daemon`, which most distros have.
+
+The **network** icon in the tray is the theme's own (**Dot Network**). It shows your Wi-Fi signal, with a lock while a VPN
+is on, and click it to switch networks. It replaces KDE's network icon, which shows "no network" while a VPN kill switch
+(Proton VPN's, for example) is on. The uninstaller puts KDE's back.
 
 The nine dots in the dock open the **app launcher**. Just start typing to search, or use the arrow keys, **Tab** for the next
 category, **Enter** to open and **Esc** to close. Right-click an app to add it to your favorites.
