@@ -119,6 +119,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Pop-ups** | Matching notifications and a dotted volume/brightness pop-up |
 | **Windows** | Dotted title bars (close, maximise and minimise fill red, green and yellow on hover) and Alt+Tab cards |
 | **Animations** | Windows form from dots, dissolve when closed, break into dots when maximised, and pour into the dock when minimized; switching desktops sweeps them out and in, following your fingers on a three- or four-finger swipe |
+| **Window glow** | Optional: a narrow dotted band around the window you're using; switch windows and it flies over like a swarm of bees |
 | **Dot Search** (Alt+Space) | A search that reads as a sentence, floating over the dimmed desktop: "Open fir\|efox, Web Browser." Same results as KRunner: apps, windows, settings, maths, files, plus your browser's bookmarks and open tabs, recent files and folders, site search by keyword (`yt cats`), Slack channels and people, and calling or texting your phone's contacts through KDE Connect. Optionally opens when you type on the desktop too |
 | **Dictation** (Super+H) | Talk anywhere and the text is typed where you are. Hold the keys while you talk, or tap to start and stop. Runs on your computer with whisper.cpp; a live mode shows your words as you talk |
 | **Pointer** | Black and white dots, with animated busy pointers |
@@ -375,6 +376,21 @@ Windows form from dots when they open, dissolve when they close, break into dots
 and pour into the dock when minimized. Switching desktops sweeps the old windows away as dots and forms the new ones behind.
 To change that, go to System Settings → **Window Management** → **Desktop Effects**, and pick another under
 **Window Open/Close Animation**, another maximize or minimize effect under **Appearance**, or another **Virtual Desktop Switching Animation**.
+
+### Window glow
+
+The installer asks about this; it's off unless you say yes.
+
+- A narrow dithered band of dots in your accent colour hugs the window you're using, drawn above your other windows.
+- When you switch windows it lifts off as a swarm of dots, gathers into a swirling ball, and settles round the new
+  window, like bees moving house. It takes under a second.
+- It stays under the top bar, the dock, tray pop-ups, menus and notifications, and hides while a window fills the
+  screen and while you drag or resize one.
+- Windows you tile with **Super + arrow keys** get a 10 px gap, so the glow has room. Tiles you set up yourself with
+  **Super+T** keep their own padding.
+- It costs about half a watt on a Framework 13 (8.3 W → 8.9 W at idle, so roughly 7% shorter battery life when idle).
+- It's two small KWin scripts, **Dot Glow** and **Dot Gaps**. Switch either off in **System Settings → Window
+  Management → KWin Scripts**.
 
 ## 4. Set the wallpaper
 

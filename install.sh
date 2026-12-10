@@ -8,10 +8,11 @@
 #   --terminal / --no-terminal   add (or don't add) the looks for fastfetch, fish, btop, cava, bat, delta, lazygit, fzf, eza, micro and nvim
 #   --fastfetch dots|compact|minimal   the fastfetch design (dots: big dotted logo and the full list)
 #   --desktop-search / --no-desktop-search   typing on the desktop opens Dot Search instead of KRunner
+#   --glow / --no-glow           a dotted glow around the window you're using
 set -euo pipefail
 
-yes=0 layout="" wall="" kitty="" term="" ff="" dsearch=""
-usage() { sed -n '2,11s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+yes=0 layout="" wall="" kitty="" term="" ff="" dsearch="" glow=""
+usage() { sed -n '2,12s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes) yes=1 ;;
@@ -20,6 +21,7 @@ while [ $# -gt 0 ]; do
     --fastfetch) ff="${2:-}"; case "$ff" in dots|compact|minimal) shift ;; *) echo "--fastfetch needs dots, compact or minimal."; exit 2 ;; esac ;;
     --kitty) kitty=y ;; --no-kitty) kitty=n ;;
     --desktop-search) dsearch=y ;; --no-desktop-search) dsearch=n ;;
+    --glow) glow=y ;; --no-glow) glow=n ;;
     --wallpaper) wall="${2:-}"; case "$wall" in moving) wall=dots; shift ;; dots|still|none) shift ;; waywallen) wall=none+moving; shift ;; *) echo "--wallpaper needs dots, still, waywallen or none."; exit 2 ;; esac ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1"; usage; exit 2 ;;
@@ -112,6 +114,12 @@ if [ -z "$wall" ]; then
     elif ask "Use the black hole picture instead?" y; then wall=still; fi
   fi
 fi
+if [ -z "$glow" ]; then
+  glow=n
+  if [ "$yes" = 0 ]; then
+    ! ask "Add a glow of dots around the window you're using? (it flies over when you switch; about half a watt)" n || glow=y
+  fi
+fi
 if [ -z "$dsearch" ]; then
   dsearch=n
   # Alt+Space always opens Dot Search (it's part of the launcher); this is only about typing on the desktop
@@ -126,6 +134,7 @@ if [ "$yes" = 0 ]; then
   echo "  Terminal:   $([ "$term" = y ] && echo "yes, $ff fastfetch" || echo no)"
   case "$wall" in none) w=no ;; dots) w="moving dots" ;; still) w=picture ;; none+moving) w="Waywallen app" ;; *) w="picture, and the Waywallen app" ;; esac
   echo "  Wallpaper:  $w"
+  echo "  Window glow: $([ "$glow" = y ] && echo yes || echo no)"
   echo "  Typing on the desktop opens: $([ "$dsearch" = y ] && echo "Dot Search" || echo KRunner)"; echo
   ask "Install now?" y || { echo "Nothing was changed."; exit 0; }
 fi
@@ -245,6 +254,7 @@ if [ "$term" = y ]; then
   fi
 fi
 for x in dissolve minimize desktops maximize; do put "$here/effects/framework_dots_$x" "$S/kwin/effects"; done
+for x in glow gaps; do put "$here/kwin-scripts/framework_dots_$x" "$S/kwin/scripts"; done
 put "$here/tabbox/framework_dots" "$S/kwin/tabbox"
 mkdir -p "$S/org.kde.syntax-highlighting/themes"; cp "$here"/kate/*.theme "$S/org.kde.syntax-highlighting/themes/"
 # Title bars: need KDE's Aurorae engine, which some systems don't install
@@ -282,6 +292,8 @@ k dolphinrc General ShowStatusBar Small; k dolphinrc General ShowZoomSlider fals
 k ksplashrc KSplash Engine KSplashQML; k ksplashrc KSplash Theme framework.dots.desktop; k plasmarc Theme name breeze-rounded-dock
 k kdeglobals KDE LookAndFeelPackage framework.dots.desktop; k kdeglobals KDE DefaultDarkLookAndFeel framework.dots.desktop; k kdeglobals KDE DefaultLightLookAndFeel framework.dots.light.desktop
 k kwinrc TabBox LayoutName framework_dots; for x in dissolve minimize desktops maximize; do k kwinrc Plugins framework_dots_${x}Enabled true; done; for x in scale glide fade squash magiclamp slide fadedesktop maximize; do k kwinrc Plugins ${x}Enabled false; done
+# the window glow, and small gaps for windows tiled with Super+arrows so it has room
+if [ "$glow" = y ]; then k kwinrc Plugins framework_dots_glowEnabled true; k kwinrc Plugins framework_dots_gapsEnabled true; fi
 if [ "$deco" = y ]; then g=org.kde.kdecoration2; k kwinrc $g library org.kde.kwin.aurorae; k kwinrc $g theme __aurorae__svg__framework-dots; k kwinrc $g BorderSize Tiny; k kwinrc $g BorderSizeAuto false; fi
 if [ -n "${FD_TEST:-}" ]; then k kdeglobals General ColorScheme FrameworkGraphite; k kdeglobals Icons Theme nothing-dots; k kcminputrc Mouse cursorTheme framework-dots; echo "Done (test mode)."; exit 0; fi
 

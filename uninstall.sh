@@ -260,6 +260,12 @@ if [ -s "$state/pictures.sha256" ]; then
 fi
 rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-wallpaper-fix.service" "$C/systemd/user/framework-dots-dictate.service"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
+for x in glow gaps; do
+  [ -e "$S/kwin/scripts/framework_dots_$x" ] || continue
+  kwriteconfig6 --file "$C/kwinrc" --group Plugins --key framework_dots_${x}Enabled --delete 2>/dev/null || true
+  [ -n "${FD_TEST:-}" ] || busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s framework_dots_$x >/dev/null 2>&1 || true
+  rm -rf "$S/kwin/scripts/framework_dots_$x"
+done
 rm -rf "$S/kwin/effects/framework_dots_dissolve" "$S/kwin/effects/framework_dots_minimize" "$S/kwin/effects/framework_dots_desktops" "$S/kwin/effects/framework_dots_maximize" "$S/kwin/tabbox/framework_dots"
 rm -f "$S/org.kde.syntax-highlighting/themes/framework-dots.theme" "$S/org.kde.syntax-highlighting/themes/framework-dots-light.theme"
 if command -v git >/dev/null; then git config --global --fixed-value --unset-all include.path '~/.config/delta/framework-dots.gitconfig' 2>/dev/null; fi
