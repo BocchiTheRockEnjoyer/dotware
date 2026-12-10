@@ -384,8 +384,10 @@ The installer asks about this; it's off unless you say yes.
 - A narrow dithered band of dots in your accent colour hugs the window you're using, drawn above your other windows.
 - When you switch windows it lifts off as a swarm of dots, gathers into a swirling ball, and settles round the new
   window, like bees moving house. It takes under a second.
+- When you drag or resize a window, the band breaks into dots that chase it like a trailing swarm, then settle back
+  into the band when you let go.
 - It stays under the top bar, the dock, tray pop-ups, menus and notifications, and hides while a window fills the
-  screen and while you drag or resize one.
+  screen.
 - Windows you tile with **Super + arrow keys** get a 10 px gap, so the glow has room. Tiles you set up yourself with
   **Super+T** keep their own padding.
 - It costs about half a watt on a Framework 13 (8.3 W → 8.9 W at idle, so roughly 7% shorter battery life when idle).

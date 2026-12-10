@@ -27,7 +27,8 @@ Item {
     Connections { target: Workspace; function onWindowActivated() { root.pick() } }
     Connections { target: root.win; function onMinimizedChanged() { root.pick() } function onClosed() { root.win = null } }
     // While a window is dragged or resized the glow steps aside: KWin draws its own layers on the thread that moves
-    // windows, and redrawing the glow on every mouse movement would make the drag jerky. It fades back in when you let go.
+    // windows, and redrawing the glow on every mouse movement would make the drag jerky. So the band breaks up where the
+    // window was, its dots hopping off outward, and when you let go they swarm back in round the window's new spot.
     readonly property bool dragging: !!win && (win.move || win.resize)
     onDraggingChanged: place()
 
@@ -51,10 +52,10 @@ Item {
     property vector4d rectB: Qt.vector4d(0, 0, 0, 0)      // arriving
     property double last: 0
     Timer {
-        running: root.shown
+        running: root.shown || root.spread > 0 || root.spreadTarget > 0
         repeat: true
-        interval: root.flying || root.beesOut ? 16 : 160   // 60 frames a second while it flies, about 6 once settled
-        onTriggered: { var n = Date.now(); if (root.last) { var dt = Math.min(0.3, (n - root.last) / 1000); root.time += dt; root.ripple += dt * (root.flying ? 1 : 0.35) } root.last = n; if (root.flying || root.beesOut) root.moveBees() }
+        interval: root.flying || root.beesOut || root.spread > 0 || root.spreadTarget > 0 ? 16 : 160   // 60 frames a second while it flies, about 6 once settled
+        onTriggered: { var n = Date.now(), dt = 0; if (root.last) { dt = Math.min(0.3, (n - root.last) / 1000); root.time += dt; root.ripple += dt * (root.flying ? 1 : 0.35) } root.last = n; if (root.spread > 0 || root.spreadTarget > 0) root.moveSpread(dt); else if (root.flying || root.beesOut) root.moveBees() }
         onRunningChanged: root.last = 0
     }
 
@@ -91,7 +92,7 @@ Item {
     property bool shown: false
     function v(r) { return Qt.vector4d(r.x, r.y, r.width, r.height) }
     onRelChanged: {
-        if (!win) return
+        if (!win || dragging) return                  // during a drag the band stays where the window was
         if (win !== lastWin && shown && lastWin !== null) { rectA = rectB; rectB = v(rel); flyStart = time; launch() }
         else { rectB = v(rel); if (!flying) rectA = rectB }
         lastWin = win
@@ -101,8 +102,17 @@ Item {
     function place() {
         var was = shown
         shown = !big && !dragging
-        if (shown && !was) { fx.opacity = 0; layer.show(); fadeIn.restart() }
-        else if (!shown) { fadeIn.stop(); layer.hide() }
+        if (big) { resetSpread(); fadeIn.stop(); layer.hide(); return }
+        if (dragging) {
+            if (was || spread > 0) { if (spread <= 0) makeSpread(); spreadTarget = 1 }
+            else layer.hide()
+            return
+        }
+        if (!was) {
+            if (win) { rectB = v(rel); rectA = rectB }
+            if (spread > 0) { spreadTarget = 0; fadeIn.stop(); fx.opacity = 1; layer.show() }      // swarm back
+            else { fx.opacity = 0; layer.show(); fadeIn.restart() }
+        }
     }
     NumberAnimation { id: fadeIn; target: fx; property: "opacity"; to: 1; duration: 180; easing.type: Easing.OutQuad }
     Component.onCompleted: { pick(); if (win) { rectB = v(rel); rectA = rectB } lastWin = win; Workspace.stackingOrder.forEach(watchCover); recover(); place() }
@@ -111,7 +121,7 @@ Item {
     // Each bee lifts off from its own spot on the old outline, a little after its neighbours, and is pulled into one
     // tight swirling ball between the two windows (each bee circling its middle at its own radius, speed and direction,
     // buzzing), which then spreads out again, every bee landing on its own spot on the new outline.
-    readonly property int maxBees: 360
+    readonly property int maxBees: 720
     property var bees: []
     property bool beesOut: false
     property point cloud: Qt.point(0, 0)
@@ -124,6 +134,7 @@ Item {
     }
     function nearest(r, p) { return Qt.point(Math.min(Math.max(p.x, r.x), r.x + r.z), Math.min(Math.max(p.y, r.y), r.y + r.w)) }
     function launch() {
+        resetSpread()
         var a = rectA, b = rectB, n = Math.min(maxBees, Math.round((a.z + a.w + b.z + b.w) / 8)), list = []
         var ca = Qt.point(a.x + a.z / 2, a.y + a.w / 2), cb = Qt.point(b.x + b.z / 2, b.y + b.w / 2)
         var ex = nearest(a, cb), en = nearest(b, ca)                 // the sides facing each other
@@ -135,8 +146,57 @@ Item {
                         delay: Math.random() * 0.25, len: 0.6 + Math.random() * 0.12,
                         buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 2 })
         }
-        bees = list; beesOut = true; moveBees()
+        bees = list; beesOut = true
+        for (var k = 0; k < swarm.count; k++) { var it = swarm.itemAt(k); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
+        moveBees()
     }
+    // drag: `spread` runs 0 (the band) .. 1 (all its dots gone). Grabbing a window sends it up, letting go sends it back
+    // down, and every dot's place comes from it, so a quick grab-and-release just turns the swarm round mid-way.
+    property real spread: 0
+    property real spreadTarget: 0
+    property real dissolve: 0
+    property var spreadBees: []
+    function edgeNormal(r, s) {
+        var w = r.z, h = r.w, d = s * 2 * (w + h)
+        return d < w ? Qt.point(0, -1) : d < w + h ? Qt.point(1, 0) : d < 2 * w + h ? Qt.point(0, 1) : Qt.point(-1, 0)
+    }
+    // drag variant "follow": the band breaks into bees that chase the window as a loose cloud, each on its own spring
+    // (some keep up, some trail behind), and settle back into the band round it when you let go
+    function makeSpread() {
+        var r = rectB, n = Math.min(maxBees, Math.round(2 * (r.z + r.w) / 4)), list = []
+        for (var i = 0; i < n; i++) {
+            var s = (i + Math.random()) / n, out = 1 + Math.random() * 9, p0 = edgePoint(r, s, out), k = 25 + Math.random() * 70
+            list.push({ s: s, out: out, x: p0.x, y: p0.y, vx: 0, vy: 0, k: k, c: 2 * Math.sqrt(k) * 0.55,
+                        rad: 2 + Math.random() * 7, w: (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 4), ph: Math.random() * 6.3,
+                        buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 1.5 })
+        }
+        spreadBees = list; beesOut = false
+        for (var q = 0; q < swarm.count; q++) { var it = swarm.itemAt(q); if (it) { it.width = it.height = 2.2; it.radius = 1.1 } }
+    }
+    function resetSpread() {
+        spread = 0; spreadTarget = 0; dissolve = 0
+        for (var i = 0; i < swarm.count; i++) { var it = swarm.itemAt(i); if (it) it.visible = false }
+    }
+    function moveSpread(dt) {
+        var up = spreadTarget > spread
+        spread = up ? Math.min(spreadTarget, spread + dt / 0.3) : Math.max(spreadTarget, spread - dt / 0.6)
+        dissolve = Math.min(1, spread / 0.4)
+        var r = win ? v(rel) : rectB, h = Math.min(dt, 0.04), op = Math.min(1, spread * 2.5)
+        for (var i = 0; i < swarm.count; i++) {
+            var it = swarm.itemAt(i), b = spreadBees[i]; if (!it) continue
+            if (!b || spread <= 0) { it.visible = false; continue }
+            var p0 = edgePoint(r, b.s, b.out), a = time * b.w + b.ph
+            var tx = p0.x + Math.cos(a) * b.rad * spread, ty = p0.y + Math.sin(a) * b.rad * spread
+            b.vx += (b.k * (tx - b.x) - b.c * b.vx) * h; b.vy += (b.k * (ty - b.y) - b.c * b.vy) * h
+            b.x += b.vx * h; b.y += b.vy * h
+            var x = b.x + Math.sin(time * b.buzzF + b.buzzP) * b.buzzA, y = b.y + Math.cos(time * b.buzzF * 1.3 + b.buzzP) * b.buzzA
+            x = Math.floor(x / 3) * 3 + 1.5; y = Math.floor(y / 3) * 3 + 1.5     // on the band's dot grid
+            it.x = x - 1.1; it.y = y - 1.1; it.opacity = op
+            it.visible = !covered(x, y)
+        }
+        if (spread <= 0 && spreadTarget <= 0) resetSpread()
+    }
+
     function covered(x, y) {                       // under the bar, the dock or a pop-up
         for (var k = 0; k < covers.length; k++) { var c = covers[k]; if (x >= c.x && y >= c.y && x < c.x + c.width && y < c.y + c.height) return true }
         return false
@@ -157,7 +217,7 @@ Item {
             var y = q*q*q*b.p0.y + mid*cy + e*e*e*b.p3.y
             var buzz = Math.sin(Math.PI * u) * b.buzzA          // calm at take-off and landing
             x += Math.sin(time * b.buzzF + b.buzzP) * buzz; y += Math.cos(time * b.buzzF * 1.3 + b.buzzP) * buzz
-            it.x = x - 1.5; it.y = y - 1.5
+            it.x = x - 1.5; it.y = y - 1.5; it.opacity = 1
             it.visible = !covered(x, y)
         }
         if (!any) beesOut = false
@@ -194,12 +254,13 @@ Item {
             readonly property vector4d c6: root.coverAt(6)
             readonly property vector4d c7: root.coverAt(7)
             vertexShader: Qt.resolvedUrl("shaders/glow.vert.qsb")
+            readonly property real dissolve: root.dissolve
             fragmentShader: Qt.resolvedUrl("shaders/glow.frag.qsb")
         }
         Repeater {
             id: swarm
             model: root.maxBees
-            Rectangle { width: 3; height: 3; radius: 1.5; color: fx.color; visible: false; opacity: fx.opacity }
+            Rectangle { width: 3; height: 3; radius: 1.5; color: fx.color; visible: false }
         }
     }
 }
