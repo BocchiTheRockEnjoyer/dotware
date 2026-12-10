@@ -293,7 +293,8 @@ k ksplashrc KSplash Engine KSplashQML; k ksplashrc KSplash Theme framework.dots.
 k kdeglobals KDE LookAndFeelPackage framework.dots.desktop; k kdeglobals KDE DefaultDarkLookAndFeel framework.dots.desktop; k kdeglobals KDE DefaultLightLookAndFeel framework.dots.light.desktop
 k kwinrc TabBox LayoutName framework_dots; for x in dissolve minimize desktops maximize; do k kwinrc Plugins framework_dots_${x}Enabled true; done; for x in scale glide fade squash magiclamp slide fadedesktop maximize; do k kwinrc Plugins ${x}Enabled false; done
 # the window glow, and small gaps for windows tiled with Super+arrows so it has room
-if [ "$glow" = y ]; then k kwinrc Plugins framework_dots_glowEnabled true; k kwinrc Plugins framework_dots_gapsEnabled true; fi
+if [ "$glow" = y ]; then k kwinrc Plugins framework_dots_glowEnabled true; k kwinrc Plugins framework_dots_gapsEnabled true
+else k kwinrc Plugins framework_dots_glowEnabled false; k kwinrc Plugins framework_dots_gapsEnabled false; fi
 if [ "$deco" = y ]; then g=org.kde.kdecoration2; k kwinrc $g library org.kde.kwin.aurorae; k kwinrc $g theme __aurorae__svg__framework-dots; k kwinrc $g BorderSize Tiny; k kwinrc $g BorderSizeAuto false; fi
 if [ -n "${FD_TEST:-}" ]; then k kdeglobals General ColorScheme FrameworkGraphite; k kdeglobals Icons Theme nothing-dots; k kcminputrc Mouse cursorTheme framework-dots; echo "Done (test mode)."; exit 0; fi
 
