@@ -6,7 +6,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.private.mpris as Mpris
 
 // A big dotted visualiser on an LED board. It moves while music plays (decorative: it doesn't hear the audio).
-// Click it for the next style. The dots are drawn on the graphics card; only 31 bar heights change.
+// Click it for the next style. "Dense dots" doubles the dots each way. The dots are drawn on the graphics card; only 31 bar heights change.
 PlasmoidItem {
     id: root
     Item { id: scheme; Kirigami.Theme.inherit: false; Kirigami.Theme.colorSet: Kirigami.Theme.Window
@@ -19,8 +19,9 @@ PlasmoidItem {
     function boardColor(o) { return dark ? Qt.rgba(0.047, 0.047, 0.047, o) : Qt.rgba(0.95, 0.95, 0.95, Math.min(1, o + 0.12)) }
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
-    readonly property int cols: 64
-    readonly property int rows: 31
+    readonly property bool dense: Plasmoid.configuration.dense
+    readonly property int cols: dense ? 128 : 64
+    readonly property int rows: dense ? 62 : 31
 
     Mpris.Mpris2Model { id: mpris }
     readonly property bool playing: (mpris.currentPlayer?.playbackStatus ?? 0) === Mpris.PlaybackStatus.Playing
@@ -63,7 +64,7 @@ PlasmoidItem {
             id: board
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
-            radius: full.pitch * 2.2
+            radius: full.pitch * (root.dense ? 4.4 : 2.2)
             border.width: 1.5; border.color: root.edge
             color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
             ShaderEffect {

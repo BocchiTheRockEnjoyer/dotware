@@ -3,6 +3,7 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="mondayFirst" type="Bool"><default>true</default></entry>
+    <entry name="dense" type="Bool"><default>false</default></entry>
     <entry name="grid" type="Bool"><default>true</default></entry>
     <entry name="backOpacity" type="Int"><default>80</default></entry>
   </group>

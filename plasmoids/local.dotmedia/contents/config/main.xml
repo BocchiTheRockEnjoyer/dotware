@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"><kcfgfile name=""/><group name="General">
 <entry name="colour" type="Bool"><default>true</default></entry>
+<entry name="dense" type="Bool"><default>false</default></entry>
 <entry name="grid" type="Bool"><default>true</default></entry>
 <entry name="backOpacity" type="Int"><default>80</default></entry>
 </group></kcfg>

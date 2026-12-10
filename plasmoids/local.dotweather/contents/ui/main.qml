@@ -21,8 +21,11 @@ PlasmoidItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
 
-    readonly property int cols: 64
-    readonly property int rows: 31
+    // "Dense dots" doubles the dots each way: the same pictures and digits in finer dots, and 5x7 letters
+    readonly property bool dense: Plasmoid.configuration.dense
+    readonly property int cols: dense ? 128 : 64
+    readonly property int rows: dense ? 62 : 31
+    onDenseChanged: Qt.callLater(draw)       // once the board has both its new width and height
     readonly property string city: Plasmoid.configuration.city.trim()
     readonly property bool f: Plasmoid.configuration.fahrenheit
     readonly property bool animate: Plasmoid.configuration.animate
@@ -100,6 +103,28 @@ PlasmoidItem {
         W: "#.##.########.#", X: "#.##.#.#.#.##.#", Y: "#.##.#.#..#..#.", Z: "###..#.#.#..###", "0": "####.##.##.####", "1": ".#.##..#..#.###", "2": "##...#.#.#..###", "3": "##...#.#...###.",
         "4": "#.##.####..#..#", "5": "####..##...###.", "6": ".###..####.####", "7": "###..#.#..#..#.", "8": "####.#####.####", "9": "####.####..###.",
         "-": "......###......", ".": ".............#.", "'": ".#..#..........", "%": "#.#..#.#.#..#.#", "/": "..#..#.#.#..#..", " ": "..............." })
+    readonly property var fine: ({
+        K: ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"], Q: [".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"],
+        X: ["#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"], Z: ["#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"],
+        "-": [".....", ".....", ".....", ".###.", ".....", ".....", "....."], ".": [".....", ".....", ".....", ".....", ".....", ".....", "..#.."],
+        "'": ["..#..", "..#..", ".....", ".....", ".....", ".....", "....."], "%": ["##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##"],
+        "/": ["....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."], " ": [".....", ".....", ".....", ".....", ".....", ".....", "....."],
+        A: [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"], B: ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
+        C: [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."], D: ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
+        E: ["#####", "#....", "#....", "####.", "#....", "#....", "#####"], F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
+        G: [".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".####"], H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+        I: [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."], J: ["..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."],
+        L: ["#....", "#....", "#....", "#....", "#....", "#....", "#####"], M: ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
+        N: ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"], O: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        P: ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."], R: ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+        S: [".###.", "#...#", "#....", ".###.", "....#", "#...#", ".###."], T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+        U: ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."], V: ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
+        W: ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."], Y: ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+        "0": [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."], "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+        "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"], "3": [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
+        "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."], "5": ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
+        "6": [".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."], "7": ["#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."],
+        "8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."], "9": [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."] })
     // 11x11. A letter is a part that moves: o accent, a b c rain or snow dots by turn, x flash
     readonly property var pics: ({
         sun: [".....o.....", ".o.......o.", "...........", "....ooo....", "...ooooo...", "o..ooooo..o", "...ooooo...", "....ooo....", "...........", ".o.......o.", ".....o....."],
@@ -115,10 +140,14 @@ PlasmoidItem {
     function plain(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase() }
 
     function draw() {
-        var t = new Array(cols * rows).fill(0), fr = frame, move = animate
+        // u: grid dots per dot of the normal board's layout (2 when dense)
+        var t = new Array(cols * rows).fill(0), fr = frame, move = animate, u = dense ? 2 : 1
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
-        function word(str, x, y, s) { for (var i = 0; i < str.length; i++) { var g = small[str[i]]; if (g) for (var k = 0; k < 15; k++) if (g[k] === "#") put(x + i * 4 + k % 3, y + Math.floor(k / 3), s) } }
-        function wide(str) { return str.length * 4 - 1 }
+        function word(str, x, y, s) {
+            if (!dense) { for (var i = 0; i < str.length; i++) { var g = small[str[i]]; if (g) for (var k = 0; k < 15; k++) if (g[k] === "#") put(x + i * 4 + k % 3, y + Math.floor(k / 3), s) } return }
+            for (var i2 = 0; i2 < str.length; i2++) { var f = fine[str[i2]]; if (f) for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (f[r][c] === "#") put(x + i2 * 6 + c, y + 1 + r, s) }
+        }
+        function wide(str) { return dense ? str.length * 6 - 1 : str.length * 4 - 1 }
         function pic(name, x, y, z, quiet) {
             var g = pics[name], turn = move && !quiet ? fr % 3 : 0
             for (var r = 0; r < 11; r++) for (var c = 0; c < 11; c++) {
@@ -127,39 +156,43 @@ PlasmoidItem {
                 else if (v === "o") { s = 2; if (name !== "partly" && move && !quiet && (r === 0 || r === 10 || c === 0 || c === 10 || ((r === 1 || r === 9) && (c === 1 || c === 9)))) s = (fr >> 2) % 2 === ((r + c) % 10 === 5 ? 0 : 1) ? 2 : 3 }
                 else if (v === "x") s = move && !quiet ? (fr % 14 === 0 || fr % 14 === 2 ? 1 : 2) : 2
                 else if (v === "a" || v === "b" || v === "c") s = "abc".indexOf(v) === (name === "snow" ? (fr >> 1) % 3 : turn) && move && !quiet ? 2 : 3
-                if (v === "a" || v === "b" || v === "c") { put(x + c * z, y + r * z, s); if (z > 1 && name === "rain") put(x + c * z, y + r * z + 1, s); continue }
+                if (v === "a" || v === "b" || v === "c") {         // drops: rain falls in streaks, snow in flakes
+                    var dw = Math.max(1, z >> 1), dh = name === "rain" && z > 1 ? z : dw
+                    for (var q1 = 0; q1 < dw * dh; q1++) put(x + c * z + q1 % dw, y + r * z + Math.floor(q1 / dw), s)
+                    continue
+                }
                 if (s) for (var q = 0; q < z * z; q++) put(x + c * z + q % z, y + r * z + Math.floor(q / z), s)
             }
         }
         function centre(str, y, s) { word(str, Math.round((cols - wide(str)) / 2), y, s) }
         if (!cur) {
-            if (!city) { pic("partly", 26, 4, 1); centre("SET YOUR CITY", 19, 1); centre("RIGHT-CLICK", 25, 3) }
-            else { pic(err ? "cloud" : "sun", 26, 5, 1); centre(err || "LOADING", 21, err ? 2 : 3) }
+            if (!city) { pic("partly", 26 * u, 4 * u, u); centre("SET YOUR CITY", 19 * u, 1); centre("RIGHT-CLICK", 25 * u, 3) }
+            else { pic(err ? "cloud" : "sun", 26 * u, 5 * u, u); centre(err || "LOADING", 21 * u, err ? 2 : 3) }
         } else if (week && days.length) {
             for (var i = 0; i < Math.min(5, days.length); i++) {
-                var d = days[i], x = 2 + Math.round(i * 12.25), nm = new Date(d.d + "T12:00:00").toLocaleDateString(Qt.locale("en_US"), "ddd").slice(0, 2).toUpperCase()
-                word(nm, x + 2, 2, i === 0 ? 2 : 1)
-                pic(kind(d.c, 1), x, 8, 1, true)
-                var hi = String(Math.round(d.hi)); word(hi, x + Math.max(0, Math.round((11 - wide(hi)) / 2)), 21, 1)
-                for (var b = 0; b < 11; b++) put(x + b, 28, b < Math.round(d.p / 100 * 11) ? 2 : 3)
+                var d = days[i], x = u * (2 + Math.round(i * 12.25)), nm = new Date(d.d + "T12:00:00").toLocaleDateString(Qt.locale("en_US"), "ddd").slice(0, 2).toUpperCase()
+                word(nm, x + Math.round((11 * u - wide(nm)) / 2), 2 * u, i === 0 ? 2 : 1)
+                pic(kind(d.c, 1), x, 8 * u, u, true)
+                var hi = String(Math.round(d.hi)); word(hi, x + Math.max(0, Math.round((11 * u - wide(hi)) / 2)), 21 * u, 1)
+                for (var b = 0; b < 11 * u; b++) for (var bb = 0; bb < u; bb++) put(x + b, 28 * u + bb, b < Math.round(d.p / 100 * 11 * u) ? 2 : 3)
             }
         } else {
             // A long name takes the whole line; the picture already says what the weather is
-            var nm2 = plain(place).slice(0, 15).trim(), cond = words(cur.c)
-            word(nm2, 3, 2, 1)
-            if (wide(nm2) + wide(cond) + 9 <= cols) word(cond, cols - 3 - wide(cond), 2, 2)
-            pic(kind(cur.c, cur.d), 2, 8, 2)
-            var s = String(Math.abs(Math.round(cur.t))), neg = Math.round(cur.t) < 0, step = s.length > 2 ? 11 : 12
-            var tw = s.length * step - 2 + 4 + (neg ? 6 : 0), tx = 27 + Math.max(0, Math.round((36 - tw) / 2))
-            if (neg) { for (var n = 0; n < 8; n++) put(tx + n % 4, 15 + (n >> 2), 1); tx += 6 }
-            for (var a = 0; a < s.length; a++) { var g = big[Number(s[a])]; for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#") for (var q = 0; q < 4; q++) put(tx + c * 2 + q % 2, 9 + r * 2 + (q >> 1), 1); tx += step }
-            for (var u = 0; u < 4; u++) put(tx + u % 2, 9 + (u >> 1), 2)
+            var nm2 = plain(place).slice(0, dense ? 20 : 15).trim(), cond = words(cur.c)
+            word(nm2, 3 * u, 2 * u, 1)
+            if (wide(nm2) + wide(cond) + 9 * u <= cols) word(cond, cols - 3 * u - wide(cond), 2 * u, 2)
+            pic(kind(cur.c, cur.d), 2 * u, 8 * u, 2 * u)
+            var s = String(Math.abs(Math.round(cur.t))), neg = Math.round(cur.t) < 0, step = (s.length > 2 ? 11 : 12) * u, z2 = 2 * u
+            var tw = s.length * step - 2 * u + 4 * u + (neg ? 6 * u : 0), tx = 27 * u + Math.max(0, Math.round((36 * u - tw) / 2))
+            if (neg) { for (var n = 0; n < 8 * u * u; n++) put(tx + n % (4 * u), 15 * u + Math.floor(n / (4 * u)), 1); tx += 6 * u }
+            for (var a = 0; a < s.length; a++) { var g = big[Number(s[a])]; for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#") for (var q = 0; q < z2 * z2; q++) put(tx + c * z2 + q % z2, 9 * u + r * z2 + Math.floor(q / z2), 1); tx += step }
+            for (var w2 = 0; w2 < z2 * z2; w2++) put(tx + w2 % z2, 9 * u + Math.floor(w2 / z2), 2)
             var td = days[0]
             if (td) {
-                var hl = Math.round(td.hi) + "/" + Math.round(td.lo), pr = Math.round(td.p) + "%", gap = wide(hl) > 19 ? 3 : 5, total = wide(hl) + gap + wide(pr), bx = Math.min(27 + Math.max(0, Math.round((36 - total) / 2)), cols - 2 - total)
-                word(hl, bx, 25, 3); word(pr, bx + wide(hl) + gap, 25, td.p >= 50 ? 2 : 3)
+                var hl = Math.round(td.hi) + "/" + Math.round(td.lo), pr = Math.round(td.p) + "%", gap = (wide(hl) > 19 * u ? 3 : 5) * u, total = wide(hl) + gap + wide(pr), bx = Math.min(27 * u + Math.max(0, Math.round((36 * u - total) / 2)), cols - 2 * u - total)
+                word(hl, bx, 25 * u, 3); word(pr, bx + wide(hl) + gap, 25 * u, td.p >= 50 ? 2 : 3)
             }
-            if (err) put(cols - 3, rows - 3, 2)      // last update failed
+            if (err) for (var e = 0; e < u * u; e++) put(cols - 3 * u + e % u, rows - 3 * u + Math.floor(e / u), 2)      // last update failed
         }
         var ch = []
         if (target.length !== t.length) { target = t; repaint(true); return }
@@ -183,14 +216,14 @@ PlasmoidItem {
             id: board
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
-            radius: full.pitch * 2.2
+            radius: full.pitch * (root.dense ? 4.4 : 2.2)
             border.width: 1.5; border.color: root.edge
             color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
             Accessible.role: Accessible.StaticText
             Accessible.name: root.cur ? root.place + ", " + Math.round(root.cur.t) + " degrees, " + root.words(root.cur.c).toLowerCase() : "Weather"
             Canvas {
                 id: grid
-                Connections { target: root; function onDarkChanged() { grid.requestPaint() } }
+                Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onDenseChanged() { Qt.callLater(grid.requestPaint) } }
                 anchors.fill: parent
                 visible: Plasmoid.configuration.grid
                 onPaint: {

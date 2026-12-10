@@ -5,6 +5,7 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 
 // The month on an LED board, in the same dots as the clock board. Today is lit in the accent colour.
+// "Dense dots" doubles the dots each way (as on the Dense Dot Clock) and uses its finer 5x7 lettering.
 PlasmoidItem {
     id: root
     Item { id: scheme; Kirigami.Theme.inherit: false; Kirigami.Theme.colorSet: Kirigami.Theme.Window
@@ -19,12 +20,14 @@ PlasmoidItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
 
-    readonly property int cols: 74
-    readonly property int rows: 52
+    readonly property bool dense: Plasmoid.configuration.dense
+    readonly property int cols: dense ? 148 : 74
+    readonly property int rows: dense ? 104 : 52
     readonly property bool monday: Plasmoid.configuration.mondayFirst
     property date today: new Date()
     property var dots: []          // 0 off, 1 lit, 2 accent, 3 dim
     onMondayChanged: build()
+    onDenseChanged: Qt.callLater(build)    // after the board has both its new width and height
     onTodayChanged: build()
     onAccentChanged: build()
     onDarkChanged: build()
@@ -37,7 +40,26 @@ PlasmoidItem {
         O: ".#.#.##.##.#.#.", P: "##.#.###.#..#..", R: "##.#.###.#.##.#", S: ".###...#...###.", T: "###.#..#..#..#.", U: "#.##.##.##.####", V: "#.##.##.##.#.#.",
         W: "#.##.########.#", Y: "#.##.#.#..#..#.", "0": "####.##.##.####", "1": ".#.##..#..#.###", "2": "##...#.#.#..###", "3": "##...#.#...###.",
         "4": "#.##.####..#..#", "5": "####..##...###.", "6": ".###..####.####", "7": "###..#.#..#..#.", "8": "####.#####.####", "9": "####.####..###.", " ": "..............." })
+    // the Dense Dot Clock's 5x7 letters, for dense dots
+    readonly property var fine: ({
+        A: [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"], B: ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
+        C: [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."], D: ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
+        E: ["#####", "#....", "#....", "####.", "#....", "#....", "#####"], F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
+        G: [".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".####"], H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+        I: [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."], J: ["..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."],
+        L: ["#....", "#....", "#....", "#....", "#....", "#....", "#####"], M: ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
+        N: ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"], O: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        P: ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."], R: ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+        S: [".###.", "#...#", "#....", ".###.", "....#", "#...#", ".###."], T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+        U: ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."], V: ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
+        W: ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."], Y: ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+        "0": [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."], "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+        "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"], "3": [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
+        "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."], "5": ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
+        "6": [".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."], "7": ["#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."],
+        "8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."], "9": [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."] })
     function build() {
+        if (dense) { buildDense(); return }
         var t = new Array(cols * rows).fill(0), d = today
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
         function word(str, x, y, s) { for (var i = 0; i < str.length; i++) { var g = small[str[i]]; if (g) for (var k = 0; k < 15; k++) if (g[k] === "#") put(x + i * 4 + k % 3, y + Math.floor(k / 3), s) } }
@@ -56,6 +78,28 @@ PlasmoidItem {
         }
         dots = t
     }
+    function buildDense() {
+        var t = new Array(cols * rows).fill(0), d = today
+        function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
+        function word(str, x, y, s, k) {         // k: each letter pixel drawn k x k dots
+            for (var i = 0; i < str.length; i++) { var g = fine[str[i]]; if (g) for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#")
+                for (var a = 0; a < k; a++) for (var b = 0; b < k; b++) put(x + (i * 6 + c) * k + b, y + r * k + a, s) }
+        }
+        var names = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
+        word(names[d.getMonth()], 5, 4, 1, 2)
+        var yr = String(d.getFullYear()); word(yr, cols - 5 - yr.length * 6 + 1, 11, 2, 1)
+        var heads = monday ? "MTWTFSS" : "SMTWTFS"
+        for (var c = 0; c < 7; c++) word(heads[c], 4 + c * 20 + 7, 23, 3, 1)
+        var first = new Date(d.getFullYear(), d.getMonth(), 1), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+        var off = (first.getDay() + (monday ? 6 : 0)) % 7
+        for (var n = 1; n <= days; n++) {
+            var i = off + n - 1, col = i % 7, wk = Math.floor(i / 7), s = n === d.getDate() ? 2 : ((monday ? col >= 5 : (col === 0 || col === 6)) ? 3 : 1)
+            var str = String(n), w = str.length * 6 - 1, x = 4 + col * 20 + Math.floor((20 - w) / 2), y = 34 + wk * 11
+            word(str, x, y, s, 1)
+            if (n === d.getDate()) for (var u = -1; u <= w; u++) put(x + u, y + 8, 2)     // underline today
+        }
+        dots = t
+    }
     Component.onCompleted: build()
 
     fullRepresentation: Item {
@@ -69,7 +113,7 @@ PlasmoidItem {
             id: board
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
-            radius: full.pitch * 2.2
+            radius: full.pitch * (root.dense ? 4.4 : 2.2)
             border.width: 1.5; border.color: root.edge
             color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
             Canvas {

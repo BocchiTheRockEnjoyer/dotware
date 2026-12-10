@@ -1,1 +1,1 @@
-{"KPackageStructure":"Plasma/Applet","KPlugin":{"Id":"local.dotnotes","Name":"Dot Board Notes","Description":"A note on an LED board, in dotted text","Category":"Utilities","Icon":"knotes","License":"GPL-3.0","Version":"1.0","EnabledByDefault":true},"X-Plasma-API-Minimum-Version":"6.0"}
+{"KPackageStructure":"Plasma/Applet","KPlugin":{"Id":"local.dotnotes","Name":"Dot Board Notes","Description":"A note on an LED board, in dotted text","Category":"Utilities","Icon":"knotes","License":"GPL-3.0","Version": "1.1","EnabledByDefault":true},"X-Plasma-API-Minimum-Version":"6.0"}

@@ -5,7 +5,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 
-// A note on an LED board. Click and type; it's saved as you go.
+// A note on an LED board. Click and type; it's saved as you go. "Dense dots" doubles the board's dots each way.
 PlasmoidItem {
     id: root
     Item { id: scheme; Kirigami.Theme.inherit: false; Kirigami.Theme.colorSet: Kirigami.Theme.Window
@@ -18,8 +18,9 @@ PlasmoidItem {
     function boardColor(o) { return dark ? Qt.rgba(0.047, 0.047, 0.047, o) : Qt.rgba(0.95, 0.95, 0.95, Math.min(1, o + 0.12)) }
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
-    readonly property int cols: 64
-    readonly property int rows: 31
+    readonly property bool dense: Plasmoid.configuration.dense
+    readonly property int cols: dense ? 128 : 64
+    readonly property int rows: dense ? 62 : 31
 
     fullRepresentation: Item {
         id: full
@@ -32,14 +33,14 @@ PlasmoidItem {
             id: board
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
-            radius: full.pitch * 2.2
+            radius: full.pitch * (root.dense ? 4.4 : 2.2)
             border.width: 1.5; border.color: area.activeFocus ? Kirigami.Theme.highlightColor : root.edge
             color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
             Canvas {
                 id: grid
                 anchors.fill: parent
                 visible: Plasmoid.configuration.grid
-                Connections { target: root; function onDarkChanged() { grid.requestPaint() } }
+                Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onDenseChanged() { Qt.callLater(grid.requestPaint) } }
                 onWidthChanged: requestPaint()
                 onPaint: {
                     var c = getContext("2d"), p = full.pitch; c.reset(); c.fillStyle = root.gridInk
@@ -47,7 +48,7 @@ PlasmoidItem {
                 }
             }
             QQC2.ScrollView {
-                anchors { fill: parent; margins: full.pitch * 2 }
+                anchors { fill: parent; margins: full.pitch * (root.dense ? 4 : 2) }
                 QQC2.TextArea {
                     id: area
                     text: Plasmoid.configuration.text

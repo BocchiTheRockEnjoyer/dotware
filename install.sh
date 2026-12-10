@@ -170,6 +170,17 @@ put "$here/cursors/framework-dots" "$S/icons"
 if [ ! -e "$HOME/.icons/framework-dots" ]; then mkdir -p "$HOME/.icons"; rm -f "$HOME/.icons/framework-dots"; ln -s "$S/icons/framework-dots" "$HOME/.icons/framework-dots"; fi
 mkdir -p "$S/icons/hicolor/scalable/apps"; cp "$here"/icons/hicolor/*.svg "$S/icons/hicolor/scalable/apps/"
 for p in "$here"/plasmoids/*; do put "$p" "$S/plasma/plasmoids"; done
+# The Dense Dot Clock is now the Dot Board Clock's "Dense dots" setting: swap any on the desktop for one in the same
+# place with the same settings, then drop the old widget (kept if Plasma isn't running to swap them)
+if [ -d "$S/plasma/plasmoids/local.dotdense" ]; then
+  case "$(plasma 'var n = 0; desktops().forEach(function(d) { d.widgets("local.dotdense").forEach(function(w) {
+      var g = w.geometry, keys = ["use24", "seconds", "grid", "backOpacity"], v = {}
+      w.currentConfigGroup = ["General"]; keys.forEach(function(k) { v[k] = w.readConfig(k) })
+      var c = d.addWidget("local.dotboard", g.x, g.y, g.width, g.height); c.currentConfigGroup = ["General"]
+      keys.forEach(function(k) { if (v[k] !== undefined && v[k] !== null && v[k] !== "") c.writeConfig(k, v[k]) })
+      c.writeConfig("dense", true); c.reloadConfig(); w.remove(); n++ }) }); print("FDM" + n)' || true)" in
+    *FDM*) rm -rf "${S:?}/plasma/plasmoids/local.dotdense" ;; esac
+fi
 put "$here/wallpapers/plugin/framework.dots.wallpaper" "$S/plasma/wallpapers"
 for x in "" -light; do put "$here/theme/breeze-rounded-dock$x" "$S/plasma/desktoptheme"; done
 for x in "" light.; do put "$here/splash/framework.dots.${x}desktop" "$S/plasma/look-and-feel"; done

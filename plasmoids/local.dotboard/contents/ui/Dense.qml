@@ -4,9 +4,9 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 
-// The Dot Board Clock with four times the dots: the same digits, each pixel drawn as 4x4 dots, a 5x7 dot font for the
+// The Dot Board Clock's "Dense dots" face, four times the dots: the same digits, each pixel drawn as 4x4 dots, a 5x7 dot font for the
 // date, and two dots per second on the track (two dots tall).
-PlasmoidItem {
+Item {
     id: root
 
     // Boards follow the colour scheme: light text on dark, dark on light
@@ -18,8 +18,6 @@ PlasmoidItem {
     readonly property color edge: dark ? "#4a4a4a" : "#b8b8b8"
     readonly property color gridInk: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.09)
     function boardColor(o) { return dark ? Qt.rgba(0.047, 0.047, 0.047, o) : Qt.rgba(0.95, 0.95, 0.95, Math.min(1, o + 0.12)) }
-    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
-    preferredRepresentation: fullRepresentation
 
     readonly property int cols: 128
     readonly property int rows: 62
@@ -112,12 +110,9 @@ PlasmoidItem {
         }
     }
 
-    fullRepresentation: Item {
+    Item {
         id: full
-        Layout.preferredWidth: 416
-        Layout.preferredHeight: 208
-        Layout.minimumWidth: 260
-        Layout.minimumHeight: 130
+        anchors.fill: parent
         readonly property real pitch: Math.min(width / root.cols, height / root.rows)
         Rectangle {
             id: board

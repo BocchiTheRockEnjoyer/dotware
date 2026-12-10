@@ -287,10 +287,13 @@ The nine dots in the dock open the **app launcher**. Just start typing to search
 category, **Enter** to open and **Esc** to close. Right-click an app to add it to your favorites.
 If your dock was made by an older version, right-click its nine dots, remove them, then add **Dot Launcher** from **Add Widgets**.
 
-You can also add single widgets: right-click the desktop, **Add Widgets**, and search for **Dot**. Four boards aren't added
-by default: **Dot Board Calendar**, **Dot Board Notes** (click it and type; it saves by itself), **Dot Board Visualiser**
-(it moves while music plays; click it for another style) and **Dense Dot Clock**, the board clock with four times the dots
-(same digits, finer dots).
+You can also add single widgets: right-click the desktop, **Add Widgets**, and search for **Dot**. Three boards aren't added
+by default: **Dot Board Calendar**, **Dot Board Notes** (click it and type; it saves by itself) and **Dot Board Visualiser**
+(it moves while music plays; click it for another style).
+
+Most boards (the clock, calendar, notes, weather, media and visualiser) have a **Dense dots** setting: right-click the board,
+**Configure**, and tick it for four times the dots (same pictures and digits, finer dots, and finer letters on the clock,
+calendar and weather). An older **Dense Dot Clock** on your desktop becomes a Dot Board Clock with Dense dots when you update.
 
 ### Light and dark mode
 

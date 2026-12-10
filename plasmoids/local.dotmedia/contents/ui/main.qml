@@ -26,7 +26,10 @@ PlasmoidItem {
     readonly property int artN: 27
     readonly property int col0: art0 + artN + 3
     readonly property int span: cols - col0 - 2
-    readonly property int dense: 68         // cover dots per side
+    // "Dense dots": twice the dots each way on the board, the cover, the buttons, the meter and the track
+    readonly property bool fine: Plasmoid.configuration.dense
+    readonly property int k: fine ? 2 : 1
+    readonly property int coverDots: 68 * k     // cover dots per side
     readonly property int rows: 31
     readonly property bool colour: Plasmoid.configuration.colour
 
@@ -55,17 +58,21 @@ PlasmoidItem {
         property var rows7: []
         property real pitch: 4
         property color tint: root.ink
+        readonly property int k: root.k
         width: 7 * pitch + 12; height: 7 * pitch + 12
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         opacity: enabled ? 1 : 0.25
         Repeater {
-            model: 49
+            model: 49 * gl.k * gl.k
             Rectangle {
                 required property int index
-                visible: gl.rows7.length === 7 && gl.rows7[Math.floor(index / 7)][index % 7] === "#"
-                x: 6 + (index % 7) * gl.pitch; y: 6 + Math.floor(index / 7) * gl.pitch
-                width: gl.pitch * 0.84; height: width; radius: width / 2
+                readonly property int cx: index % (7 * gl.k)
+                readonly property int cy: Math.floor(index / (7 * gl.k))
+                readonly property real q: gl.pitch / gl.k
+                visible: gl.rows7.length === 7 && gl.rows7[Math.floor(cy / gl.k)][Math.floor(cx / gl.k)] === "#"
+                x: 6 + cx * q; y: 6 + cy * q
+                width: q * 0.84; height: width; radius: width / 2
                 color: gl.containsMouse ? Kirigami.Theme.highlightColor : gl.tint
             }
         }
@@ -111,10 +118,10 @@ PlasmoidItem {
         readonly property real p: Math.min(width / root.cols, height / root.rows)
 
         // Cover sampled at 3x3 pixels per dot, hidden behind the board
-        Image { id: img; source: root.art; asynchronous: true; visible: false; sourceSize.width: 240; onStatusChanged: if (status === Image.Ready) probe.fetch(); else if (root.art === "") { probe.px = []; probe.done = ""; cover.requestPaint() } }
+        Image { id: img; source: root.art; asynchronous: true; visible: false; sourceSize.width: 240 * root.k; onStatusChanged: if (status === Image.Ready) probe.fetch(); else if (root.art === "") { probe.px = []; probe.done = ""; cover.requestPaint() } }
         Canvas {
             id: probe
-            readonly property int n: root.dense
+            readonly property int n: root.coverDots
             property var px: []
             property string done: ""   // cover that px was read from
             width: n * 3; height: n * 3; opacity: 0.01
@@ -163,15 +170,16 @@ PlasmoidItem {
             color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
             Canvas {
                 id: grid
-                Connections { target: root; function onDarkChanged() { grid.requestPaint() } }
+                Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onFineChanged() { grid.requestPaint() } }
                 anchors.fill: parent
                 visible: Plasmoid.configuration.grid
                 onWidthChanged: requestPaint()
                 onPaint: {
-                    var c = getContext("2d"), p = view.p; c.reset(); c.fillStyle = root.gridInk
-                    for (var y = 1; y < root.rows - 1; y++) for (var x = 1; x < root.cols - 1; x++) {
-                        if (x >= root.art0 && x < root.art0 + root.artN && y >= root.art0 && y < root.art0 + root.artN) continue
-                        if (x >= root.col0 - 1 && x < root.cols - 1 && y >= 2 && y <= root.rows - 3) continue   // keep text and controls clear
+                    var c = getContext("2d"), K = root.k, p = view.p / K; c.reset(); c.fillStyle = root.gridInk
+                    for (var y = K; y < (root.rows - 1) * K; y++) for (var x = K; x < (root.cols - 1) * K; x++) {
+                        var cx = x / K, cy = y / K
+                        if (cx >= root.art0 && cx < root.art0 + root.artN && cy >= root.art0 && cy < root.art0 + root.artN) continue
+                        if (cx >= root.col0 - 1 && cx < root.cols - 1 && cy >= 2 && cy < root.rows - 2) continue   // keep text and controls clear
                         c.beginPath(); c.arc((x + 0.5) * p, (y + 0.5) * p, p * 0.38, 0, 6.2832); c.fill()
                     }
                 }
@@ -181,9 +189,10 @@ PlasmoidItem {
                 x: view.p * root.art0; y: view.p * root.art0; width: view.p * root.artN; height: width
                 onWidthChanged: requestPaint()
                 NumberAnimation { id: appear; target: cover; property: "opacity"; to: 1; duration: 350 }
+                Connections { target: root; function onFineChanged() { probe.px = []; probe.done = ""; Qt.callLater(probe.fetch) } }
                 Connections { target: root; function onColourChanged() { cover.requestPaint() } function onDarkChanged() { cover.requestPaint() } function onAccentChanged() { cover.requestPaint() } }
                 onPaint: {
-                    var c = getContext("2d"), n = root.dense, q = width / n, a = probe.px, cr = n * 0.07; c.reset()
+                    var c = getContext("2d"), n = root.coverDots, q = width / n, a = probe.px, cr = n * 0.07; c.reset()
                     if (a.length === n * n) {
                         var lo = 255, hi = 0, lum = a.map(v => { var l = 0.3 * v[0] + 0.59 * v[1] + 0.11 * v[2]; lo = Math.min(lo, l); hi = Math.max(hi, l); return l })
                         for (var i = 0; i < a.length; i++) {
@@ -224,14 +233,16 @@ PlasmoidItem {
                         required property int index
                         width: view.p; height: view.p * 5
                         Repeater {
-                            model: 5
+                            model: 5 * root.k * root.k
                             Rectangle {
                                 required property int index
-                                readonly property int lv: root.playing ? root.levels[bar.index] : 1
-                                x: view.p * 0.08; y: index * view.p + view.p * 0.08
-                                width: view.p * 0.84; height: width; radius: width / 2
-                                color: index === 5 - lv && root.playing ? Kirigami.Theme.highlightColor : root.ink
-                                opacity: index >= 5 - lv ? (root.playing ? 1 : 0.4) : 0.07
+                                readonly property real q: view.p / root.k
+                                readonly property int row: Math.floor(index / root.k)
+                                readonly property int peak: (5 - (root.playing ? root.levels[bar.index] : 1)) * root.k
+                                x: (index % root.k) * q + q * 0.08; y: row * q + q * 0.08
+                                width: q * 0.84; height: width; radius: width / 2
+                                color: row === peak && root.playing ? Kirigami.Theme.highlightColor : root.ink
+                                opacity: row >= peak ? (root.playing ? 1 : 0.4) : 0.07
                             }
                         }
                     }
@@ -242,15 +253,18 @@ PlasmoidItem {
             Item {    // progress, click to seek
                 id: prog
                 x: view.p * root.col0; y: view.p * 27; width: view.p * root.span; height: view.p
-                readonly property int lit: root.length > 0 ? Math.max(1, Math.round(Math.min(1, root.pos / root.length) * root.span)) : 0
+                readonly property int n: root.span * root.k
+                readonly property int lit: root.length > 0 ? Math.max(1, Math.round(Math.min(1, root.pos / root.length) * n)) : 0
                 Repeater {
-                    model: root.span
+                    model: prog.n * root.k
                     Rectangle {
                         required property int index
-                        x: index * view.p + view.p * 0.08; y: view.p * 0.08
-                        width: view.p * 0.84; height: width; radius: width / 2
-                        color: index === prog.lit - 1 ? Kirigami.Theme.highlightColor : root.ink
-                        opacity: index < prog.lit ? 1 : 0.12
+                        readonly property real q: view.p / root.k
+                        readonly property int col: index % prog.n
+                        x: col * q + q * 0.08; y: Math.floor(index / prog.n) * q + q * 0.08
+                        width: q * 0.84; height: width; radius: width / 2
+                        color: col === prog.lit - 1 ? Kirigami.Theme.highlightColor : root.ink
+                        opacity: col < prog.lit ? 1 : 0.12
                     }
                 }
                 MouseArea {
