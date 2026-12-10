@@ -42,14 +42,26 @@ Item {
             var g = role(i, "Geometry")
             if (g && g.width > 0) rects.push(g)
         }
-        // Side by side: check a grid of points, and count the desktop as hidden when almost none show through
-        var seen = 0, total = 0
-        for (var y = 0; y < 12; y++) for (var x = 0; x < 16; x++) {
-            var px = s.x + (x + 0.5) * s.width / 16, py = s.y + (y + 0.5) * s.height / 12, hit = false
-            for (var k = 0; k < rects.length && !hit; k++) { var r = rects[k]; hit = px >= r.x && px < r.x + r.width && py >= r.y && py < r.y + r.height }
-            total++; if (!hit) seen++
+        // Side by side: check a grid of points, and count the desktop as hidden when almost none show through.
+        // Only inside the area the windows span: the strips under the top bar and the dock never get covered, and
+        // counting them kept it running behind two windows side by side.
+        function share(bx, by, bw, bh) {
+            var seen = 0, total = 0
+            for (var y = 0; y < 12; y++) for (var x = 0; x < 16; x++) {
+                var px = bx + (x + 0.5) * bw / 16, py = by + (y + 0.5) * bh / 12, hit = false
+                for (var k = 0; k < rects.length && !hit; k++) { var r = rects[k]; hit = px >= r.x && px < r.x + r.width && py >= r.y && py < r.y + r.height }
+                total++; if (!hit) seen++
+            }
+            return seen / total
         }
-        _covered = rects.length > 0 && seen / total < 0.08
-        _seen = seen / total
+        var x0 = s.x + s.width, y0 = s.y + s.height, x1 = s.x, y1 = s.y
+        for (var q = 0; q < rects.length; q++) {
+            var g2 = rects[q]
+            x0 = Math.min(x0, Math.max(s.x, g2.x)); y0 = Math.min(y0, Math.max(s.y, g2.y))
+            x1 = Math.max(x1, Math.min(s.x + s.width, g2.x + g2.width)); y1 = Math.max(y1, Math.min(s.y + s.height, g2.y + g2.height))
+        }
+        var spans = x1 - x0 >= s.width * 0.95 && y1 - y0 >= s.height * 0.85      // the windows reach (almost) edge to edge
+        _covered = spans && share(x0, y0, x1 - x0, y1 - y0) < 0.08
+        _seen = share(s.x, s.y, s.width, s.height)
     }
 }

@@ -257,7 +257,6 @@ PlasmoidItem {
                     }
                     PC.Label {
                         Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; opacity: 0.6; font: Kirigami.Theme.smallFont
-                        visible: text !== ""
                         text: root.charging ? (root.info["time to full"] && root.percent < 99 ? root.fmtTime(root.info["time to full"]) + " to full" : "")
                                             : (root.info["time to empty"] ? root.fmtTime(root.info["time to empty"]) + " to empty" : "")
                     }
@@ -265,7 +264,7 @@ PlasmoidItem {
             }
             DotBar { cols: 37; rows: 2; pitch: 8; value: root.percent / 100; hot: root.low; Layout.alignment: Qt.AlignHCenter }
             History {
-                visible: root.history.length > 0
+                opacity: root.history.length > 0 ? 1 : 0       // keeps its space while loading, so the popup doesn't change size
                 Layout.alignment: Qt.AlignHCenter
                 columns: root.history; start: root.histStart; rows: 20; pitch: (300 - axisW) / root.histCols
                 ink: root.ink; accent: Kirigami.Theme.highlightColor
