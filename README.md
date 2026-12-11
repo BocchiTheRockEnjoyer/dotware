@@ -55,7 +55,7 @@ Windows, terminal and launcher:
 ![Dotted title bars, fastfetch, a music visualiser and btop](preview/windows.png)
 ![Full-screen app launcher with dotted search](preview/launcher.png)
 
-Widgets (with demo music, notifications and weather):
+Widgets, with Dense dots on (demo notifications and London weather):
 
 <img src="preview/weather.png" width="760" alt="Weather and calendar popup">
 <img src="preview/music.png" width="330" alt="Music player popup"> <img src="preview/system.png" width="330" alt="System monitor popup">
