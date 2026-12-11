@@ -387,28 +387,28 @@ if [ "$ready" = 1 ]; then
       n="${k0#a(ai) }"; rest="${n#"${n%% *}"}"
       eval ga setShortcutKeys "'asa(ai)u'" $al $(( ${n%% *} + 1 )) 4 16777250 0 0 0 $rest 6 >/dev/null && echo "Super opens the app menu again." ;; esac ;; esac
   fi
-  # Dot Network takes the network icon's place in the tray. KDE's own shows "no network" while a VPN kill switch is on.
+  # Dot Network takes the network icon's place. KDE's own shows "no network" while a VPN kill switch is on.
   if [ ! -e "$state/tray-network" ]; then
     plasma 'var out = "FDT"; panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) {
       t.currentConfigGroup = ["General"]; var e = t.readConfig("extraItems") || []; if (typeof e === "string") e = e ? e.split(",") : [];
       if (e.indexOf("org.kde.plasma.networkmanagement") >= 0) out += " " + t.id;
-      e = e.filter(function(x) { return x !== "org.kde.plasma.networkmanagement" }); if (e.indexOf("local.dotnetwork") < 0) e.push("local.dotnetwork");
+      e = e.filter(function(x) { return x !== "org.kde.plasma.networkmanagement" });
       t.writeConfig("extraItems", e); t.reloadConfig() }) }); print(out)' | grep -o 'FDT[0-9 ]*' > "$state/tray-network" || true
   fi
-  # The tray (and its arrow for hidden icons) moves to the far right, after the bell, on bars made before it did
-  if [ ! -e "$state/tray-right" ]; then
-    case "$(plasma 'var moved = 0; panels().forEach(function(p) { p.currentConfigGroup = ["General"]; var o = String(p.readConfig("AppletOrder") || "").split(";").filter(function(x) { return x });
-      var tray = p.widgets("org.kde.plasma.systemtray"), bell = p.widgets("local.dotcenter"); if (!tray.length || !bell.length) return;
-      var t = String(tray[0].id), b = String(bell[0].id), ti = o.indexOf(t), bi = o.indexOf(b); if (ti < 0 || bi < 0 || ti > bi) return;
-      o.splice(ti, 1); o.splice(o.indexOf(b) + 1, 0, t); p.writeConfig("AppletOrder", o.join(";")); moved++ }); print("FDM" + moved)' || true)" in
-      *FDM[1-9]*) touch "$state/tray-right"; trayrestart=1 ;; *FDM0*) touch "$state/tray-right" ;;
+  # The right end of the bar: the tray's arrow, the rest of ours, Dot Dictate, the bell, Bluetooth, Wi-Fi and the battery
+  # (see taskbar.js). Once per bar layout version; the bar shows it after it restarts at the end.
+  if [ ! -e "$state/taskbar-2" ]; then
+    sni="$(busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems 2>/dev/null | { grep -o '"[^"]*"' || true; } | tr -d '"' | while read -r it; do
+      svc="${it%%/*}"; obj="/${it#*/}"; [ "$obj" != "/$it" ] || obj=/StatusNotifierItem
+      busctl --user get-property "$svc" "$obj" org.kde.StatusNotifierItem Id 2>/dev/null | sed -n 's/^s "\(.*\)"$/\1/p'
+    done | sed 's/["\\]//g; s/.*/"&"/' | paste -sd, - || true)"
+    # twice: Plasma rewrites a bar's order just after a widget is added, so the second run (which adds nothing) sets it
+    plasma "var sni = [$sni];
+$(cat "$here/taskbar.js")" >/dev/null 2>&1 || true; sleep 2
+    case "$(plasma "var sni = [$sni];
+$(cat "$here/taskbar.js")" || true)" in
+      *FDTB[1-9]*) touch "$state/taskbar-2" "$state/tray-right" "$state/tray-dictate"; trayrestart=1 ;; *FDTB0*) touch "$state/taskbar-2" ;;
     esac
-  fi
-  # Dot Dictate in the tray: it stays out of sight until you press Super+H
-  if [ ! -e "$state/tray-dictate" ]; then
-    plasma 'panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) {
-      t.currentConfigGroup = ["General"]; var e = t.readConfig("extraItems") || []; if (typeof e === "string") e = e ? e.split(",") : [];
-      if (e.indexOf("local.dotdictate") < 0) { e.push("local.dotdictate"); t.writeConfig("extraItems", e); t.reloadConfig() } }) }); print("FDD")' | grep -q FDD && touch "$state/tray-dictate" || true
   fi
   case "$wall" in still*|dots)
     # Remember the old wallpaper, unless it's already ours

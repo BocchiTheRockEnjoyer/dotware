@@ -268,7 +268,8 @@ While the laptop charges, a green wave runs through the battery icon. Click the 
 (**Saver**, **Balanced** or **Fast**) and **Awake**, which stops the laptop dimming, locking and sleeping. The coffee cup next
 to the battery does the same: it lights up while it's on. Power profiles need `power-profiles-daemon`, which most distros have.
 
-The **network** icon in the tray is the theme's own (**Dot Network**). It shows your Wi-Fi signal, with a lock while a VPN
+The right end of the bar reads, from the corner: Show Desktop, the battery, Wi-Fi, Bluetooth, the bell, dictation, the
+Claude usage, the focus timer, and the tray's arrow, which holds every other tray icon. The **Wi-Fi** icon is the theme's own (**Dot Network**). It shows your Wi-Fi signal, with a lock while a VPN
 is on, and click it to switch networks. It replaces KDE's network icon, which shows "no network" while a VPN kill switch
 (Proton VPN's, for example) is on. The uninstaller puts KDE's back.
 
