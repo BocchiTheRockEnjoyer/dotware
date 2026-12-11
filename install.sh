@@ -235,7 +235,7 @@ if [ "$term" = y ]; then
     if [ ! -e "$HOME/$t" ] || grep -qsF "  $t" "$state/terminal.sha256"; then
       mkdir -p "$(dirname "$HOME/$t")"; cp "$src" "$HOME/$t"; (cd "$HOME" && sha256sum "$t") >> "$new"
     fi
-  done < <(cd "$here/terminal" && find . -type f | sed 's#^\./##' | sort)
+  done < <(cd "$here/terminal" && find . -type f ! -path '*/__pycache__/*' | sed 's#^\./##' | sort)
   mv "$new" "$state/terminal.sha256"
   [ -z "$skipped" ] || echo "Kept your own:$skipped"
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1 || true; fi
@@ -410,7 +410,7 @@ if [ "$ready" = 1 ]; then
 $(cat "$here/taskbar.js")" >/dev/null 2>&1 || true; sleep 2
     case "$(plasma "var sni = [$sni];
 $(cat "$here/taskbar.js")" || true)" in
-      *FDTB[1-9]*) touch "$state/taskbar-2" "$state/tray-right" "$state/tray-dictate"; trayrestart=1 ;; *FDTB0*) touch "$state/taskbar-2" ;;
+      *FDTB[1-9]*) touch "$state/taskbar-2"; trayrestart=1 ;; *FDTB0*) touch "$state/taskbar-2" ;;
     esac
   fi
   case "$wall" in still*|dots)

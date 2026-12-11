@@ -4,7 +4,6 @@ Item {
     readonly property bool valid: NM.Server.valid
     readonly property alias model: history
     readonly property int count: history.count
-    readonly property int unread: history.unreadNotificationsCount
     property date now: new Date()
     readonly property bool dnd: { var t = settings.notificationsInhibitedUntil; return !!t && !isNaN(t.getTime()) && t.getTime() > now.getTime() }
     function setDnd(on) {

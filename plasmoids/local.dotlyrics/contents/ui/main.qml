@@ -154,7 +154,6 @@ PlasmoidItem {
     }
     Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: Plasmoid.configuration.withDisc && !root.wallItem; onTriggered: root.wallItem = root.findWallpaper() }
     readonly property real disc: Plasmoid.configuration.withDisc && root.wallItem ? root.wallItem.fdDisc : -1
-    readonly property real discShows: root.disc < 0 ? 1 : root.disc
 
     fullRepresentation: Item {
         id: full

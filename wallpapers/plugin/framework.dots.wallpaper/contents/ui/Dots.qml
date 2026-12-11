@@ -23,7 +23,6 @@ Item {
     property real dive: 0
     property bool diveWant: false
     property double musicSince: Date.now()  // when the music last started or stopped
-    readonly property double born: Date.now()
     onMusicChanged: musicSince = Date.now()
     // a moment after starting up (or when the pattern is picked), just show whichever fits, without the zoom
     property int settle: 2500

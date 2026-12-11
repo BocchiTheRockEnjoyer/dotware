@@ -300,10 +300,6 @@ Item {
     property real spreadTarget: 0
     property real dissolve: 0
     property var spreadBees: []
-    function edgeNormal(r, s) {
-        var w = r.z, h = r.w, d = s * 2 * (w + h)
-        return d < w ? Qt.point(0, -1) : d < w + h ? Qt.point(1, 0) : d < 2 * w + h ? Qt.point(0, 1) : Qt.point(-1, 0)
-    }
     // drag variant "follow": the band breaks into bees that chase the window as a loose cloud, each on its own spring
     // (some keep up, some trail behind), and settle back into the band round it when you let go
     function makeSpread() {
