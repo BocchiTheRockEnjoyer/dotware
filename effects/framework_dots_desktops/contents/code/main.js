@@ -18,6 +18,8 @@ class DotWipe {
         effects.desktopChanged.connect(this.changed.bind(this));
         effects.desktopChanging.connect(this.changing.bind(this));
         effects.desktopChangingCancelled.connect(this.cancelled.bind(this));
+        // a window that's gone for good can't be un-blurred: forget it (calling it would throw)
+        effects.windowDeleted.connect(w => { const i = this.blurred.indexOf(w); if (i >= 0) this.blurred.splice(i, 1); });
         this.load();
     }
     load() { this.time = animationTime(1140); }   // about 0.8 s with KDE's animation speed at 0.7; the speed slider scales it
@@ -25,7 +27,10 @@ class DotWipe {
     // vanish for the whole switch. Mark the windows on screen; KWin still only blurs where a window asked for it.
     blur() {
         if (effect.isActiveFullScreenEffect) return;
-        for (const w of this.blurred) { if (!w.deleted) { w.setData(Effect.WindowForceBlurRole, null); w.setData(Effect.WindowForceBackgroundContrastRole, null); } }
+        for (const w of this.blurred) {
+            try { if (w && !w.deleted && typeof w.setData === "function") { w.setData(Effect.WindowForceBlurRole, null); w.setData(Effect.WindowForceBackgroundContrastRole, null); } }
+            catch (e) { }     // closed during the sweep and already cleaned up by KWin
+        }
         this.blurred = [];
     }
     glass(w) {
