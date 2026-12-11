@@ -19,4 +19,4 @@ kpackagetool6 --type Plasma/Wallpaper -i "$t/kde/org.waywallen.kde" 2>/dev/null 
 printf '[Desktop Entry]\nType=Application\nName=Waywallen\nExec=%s/Applications/waywallen.AppImage\nIcon=preferences-desktop-wallpaper\nCategories=Graphics;\n' "$HOME" > "$HOME/.local/share/applications/waywallen.desktop"
 printf '[Desktop Entry]\nType=Application\nName=Waywallen\nExec=sh -c "sleep 5; exec %s/Applications/waywallen.AppImage --no-ui"\n' "$HOME" > "$HOME/.config/autostart/waywallen.desktop"
 [ -n "${FD_TEST:-}" ] || systemctl --user restart plasma-plasmashell
-echo; echo "Done. Now follow steps 2 to 5 under 'Moving wallpaper' in the README."
+echo; echo "Done. Now follow steps 2 to 4 under 'Older moving wallpaper (Waywallen)' in the README."
