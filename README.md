@@ -1,4 +1,4 @@
-# Framework Dots
+# Pointil
 
 A **Nothing-inspired rice** for your Linux desktop (**KDE Plasma 6**): dot-matrix everything, in black or white, with
 grey and orange.
@@ -95,7 +95,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 
 **Konsole and Alacritty**
 
-![Konsole and Alacritty in the Framework Dots colours](preview/terminals.png)
+![Konsole and Alacritty in the Pointil colours](preview/terminals.png)
 
 **Editor and terminal tools**
 
@@ -203,7 +203,7 @@ If you try it on something else, please open an **Issue** and say how it went.
 **Copy this in and press Enter:**
 
 ```
-curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/framework-dots/main/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/pointil/main/get.sh | bash
 ```
 
 It downloads the theme and asks a few yes/no questions. Press Enter to accept the suggested answer. Nothing changes until you
@@ -229,8 +229,8 @@ It asks for your password. Nothing appears while you type it; that's normal. The
 
 ```
 cd ~
-git clone https://github.com/BocchiTheRockEnjoyer/framework-dots.git
-cd framework-dots
+git clone https://github.com/BocchiTheRockEnjoyer/pointil.git
+cd pointil
 ./install.sh
 ```
 
@@ -284,7 +284,7 @@ text uses a smaller English-only model (about 190 MB), so it's a little less acc
 **On a Framework laptop**, run `sudo framework-dots-fan-access` once, and the fan starts while you talk, so it's already
 moving when whisper makes the CPU hot (a steady 40%; change it with `fan=60` and so on, or `fan=no`); afterwards the laptop's own fan curve takes over again (undo it with
 `sudo framework-dots-fan-access --remove`). For hardly any heat at about half the speed, put `cool=yes` in the settings
-file below (power-saver mode while it works). Change the shortcut in **System Settings → Keyboard → Shortcuts → Framework Dots** (KDE lists Super as Meta there). To
+file below (power-saver mode while it works). Change the shortcut in **System Settings → Keyboard → Shortcuts → Pointil** (KDE lists Super as Meta there). To
 pick a language instead of detecting it, use **Dot Settings** → **Dictation** (it also has the mode, staying cool and the fan),
 or put `language=en` (or another code) in `~/.config/framework-dots/dictate`.
 
@@ -333,7 +333,7 @@ From a terminal: `framework-dots-settings get` lists everything, and `framework-
 > it's less polished and can be harsh on the eyes, so expect rough edges.
 
 Both are included and follow KDE's light/dark switch. That includes Ghostty, kitty, btop, the terminal looks and the Floorp
-theme; btop changes the next time you open it. You can also pick **Framework Dots** or **Framework Dots Light** in
+theme; btop changes the next time you open it. You can also pick **Pointil** or **Pointil Light** in
 System Settings → **Global Theme** (leave the layout option unticked).
 The moving wallpaper switches too (untick **Follow light and dark mode** in its settings to stop that).
 Still pictures don't; there's a light one called `dot-matrix-blackhole-light.png`.
@@ -473,7 +473,7 @@ A dotted black hole that slowly turns, drawn by your graphics card. Its gas orbi
   - **Tall screens: Auto** (on by default) shows the Jet on any portrait screen, whatever you picked for the wide ones.
     So a laptop with a vertical monitor beside it gets the black hole on the laptop and the jet on the monitor.
 
-To turn it on later: right-click the desktop, choose **Desktop and Wallpaper**, set **Wallpaper type** to **Framework Dots**, and
+To turn it on later: right-click the desktop, choose **Desktop and Wallpaper**, set **Wallpaper type** to **Pointil**, and
 click **Apply**.
 
 ### Still picture
@@ -525,7 +525,7 @@ bash ~/.local/share/framework-dots/uninstall.sh
 Then log out and back in. If it says **No such file**, you have an older version:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/framework-dots/main/uninstall.sh -o /tmp/fd-uninstall.sh && bash /tmp/fd-uninstall.sh
+curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/pointil/main/uninstall.sh -o /tmp/fd-uninstall.sh && bash /tmp/fd-uninstall.sh
 ```
 
 **What it does:** removes the theme, its widgets, and the bar and dock, and puts back the settings the theme changed.
@@ -545,9 +545,9 @@ stay in `~/.local/share/framework-dots-backup-…`. If you gave dictation the fa
 | `This needs KDE Plasma 6` | See [Will it work on my computer?](#1-will-it-work-on-my-computer) |
 | It stopped partway | Run it again, or [undo it](#5-undo-everything) |
 | `Permission denied` | Run `chmod +x *.sh` in the theme's folder, then try again |
-| `No such file or directory` | Run `cd ~/framework-dots` first |
+| `No such file or directory` | Run `cd ~/pointil` first |
 | Nothing looks different | Log out and back in |
-| I changed the Global Theme and lost the icons | System Settings → **Global Theme** → **Framework Dots** or **Framework Dots Light** (don't tick the layout option) |
+| I changed the Global Theme and lost the icons | System Settings → **Global Theme** → **Pointil** or **Pointil Light** (don't tick the layout option) |
 | The top bar or dock disappeared | Run `systemctl --user restart plasma-plasmashell` |
 | I have two bars or docks | Right-click one, **Show Panel Configuration**, and remove it |
 | Dots behind the top bar | In its panel configuration, set **Opacity** to **Opaque** |

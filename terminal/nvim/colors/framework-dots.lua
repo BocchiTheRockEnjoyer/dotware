@@ -1,4 +1,4 @@
--- Framework Dots. Follows 'background', which Neovim sets from the terminal.
+-- Pointil. Follows 'background', which Neovim sets from the terminal.
 vim.cmd.highlight("clear")
 vim.g.colors_name = "framework-dots"
 vim.o.termguicolors = true

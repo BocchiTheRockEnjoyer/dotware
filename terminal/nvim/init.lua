@@ -1,2 +1,2 @@
--- Framework Dots
+-- Pointil
 pcall(vim.cmd.colorscheme, "framework-dots")

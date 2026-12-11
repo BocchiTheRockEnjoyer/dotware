@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Dot Settings
-GenericName=Framework Dots Settings
+GenericName=Pointil Settings
 Comment=Window glow, gaps, animations, accent colour, dictation and more
 Exec=sh -c "exec \\"\\$HOME/.local/bin/framework-dots-settings\\""
 Icon=preferences-system

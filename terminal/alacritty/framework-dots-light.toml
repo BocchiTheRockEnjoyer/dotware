@@ -1,4 +1,4 @@
-# Framework Dots colours for Alacritty (light). framework-dots.toml is a copy of the one matching KDE's mode.
+# Pointil colours for Alacritty (light). framework-dots.toml is a copy of the one matching KDE's mode.
 [colors.primary]
 background = "#f4f4f4"
 foreground = "#252525"

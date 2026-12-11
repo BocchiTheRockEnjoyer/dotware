@@ -1,13 +1,13 @@
 {
     "KPackageStructure": "Plasma/Wallpaper",
     "KPlugin": {
-        "Authors": [ { "Name": "Framework Dots" } ],
+        "Authors": [ { "Name": "Pointil" } ],
         "Description": "Moving dot-matrix wallpapers (black hole, swirl, dunes, plate), drawn on the graphics card",
         "Icon": "preferences-desktop-wallpaper",
         "Id": "framework.dots.wallpaper",
         "License": "GPL-3.0-or-later",
-        "Name": "Framework Dots",
-        "Version": "1.25"
+        "Name": "Pointil",
+        "Version": "1.26"
     },
     "X-KDE-ParentApp": "org.kde.plasmashell"
 }

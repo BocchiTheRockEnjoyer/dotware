@@ -1,4 +1,4 @@
-"""Draws the Framework Dots cursor theme: white dots on a black shape. Usage: mk.py OUTDIR"""
+"""Draws the Pointil cursor theme: white dots on a black shape. Usage: mk.py OUTDIR"""
 import math, os, shutil, struct, sys, zlib
 OUT = sys.argv[1]; SIZES = (24, 30, 32, 36, 40, 48, 60, 64, 72, 96)
 T = lambda s: [r for r in s.split()]
@@ -118,5 +118,5 @@ for l in LINKS.split("\n"):
     n, _, al = l.partition(": ")
     for a in al.split():
         if a != "tty_dummy" and not os.path.lexists(f"{C}/{a}"): os.symlink(n, f"{C}/{a}")
-open(OUT + "/index.theme", "w").write("[Icon Theme]\nName=Framework Dots\nComment=Dot-matrix pointers in black and white\nInherits=breeze_cursors\n")
+open(OUT + "/index.theme", "w").write("[Icon Theme]\nName=Pointil\nComment=Dot-matrix pointers in black and white\nInherits=breeze_cursors\n")
 print(len(os.listdir(C)), "names")

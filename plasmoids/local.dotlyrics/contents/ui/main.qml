@@ -143,7 +143,7 @@ PlasmoidItem {
     function seekTo(i) { if (player?.canSeek && i >= 0) { var to = (times[i] + Plasmoid.configuration.offset) * 1000 + 1000; player.position = to; basePos = to; baseAt = Date.now(); place() } }
 
     readonly property bool idle: track === "" || (lines.length === 0 && status !== "Looking…")
-    // With the Framework Dots wallpaper's "Black hole → Disc" pattern, the lyrics can show only once you've dived into
+    // With the Pointil wallpaper's "Black hole → Disc" pattern, the lyrics can show only once you've dived into
     // the disc: they fade in as it comes up and out as you rise back to the black hole. The wallpaper sits beside the
     // widgets on the desktop, so it's found by walking up from here and looking for its "fdDisc" (-1: another pattern).
     property Item wallItem: null

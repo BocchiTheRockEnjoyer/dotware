@@ -1,4 +1,4 @@
-// Dot Settings: one window for the parts of Framework Dots that used to need a terminal. Each switch runs
+// Dot Settings: one window for the parts of Pointil that used to need a terminal. Each switch runs
 // `framework-dots-settings set ...`, which writes the same setting the installer does and applies it straight away.
 // What Plasma already has a good page for (the wallpaper, widgets, shortcuts, Alt+Tab, fonts) is explained here,
 // with a button that opens the right page, rather than copied.
@@ -278,7 +278,7 @@ QQC2.ApplicationWindow {
                     // ---------------- Power ----------------
                     Page {
                         title: "Power"
-                        Hint { text: "Pick how Framework Dots treats your battery. Each mode sets the few things that cost power; you can still change any of them on the other pages." }
+                        Hint { text: "Pick how Pointil treats your battery. Each mode sets the few things that cost power; you can still change any of them on the other pages." }
                         Repeater {
                             model: [["laptop", "Laptop", "Easy on the battery. The wallpaper runs at 20 frames a second and stops on battery, and the glow updates twice a second once settled."],
                                     ["pc", "PC", "Smoothest, for a computer that's always plugged in. The wallpaper runs at 60 frames a second and never stops for the battery, and the glow updates 8 times a second."],
@@ -455,7 +455,7 @@ QQC2.ApplicationWindow {
                             }
                         }
                         Heading { text: "IN PLASMA'S SETTINGS" }
-                        PlasmaPage { name: "Global Theme"; about: "Framework Dots and Framework Dots Light are here too (leave the layout option unticked)."; kcmName: "kcm_lookandfeel" }
+                        PlasmaPage { name: "Global Theme"; about: "Pointil and Pointil Light are here too (leave the layout option unticked)."; kcmName: "kcm_lookandfeel" }
                         PlasmaPage { name: "Fonts"; about: "Space Mono everywhere, as set by the installer."; kcmName: "kcm_fonts" }
                         PlasmaPage { name: "Icons"; about: "Nothing Dots."; kcmName: "kcm_icons" }
                         PlasmaPage { name: "Pointer"; about: "The dotted pointer."; kcmName: "kcm_cursortheme" }
@@ -529,7 +529,7 @@ QQC2.ApplicationWindow {
                         }
                         Setting { name: "Dim other windows during focus rounds"; about: "The windows you're not using fade a little while a Focus Timer round runs, so the one you're working in stands out."; Toggle { key: "focusdim" } }
                         Setting { name: "Quiet during focus rounds"; about: "The Focus Timer turns on Do Not Disturb while a focus round runs, and off again for the break."; Toggle { key: "quiet" } }
-                        Setting { name: "KDE's own bell in the tray"; about: "The Framework Dots bell does the same and more. Pop-ups appear either way."; Toggle { key: "bell" } }
+                        Setting { name: "KDE's own bell in the tray"; about: "The Pointil bell does the same and more. Pop-ups appear either way."; Toggle { key: "bell" } }
                         Steps { lines: [
                             "<b>Add one:</b> right-click the desktop, <b>Add Widgets</b>, and search for <b>Dot</b>.",
                             "<b>Move them:</b> right-click the desktop and choose <b>Enter Edit Mode</b>.",
@@ -637,7 +637,7 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Heading { text: "SHORTCUT" }
-                            PlasmaPage { name: "Change Super+H"; about: "Under <b>Framework Dots</b> (KDE calls Super \"Meta\" there)."; kcmName: "kcm_keys" }
+                            PlasmaPage { name: "Change Super+H"; about: "Under <b>Pointil</b> (KDE calls Super \"Meta\" there)."; kcmName: "kcm_keys" }
                         }
                         Hint { visible: app.loaded && app.s.dict !== "yes"; text: "Dictation isn't installed. Run the installer again to add it." }
                     }
@@ -679,7 +679,7 @@ QQC2.ApplicationWindow {
                     // ---------------- Shortcuts ----------------
                     Page {
                         title: "Shortcuts"
-                        Heading { text: "FRAMEWORK DOTS KEYS" }
+                        Heading { text: "POINTIL KEYS" }
                         GridLayout {
                             columns: 2; columnSpacing: 24; rowSpacing: 8; Layout.fillWidth: true; Layout.topMargin: 4
                             Repeater {
@@ -704,7 +704,7 @@ QQC2.ApplicationWindow {
                     // ---------------- Updates ----------------
                     Page {
                         title: "Updates"
-                        Hint { text: "Framework Dots updates from GitHub. Updating keeps everything you chose here, and doesn't need a log out." }
+                        Hint { text: "Pointil updates from GitHub. Updating keeps everything you chose here, and doesn't need a log out." }
                         Setting {
                             name: app.updState === "checking" ? "Looking for a newer version…"
                                 : app.updState === "updating" ? "Updating…"

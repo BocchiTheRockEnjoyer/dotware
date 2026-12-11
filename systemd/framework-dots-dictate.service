@@ -1,5 +1,5 @@
 [Unit]
-Description=Framework Dots dictation (Super+H)
+Description=Pointil dictation (Super+H)
 PartOf=graphical-session.target
 After=graphical-session.target
 

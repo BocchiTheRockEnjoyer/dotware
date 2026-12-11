@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Framework Dots installer for KDE Plasma 6. Installs for the current user; no root needed.
+# Pointil installer for KDE Plasma 6. Installs for the current user; no root needed.
 #   ./install.sh                 asks a few questions first
 #   ./install.sh --yes           no questions: theme only, unless you add the options below
 #   --layout / --no-layout       add (or don't add) the top bar, dock and desktop widgets
@@ -66,7 +66,7 @@ fi
 # ---- questions ----
 cat <<'T'
 
-  Framework Dots
+  Pointil
 
   This changes your KDE colours, icons, pointer, fonts, splash screen, panel style, volume
   pop-up and a few Dolphin settings. Your current settings are saved first, and
@@ -431,7 +431,7 @@ fi
 if [ "$dsearch" = y ]; then
   # KRunner is started on demand as plasma-krunner.service; this makes that service run our helper instead
   d="$C/systemd/user/plasma-krunner.service.d"; mkdir -p "$d"
-  printf '# Framework Dots: Dot Search stands in for KRunner. Delete this file to get KRunner back.\n[Service]\nExecStart=\nExecStart=/usr/bin/env python3 %%h/.local/bin/framework-dots-search\n' > "$d/framework-dots-search.conf"
+  printf '# Pointil: Dot Search stands in for KRunner. Delete this file to get KRunner back.\n[Service]\nExecStart=\nExecStart=/usr/bin/env python3 %%h/.local/bin/framework-dots-search\n' > "$d/framework-dots-search.conf"
   systemctl --user daemon-reload 2>/dev/null || true
   systemctl --user stop plasma-krunner.service 2>/dev/null || true
   pkill -x krunner 2>/dev/null || true             # one started some other way still holds the name

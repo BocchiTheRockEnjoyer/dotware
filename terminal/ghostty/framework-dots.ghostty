@@ -1,4 +1,4 @@
-# Framework Dots for Ghostty. Your own config.ghostty loads this with one line:
+# Pointil for Ghostty. Your own config.ghostty loads this with one line:
 #   config-file = ?framework-dots.ghostty
 # Ghostty reads this after your own file, so change things here: re-running the installer keeps your edits.
 

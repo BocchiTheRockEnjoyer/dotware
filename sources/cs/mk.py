@@ -35,7 +35,7 @@ t+=sec('Colors:View','26,26,26','32,32,32')
 t+=sec('Colors:Window','37,37,37','44,44,44')
 t+='''[General]
 ColorScheme=FrameworkGraphite
-Name=Framework Graphite
+Name=Pointil Graphite
 shadeSortColumn=true
 
 [KDE]

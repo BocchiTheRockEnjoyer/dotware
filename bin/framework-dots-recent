@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Framework Dots: prints recently used files and folders as JSON, for Dot Search. Output: [[path, is_folder, where], ...]
+# Pointil: prints recently used files and folders as JSON, for Dot Search. Output: [[path, is_folder, where], ...]
 # (where: the folder it's in, with ~ for home, or Home when it's right in it),
 # newest first. It reads KDE's activity database (what Dolphin, the file picker, Gwenview and the rest record as used),
 # from a copy, since KDE keeps it open. Only things that still exist are listed.

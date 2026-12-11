@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Framework Dots: typing on the desktop opens Dot Search instead of KRunner.
+# Pointil: typing on the desktop opens Dot Search instead of KRunner.
 # Plasma hands what you type on the desktop to whatever answers as "org.kde.krunner" on the session bus. This answers
 # instead (only if you chose it when installing): it leaves the text in ~/.cache/framework-dots/search and presses
 # the Dot Launcher widget's shortcut, which opens Dot Search with the text already typed. KRunner itself isn't changed

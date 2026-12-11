@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Framework Dots: prints the bookmarks of a Firefox-based browser (Floorp, Firefox, LibreWolf, Zen, Waterfox) as JSON,
+# Pointil: prints the bookmarks of a Firefox-based browser (Floorp, Firefox, LibreWolf, Zen, Waterfox) as JSON,
 # for Dot Search. Usage: framework-dots-bookmarks <browser command>, e.g. "floorp". Output: [[title, url], ...], most
 # used first. The browser keeps its database locked, so a copy is read; the result is cached until the bookmarks change.
 import configparser, json, os, shutil, sqlite3, sys, tempfile

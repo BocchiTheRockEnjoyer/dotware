@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes Framework Dots and puts back the settings it changed. No root needed.
+# Removes Pointil and puts back the settings it changed. No root needed.
 #   ./uninstall.sh          asks first
 #   ./uninstall.sh --yes    no questions (keeps the moving wallpaper app)
 # Settings you have changed yourself since installing are left alone.
@@ -14,7 +14,7 @@ done
 command -v kwriteconfig6 >/dev/null || { echo "Missing 'kwriteconfig6', which comes with Plasma 6. Nothing was changed."; exit 1; }
 [ -n "${HOME:-}" ] && [ -d "$HOME" ] || { echo "Can't find your home folder."; exit 1; }
 S="$HOME/.local/share"; C="$HOME/.config"; state="$S/framework-dots"
-if [ ! -d "$state" ] && [ ! -d "$S/icons/nothing-dots" ]; then echo "Framework Dots doesn't seem to be installed. Nothing was changed."; exit 0; fi
+if [ ! -d "$state" ] && [ ! -d "$S/icons/nothing-dots" ]; then echo "Pointil doesn't seem to be installed. Nothing was changed."; exit 0; fi
 if [ "$yes" = 0 ] && [ ! -t 0 ] && [ -z "${FD_ANSWERS:-}" ]; then echo "Run it in a terminal, or add --yes."; exit 1; fi
 
 ask() {
@@ -48,7 +48,7 @@ if [ ! -d "$orig" ]; then orig="$(find "$S" -maxdepth 1 -type d -name 'framework
 
 cat <<'T'
 
-  Remove Framework Dots
+  Remove Pointil
 
   This removes the theme, its widgets, and the bar and dock it added, and puts back
   the settings it changed. Anything you have changed yourself since then stays.
@@ -328,5 +328,5 @@ rm -f "$HOME"/.cache/plasma_theme_*.kcache "$HOME/.cache/ksvg-elements"
 if [ -e "$state/waywallen" ] && [ "$ways" = 0 ]; then find "$state" -mindepth 1 -maxdepth 1 ! -name waywallen -exec rm -rf {} +; else rm -rf "$state"; fi
 if [ -z "${FD_TEST:-}" ]; then busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1; systemctl --user daemon-reload 2>/dev/null; systemctl --user restart plasma-plasmashell 2>/dev/null; fi
 echo
-echo "Framework Dots is removed. Log out and back in to finish."
+echo "Pointil is removed. Log out and back in to finish."
 echo "Backups were kept in ~/.local/share/framework-dots-backup-… (safe to delete)."

@@ -1,4 +1,4 @@
-function fish_right_prompt --description 'Framework Dots: exit code and how long the last command took'
+function fish_right_prompt --description 'Pointil: exit code and how long the last command took'
     set -l last $status
     set -l ms $CMD_DURATION
     contains -- --final-rendering $argv; and return

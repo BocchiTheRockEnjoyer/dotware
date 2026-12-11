@@ -1,13 +1,13 @@
 {
     "KPackageStructure": "KWin/Script",
     "KPlugin": {
-        "Authors": [{ "Name": "Framework Dots" }],
+        "Authors": [{ "Name": "Pointil" }],
         "Description": "Leaves a small gap around windows tiled with Super and the arrow keys, so the window glow has room",
         "EnabledByDefault": false,
         "Id": "framework_dots_gaps",
         "License": "GPL-3.0-or-later",
         "Name": "Dot Gaps",
-        "Version": "1.0"
+        "Version": "1.1"
     },
     "X-Plasma-API": "javascript",
     "X-Plasma-MainScript": "code/main.js"

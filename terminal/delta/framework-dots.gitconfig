@@ -1,4 +1,4 @@
-# Framework Dots for delta. Uses the terminal's colours, so it follows light and dark mode.
+# Pointil for delta. Uses the terminal's colours, so it follows light and dark mode.
 [delta]
 	syntax-theme = Framework Dots
 	file-style = "#f3531a" bold

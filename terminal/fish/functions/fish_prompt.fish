@@ -1,4 +1,4 @@
-function fish_prompt --description 'Framework Dots: path and git on one line, a dot to type after'
+function fish_prompt --description 'Pointil: path and git on one line, a dot to type after'
     set -l last $status
     set -l orange f3531a
     set -l grey brblack
