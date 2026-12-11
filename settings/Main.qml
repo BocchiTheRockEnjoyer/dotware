@@ -481,7 +481,7 @@ QQC2.ApplicationWindow {
                             Setting {
                                 name: "Brightness"; about: Math.round(br.value) + "%"
                                 QQC2.Slider {
-                                    id: br; from: 40; to: 160; stepSize: 5; implicitWidth: 220
+                                    id: br; from: 40; to: 250; stepSize: 5; implicitWidth: 220
                                     value: Number(app.s["wp.Brightness"] || 100); enabled: app.busy === 0
                                     onPressedChanged: if (!pressed) app.set("wp.Brightness", Math.round(value))
                                 }

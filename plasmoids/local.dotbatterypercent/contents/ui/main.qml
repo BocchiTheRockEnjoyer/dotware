@@ -8,6 +8,8 @@ import org.kde.plasma.components as PC
 
 PlasmoidItem {
     id: root
+    // warnings keep their own red whatever the accent colour (framework-dots-accent only rewrites the theme's orange shades)
+    readonly property color warn: "#ff3d2e"
 
     // KDE underlines the whole tray while its hidden-icons popup is open; underline just the arrow
     property Item trayLine: null
@@ -74,7 +76,7 @@ PlasmoidItem {
             var g = digits[Number(text[i])]
             for (var r = 0; r < 7; r++)
                 for (var c = 0; c < 5; c++)
-                    if (g[r][c] === "#") out.push({ x: 3 + i * 6 + c, y: 2 + r, k: low ? "red" : "on" })
+                    if (g[r][c] === "#") out.push({ x: 3 + i * 6 + c, y: 2 + r, k: low ? "warn" : "on" })
         }
         return out
     }
@@ -227,7 +229,7 @@ PlasmoidItem {
                     y: modelData.y * root.pitch + (root.pitch - height) / 2
                     width: 1.7; height: 1.7; radius: 0.85
                     antialiasing: true
-                    color: w > 0 ? Qt.tint(modelData.k === "red" ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor, Qt.rgba(root.waveColor.r, root.waveColor.g, root.waveColor.b, Math.min(1, w * 1.4)))
+                    color: w > 0 ? Qt.tint(modelData.k === "red" ? Kirigami.Theme.highlightColor : modelData.k === "warn" ? root.warn : Kirigami.Theme.textColor, Qt.rgba(root.waveColor.r, root.waveColor.g, root.waveColor.b, Math.min(1, w * 1.4)))
                          : modelData.k === "red" ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                     opacity: modelData.k === "dim" ? 0.3 + 0.7 * w : 1
                 }
@@ -248,7 +250,7 @@ PlasmoidItem {
             spacing: 12
             RowLayout {
                 spacing: 12
-                Text { text: root.percent + "%"; font.family: "FD Dots"; font.pointSize: 26; color: root.low ? Kirigami.Theme.highlightColor : root.ink; Layout.alignment: Qt.AlignVCenter }
+                Text { text: root.percent + "%"; font.family: "FD Dots"; font.pointSize: 26; color: root.low ? root.warn : root.ink; Layout.alignment: Qt.AlignVCenter }
                 ColumnLayout {
                     spacing: 2; Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter
                     PC.Label {
@@ -262,7 +264,7 @@ PlasmoidItem {
                     }
                 }
             }
-            DotBar { cols: 37; rows: 2; pitch: 8; value: root.percent / 100; hot: root.low; Layout.alignment: Qt.AlignHCenter }
+            DotBar { cols: 37; rows: 2; pitch: 8; value: root.percent / 100; hot: root.low; hotColor: root.warn; Layout.alignment: Qt.AlignHCenter }
             History {
                 opacity: root.history.length > 0 ? 1 : 0       // keeps its space while loading, so the popup doesn't change size
                 Layout.alignment: Qt.AlignHCenter

@@ -8,7 +8,7 @@
 #       accent (#rrggbb, a preset or reset)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
 #       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
 #       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
-#       wp.Brightness (40-160)  wp.PauseBattery wp.HearMusic wp.ShowWeather (on|off)  dense (on|off: every board)
+#       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather (on|off)  dense (on|off: every board)
 #       power (laptop: easy on the battery | pc: smoothest)  glow.fps (1-10: the settled glow's updates a second)  alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
 # Everything it changes is a setting the installer already makes, so the uninstaller still undoes it.
 set -u
@@ -160,7 +160,7 @@ set_() {
     wp.Pattern) case "$v" in blackhole|swirl|dunes|dive|jet) wp_set Pattern "$v" ;; *) return 2 ;; esac ;;
     wp.Fps) num "$v" 10 60 || return 2; wp_set Fps "$v" ;;
     wp.Speed) num "$v" 25 200 || return 2; wp_set Speed "$v" ;;
-    wp.Brightness) num "$v" 40 160 || return 2; wp_set Brightness "$v" ;;
+    wp.Brightness) num "$v" 40 250 || return 2; wp_set Brightness "$v" ;;
     wp.PauseBattery|wp.HearMusic|wp.ShowWeather) case "$v" in on|off) wp_set "${k#wp.}" "$v" ;; *) return 2 ;; esac ;;
     dense) case "$v" in on|off)
              plasma 'desktops().forEach(function(d) { '"$BOARDS"'.forEach(function(n) { d.widgets(n).forEach(function(w) { w.currentConfigGroup = ["General"]; w.writeConfig("dense", '"$([ "$v" = on ] && echo true || echo false)"'); w.reloadConfig() }) }) })' >/dev/null ;;

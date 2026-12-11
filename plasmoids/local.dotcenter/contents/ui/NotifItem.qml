@@ -26,7 +26,7 @@ Rectangle {
     implicitHeight: col.implicitHeight + 20
     radius: 12
     color: Qt.rgba(ink.r, ink.g, ink.b, area.containsMouse ? 0.1 : 0.05)
-    border.width: 1; border.color: critical ? Kirigami.Theme.highlightColor : Qt.rgba(ink.r, ink.g, ink.b, 0.16)
+    border.width: 1; border.color: critical ? "#ff3d2e" : Qt.rgba(ink.r, ink.g, ink.b, 0.16)      // urgent: the warning red, whatever the accent
     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: it.model.hasDefaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor; acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         onClicked: m => { if (m.button === Qt.MiddleButton) it.closed(); else if (it.model.hasDefaultAction) it.opened() } }
     ColumnLayout {

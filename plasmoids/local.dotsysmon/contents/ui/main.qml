@@ -9,6 +9,8 @@ import org.kde.plasma.plasma5support as P5Support
 
 PlasmoidItem {
     id: root
+    // warnings keep their own red whatever the accent colour (framework-dots-accent only rewrites the theme's orange shades)
+    readonly property color warn: "#ff3d2e"
     function n(s) { var v = Number(s.value); return isNaN(v) ? 0 : v }
     Sensors.Sensor { id: cpu; sensorId: "cpu/all/usage"; updateRateLimit: 3000 }
     Sensors.Sensor { id: mem; sensorId: "memory/physical/usedPercent"; updateRateLimit: 4000 }
@@ -38,7 +40,7 @@ PlasmoidItem {
                     DotBar { cols: 6; rows: 3; pitch: 5; value: parent.v / 100; hot: parent.v >= 85; anchors.verticalCenter: parent.verticalCenter }
                 }
             }
-            Text { text: Math.round(root.n(temp)) + "°"; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: root.n(temp) >= 85 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: Math.round(root.n(temp)) + "°"; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
         }
     }
     fullRepresentation: Item {
@@ -127,7 +129,7 @@ PlasmoidItem {
                                 required property int index
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 y: index * 6; width: 5; height: 5; radius: 2.5
-                                color: index === 5 - cr.lit || cr.u >= 85 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                color: cr.u >= 85 ? root.warn : index === 5 - cr.lit ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                                 opacity: index >= 5 - cr.lit ? 1 : 0.15
                             }
                         }

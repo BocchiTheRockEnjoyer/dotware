@@ -8,6 +8,8 @@ import org.kde.kirigami as Kirigami
 
 PlasmoidItem {
     id: root
+    // warnings keep their own red whatever the accent colour (framework-dots-accent only rewrites the theme's orange shades)
+    readonly property color warn: "#ff3d2e"
     property var info: ({ output: 0, input: 0, cached: 0, limits: {}, age: null })
     property real now: Date.now() / 1000
     readonly property string cmd: "$HOME/.local/bin/claude-usage"
@@ -63,7 +65,7 @@ PlasmoidItem {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.shortText
                 font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13
-                color: root.pct("five_hour") >= 80 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                color: root.pct("five_hour") >= 80 ? root.warn : Kirigami.Theme.textColor
             }
         }
     }
@@ -87,7 +89,7 @@ PlasmoidItem {
                     readonly property int col: Math.floor(index / 3)
                     readonly property int lit: value <= 0 ? 0 : Math.max(1, Math.round(Math.min(100, value) / 100 * 30))
                     x: col * 9 + 1; y: (index % 3) * 9 + 1; width: 7; height: 7; radius: 3.5
-                    color: col < lit && (col === lit - 1 || value >= 80) ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                    color: col < lit && value >= 80 ? root.warn : col < lit && col === lit - 1 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                     opacity: col < lit ? 1 : 0.18
                 }
             }
