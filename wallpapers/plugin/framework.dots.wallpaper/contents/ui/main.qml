@@ -27,6 +27,7 @@ WallpaperItem {
         onLoaded: item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
     }
     Loader { id: power; active: root.cfg.PauseBattery; source: "Battery.qml" }
+    Loader { id: sky; active: root.cfg.ShowWeather; source: "Weather.qml" }
     readonly property string chosen: ["swirl", "dunes", "dive", "jet"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     // Auto: a tall (portrait) screen shows the jet, whatever is picked for the wide ones
     readonly property bool tall: root.height > root.width * 1.05
@@ -106,5 +107,8 @@ WallpaperItem {
         level: ears.item ? ears.item.level : 0
         bass: ears.item ? ears.item.bass : 0
         pointerPx: root.pointer
+        weather: sky.item ? sky.item.kind : 0
+        wet: sky.item ? sky.item.wet : 0
+        storm: !!(sky.item && sky.item.storm)
     }
 }

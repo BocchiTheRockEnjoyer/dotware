@@ -40,6 +40,8 @@ Kicker.DashboardWindow {
     property var slack: []              // Slack shortcuts: [[name, slack:// link, where]]
     property var contacts: []           // the phone's contacts: [[name, [[number, kind]], device, reachable]]
     property int pick: 0
+    // The mouse picks a row only once it really moves: not when the popup opens under it, or the list changes beneath it
+    property point lastMouse: Qt.point(-1, -1)
     readonly property var top: rows.length ? rows[pick] : null
     property int most: 8                // as many rows as fit above the key hints
 
@@ -222,7 +224,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()) } else runner.query = ""
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()) } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -422,7 +424,11 @@ Kicker.DashboardWindow {
                         readonly property bool on: index === spot.pick
                         width: parent.width; height: page.rowH
                         hoverEnabled: true
-                        onEntered: spot.pick = index
+                        onPositionChanged: mouse => {
+                            var g = row.mapToGlobal(mouse.x, mouse.y)
+                            if (spot.lastMouse.x >= 0 && (Math.abs(g.x - spot.lastMouse.x) > 1 || Math.abs(g.y - spot.lastMouse.y) > 1)) spot.pick = index
+                            spot.lastMouse = g
+                        }
                         onClicked: spot.run(index)
                         // the band starts at the text column, so the gutter stays clean
                         Rectangle { x: page.gutter - page.dotW * 2.4; width: parent.width - x; height: parent.height; radius: 2; color: page.ink; opacity: row.on ? 0.07 : 0 }

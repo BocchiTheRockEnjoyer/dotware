@@ -389,6 +389,8 @@ The installer asks about this; it's off unless you say yes.
   window, like bees moving house. It takes under a second.
 - When you drag or resize a window, the band breaks into dots that chase it like a trailing swarm, then settle back
   into the band when you let go.
+- While a **Focus Timer** round (or its countdown timer) runs, the band fills up clockwise from the window's top-left corner like a progress ring
+  (the part still to go is sparser), and when the time is up the dots burst out and settle back in.
 - It stays under the top bar, the dock, tray pop-ups, menus and notifications, and hides while a window fills the
   screen.
 - Windows you tile with **Super + arrow keys** get a 10 px gap, so the glow has room. Tiles you set up yourself with
@@ -407,6 +409,9 @@ A dotted black hole that slowly turns, drawn by your graphics card. Its gas orbi
 
 - It **pauses by itself** when windows cover the desktop: a maximised or full-screen window, or windows side by side.
 - It follows **light and dark mode** and your **accent colour**.
+- **Weather (beta, off by default):** it can show the weather where you are: grey streaks of rain (heavier when it pours,
+  with faint lightning in a storm) or slowly drifting snowflakes. It takes the weather from the **Dot Board Weather**
+  widget, so that needs to be on your desktop with your city set. Turn it on with **Weather** in the wallpaper settings.
 - To change it, right-click the desktop and choose **Desktop and Wallpaper**. Here you can pick another pattern, and change the
   speed, brightness and frames per second. You can also pause it on battery.
   - **Swirl:** dots drifting out on a tilted spiral.

@@ -17,6 +17,8 @@ Kirigami.FormLayout {
     property bool cfg_ReactPointerDefault
     property alias cfg_HearMusic: hear.checked
     property alias cfg_AutoTall: autoTall.checked
+    property alias cfg_ShowWeather: sky.checked
+    property bool cfg_ShowWeatherDefault
     property bool cfg_AutoTallDefault
     property bool cfg_HearMusicDefault
     property int cfg_SpeedDefault; property int cfg_BrightnessDefault; property int cfg_FpsDefault
@@ -38,6 +40,7 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: covered; Kirigami.FormData.label: "Pause:"; text: "When windows cover the desktop (maximised, full screen or side by side)" }
     QQC2.CheckBox { id: battery; text: "On battery" }
     QQC2.CheckBox { id: autoTall; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
+    QQC2.CheckBox { id: sky; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
     QQC2.CheckBox { id: hear; Kirigami.FormData.label: "Music:"; text: "Move with the beat: Dunes, the disc and the jet (listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: pointer; visible: false; Kirigami.FormData.label: "Pointer:"; text: "React to the mouse pointer (the dots part around it)" }
     QQC2.CheckBox { id: follow; Kirigami.FormData.label: "Colours:"; text: "Follow light and dark mode" }

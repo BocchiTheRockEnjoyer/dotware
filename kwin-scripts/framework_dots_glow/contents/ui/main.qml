@@ -54,10 +54,52 @@ Item {
     Timer {
         running: root.shown || root.spread > 0 || root.spreadTarget > 0
         repeat: true
-        interval: root.flying || root.beesOut || root.spread > 0 || root.spreadTarget > 0 ? 16 : 160   // 60 frames a second while it flies, about 6 once settled
-        onTriggered: { var n = Date.now(), dt = 0; if (root.last) { dt = Math.min(0.3, (n - root.last) / 1000); root.time += dt; root.ripple += dt * (root.flying ? 1 : 0.35) } root.last = n; if (root.spread > 0 || root.spreadTarget > 0) root.moveSpread(dt); else if (root.flying || root.beesOut) root.moveBees() }
+        interval: root.flying || root.beesOut || root.spread > 0 || root.spreadTarget > 0 ? 16 : 500   // 60 frames a second while it flies, 2 once settled
+        onTriggered: { var n = Date.now(), dt = 0; if (root.last) { dt = Math.min(0.3, (n - root.last) / 1000); root.time += dt; root.ripple += dt * (root.flying ? 1 : 0.2) } if (root.focusOn) root.focusP = root.focusNow(); root.last = n; if (root.spread > 0 || root.spreadTarget > 0) root.moveSpread(dt); else if (root.flying || root.beesOut) root.moveBees() }
         onRunningChanged: root.last = 0
     }
+
+    // ---- the Focus Timer's round, as a progress ring ----
+    // The Focus Timer widget saves its round (or its countdown timer) in its settings; Plasma's scripting reads them out every 10 s. Between
+    // reads the ring moves on by the clock. When a focus round ends, the bees burst out round the window and settle back.
+    property bool focusRun: false
+    property real focusEnd: 0
+    property real focusTotal: 1
+    property real focusLeft: 0
+    property bool focusOn: false
+    property real focusP: -1
+    function focusNow() {
+        if (!focusOn) return -1
+        var left = focusRun ? (focusEnd - Date.now()) / 1000 : focusLeft
+        return Math.max(0, Math.min(1, 1 - left / Math.max(1, focusTotal)))
+    }
+    DBusCall {
+        id: askTimer
+        service: "org.kde.plasmashell"; path: "/PlasmaShell"; dbusInterface: "org.kde.PlasmaShell"; method: "evaluateScript"
+        arguments: ['var r = ""; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; r = ["focusRunning", "focusEnd", "focusTotal", "focusLeft", "focusBreak", "timerRunning", "timerEnd", "timerTotal", "timerLeft"].map(function(k) { return w.readConfig(k) }).join(" ") }) }); print(r)']
+        onFinished: function (ret) {
+            var f = String(ret && ret.length ? ret[0] : "").trim().split(/\s+/)
+            var wasEnd = root.focusEnd, wasRun = root.focusRun && root.focusOn
+            if (f.length < 9) { root.focusOn = false; root.focusP = -1; return }
+            // a focus round (not a break) first; otherwise the countdown timer
+            var fRun = f[0] === "true", fLeft = Number(f[3]), fTot = Number(f[2]), brk = f[4] === "true"
+            var tRun = f[5] === "true", tLeft = Number(f[8]), tTot = Number(f[7])
+            var useF = !brk && (fRun || (fLeft > 0 && fLeft < fTot)), useT = tRun || (tLeft > 0 && tLeft < tTot)
+            if (useF || !useT) { root.focusRun = fRun; root.focusEnd = Number(f[1]); root.focusTotal = fTot; root.focusLeft = fLeft }
+            else { root.focusRun = tRun; root.focusEnd = Number(f[6]); root.focusTotal = tTot; root.focusLeft = tLeft }
+            root.focusOn = useF || useT
+            root.focusP = root.focusNow()
+            if (wasRun && !root.focusRun && Date.now() >= wasEnd - 2000) root.cheer()      // it ran out (not paused early)
+        }
+    }
+    Timer { interval: 10000; repeat: true; running: true; triggeredOnStart: true; onTriggered: askTimer.call() }
+    // the round's end: the bees burst out and settle back in
+    property real cheerK: 1
+    function cheer() {
+        if (!shown || dragging) return
+        cheerK = 6; makeSpread(); spreadTarget = 1; layer.show(); cheerBack.restart()
+    }
+    Timer { id: cheerBack; interval: 500; onTriggered: root.spreadTarget = 0 }
 
     // what the glow stays under: everything KWin keeps above ordinary windows (up to 8 of them)
     property var covers: []
@@ -74,7 +116,7 @@ Item {
     }
     // many changes come in bursts: count once, a moment after the last one
     Timer { id: recoverSoon; interval: 30; onTriggered: root.recover() }
-    function queueRecover() { recoverSoon.restart() }
+    function queueRecover() { if (recoverSoon) recoverSoon.restart() }     // (null while the script is being torn down)
     // a closing pop-up stays in KWin's list for its fade-out: look again once it has surely gone
     Timer { id: lateRecover; interval: 900; onTriggered: root.recover() }
     function watchCover(w) { if (!w) return
@@ -174,7 +216,7 @@ Item {
         for (var q = 0; q < swarm.count; q++) { var it = swarm.itemAt(q); if (it) { it.width = it.height = 2.2; it.radius = 1.1 } }
     }
     function resetSpread() {
-        spread = 0; spreadTarget = 0; dissolve = 0
+        spread = 0; spreadTarget = 0; dissolve = 0; cheerK = 1
         for (var i = 0; i < swarm.count; i++) { var it = swarm.itemAt(i); if (it) it.visible = false }
     }
     function moveSpread(dt) {
@@ -186,7 +228,7 @@ Item {
             var it = swarm.itemAt(i), b = spreadBees[i]; if (!it) continue
             if (!b || spread <= 0) { it.visible = false; continue }
             var p0 = edgePoint(r, b.s, b.out), a = time * b.w + b.ph
-            var tx = p0.x + Math.cos(a) * b.rad * spread, ty = p0.y + Math.sin(a) * b.rad * spread
+            var tx = p0.x + Math.cos(a) * b.rad * spread * cheerK, ty = p0.y + Math.sin(a) * b.rad * spread * cheerK
             b.vx += (b.k * (tx - b.x) - b.c * b.vx) * h; b.vy += (b.k * (ty - b.y) - b.c * b.vy) * h
             b.x += b.vx * h; b.y += b.vy * h
             var x = b.x + Math.sin(time * b.buzzF + b.buzzP) * b.buzzA, y = b.y + Math.cos(time * b.buzzF * 1.3 + b.buzzP) * b.buzzA
@@ -255,6 +297,7 @@ Item {
             readonly property vector4d c7: root.coverAt(7)
             vertexShader: Qt.resolvedUrl("shaders/glow.vert.qsb")
             readonly property real dissolve: root.dissolve
+            readonly property real ring: root.focusP
             fragmentShader: Qt.resolvedUrl("shaders/glow.frag.qsb")
         }
         Repeater {

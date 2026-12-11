@@ -72,6 +72,20 @@ PlasmoidItem {
     function sLap() { tick(); var t = sElapsed, prev = laps.length ? laps[0].total : 0; laps = [{ n: laps.length + 1, split: t - prev, total: t }].concat(laps) }
     function sReset() { sRunning = false; sBanked = 0; laps = [] }
     function toggle(m) { if (m === 0) fToggle(); else if (m === 1) tToggle(); else sToggle() }
+    // The focus round and the timer, saved for the window glow's progress ring (Dot Glow reads them every few seconds)
+    function publish() {
+        var c = Plasmoid.configuration
+        c.focusEnd = String(fRunning ? Math.round(fEnd) : 0); c.focusTotal = Math.round(fTotal); c.focusLeft = Math.round(Math.max(0, fPaused))
+        c.focusRunning = fRunning; c.focusBreak = fBreak
+        c.timerEnd = String(tRunning ? Math.round(tEnd) : 0); c.timerTotal = Math.round(tTotal); c.timerLeft = Math.round(Math.max(0, tPaused)); c.timerRunning = tRunning
+    }
+    onTRunningChanged: publish()
+    onTPausedChanged: publish()
+    onTMinutesChanged: publish()
+    onFRunningChanged: publish()
+    onFPausedChanged: publish()
+    onFMinutesChanged: publish()
+    onFBreakChanged: publish()
     function notify(title, text) { note.title = title; note.text = text; note.sendEvent() }
 
     toolTipMainText: active(shown) ? names[shown] + (shown === 0 && fBreak ? " · Break" : "") : "Focus · Timer · Stopwatch"
@@ -91,8 +105,8 @@ PlasmoidItem {
     onAnyRunningChanged: schedule()
     onFineChanged: schedule()
     onShownChanged: schedule()
-    onFEndChanged: schedule()
-    onTEndChanged: schedule()
+    onFEndChanged: { schedule(); publish() }
+    onTEndChanged: { schedule(); publish() }
     onSStartChanged: schedule()
     Timer {
         id: ticker

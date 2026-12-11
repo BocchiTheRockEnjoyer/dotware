@@ -7,7 +7,7 @@
         "Id": "framework_dots_glow",
         "License": "GPL-3.0-or-later",
         "Name": "Dot Glow",
-        "Version": "1.0"
+        "Version": "1.1"
     },
     "X-Plasma-API": "declarativescript",
     "X-Plasma-MainScript": "ui/main.qml"

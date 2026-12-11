@@ -76,6 +76,11 @@ Item {
     readonly property int gw: Math.ceil(width * dpr / pitch)
     readonly property int gh: Math.ceil(height * dpr / pitch)
     property real time: 3
+    // The weather where you are (from Dot Board Weather): 0 none, 1 rain, 2 snow; how heavy; storms flash now and then
+    property int weather: 0
+    property real wet: 0
+    property bool storm: false
+    property real flash: 0
     property real time2: 3               // the dunes' clock, while diving
     property real step: 1 / fps          // real seconds since the last frame
 
@@ -104,6 +109,8 @@ Item {
             root.stir *= Math.exp(-dt * 1.2)
             root.near += ((root.pointerPx.x < -1e4 ? 0 : 1) - root.near) * Math.min(1, dt * 5)
             var hurry = 1 + 1.8 * root.gale + 1.6 * root.ear * root.lvl     // the dunes run faster with music
+            if (root.storm && root.flash < 0.02 && Math.random() < dt / 9) root.flash = 1      // about every 9 s
+            root.flash *= Math.exp(-dt * (root.flash > 0.6 ? 4 : 9))
             root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes || root.jet ? hurry : 1)) % 655.36     // repeats seamlessly, keeps the numbers small
             if (root.diving) {
                 var held = (n - root.musicSince) / 1000
@@ -208,6 +215,10 @@ Item {
         onPtrChanged: if (root.pointerPx.x > -1e4) lastPtr = ptr
         // black hole and swirl part around the pointer here; dunes does it in its own picture
         property real pull: root.dunes || root.jet ? 0 : root.near
+        property real time: root.time
+        property real weather: root.weather
+        property real wet: root.wet
+        property real flash: root.flash
         fragmentShader: Qt.resolvedUrl("../shaders/dots.frag.qsb")
     }
 }

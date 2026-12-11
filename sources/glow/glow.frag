@@ -19,6 +19,7 @@ layout(std140, binding = 0) uniform buf {
     vec2 origin;    // this piece's top-left on screen
     vec4 c0; vec4 c1; vec4 c2; vec4 c3; vec4 c4; vec4 c5; vec4 c6; vec4 c7;   // panels, popups and notifications: the glow stays under them
     float dissolve;  // 0..1: the band breaking up dot by dot (when a drag starts)
+    float ring;      // the Focus Timer's round, 0..1 (-1: none): the band fills clockwise from the top-left; the rest stays sparse
 };
 const float PI = 3.14159265;
 
@@ -74,6 +75,7 @@ void main() {
         float leave = 1.0 - smoothstep(0.0, 0.4, flyP), land = smoothstep(0.55, 1.0, flyP);
         tone = max(band(c, rectA, sA) * leave, tone * land);
     }
+    if (ring >= 0.0 && flyP >= 1.0) tone *= sB <= ring ? 1.0 : 0.32;
     tone *= 1.0 - dissolve;
     float lit = step(bayer(g), tone);
     float dotA = smoothstep(cell * 0.42, cell * 0.30, length(p - c));
