@@ -10,7 +10,7 @@
 #       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
 #       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
 #       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather (on|off)  dense (on|off: every board)
-#       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  quiet (on|off: Do Not Disturb during focus rounds)
+#       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  quiet focusdim (on|off: Do Not Disturb / dim the other windows during focus rounds)
 #       glow.fps (1-10: the settled glow's updates a second)  alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
 # Everything it changes is a setting the installer already makes, so the uninstaller still undoes it.
 set -u
@@ -76,8 +76,8 @@ get() {
       '"$BOARDS"'.forEach(function(n) { d.widgets(n).forEach(function(w) { w.currentConfigGroup = ["General"]; var v = w.readConfig("dense"); if (v === true || v === "true") on++; else off++ }) })
     });
     panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) { t.currentConfigGroup = ["General"]; var h = t.readConfig("hiddenItems") || []; if (typeof h === "string") h = h.split(","); if (h.indexOf("org.kde.plasma.notifications") >= 0) bell = "off" }) });
-    var quiet = "none"; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; var v = w.readConfig("focusQuiet"); quiet = v === false || v === "false" ? "off" : "on" }) });
-    print("quiet=" + quiet + "\n" + "wallpaper=" + wp + "\n" + o + "dense=" + (on && !off ? "on" : on ? "mixed" : off ? "off" : "none") + "\nbell=" + bell + "\n")' | grep '=' > "$tmp"
+    var quiet = "none", fdim = "none"; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; var v = w.readConfig("focusQuiet"); quiet = v === false || v === "false" ? "off" : "on"; v = w.readConfig("focusDim"); fdim = v === false || v === "false" ? "off" : "on" }) });
+    print("quiet=" + quiet + "\nfocusdim=" + fdim + "\n" + "wallpaper=" + wp + "\n" + o + "dense=" + (on && !off ? "on" : on ? "mixed" : off ? "off" : "none") + "\nbell=" + bell + "\n")' | grep '=' > "$tmp"
   cat "$tmp"
   # which power mode the settings match
   local gf wf wb; gf="$(kr Script-framework_dots_glow Fps 2)"; wf="$(sed -n 's/^wp.Fps=//p' "$tmp")"; wb="$(sed -n 's/^wp.PauseBattery=//p' "$tmp")"
@@ -168,8 +168,9 @@ set_() {
              auto) mkdir -p "$state"; touch "$state/power-auto"; power_tick ;;
              *) return 2 ;;
            esac ;;
-    quiet) case "$v" in on|off)   # the Focus Timer turns on Do Not Disturb for a focus round
-             plasma 'var n = 0; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; w.writeConfig("focusQuiet", '"$( [ "$v" = on ] && echo true || echo false )"'); w.reloadConfig(); n++ }) }); print("n=" + n)' | grep -q 'n=[1-9]' \
+    quiet|focusdim) case "$v" in on|off)   # the Focus Timer turns on Do Not Disturb / dims the other windows for a focus round
+             local ck=focusQuiet; [ "$k" = quiet ] || ck=focusDim
+             plasma 'var n = 0; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; w.writeConfig("'"$ck"'", '"$( [ "$v" = on ] && echo true || echo false )"'); w.reloadConfig(); n++ }) }); print("n=" + n)' | grep -q 'n=[1-9]' \
                || { echo "The Focus Timer isn't on a bar or the desktop." >&2; return 1; } ;;
            *) return 2 ;; esac ;;
     glow.fps) num "$v" 1 10 || return 2; kw Script-framework_dots_glow Fps "$v"; script glow reload ;;

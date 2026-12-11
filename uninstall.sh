@@ -269,6 +269,10 @@ done
 # Dot Settings' glow rate and gap size
 kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_glow --key Fps --delete 2>/dev/null || true
 kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_gaps --key Gap --delete 2>/dev/null || true
+[ -n "${FD_TEST:-}" ] || busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects unloadEffect s framework_dots_focusdim >/dev/null 2>&1 || true
+kwriteconfig6 --file "$C/kwinrc" --group Plugins --key framework_dots_focusdimEnabled --delete 2>/dev/null || true
+kwriteconfig6 --file "$C/kwinrc" --group Effect-framework_dots_focusdim --key Active --delete 2>/dev/null || true
+rm -rf "$S/kwin/effects/framework_dots_focusdim"
 rm -rf "$S/kwin/effects/framework_dots_dissolve" "$S/kwin/effects/framework_dots_minimize" "$S/kwin/effects/framework_dots_desktops" "$S/kwin/effects/framework_dots_maximize" "$S/kwin/tabbox/framework_dots"
 rm -f "$S/org.kde.syntax-highlighting/themes/framework-dots.theme" "$S/org.kde.syntax-highlighting/themes/framework-dots-light.theme"
 if command -v git >/dev/null; then git config --global --fixed-value --unset-all include.path '~/.config/delta/framework-dots.gitconfig' 2>/dev/null; fi

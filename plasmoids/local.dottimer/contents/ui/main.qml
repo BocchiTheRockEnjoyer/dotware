@@ -6,6 +6,7 @@ import org.kde.plasma.components as PC
 import org.kde.kirigami as Kirigami
 import org.kde.notification
 import org.kde.notificationmanager as NM
+import org.kde.plasma.plasma5support as P5Support
 
 // Three tools in one widget, each on its own tab: Focus (work/break rounds), Timer (count down any
 // length) and Stopwatch (with laps). They run independently; the bar shows whichever one is going.
@@ -99,6 +100,18 @@ PlasmoidItem {
         else if (!wantQuiet && quietByUs) { if (inhibited()) { nm.notificationsInhibitedUntil = undefined; nm.save() } quietByUs = false }
     }
     onWantQuietChanged: quiet()
+
+    // Focus dimming: during a focus round the other windows fade a little (the Dot Focus Dim effect, switched through
+    // its setting in kwinrc). Also switched off when the widget starts, in case Plasma restarted mid-round.
+    readonly property bool wantDim: Plasmoid.configuration.focusDim && fRunning && !fBreak
+    function dim(on) {
+        sh.run("kwriteconfig6 --file kwinrc --group Effect-framework_dots_focusdim --key Active " + (on ? "true" : "false")
+             + "; busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects loadEffect s framework_dots_focusdim >/dev/null 2>&1"
+             + "; busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects reconfigureEffect s framework_dots_focusdim >/dev/null 2>&1; true")
+    }
+    P5Support.DataSource { id: sh; engine: "executable"; onNewData: (src, d) => disconnectSource(src); function run(c) { connectSource(c) } }
+    onWantDimChanged: dim(wantDim)
+    Component.onCompleted: dim(false)
     function notify(title, text) { note.title = title; note.text = text; note.sendEvent() }
 
     toolTipMainText: active(shown) ? names[shown] + (shown === 0 && fBreak ? " · Break" : "") : "Focus · Timer · Stopwatch"

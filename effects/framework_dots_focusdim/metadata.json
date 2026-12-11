@@ -1,0 +1,7 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": { "Id": "framework_dots_focusdim", "Name": "Dot Focus Dim", "Description": "During a Focus Timer round, the windows you're not using fade a little", "Category": "Focus", "License": "GPL-3.0-or-later", "Version": "1.0", "EnabledByDefault": false },
+    "X-KDE-Ordering": 60,
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

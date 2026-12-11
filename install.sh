@@ -268,7 +268,7 @@ if [ "$term" = y ]; then
     kwriteconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile 'Framework Dots.profile'; touch "$state/konsole-default"
   fi
 fi
-for x in dissolve minimize desktops maximize; do put "$here/effects/framework_dots_$x" "$S/kwin/effects"; done
+for x in dissolve minimize desktops maximize focusdim; do put "$here/effects/framework_dots_$x" "$S/kwin/effects"; done
 for x in glow gaps; do put "$here/kwin-scripts/framework_dots_$x" "$S/kwin/scripts"; done
 put "$here/tabbox/framework_dots" "$S/kwin/tabbox"
 mkdir -p "$S/org.kde.syntax-highlighting/themes"; cp "$here"/kate/*.theme "$S/org.kde.syntax-highlighting/themes/"
@@ -314,6 +314,8 @@ for x in dissolve minimize desktops maximize; do
   off fx.$x && continue
   k kwinrc Plugins framework_dots_${x}Enabled true; for y in $(kde_fx $x); do k kwinrc Plugins ${y}Enabled false; done
 done
+# focus dimming: idle until the Focus Timer runs a round (and only if Dot Settings has it on)
+k kwinrc Plugins framework_dots_focusdimEnabled true
 # the window glow, and small gaps for windows tiled with Super+arrows so it has room
 if [ "$glow" = y ]; then k kwinrc Plugins framework_dots_glowEnabled true; k kwinrc Plugins framework_dots_gapsEnabled true
 else k kwinrc Plugins framework_dots_glowEnabled false; k kwinrc Plugins framework_dots_gapsEnabled false; fi
@@ -347,6 +349,7 @@ for x in dissolve minimize desktops maximize; do
   off fx.$x && continue
   for y in $(kde_fx $x); do fx unloadEffect $y; done; fx unloadEffect framework_dots_$x; fx loadEffect framework_dots_$x
 done
+fx unloadEffect framework_dots_focusdim; fx loadEffect framework_dots_focusdim
 for x in glow gaps; do busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s framework_dots_$x >/dev/null 2>&1 || true; done
 busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting start >/dev/null 2>&1 || true
 rm -f "$HOME"/.cache/plasma_theme_breeze-rounded-dock* "$HOME/.cache/ksvg-elements"

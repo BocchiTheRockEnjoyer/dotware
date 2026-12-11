@@ -314,7 +314,8 @@ terminal. Changes apply straight away, and the uninstaller still undoes them.
   changes, a dithered loading wheel of dots covers the screen, since KDE repaints everything a few times on the way.
 - **Desktop:** the moving dots or the black hole picture; the wallpaper's pattern, frames per second, speed, brightness,
   pausing on battery, moving with the beat and weather (for every screen at once); Dense dots on every board; quiet focus
-  rounds (on unless you switch it off: a **Focus Timer** round turns on Do Not Disturb until it ends, and the break turns it off again); KDE's own
+  rounds (on unless you switch it off: a **Focus Timer** round turns on Do Not Disturb until it ends, and the break turns it off again);
+  dimming during focus rounds (on unless you switch it off: the windows you're not using fade a little); KDE's own
   bell in the tray; whether typing on the desktop opens Dot Search; and the Slack and contacts lists Dot Search uses.
 - **Dictation:** Accurate or Live, the language, staying cool, and the fan (on a Framework laptop).
 - **Terminal:** the fastfetch design (dots, compact or minimal).
