@@ -9,7 +9,7 @@
 #       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
 #       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
 #       wp.Brightness (40-160)  wp.PauseBattery wp.HearMusic wp.ShowWeather (on|off)  dense (on|off: every board)
-#       alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
+#       power (laptop: easy on the battery | pc: smoothest)  glow.fps (1-10: the settled glow's updates a second)  alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
 # Everything it changes is a setting the installer already makes, so the uninstaller still undoes it.
 set -u
 S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}"; state="$S/framework-dots"
@@ -45,9 +45,11 @@ ff_now() {   # which fastfetch design is in place: one of ours, "edited" (your o
 }
 
 get() {
+  local tmp; tmp="$(mktemp)"
   echo "glow=$(onoff "$(kr Plugins framework_dots_glowEnabled false)")"
   echo "gaps=$(onoff "$(kr Plugins framework_dots_gapsEnabled false)")"
   echo "gap=$(kr Script-framework_dots_gaps Gap 10)"
+  echo "glow.fps=$(kr Script-framework_dots_glow Fps 2)"
   for x in dissolve minimize maximize desktops; do echo "fx.$x=$(onoff "$(kr Plugins framework_dots_${x}Enabled false)")"; done
   [ -e "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf" ] && echo search=on || echo search=off
   echo "accent=$("$HOME/.local/bin/framework-dots-accent" show 2>/dev/null | grep -o '#[0-9a-fA-F]\{6\}' | head -1)"
@@ -72,7 +74,15 @@ get() {
       '"$BOARDS"'.forEach(function(n) { d.widgets(n).forEach(function(w) { w.currentConfigGroup = ["General"]; var v = w.readConfig("dense"); if (v === true || v === "true") on++; else off++ }) })
     });
     panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) { t.currentConfigGroup = ["General"]; var h = t.readConfig("hiddenItems") || []; if (typeof h === "string") h = h.split(","); if (h.indexOf("org.kde.plasma.notifications") >= 0) bell = "off" }) });
-    print("wallpaper=" + wp + "\n" + o + "dense=" + (on && !off ? "on" : on ? "mixed" : off ? "off" : "none") + "\nbell=" + bell + "\n")' | grep '='
+    print("wallpaper=" + wp + "\n" + o + "dense=" + (on && !off ? "on" : on ? "mixed" : off ? "off" : "none") + "\nbell=" + bell + "\n")' | grep '=' > "$tmp"
+  cat "$tmp"
+  # which power mode the settings match
+  local gf wf wb; gf="$(kr Script-framework_dots_glow Fps 2)"; wf="$(sed -n 's/^wp.Fps=//p' "$tmp")"; wb="$(sed -n 's/^wp.PauseBattery=//p' "$tmp")"
+  if [ "$gf" = 2 ] && { [ -z "$wf" ] || { [ "$wf" = 20 ] && [ "$wb" = on ]; }; }; then echo power=laptop
+  elif [ "$gf" = 8 ] && { [ -z "$wf" ] || { [ "$wf" = 60 ] && [ "$wb" = off ]; }; }; then echo power=pc
+  else echo power=custom; fi
+  ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && echo battery=yes || echo battery=no
+  rm -f "$tmp"
 }
 
 script() {   # $1 glow|gaps, $2 on|off|reload
@@ -129,10 +139,15 @@ set_() {
     glow|gaps) case "$v" in on|off) script "$k" "$v" ;; *) return 2 ;; esac ;;
     gap) case "$v" in ''|*[!0-9]*) return 2 ;; esac; [ "$v" -le 40 ] || return 2
          kw Script-framework_dots_gaps Gap "$v"; script gaps reload ;;
+    power) case "$v" in   # the settings that cost battery, all at once
+             laptop) set_ glow.fps 2; set_ wp.Fps 20 2>/dev/null; set_ wp.PauseBattery on 2>/dev/null; return 0 ;;
+             pc) set_ glow.fps 8; set_ wp.Fps 60 2>/dev/null; set_ wp.PauseBattery off 2>/dev/null; return 0 ;;
+             *) return 2 ;;
+           esac ;;
+    glow.fps) num "$v" 1 10 || return 2; kw Script-framework_dots_glow Fps "$v"; script glow reload ;;
     fx.dissolve|fx.minimize|fx.maximize|fx.desktops) case "$v" in on|off) effect "${k#fx.}" "$v" ;; *) return 2 ;; esac ;;
     search) case "$v" in on|off) search "$v" ;; *) return 2 ;; esac ;;
-    accent) # in its own session, so closing the window never stops the change halfway
-            if command -v setsid >/dev/null; then setsid -w "$HOME/.local/bin/framework-dots-accent" "$v"; else "$HOME/.local/bin/framework-dots-accent" "$v"; fi ;;
+    accent) accent "$v" ;;
     dict.mode) case "$v" in accurate|live) dict_set mode "$v" ;; *) return 2 ;; esac ;;
     dict.language) case "$v" in auto|[a-z][a-z]|[a-z][a-z][a-z]) dict_set language "$v" ;; *) return 2 ;; esac ;;
     dict.fan) case "$v" in no) ;; ''|*[!0-9]*) return 2 ;; *) [ "$v" -ge 10 ] && [ "$v" -le 100 ] || return 2 ;; esac; dict_set fan "$v" ;;
@@ -182,6 +197,18 @@ wp_set() {   # one moving-wallpaper setting, on every desktop that has it
     || { echo "No desktop uses the moving dot wallpaper." >&2; return 1; }
 }
 num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
+
+accent() {   # with a full-screen cover (a loading wheel of dots) while KDE repaints everything
+  local busy="${XDG_RUNTIME_DIR:-/tmp}/framework-dots-accent-busy" q r
+  q="$(find_qml)"
+  if [ -n "$q" ] && [ -e "$state/settings/Loading.qml" ] && [ -z "${FD_NO_COVER:-}" ]; then
+    : > "$busy"; (setsid "$q" "$state/settings/Loading.qml" -- "$busy" "$1" >/dev/null 2>&1 &); sleep 0.4
+  fi
+  # in its own session, so closing Dot Settings never stops the change halfway
+  if command -v setsid >/dev/null; then setsid -w "$HOME/.local/bin/framework-dots-accent" "$1"; else "$HOME/.local/bin/framework-dots-accent" "$1"; fi; r=$?
+  if [ -e "$busy" ]; then sleep 1.5; rm -f "$busy"; fi      # the last repaints settle under the cover
+  return $r
+}
 
 find_qml() {
   local q; for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/bin/qml /usr/lib/aarch64-linux-gnu/qt6/bin/qml; do

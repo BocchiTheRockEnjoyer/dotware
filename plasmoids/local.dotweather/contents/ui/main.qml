@@ -225,18 +225,30 @@ PlasmoidItem {
             Accessible.name: root.cur ? root.place + ", " + Math.round(root.cur.t) + " degrees, " + root.words(root.cur.c).toLowerCase() : "Weather"
             Canvas {
                 id: grid
+                // drawn at the size it had when resizing stopped, and stretched to fit meanwhile (redrawing every dot on every
+                // step of a resize made it lag)
+                property size drawn: Qt.size(0, 0)
+                width: drawn.width > 0 ? drawn.width : parent.width; height: drawn.height > 0 ? drawn.height : parent.height
+                transformOrigin: Item.TopLeft; scale: drawn.width > 0 ? parent.width / drawn.width : 1
+                Timer { id: gridSettle; interval: 150; onTriggered: grid.drawn = Qt.size(grid.parent.width, grid.parent.height) }
+                Connections { target: grid.parent; function onWidthChanged() { gridSettle.restart() } function onHeightChanged() { gridSettle.restart() } }
                 Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onDenseChanged() { Qt.callLater(grid.requestPaint) } }
-                anchors.fill: parent
                 visible: Plasmoid.configuration.grid
                 onPaint: {
-                    var c = getContext("2d"), p = full.pitch; c.reset(); c.fillStyle = root.gridInk
+                    var c = getContext("2d"), p = full.pitch / scale; c.reset(); c.fillStyle = root.gridInk
                     for (var y = 1; y < root.rows - 1; y++) for (var x = 1; x < root.cols - 1; x++) { c.beginPath(); c.arc((x + 0.5) * p, (y + 0.5) * p, p * 0.38, 0, 6.2832); c.fill() }
                 }
                 onWidthChanged: requestPaint()
             }
             Canvas {
                 id: lit
-                anchors.fill: parent
+                // drawn at the size it had when resizing stopped, and stretched to fit meanwhile (redrawing every dot on every
+                // step of a resize made it lag)
+                property size drawn: Qt.size(0, 0)
+                width: drawn.width > 0 ? drawn.width : parent.width; height: drawn.height > 0 ? drawn.height : parent.height
+                transformOrigin: Item.TopLeft; scale: drawn.width > 0 ? parent.width / drawn.width : 1
+                Timer { id: litSettle; interval: 150; onTriggered: lit.drawn = Qt.size(lit.parent.width, lit.parent.height) }
+                Connections { target: lit.parent; function onWidthChanged() { litSettle.restart() } function onHeightChanged() { litSettle.restart() } }
                 property bool needAll: true
                 Connections { target: root; function onAccentChanged() { lit.needAll = true; lit.requestPaint() } }
                 function dot(c, i, p) {

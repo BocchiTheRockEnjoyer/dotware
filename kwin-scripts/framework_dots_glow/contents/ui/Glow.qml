@@ -12,6 +12,8 @@ Item {
     id: root
     // the shaders are kept compiled by address too, so they get a new one each start, like this file (see main.qml)
     readonly property string fresh: "?v=" + Date.now()
+    // frames a second once settled (Dot Settings: Updates per second); fewer save battery, the ripple just moves in bigger steps
+    readonly property real idleFps: { var v = Number(KWin.readConfig("Fps", 2)); return v >= 1 && v <= 10 ? v : 2 }
     property var win: null
     readonly property real flight: 0.85           // seconds for the swarm to reach the next window
 
@@ -56,7 +58,7 @@ Item {
     Timer {
         running: root.shown || root.spread > 0 || root.spreadTarget > 0
         repeat: true
-        interval: root.flying || root.beesOut || root.spread > 0 || root.spreadTarget > 0 ? 16 : 500   // 60 frames a second while it flies, 2 once settled
+        interval: root.flying || root.beesOut || root.spread > 0 || root.spreadTarget > 0 ? 16 : Math.round(1000 / root.idleFps)   // 60 frames a second while it flies
         onTriggered: { var n = Date.now(), dt = 0; if (root.last) { dt = Math.min(0.3, (n - root.last) / 1000); root.time += dt; root.ripple += dt * (root.flying ? 1 : 0.2) } if (root.focusOn) root.focusP = root.focusNow(); root.last = n; if (root.spread > 0 || root.spreadTarget > 0) root.moveSpread(dt); else if (root.flying || root.beesOut) root.moveBees() }
         onRunningChanged: root.last = 0
     }
@@ -78,9 +80,12 @@ Item {
     DBusCall {
         id: askTimer
         service: "org.kde.plasmashell"; path: "/PlasmaShell"; dbusInterface: "org.kde.PlasmaShell"; method: "evaluateScript"
-        arguments: ['var r = ""; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; r = ["focusRunning", "focusEnd", "focusTotal", "focusLeft", "focusBreak", "timerRunning", "timerEnd", "timerTotal", "timerLeft"].map(function(k) { return w.readConfig(k) }).join(" ") }) }); print(r)']
+        arguments: ['var r = ""; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; r = ["focusRunning", "focusEnd", "focusTotal", "focusLeft", "focusBreak", "timerRunning", "timerEnd", "timerTotal", "timerLeft"].map(function(k) { var v = w.readConfig(k); return v === undefined || v === null ? "" : String(v) }).join("|") }) }); print("FDT|" + r)']
         onFinished: function (ret) {
-            var f = String(ret && ret.length ? ret[0] : "").trim().split(/\s+/)
+            // Plasma leaves out settings that are at their default, so a blank one means its default
+            var raw = String(ret && ret.length ? ret[0] : "").trim(), i0 = raw.indexOf("FDT|")
+            var def = ["false", "0", "1500", "1500", "false", "false", "0", "600", "600"]
+            var f = i0 < 0 ? [] : raw.slice(i0 + 4).split("|").map(function (v, i) { return v === "" ? def[i] : v })
             var wasEnd = root.focusEnd, wasRun = root.focusRun && root.focusOn
             if (f.length < 9) { root.focusOn = false; root.focusP = -1; return }
             // a focus round (not a break) first; otherwise the countdown timer

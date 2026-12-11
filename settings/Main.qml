@@ -69,6 +69,51 @@ QQC2.ApplicationWindow {
     function copy(t) { clip.text = t; clip.selectAll(); clip.copy(); message = "Copied: " + t }
 
     // ---- pieces ----
+    // An icon drawn in dots, like the rest of the theme: rows of "#" (lit) and "." (unlit)
+    component DotGlyph: Item {
+        id: dg
+        property var rows: []
+        property color color: app.ink
+        property real dot: 2.2
+        readonly property int n: rows.length
+        readonly property int m: n ? rows[0].length : 0
+        implicitWidth: m * dot * 1.45; implicitHeight: n * dot * 1.45
+        Repeater {
+            model: dg.n * dg.m
+            Rectangle {
+                required property int index
+                readonly property int cx: index % dg.m
+                readonly property int cy: Math.floor(index / dg.m)
+                visible: dg.rows[cy].charAt(cx) === "#"
+                width: dg.dot; height: dg.dot; radius: dg.dot / 2; color: dg.color
+                x: cx * dg.dot * 1.45; y: cy * dg.dot * 1.45
+            }
+        }
+    }
+    readonly property var glyphs: ({
+        open:   ["...####", ".....##", "....#.#", "...#..#", "..#....", ".#.....", "#......"],
+        copy:   ["####...", "#..####", "#..#..#", "####..#", "...#..#", "...####", "......."],
+        edit:   [".....##", "....###", "...###.", "..###..", ".###...", "##.....", "#......"],
+        folder: ["###....", "#######", "#.....#", "#.....#", "#.....#", "#######", "......."],
+        picker: ["...#...", "..###..", ".#####.", "#######", "#######", ".#####.", "..###.."]
+    })
+    // a button with a dotted icon
+    // (its words are in `label`, not `text`: KDE's button style would draw `text` a second time underneath)
+    component DotButton: QQC2.Button {
+        id: db
+        property var glyph: []
+        property string label
+        implicitWidth: row.implicitWidth + 28; implicitHeight: Math.max(row.implicitHeight + 14, 32)
+        Accessible.name: label
+        contentItem: Item {
+            RowLayout {
+                id: row
+                anchors.centerIn: parent; spacing: 7
+                DotGlyph { visible: db.glyph.length > 0; rows: db.glyph; dot: 2; color: db.enabled ? app.ink : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.4); Layout.alignment: Qt.AlignVCenter }
+                QQC2.Label { text: db.label; opacity: db.enabled ? 1 : 0.4; Layout.alignment: Qt.AlignVCenter }
+            }
+        }
+    }
     // a dotted rule: a row of dots in the accent colour that dither out to the right, like the glow
     component DotRule: Item {
         implicitHeight: 6; Layout.fillWidth: true
@@ -119,7 +164,7 @@ QQC2.ApplicationWindow {
         id: pp
         property string kcmName
         property string button: "Open"
-        QQC2.Button { text: pp.button; icon.name: "configure"; onClicked: app.kcm(pp.kcmName) }
+        DotButton { label: pp.button; glyph: app.glyphs.open; onClicked: app.kcm(pp.kcmName) }
     }
     component Steps: ColumnLayout {
         property var lines: []
@@ -137,8 +182,16 @@ QQC2.ApplicationWindow {
     }
 
     // ---- layout: sections on the left, the open one on the right ----
-    readonly property var pages: ["Windows", "Colours", "Desktop", "Dictation", "Terminal", "Shortcuts"]
-    readonly property var icons: ["window", "color-management", "user-desktop", "audio-input-microphone", "utilities-terminal", "input-keyboard"]
+    readonly property var pages: ["Power", "Windows", "Colours", "Desktop", "Dictation", "Terminal", "Shortcuts"]
+    readonly property var icons: [
+        ["........", "#######.", "#.....##", "#.###.##", "#.###.##", "#.....##", "#######.", "........"],   // a battery
+        ["#########", "#########", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#########"],   // a window
+        ["....#....", "...###...", "..#####..", ".#######.", "#########", "#########", ".#######.", "..#####.."],   // a drop of colour
+        ["#########", "#.......#", "#.......#", "#.......#", "#########", "....#....", "..#####.."],                // a screen
+        ["...###...", "..#####..", "..#####..", "#.#####.#", "#..###..#", ".#.....#.", "..#####..", "....#...."],   // a microphone
+        ["#########", "#.......#", "#.#.....#", "#..#....#", "#.#..##.#", "#.......#", "#########"],                // a terminal
+        ["#########", "#.#.#.#.#", "#########", "##.#.#.##", "#########", "#.#####.#", "#########"]                 // a keyboard
+    ]
 
     RowLayout {
         anchors.fill: parent; spacing: 0
@@ -157,8 +210,16 @@ QQC2.ApplicationWindow {
                         required property string modelData
                         required property int index
                         Layout.fillWidth: true
-                        text: modelData; icon.name: app.icons[index]
+                        text: modelData
                         highlighted: app.page === index
+                        contentItem: RowLayout {
+                            spacing: 10
+                            Item {
+                                implicitWidth: 18; implicitHeight: 16; Layout.alignment: Qt.AlignVCenter
+                                DotGlyph { anchors.centerIn: parent; rows: app.icons[tab.index]; dot: 1.6; color: tab.highlighted ? Kirigami.Theme.highlightedTextColor : app.ink }
+                            }
+                            QQC2.Label { text: tab.modelData; color: tab.highlighted ? Kirigami.Theme.highlightedTextColor : app.ink; Layout.fillWidth: true }
+                        }
                         onClicked: { app.page = index; app.message = "" }
                     }
                 }
@@ -187,6 +248,58 @@ QQC2.ApplicationWindow {
                     width: scroll.availableWidth
                     currentIndex: app.page
 
+                    // ---------------- Power ----------------
+                    Page {
+                        title: "Power"
+                        Hint { text: "Pick how Framework Dots treats your battery. Each mode sets the few things that cost power; you can still change any of them on the other pages." }
+                        Repeater {
+                            model: [["laptop", "Laptop", "Easy on the battery. The wallpaper runs at 20 frames a second and stops on battery, and the glow updates twice a second once settled."],
+                                    ["pc", "PC", "Smoothest, for a computer that's always plugged in. The wallpaper runs at 60 frames a second and never stops for the battery, and the glow updates 8 times a second."]]
+                            QQC2.AbstractButton {
+                                id: pm
+                                required property var modelData
+                                readonly property bool current: app.s.power === modelData[0]
+                                Layout.fillWidth: true; implicitHeight: pmCol.implicitHeight + 28
+                                enabled: app.loaded && app.busy === 0
+                                hoverEnabled: true
+                                onClicked: if (!current) app.set("power", modelData[0])
+                                background: Rectangle {
+                                    radius: 6
+                                    color: pm.current ? Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.14) : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, pm.hovered ? 0.07 : 0.04)
+                                    border.width: 1; border.color: pm.current ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.14)
+                                }
+                                contentItem: RowLayout {
+                                    spacing: 14
+                                    Rectangle {
+                                        Layout.leftMargin: 14; Layout.alignment: Qt.AlignVCenter
+                                        width: 14; height: 14; radius: 7; color: "transparent"; border.width: 2; border.color: pm.current ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.4)
+                                        Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: 3; color: app.accent; visible: pm.current }
+                                    }
+                                    ColumnLayout {
+                                        id: pmCol
+                                        Layout.fillWidth: true; Layout.rightMargin: 14; spacing: 4
+                                        QQC2.Label { text: pm.modelData[1]; font.bold: true }
+                                        QQC2.Label { text: pm.modelData[2]; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 12 }
+                                    }
+                                }
+                            }
+                        }
+                        Hint {
+                            visible: app.loaded && app.s.power === "custom"
+                            text: "Your settings are a mix of both right now (you changed some yourself). Pick one to set them all."
+                        }
+                        Hint {
+                            visible: app.loaded && app.s.battery === "no" && app.s.power !== "pc"
+                            text: "This computer has no battery, so PC mode suits it."
+                        }
+                        Heading { text: "WHAT USES POWER" }
+                        Steps { lines: [
+                            "<b>The moving wallpaper</b> is the biggest: about 3 W on a Framework 13 while it's showing. It pauses by itself behind windows that cover the desktop.",
+                            "<b>The window glow</b> is about half a watt. Switch it off on the Windows page.",
+                            "<b>Move with the beat</b> listens to the music while it plays (Desktop page)."
+                        ] }
+                    }
+
                     // ---------------- Windows ----------------
                     Page {
                         title: "Windows"
@@ -195,6 +308,18 @@ QQC2.ApplicationWindow {
                             name: "Glow around the window you're using"
                             about: "A band of dots in your accent colour. It flies over when you switch windows, follows a window you drag, and fills up while the Focus Timer runs. About half a watt."
                             Toggle { key: "glow" }
+                        }
+                        Setting {
+                            name: "Updates per second"
+                            about: "How often the settled glow redraws its ripple. Fewer save battery; it still moves smoothly when it flies or follows a window."
+                            enabled: app.on("glow")
+                            QQC2.SpinBox {
+                                from: 1; to: 10; editable: true
+                                value: Number(app.s["glow.fps"] || 2)
+                                enabled: app.loaded && app.busy === 0
+                                onValueModified: glowFpsApply.restart()
+                                Timer { id: glowFpsApply; interval: 600; onTriggered: app.set("glow.fps", parent.value) }
+                            }
                         }
                         Setting {
                             name: "Gaps between tiled windows"
@@ -258,10 +383,12 @@ QQC2.ApplicationWindow {
                                 }
                             }
                         }
-                        Setting {
-                            name: "Any other colour"
-                            about: "As #rrggbb. Very dark colours are lightened so you can see them on black."
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 6
+                            QQC2.Label { text: "Any other colour" }
+                            QQC2.Label { text: "Type it as #rrggbb, or pick it from a colour window. Very dark colours are lightened so you can see them on black."; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6; font.pixelSize: 12 }
                             RowLayout {
+                                Layout.topMargin: 2
                                 QQC2.TextField {
                                     id: hex; placeholderText: "#39ff14"; implicitWidth: 110
                                     text: app.s.accent || ""
@@ -272,7 +399,11 @@ QQC2.ApplicationWindow {
                                     id: apply; text: "Use"; enabled: app.busy === 0 && /^#?[0-9a-fA-F]{6}$/.test(hex.text)
                                     onClicked: app.set("accent", hex.text.charAt(0) === "#" ? hex.text : "#" + hex.text)
                                 }
-                                QQC2.Button { text: "Pick…"; icon.name: "color-picker"; onClicked: app.run('"$HOME/.local/bin/framework-dots-accent" pick; true', () => app.refresh()) }
+                                DotButton {
+                                    label: "Pick…"; glyph: app.glyphs.picker; enabled: app.busy === 0
+                                    onClicked: app.run("kdialog --title 'Accent colour' --getcolor --default '" + (app.s.accent || "#f3531a") + "'", (code, out) => {
+                                        var h = out.trim(); if (code === 0 && /^#[0-9a-fA-F]{6}$/.test(h)) app.set("accent", h) })
+                                }
                                 QQC2.Button { text: "Reset"; enabled: app.busy === 0; onClicked: app.set("accent", "reset") }
                             }
                         }
@@ -382,16 +513,16 @@ QQC2.ApplicationWindow {
                         Setting {
                             name: "Slack channels and people"
                             about: "One per line: a name, then the link from Slack's <b>Copy link</b>."
-                            QQC2.Button {
-                                text: "Edit list"; icon.name: "document-edit"
+                            DotButton {
+                                label: "Edit list"; glyph: app.glyphs.edit
                                 onClicked: app.run('f="${XDG_CONFIG_HOME:-$HOME/.config}/framework-dots/slack-links"; mkdir -p "$(dirname "$f")"; [ -e "$f" ] || printf "# name  link from Slack (Copy link)\\n" > "$f"; xdg-open "$f" >/dev/null 2>&1 &')
                             }
                         }
                         Setting {
                             name: "Phone contacts from a .vcf file"
                             about: "For when KDE Connect can't sync them. Export them from your phone and put the file in this folder."
-                            QQC2.Button {
-                                text: "Open folder"; icon.name: "folder-open"
+                            DotButton {
+                                label: "Open folder"; glyph: app.glyphs.folder
                                 onClicked: app.run('d="$HOME/.local/share/framework-dots/contacts"; mkdir -p "$d"; xdg-open "$d" >/dev/null 2>&1 &')
                             }
                         }
@@ -414,10 +545,10 @@ QQC2.ApplicationWindow {
                                 name: "Mode"
                                 about: "<b>Accurate</b> reads it all once you finish: best with names, accents and other languages. <b>Live</b> writes as you talk, in English, with a smaller model."
                                 QQC2.ComboBox {
-                                    model: ["accurate", "live"]; implicitWidth: 150
+                                    model: ["Accurate", "Live"]; implicitWidth: 150
                                     currentIndex: app.s["dict.mode"] === "live" ? 1 : 0
                                     enabled: app.busy === 0
-                                    onActivated: i => app.set("dict.mode", model[i])
+                                    onActivated: i => app.set("dict.mode", ["accurate", "live"][i])
                                 }
                             }
                             Setting {
@@ -451,7 +582,7 @@ QQC2.ApplicationWindow {
                                     visible: app.s["dict.fanaccess"] === "no"
                                     name: "Let dictation set the fan"
                                     about: "Run this once in a terminal (it asks for your password). It only gives your account access to the fan speed."
-                                    QQC2.Button { text: "Copy command"; icon.name: "edit-copy"; onClicked: app.copy("sudo framework-dots-fan-access") }
+                                    DotButton { label: "Copy command"; glyph: app.glyphs.copy; onClicked: app.copy("sudo framework-dots-fan-access") }
                                 }
                                 Setting {
                                     name: "Start the fan while listening"

@@ -38,12 +38,18 @@ PlasmoidItem {
             color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
             Canvas {
                 id: grid
-                anchors.fill: parent
+                // drawn at the size it had when resizing stopped, and stretched to fit meanwhile (redrawing every dot on every
+                // step of a resize made it lag)
+                property size drawn: Qt.size(0, 0)
+                width: drawn.width > 0 ? drawn.width : parent.width; height: drawn.height > 0 ? drawn.height : parent.height
+                transformOrigin: Item.TopLeft; scale: drawn.width > 0 ? parent.width / drawn.width : 1
+                Timer { id: gridSettle; interval: 150; onTriggered: grid.drawn = Qt.size(grid.parent.width, grid.parent.height) }
+                Connections { target: grid.parent; function onWidthChanged() { gridSettle.restart() } function onHeightChanged() { gridSettle.restart() } }
                 visible: Plasmoid.configuration.grid
                 Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onDenseChanged() { Qt.callLater(grid.requestPaint) } }
                 onWidthChanged: requestPaint()
                 onPaint: {
-                    var c = getContext("2d"), p = full.pitch; c.reset(); c.fillStyle = root.gridInk
+                    var c = getContext("2d"), p = full.pitch / scale; c.reset(); c.fillStyle = root.gridInk
                     for (var y = 1; y < root.rows - 1; y++) for (var x = 1; x < root.cols - 1; x++) { c.beginPath(); c.arc((x + 0.5) * p, (y + 0.5) * p, p * 0.38, 0, 6.2832); c.fill() }
                 }
             }

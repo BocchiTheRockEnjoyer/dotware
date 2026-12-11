@@ -395,6 +395,15 @@ if [ "$ready" = 1 ]; then
       e = e.filter(function(x) { return x !== "org.kde.plasma.networkmanagement" }); if (e.indexOf("local.dotnetwork") < 0) e.push("local.dotnetwork");
       t.writeConfig("extraItems", e); t.reloadConfig() }) }); print(out)' | grep -o 'FDT[0-9 ]*' > "$state/tray-network" || true
   fi
+  # The tray (and its arrow for hidden icons) moves to the far right, after the bell, on bars made before it did
+  if [ ! -e "$state/tray-right" ]; then
+    case "$(plasma 'var moved = 0; panels().forEach(function(p) { p.currentConfigGroup = ["General"]; var o = String(p.readConfig("AppletOrder") || "").split(";").filter(function(x) { return x });
+      var tray = p.widgets("org.kde.plasma.systemtray"), bell = p.widgets("local.dotcenter"); if (!tray.length || !bell.length) return;
+      var t = String(tray[0].id), b = String(bell[0].id), ti = o.indexOf(t), bi = o.indexOf(b); if (ti < 0 || bi < 0 || ti > bi) return;
+      o.splice(ti, 1); o.splice(o.indexOf(b) + 1, 0, t); p.writeConfig("AppletOrder", o.join(";")); moved++ }); print("FDM" + moved)' || true)" in
+      *FDM[1-9]*) touch "$state/tray-right"; trayrestart=1 ;; *FDM0*) touch "$state/tray-right" ;;
+    esac
+  fi
   # Dot Dictate in the tray: it stays out of sight until you press Super+H
   if [ ! -e "$state/tray-dictate" ]; then
     plasma 'panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) {
@@ -430,6 +439,8 @@ elif [ -e "$state/desktop-search" ]; then      # chosen before, not this time: K
   systemctl --user daemon-reload 2>/dev/null || true; systemctl --user stop plasma-krunner.service 2>/dev/null || true
 fi
 trap - ERR
+# the tray moved: the bar shows the new order once it restarts
+if [ -n "${trayrestart:-}" ]; then systemctl --user restart plasma-plasmashell 2>/dev/null || true; fi
 case "$wall" in *moving) bash "$here/wallpaper-setup.sh" || echo "The moving wallpaper didn't install. Everything else did." ;; esac
 echo
 echo "Done. Everything is reloaded; reopen any apps that are open to see the new fonts and colours in them."

@@ -170,12 +170,18 @@ PlasmoidItem {
             color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
             Canvas {
                 id: grid
+                // drawn at the size it had when resizing stopped, and stretched to fit meanwhile (redrawing every dot on every
+                // step of a resize made it lag)
+                property size drawn: Qt.size(0, 0)
+                width: drawn.width > 0 ? drawn.width : parent.width; height: drawn.height > 0 ? drawn.height : parent.height
+                transformOrigin: Item.TopLeft; scale: drawn.width > 0 ? parent.width / drawn.width : 1
+                Timer { id: gridSettle; interval: 150; onTriggered: grid.drawn = Qt.size(grid.parent.width, grid.parent.height) }
+                Connections { target: grid.parent; function onWidthChanged() { gridSettle.restart() } function onHeightChanged() { gridSettle.restart() } }
                 Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onFineChanged() { grid.requestPaint() } }
-                anchors.fill: parent
                 visible: Plasmoid.configuration.grid
                 onWidthChanged: requestPaint()
                 onPaint: {
-                    var c = getContext("2d"), K = root.k, p = view.p / K; c.reset(); c.fillStyle = root.gridInk
+                    var c = getContext("2d"), K = root.k, p = view.p / scale / K; c.reset(); c.fillStyle = root.gridInk
                     for (var y = K; y < (root.rows - 1) * K; y++) for (var x = K; x < (root.cols - 1) * K; x++) {
                         var cx = x / K, cy = y / K
                         if (cx >= root.art0 && cx < root.art0 + root.artN && cy >= root.art0 && cy < root.art0 + root.artN) continue

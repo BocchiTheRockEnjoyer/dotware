@@ -75,7 +75,7 @@ void main() {
         float leave = 1.0 - smoothstep(0.0, 0.4, flyP), land = smoothstep(0.55, 1.0, flyP);
         tone = max(band(c, rectA, sA) * leave, tone * land);
     }
-    if (ring >= 0.0 && flyP >= 1.0) tone *= sB <= ring ? 1.0 : 0.32;
+    if (ring >= 0.0 && flyP >= 1.0) tone *= sB <= ring ? 1.0 : 0.12;
     tone *= 1.0 - dissolve;
     float lit = step(bayer(g), tone);
     float dotA = smoothstep(cell * 0.42, cell * 0.30, length(p - c));

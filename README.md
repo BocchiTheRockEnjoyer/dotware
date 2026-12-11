@@ -304,9 +304,12 @@ calendar and weather). An older **Dense Dot Clock** on your desktop becomes a Do
 Open **Dot Settings** from the app menu (or run `framework-dots-settings`) to change the theme's own options without a
 terminal. Changes apply straight away, and the uninstaller still undoes them.
 
-- **Windows:** the window glow, gaps for tiled windows and their size, each dotted animation (switch one off and KDE's
+- **Power:** **Laptop** (easy on the battery: the wallpaper at 20 frames a second and paused on battery, the glow
+  updating twice a second) or **PC** (smoothest: 60 frames a second, never paused for the battery, the glow 8 times a second).
+- **Windows:** the window glow and how often it updates once settled, gaps for tiled windows and their size, each dotted animation (switch one off and KDE's
   own takes its place), and the dotted Alt+Tab cards and title bars.
-- **Colours:** light or dark mode, and the accent colour (the presets, any #rrggbb, or the colour picker).
+- **Colours:** light or dark mode, and the accent colour (the presets, any #rrggbb, or the colour picker). While the colour
+  changes, a loading wheel of dots covers the screen, since KDE repaints everything a few times on the way.
 - **Desktop:** the moving dots or the black hole picture; the wallpaper's pattern, frames per second, speed, brightness,
   pausing on battery, moving with the beat and weather (for every screen at once); Dense dots on every board; KDE's own
   bell in the tray; whether typing on the desktop opens Dot Search; and the Slack and contacts lists Dot Search uses.
@@ -415,11 +418,12 @@ The installer asks about this; it's off unless you say yes.
 - When you drag or resize a window, the band breaks into dots that chase it like a trailing swarm, then settle back
   into the band when you let go.
 - While a **Focus Timer** round (or its countdown timer) runs, the band fills up clockwise from the window's top-left corner like a progress ring
-  (the part still to go is sparser), and when the time is up the dots burst out and settle back in.
+  (the part still to go is faint), and when the time is up the dots burst out and settle back in.
 - It stays under the top bar, the dock, tray pop-ups, menus and notifications, and hides while a window fills the
   screen.
 - Windows you tile with **Super + arrow keys** get a 10 px gap, so the glow has room. Tiles you set up yourself with
   **Super+T** keep their own padding.
+- Once settled it updates twice a second (change it in **Dot Settings** → **Windows**, or pick **PC** under **Power**).
 - It costs about half a watt on a Framework 13 (8.3 W → 8.9 W at idle, so roughly 7% shorter battery life when idle).
 - It's two small KWin scripts, **Dot Glow** and **Dot Gaps**. Switch either on or off, or change the gap, in
   **Dot Settings** → **Windows**.

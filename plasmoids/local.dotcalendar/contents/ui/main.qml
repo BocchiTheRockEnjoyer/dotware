@@ -118,12 +118,18 @@ PlasmoidItem {
             color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
             Canvas {
                 id: face
-                anchors.fill: parent
+                // drawn at the size it had when resizing stopped, and stretched to fit meanwhile (redrawing every dot on every
+                // step of a resize made it lag)
+                property size drawn: Qt.size(0, 0)
+                width: drawn.width > 0 ? drawn.width : parent.width; height: drawn.height > 0 ? drawn.height : parent.height
+                transformOrigin: Item.TopLeft; scale: drawn.width > 0 ? parent.width / drawn.width : 1
+                Timer { id: faceSettle; interval: 150; onTriggered: face.drawn = Qt.size(face.parent.width, face.parent.height) }
+                Connections { target: face.parent; function onWidthChanged() { faceSettle.restart() } function onHeightChanged() { faceSettle.restart() } }
                 property var dots: root.dots
                 onDotsChanged: requestPaint()
                 onWidthChanged: requestPaint()
                 onPaint: {
-                    var c = getContext("2d"), p = full.pitch, showGrid = Plasmoid.configuration.grid; c.reset()
+                    var c = getContext("2d"), p = full.pitch / scale, showGrid = Plasmoid.configuration.grid; c.reset()
                     for (var y = 1; y < root.rows - 1; y++) for (var x = 1; x < root.cols - 1; x++) {
                         var s = root.dots[y * root.cols + x] || 0
                         if (!s && !showGrid) continue
