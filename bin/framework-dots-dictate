@@ -435,7 +435,11 @@ def main():
     def quit():
         d.fan.auto(); d.cool(False); loop.quit(); return False
     for sig in (signal.SIGTERM, signal.SIGINT):
-        GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, quit)
+        try:                                       # GLib 2.80+ moved it to GLibUnix
+            from gi.repository import GLibUnix
+            GLibUnix.signal_add(GLib.PRIORITY_HIGH, sig, quit)
+        except (ImportError, AttributeError):
+            GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, quit)
     loop.run()
 
 

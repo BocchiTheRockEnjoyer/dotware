@@ -1,4 +1,5 @@
 #version 440
+// build: qsb --glsl "300es,330" --hlsl 50 --msl 12 (it uses integer hashing, which GLSL 100 es lacks)
 // The black hole's dots, one pixel per dot. Recreates the old web wallpaper's particles: each one starts somewhere in the
 // disc, spirals inwards faster and faster, and piles up at the edge of the hole. Where a particle is depends only on the
 // time, so nothing has to be stored: every dot looks up the few particles that can be near it.
@@ -20,6 +21,7 @@ layout(std140, binding = 0) uniform buf {
     float flat_;
     float tilt;
     vec2 centre;
+    float grow;     // how wide each particle is drawn (1 normally; more while diving in, so they streak)
 };
 layout(binding = 1) uniform sampler2D prev;
 
@@ -36,12 +38,45 @@ float hashi(float a, float b) { return float(pcg(pcg(uint(a)) ^ uint(b) * 265443
 // time left before a particle at radius r reaches the edge, and back
 float sigma(float r) { return pow(max(r - EDGE, 0.0), 0.8) / (0.8 * K); }
 float radiusAt(float s) { return EDGE + pow(max(s, 0.0) * 0.8 * K, 1.25); }
-float spin(float r) { return 1.9 * pow(max(r, 0.5), -1.35) * 0.92; }
+// orbits follow Kepler: the angular speed falls as r^-1.5 (same speed as before at the inner edge)
+float spin(float r) { return 1.79 * pow(max(r, 0.5), -1.5); }
 // how far a particle at radius r still turns before it reaches the edge
 float turns(float r) {
     float s1 = pow(max(r - EDGE, 0.0), 0.8), h = s1 / 6.0, a = 0.0;
     for (int i = 0; i <= 6; i++) { float w = (i == 0 || i == 6) ? 1.0 : (i % 2 == 1 ? 4.0 : 2.0); a += w * spin(EDGE + pow(float(i) * h, 1.25)); }
     return a * h / 3.0 / (0.8 * K);
+}
+
+const float PLUNGE = 0.55;      // seconds a particle takes to spiral from the edge to the shadow
+// how long after passing the edge a plunging particle is at radius r
+float plungeAge(float r) { return PLUNGE * pow(clamp((EDGE - r) / (EDGE - 0.98), 0.0, 1.0), 1.0 / 1.6); }
+
+// the light this dot gets from the particles of one row, now at radius r, still to turn tr before the edge
+// (negative once past it), dimmed by "dim"
+float row(vec2 cell, vec2 ctr, float Rh, float c, float s, float q, float b2, float r, float tr, float jm, float thc, float dim) {
+    float e = 0.0;
+    // the angle a particle needs to be at this dot now, then the nearest particles in the row
+    float m0 = floor((thc + tr) / TAU * PER);
+    for (float k = -1.0; k <= 1.0; k += 1.0) {
+        float m = m0 + k, mm = mod(m, PER);
+        float id = jm * PER + mm; float h1 = hashi(id, 1.0), h2 = hashi(id, 2.0), h3 = hashi(id, 3.0), h4 = hashi(id, 4.0);
+        float out_ = (2.2 + 6.5 * pow(h1, 1.4)) * spread;
+        if (r > EDGE + out_) continue;           // not born yet
+        float uu = 1.0 - pow(max(r - EDGE, 0.0) / out_, 0.8);
+        float th = (m + h2) / PER * TAU - tr;
+        float X = r * cos(th), Z = r * sin(th);
+        float x = X, y = Z * q + (h4 - 0.5) * 0.12;
+        float R = sqrt(x * x + y * y) + 1e-4, back = clamp(-Z * 1.2 + 0.15, 0.0, 1.0);
+        float Lp = (R + sqrt(R * R + 4.0 * b2 * back)) / 2.0;
+        if (Z < 0.0 && Lp < 1.02) continue;       // hidden behind the hole
+        x *= Lp / R; y *= Lp / R;
+        vec2 p = ctr + vec2(x * c - y * s, x * s + y * c) * Rh;
+        float pw = 1.45 * max(grow, 1.0);
+        vec2 t = max(vec2(0.0), 1.0 - abs(p - cell) / pw) / 1.45;       // a little wider than one dot, so particles glide instead of hopping
+        float a = (0.35 + 0.65 * pow(h3, 1.6)) * min(1.0, uu * 6.0) * pow(3.2 / (r + 1.2), 1.25);
+        e += a * t.x * t.y * max(grow, 1.0) * dim;  // spread wider while diving, so a bit brighter to make up
+    }
+    return e;
 }
 
 void main() {
@@ -61,43 +96,39 @@ void main() {
     }
 
     float e = 0.0;
-    if (rc > EDGE - 0.05 && rc < 12.0) {
-        // rows of particles that are within about a dot and a half of this radius now
-        float dr = 1.6 / Rh, sLo = sigma(rc - dr), sHi = sigma(rc + dr);
-        float j0 = floor((time + sLo) / ROW), j1 = min(floor((time + sHi) / ROW), j0 + 90.0);
-        for (float j = j0; j <= j1; j += 1.0) {
-            float jm = mod(j, 65536.0);
-            float tj = (j + hashi(jm, 17.0)) * ROW;
-            float left = tj - time;                     // time until this row reaches the edge
-            if (left < 0.0) continue;
-            float r = radiusAt(left);
-            // the angle a particle needs to be at this dot now, then the nearest particles in the row
-            float tr = turns(r), want = thc + tr;
-            float m0 = floor(want / TAU * PER);
-            for (float k = -1.0; k <= 1.0; k += 1.0) {
-                float m = m0 + k, mm = mod(m, PER);
-                float id = jm * PER + mm; float h1 = hashi(id, 1.0), h2 = hashi(id, 2.0), h3 = hashi(id, 3.0), h4 = hashi(id, 4.0);
-                float out_ = (2.2 + 6.5 * pow(h1, 1.4)) * spread;
-                if (r > EDGE + out_) continue;           // not born yet
-                float uu = 1.0 - pow((r - EDGE) / out_, 0.8);
-                float th = (m + h2) / PER * TAU - tr;
-                float X = r * cos(th), Z = r * sin(th);
-                float x = X, y = Z * q + (h4 - 0.5) * 0.12;
-                float R = sqrt(x * x + y * y) + 1e-4, back = clamp(-Z * 1.2 + 0.15, 0.0, 1.0);
-                float Lp = (R + sqrt(R * R + 4.0 * b2 * back)) / 2.0;
-                if (Z < 0.0 && Lp < 1.02) continue;       // hidden behind the hole
-                x *= Lp / R; y *= Lp / R;
-                vec2 p = ctr + vec2(x * c - y * s, x * s + y * c) * Rh;
-                vec2 t = max(vec2(0.0), 1.0 - abs(p - cell) / 1.45) / 1.45;     // a little wider than one dot, so particles glide instead of hopping
-                float a = (0.35 + 0.65 * pow(h3, 1.6)) * min(1.0, uu * 6.0) * pow(3.2 / (r + 1.2), 1.25);
-                e += a * t.x * t.y;
+    if (rc > 0.95 && rc < 12.0) {
+        float dr = 1.6 * max(grow, 1.0) / Rh;
+        // the disc: rows of particles that are within about a dot and a half of this radius now
+        if (rc > EDGE - 0.05) {
+            float sLo = sigma(rc - dr), sHi = sigma(rc + dr);
+            float j0 = floor((time + sLo) / ROW), j1 = min(floor((time + sHi) / ROW), j0 + 90.0);
+            for (float j = j0; j <= j1; j += 1.0) {
+                float jm = mod(j, 65536.0);
+                float left = (j + hashi(jm, 17.0)) * ROW - time;     // time until this row reaches the edge
+                if (left < 0.0) continue;
+                float r = radiusAt(left);
+                e += row(cell, ctr, Rh, c, s, q, b2, r, turns(r), jm, thc, 1.0);
+            }
+        }
+        // the plunge: past the edge (the innermost stable orbit) no orbit holds, so each particle whips round in a
+        // tightening spiral down to the shadow, fading as it goes (its light loses energy climbing out: redshift)
+        if (rc < EDGE + dr) {
+            float aLo = plungeAge(rc + dr), aHi = plungeAge(rc - dr);
+            float j0 = floor((time - aHi) / ROW) - 1.0, j1 = min(floor((time - aLo) / ROW) + 1.0, j0 + 40.0);
+            for (float j = j0; j <= j1; j += 1.0) {
+                float jm = mod(j, 65536.0);
+                float age = time - (j + hashi(jm, 17.0)) * ROW;     // time since this row passed the edge
+                if (age < 0.0 || age > PLUNGE) continue;
+                float f = age / PLUNGE;
+                float r = EDGE - (EDGE - 0.98) * pow(f, 1.6);
+                e += row(cell, ctr, Rh, c, s, q, b2, r, -TAU * 1.5 * pow(f, 1.25), jm, thc, pow(1.0 - f, 1.5));
             }
         }
     }
     float v = texture(prev, qt_TexCoord0).r * keep + e * inject;
 
     // the bright ring hugging the hole, and a few faint stars, as in the original
-    float dd = length(cell + 0.5 - ctr) / Rh, wd = max(0.085, 0.62 / Rh);
+    float dd = length(cell + 0.5 - ctr) / Rh, wd = max(0.085 / max(grow, 1.0), 0.62 / Rh);    // the ring stays crisp as it grows
     float glow = exp(-pow((dd - 1.14) / wd, 2.0)) * 0.95 + (dd > 1.1 ? exp(-max(0.0, dd - 1.14) * 4.2) * 0.16 : 0.0);
     if (glow > 0.02) v = max(v, glow * ring);
     float hs = hash(cell + 3.0);

@@ -64,7 +64,7 @@ for f in kdeglobals kwinrc breezerc dolphinrc ksplashrc plasmarc kcminputrc plas
 
 # Back to the original files, so everything below recognises them
 if [ -x "$HOME/.local/bin/framework-dots-accent" ]; then "$HOME/.local/bin/framework-dots-accent" reset --files-only --quiet; fi
-rm -f "$C/framework-dots/accent"; rmdir "$C/framework-dots" 2>/dev/null
+rm -f "$C/framework-dots/accent" "$C/framework-dots/dictate"; rmdir "$C/framework-dots" 2>/dev/null
 
 ours_cs() { case "$1" in FrameworkGraphite|FrameworkGraphiteLight) return 0 ;; esac; return 1; }
 if [ -z "${FD_TEST:-}" ]; then
@@ -266,6 +266,9 @@ for x in glow gaps; do
   [ -n "${FD_TEST:-}" ] || busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s framework_dots_$x >/dev/null 2>&1 || true
   rm -rf "$S/kwin/scripts/framework_dots_$x"
 done
+# Dot Settings' glow rate and gap size
+kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_glow --key Fps --delete 2>/dev/null || true
+kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_gaps --key Gap --delete 2>/dev/null || true
 rm -rf "$S/kwin/effects/framework_dots_dissolve" "$S/kwin/effects/framework_dots_minimize" "$S/kwin/effects/framework_dots_desktops" "$S/kwin/effects/framework_dots_maximize" "$S/kwin/tabbox/framework_dots"
 rm -f "$S/org.kde.syntax-highlighting/themes/framework-dots.theme" "$S/org.kde.syntax-highlighting/themes/framework-dots-light.theme"
 if command -v git >/dev/null; then git config --global --fixed-value --unset-all include.path '~/.config/delta/framework-dots.gitconfig' 2>/dev/null; fi
