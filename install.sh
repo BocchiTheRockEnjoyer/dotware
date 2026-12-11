@@ -115,9 +115,10 @@ if [ -z "$wall" ]; then
   fi
 fi
 if [ -z "$glow" ]; then
-  glow=n
+  # an update keeps what you had
+  d=n; [ "$(kreadconfig6 --file kwinrc --group Plugins --key framework_dots_glowEnabled 2>/dev/null)" != true ] || d=y; glow=$d
   if [ "$yes" = 0 ]; then
-    ! ask "Add a glow of dots around the window you're using? (it flies over when you switch; about half a watt)" n || glow=y
+    if ask "Add a glow of dots around the window you're using? (it flies over when you switch; about half a watt)" $d; then glow=y; else glow=n; fi
   fi
 fi
 if [ -z "$dsearch" ]; then
@@ -305,11 +306,18 @@ k kdeglobals KDE frameContrast 0.1; k breezerc Windeco TitleAlignment AlignCente
 k dolphinrc General ShowStatusBar Small; k dolphinrc General ShowZoomSlider false; k dolphinrc IconsMode IconSize 80; k dolphinrc IconsMode PreviewSize 96
 k ksplashrc KSplash Engine KSplashQML; k ksplashrc KSplash Theme framework.dots.desktop; k plasmarc Theme name breeze-rounded-dock
 k kdeglobals KDE LookAndFeelPackage framework.dots.desktop; k kdeglobals KDE DefaultDarkLookAndFeel framework.dots.desktop; k kdeglobals KDE DefaultLightLookAndFeel framework.dots.light.desktop
-k kwinrc TabBox LayoutName framework_dots; for x in dissolve minimize desktops maximize; do k kwinrc Plugins framework_dots_${x}Enabled true; done; for x in scale glide fade squash magiclamp slide fadedesktop maximize; do k kwinrc Plugins ${x}Enabled false; done
+# What you switched off in Dot Settings stays off when you update
+off() { [ -e "$state/off.$1" ]; }
+kde_fx() { case "$1" in dissolve) echo "scale glide fade" ;; minimize) echo "squash magiclamp" ;; desktops) echo "slide fadedesktop" ;; maximize) echo maximize ;; esac; }
+off alttab || k kwinrc TabBox LayoutName framework_dots
+for x in dissolve minimize desktops maximize; do
+  off fx.$x && continue
+  k kwinrc Plugins framework_dots_${x}Enabled true; for y in $(kde_fx $x); do k kwinrc Plugins ${y}Enabled false; done
+done
 # the window glow, and small gaps for windows tiled with Super+arrows so it has room
 if [ "$glow" = y ]; then k kwinrc Plugins framework_dots_glowEnabled true; k kwinrc Plugins framework_dots_gapsEnabled true
 else k kwinrc Plugins framework_dots_glowEnabled false; k kwinrc Plugins framework_dots_gapsEnabled false; fi
-if [ "$deco" = y ]; then g=org.kde.kdecoration2; k kwinrc $g library org.kde.kwin.aurorae; k kwinrc $g theme __aurorae__svg__framework-dots; k kwinrc $g BorderSize Tiny; k kwinrc $g BorderSizeAuto false; fi
+if [ "$deco" = y ] && ! off titlebars; then g=org.kde.kdecoration2; k kwinrc $g library org.kde.kwin.aurorae; k kwinrc $g theme __aurorae__svg__framework-dots; k kwinrc $g BorderSize Tiny; k kwinrc $g BorderSizeAuto false; fi
 if [ -n "${FD_TEST:-}" ]; then k kdeglobals General ColorScheme FrameworkGraphite; k kdeglobals Icons Theme nothing-dots; k kcminputrc Mouse cursorTheme framework-dots; echo "Done (test mode)."; exit 0; fi
 
 plasma-apply-colorscheme FrameworkGraphite >/dev/null || true
@@ -333,7 +341,14 @@ if [ "$(ga actionList '(ai)' 4 268435540 0 0 0)" = "as 0" ]; then
   fi
 fi
 fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1 || true; }
-for x in scale glide fade squash magiclamp slide fadedesktop maximize; do fx unloadEffect $x; done; for x in dissolve minimize desktops maximize; do fx loadEffect framework_dots_$x; done
+# Our animations take over now (an update's new code too: each is unloaded first), and the glow scripts reload, so
+# nothing needs a logout. The glow loads its code fresh each start (see its main.qml), so KWin can't keep an old copy.
+for x in dissolve minimize desktops maximize; do
+  off fx.$x && continue
+  for y in $(kde_fx $x); do fx unloadEffect $y; done; fx unloadEffect framework_dots_$x; fx loadEffect framework_dots_$x
+done
+for x in glow gaps; do busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s framework_dots_$x >/dev/null 2>&1 || true; done
+busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting start >/dev/null 2>&1 || true
 rm -f "$HOME"/.cache/plasma_theme_breeze-rounded-dock* "$HOME/.cache/ksvg-elements"
 systemctl --user daemon-reload 2>/dev/null || true
 systemctl --user enable --now framework-dots-mode.path framework-dots-mode.service >/dev/null 2>&1 || true
@@ -417,7 +432,7 @@ fi
 trap - ERR
 case "$wall" in *moving) bash "$here/wallpaper-setup.sh" || echo "The moving wallpaper didn't install. Everything else did." ;; esac
 echo
-echo "Done. Log out and back in to finish."
+echo "Done. Everything is reloaded; reopen any apps that are open to see the new fonts and colours in them."
 [ "$layout" != y ] || echo "To remove your old panel: right-click it, choose Show Panel Configuration, then Remove."
 echo "To undo everything:  bash ~/.local/share/framework-dots/uninstall.sh"
 echo "A copy of your settings from before this run is in ~/.local/share/$(basename "$bak")"

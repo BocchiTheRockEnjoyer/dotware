@@ -207,7 +207,9 @@ curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/framework-dots
 ```
 
 It downloads the theme and asks a few yes/no questions. Press Enter to accept the suggested answer. Nothing changes until you
-say yes to **Install now?** Don't put `sudo` in front. When it says **Done**, **log out and back in**.
+say yes to **Install now?** Don't put `sudo` in front. When it says **Done**, it's ready: the bar, widgets, glow and
+animations reload by themselves, so there's no need to log out. Reopen any apps that were open to see the new fonts and
+colours in them. Updating works the same way (run the same command again), and keeps what you changed in **Dot Settings**.
 
 <details>
 <summary><b>Rather look before you run it?</b> Download it with git instead</summary>

@@ -191,7 +191,10 @@ find_qml() {
 
 case "${1:-}" in
   get) get ;;
-  set) shift; set_ "$@"; r=$?; [ $r -ne 2 ] || echo "Can't set that: $*" >&2; exit $r ;;
+  set) shift; set_ "$@"; r=$?; [ $r -ne 2 ] || echo "Can't set that: $*" >&2
+       # remember what's switched off, so the installer leaves it off when you update
+       if [ $r -eq 0 ]; then case "$1" in alttab|titlebars|fx.*) mkdir -p "$state"; if [ "${2:-}" = off ]; then touch "$state/off.$1"; else rm -f "$state/off.$1"; fi ;; esac; fi
+       exit $r ;;
   ""|open)
     shift
     q="$(find_qml)"
