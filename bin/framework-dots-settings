@@ -5,6 +5,7 @@
 #   framework-dots-settings get                  every setting, one key=value per line
 #   framework-dots-settings set KEY VALUE        change one, e.g.  set glow off   set gap 14   set fx.desktops on
 #   framework-dots-settings update check|now     look for a newer version on GitHub, or install it
+#   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars)
 # Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
 #       accent (#rrggbb, a preset or reset)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
 #       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
@@ -267,6 +268,41 @@ update_run() {   # downloads that exact version and runs its installer, which ke
   echo "update.installed=$sha"
 }
 
+extras_check() { echo "extras.missing=$(bash "$state/system-extras.sh" --check 2>/dev/null)"; }
+glass_on() {   # what the installer does for the glass Dolphin, once Kvantum is installed
+  local k
+  if [ ! -e "$HOME/.local/bin/dolphin" ] || grep -qs 'Framework Dots: Dolphin opens in the glass' "$HOME/.local/bin/dolphin"; then
+    cp "$state/extras/dolphin" "$HOME/.local/bin/dolphin" && chmod +x "$HOME/.local/bin/dolphin"
+    mkdir -p "$C/systemd/user/plasma-dolphin.service.d"; cp "$state/extras/plasma-dolphin-kvantum.conf" "$C/systemd/user/plasma-dolphin.service.d/framework-dots-kvantum.conf"
+  fi
+  k="$C/Kvantum/kvantum.kvconfig"
+  if [ ! -e "$k" ] || grep -qsx 'theme=FrameworkDots\(Light\)\?' "$k"; then mkdir -p "$C/Kvantum"; printf '[General]\ntheme=FrameworkDots\n' > "$k"; touch "$state/kvantum"; fi
+  systemctl --user daemon-reload 2>/dev/null
+}
+extras_install() {   # the ticked extras, behind KDE's password prompt; then what they unlock is switched on
+  local x log r
+  [ $# -gt 0 ] || return 0
+  for x in "$@"; do case $x in dictation|typing|fan|glass|titlebars) ;; *) echo "Unknown extra: $x" >&2; return 2 ;; esac; done
+  [ -f "$state/system-extras.sh" ] || { echo "Update Dotware first: this copy doesn't have the extras helper." >&2; return 1; }
+  log="$(mktemp)"
+  read -r -a pk <<< "${FD_PKEXEC:-pkexec}"
+  "${pk[@]}" "$(command -v bash)" "$state/system-extras.sh" --user "$(id -un)" "$@" > "$log" 2>&1; r=$?
+  if [ $r -ne 0 ]; then
+    case $r in 126|127) echo "No password was given, so nothing changed." >&2 ;; *) tail -3 "$log" >&2 ;; esac
+    rm -f "$log"; return 1
+  fi
+  sed -n 's/^FDX installed //p' "$log" | tr ' ' '\n' | grep . >> "$state/extras-installed"
+  grep -v '^FDX' "$log"; rm -f "$log"
+  for x in "$@"; do
+    case $x in
+      glass) glass_on ;;
+      titlebars) [ -e "$state/off.titlebars" ] || set_ titlebars on >/dev/null ;;
+      dictation) systemctl --user restart framework-dots-dictate.service 2>/dev/null ;;
+    esac
+  done
+  return 0
+}
+
 find_qml() {
   local q; for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/bin/qml /usr/lib/aarch64-linux-gnu/qt6/bin/qml; do
     if command -v "$q" >/dev/null 2>&1; then echo "$q"; return; fi
@@ -277,6 +313,7 @@ case "${1:-}" in
   get) get ;;
   tick-power) power_tick ;;
   update) case "${2:-}" in check) update_check ;; now) update_run ;; *) echo "Use: update check | update now" >&2; exit 2 ;; esac; exit $? ;;
+  extras) case "${2:-}" in check) extras_check ;; install) shift 2; extras_install "$@" ;; *) echo "Use: extras check | extras install ITEM..." >&2; exit 2 ;; esac; exit $? ;;
   set) shift; set_ "$@"; r=$?; [ $r -ne 2 ] || echo "Can't set that: $*" >&2
        # remember what's switched off, so the installer leaves it off when you update
        if [ $r -eq 0 ]; then case "$1" in alttab|titlebars|fx.*) mkdir -p "$state"; if [ "${2:-}" = off ]; then touch "$state/off.$1"; else rm -f "$state/off.$1"; fi ;; esac; fi
@@ -287,6 +324,6 @@ case "${1:-}" in
     [ -n "$q" ] || { echo "Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu)." >&2
                      notify-send -a "Dot Settings" "Dot Settings can't open" "It needs Qt's qml program (qt6-declarative)." 2>/dev/null; exit 1; }
     QT_QUICK_CONTROLS_STYLE=org.kde.desktop exec "$q" "$state/settings/Main.qml" -- "$@" ;;
-  -h|--help|help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "Unknown: $1 (try --help)" >&2; exit 2 ;;
 esac

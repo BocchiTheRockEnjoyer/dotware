@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Removes Dotware and puts back the settings it changed. No root needed.
+# Removes Dotware and puts back the settings it changed. It asks for your password only to take out the udev rules
+# the extras added, if there are any.
 #   ./uninstall.sh          asks first
 #   ./uninstall.sh --yes    no questions (keeps the moving wallpaper app)
 # Settings you have changed yourself since installing are left alone.
@@ -7,7 +8,7 @@ set -uo pipefail
 
 yes=0
 while [ $# -gt 0 ]; do
-  case "$1" in -y|--yes) yes=1 ;; -h|--help) sed -n '2,5s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;; *) echo "Unknown option: $1"; exit 2 ;; esac
+  case "$1" in -y|--yes) yes=1 ;; -h|--help) sed -n '2,6s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;; *) echo "Unknown option: $1"; exit 2 ;; esac
   shift
 done
 [ "$(id -u)" -ne 0 ] || { echo "Run this as yourself, not with sudo."; exit 1; }
@@ -57,6 +58,8 @@ T
 [ -n "$orig" ] || echo "  Your old settings weren't found, so KDE's defaults will be used."
 ask "Remove it now?" n || [ "$yes" = 1 ] || { echo "Nothing was changed."; exit 0; }
 ways=0; if [ -e "$state/waywallen" ] && ask "Also remove the Waywallen app and its KDE plugin?" y && [ "$yes" = 0 ]; then ways=1; fi
+rules=""; for r in /etc/udev/rules.d/70-framework-dots-fan.rules /etc/udev/rules.d/70-framework-dots-uinput.rules; do [ ! -e "$r" ] || rules="$rules $r"; done
+rmrules=0; if [ -n "$rules" ] && [ "$yes" = 0 ] && ask "Also take out the system rules that let dictation type and start the fan? (asks for your password)" y; then rmrules=1; fi
 
 # A copy of how things are now, in case something needs to be looked up later
 bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)-uninstall"; mkdir -p "$bak" || exit 1
@@ -311,7 +314,39 @@ fi
 rm -f "$HOME/.local/bin/framework-dots-wallpaper-fix" "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"
 rm -f "$HOME/.local/bin/framework-dots-settings" "$S/applications/framework-dots-settings.desktop"
 rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$HOME/.local/bin/framework-dots-search" "$HOME/.local/bin/framework-dots-bookmarks" "$HOME/.local/bin/framework-dots-recent" "$HOME/.local/bin/framework-dots-slack" "$HOME/.local/bin/framework-dots-contacts" "$HOME/.local/bin/framework-dots-dictate" "$HOME/.local/bin/framework-dots-fan-access" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/bookmarks.json"
+# Claude Code: the status line comes back out if the installer added it and it's still ours
+if [ -f "$state/claude-statusline" ] && command -v python3 >/dev/null; then
+  python3 -I - <<'P'
+import json, os
+p = os.path.expanduser("~/.claude/settings.json")
+try: d = json.load(open(p))
+except Exception: raise SystemExit
+if d.get("statusLine") == {"type": "command", "command": "~/.local/bin/claude-usage --record"}:
+    del d["statusLine"]; t = p + ".fdtmp"
+    with open(t, "w") as f: json.dump(d, f, indent=2); f.write("\n")
+    os.replace(t, p)
+P
+fi
 if grep -qs 'claude-usage' "$HOME/.claude/settings.json"; then echo "Note: ~/.claude/settings.json still mentions claude-usage. Remove that statusLine yourself."; fi
+# Floorp: the theme's files go, your own come back, and our two user.js lines come out. (The setting they turned on
+# stays in Floorp's own prefs; without the theme's files it does nothing.)
+if [ -s "$state/floorp" ]; then
+  while read -r d; do
+    for f in userChrome.css userContent.css; do
+      if grep -qs 'Graphite / orange dot theme' "$d/chrome/$f"; then rm -f "$d/chrome/$f"; fi
+      b="$state/floorp-before/$(basename "$d")/$f"; [ ! -e "$b" ] || [ -e "$d/chrome/$f" ] || cp -a "$b" "$d/chrome/$f"
+    done
+    rmdir "$d/chrome" 2>/dev/null
+    if [ -f "$d/user.js" ]; then sed -i '/^\/\/ Dotware: lets Floorp read the theme in chrome\//{N;d}' "$d/user.js"; [ -s "$d/user.js" ] || rm -f "$d/user.js"; fi
+  done < "$state/floorp"
+  echo "Took the Floorp theme out (restart Floorp to see it gone)."
+fi
+# The password extras: the udev rules come out if you said so; packages stay, because other apps may use them
+if [ "$rmrules" = 1 ]; then
+  read -r -a sudo_cmd <<< "${FD_SUDO:-sudo}"
+  "${sudo_cmd[@]}" sh -c "rm -f $rules; udevadm control --reload" && echo "Took out the udev rules." || echo "The udev rules stay (no password). To take them out:  sudo rm$rules"
+elif [ -n "$rules" ]; then echo "The udev rules stay. To take them out:  sudo rm$rules"; fi
+pk=""; [ ! -s "$state/extras-installed" ] || pk="$(sort -u "$state/extras-installed" | tr '\n' ' ')"
 if [ "$ways" = 1 ]; then
   rm -f "$C/autostart/waywallen.desktop" "$S/applications/waywallen.desktop" "$HOME/Applications/waywallen.AppImage"
   kpackagetool6 --type Plasma/Wallpaper -r org.waywallen.kde >/dev/null 2>&1
@@ -329,4 +364,5 @@ if [ -e "$state/waywallen" ] && [ "$ways" = 0 ]; then find "$state" -mindepth 1 
 if [ -z "${FD_TEST:-}" ]; then busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1; systemctl --user daemon-reload 2>/dev/null; systemctl --user restart plasma-plasmashell 2>/dev/null; fi
 echo
 echo "Dotware is removed. Log out and back in to finish."
+[ -z "$pk" ] || echo "These packages were installed for it and are still there (other apps may use them): $pk"
 echo "Backups were kept in ~/.local/share/framework-dots-backup-… (safe to delete)."

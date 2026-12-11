@@ -47,6 +47,34 @@ QQC2.ApplicationWindow {
     }
     onPageChanged: if (pages[page] === "Updates" && !upd.latest && updState === "") checkUpdates()
 
+    // extras that need the password once (system-extras.sh): what's missing here, and which ones are ticked
+    property var xMissing: []
+    property var xPick: ({})
+    property string xState: ""          // "", "installing", "error", "done"
+    property string xMsg: ""
+    readonly property var xText: ({
+        dictation: ["Dictation", "Installs whisper-cpp and ydotool, for Super+H."],
+        typing: ["Let dictation type", "A udev rule, so ydotool can type the words into the window you're using."],
+        fan: ["Let dictation start the fan", "A udev rule that gives your account this Framework laptop's fan speed, and nothing else."],
+        glass: ["Glass Dolphin", "Installs Kvantum, for Dolphin's frosted-glass sidebar and toolbar."],
+        titlebars: ["Dotted title bars", "Installs KDE's Aurorae engine, and switches the dotted title bars on."]
+    })
+    function checkExtras() {
+        run(tool + " extras check", (code, out) => {
+            var m = out.replace(/^extras\.missing=/, "").trim(); xMissing = m ? m.split(/\s+/) : []
+        })
+    }
+    function installExtras(list) {
+        var items = list || xMissing.filter(k => xPick[k] !== false)
+        if (!items.length) return
+        xState = "installing"; xMsg = ""
+        run(tool + " extras install " + items.join(" "), (code, out, err) => {
+            xState = code === 0 ? "done" : "error"
+            xMsg = code === 0 ? "Done." : (err.trim() || "That didn't work.")
+            checkExtras(); refresh()
+        })
+    }
+
     // ---- running commands ----
     P5Support.DataSource {
         id: sh
@@ -84,7 +112,7 @@ QQC2.ApplicationWindow {
         // Dot Settings menu entry claims (StartupWMClass), so it gets its own name and icon in the dock
         Qt.application.domain = "dots.framework"; Qt.application.name = "Dot Settings"
         visible = true
-        refresh()
+        refresh(); checkExtras()
         // `framework-dots-settings open Colours` opens on that section
         var a = Qt.application.arguments, i = pages.indexOf(a[a.length - 1])
         if (i >= 0) page = i
@@ -121,7 +149,8 @@ QQC2.ApplicationWindow {
         edit:   [".....##", "....###", "...###.", "..###..", ".###...", "##.....", "#......"],
         folder: ["###....", "#######", "#.....#", "#.....#", "#.....#", "#######", "......."],
         picker: ["...#...", "..###..", ".#####.", "#######", "#######", ".#####.", "..###.."],
-        down:   ["...#...", "...#...", "#..#..#", ".#.#.#.", "..###..", "...#...", "#######"]
+        down:   ["...#...", "...#...", "#..#..#", ".#.#.#.", "..###..", "...#...", "#######"],
+        key:    [".###...", "#...#..", "#...#..", ".###...", "..#....", "..###..", "..#.##."]
     })
     // a button with a dotted icon
     // (its words are in `label`, not `text`: KDE's button style would draw `text` a second time underneath)
@@ -612,8 +641,10 @@ QQC2.ApplicationWindow {
                                 Setting {
                                     visible: app.s["dict.fanaccess"] === "no"
                                     name: "Let dictation set the fan"
-                                    about: "Run this once in a terminal (it asks for your password). It only gives your account access to the fan speed."
-                                    DotButton { label: "Copy command"; glyph: app.glyphs.copy; onClicked: app.copy("sudo framework-dots-fan-access") }
+                                    about: app.xState === "installing" ? "Waiting for your password…"
+                                         : app.xState === "error" ? app.xMsg
+                                         : "Asks for your password once. It only gives your account access to the fan speed."
+                                    DotButton { label: "Allow"; glyph: app.glyphs.key; enabled: app.xState !== "installing"; onClicked: app.installExtras(["fan"]) }
                                 }
                                 Setting {
                                     name: "Start the fan while listening"
@@ -730,6 +761,38 @@ QQC2.ApplicationWindow {
                             }
                         }
                         Hint { text: "Or from a terminal: <tt>framework-dots-settings update now</tt>. What changed is on the project's GitHub page."; textFormat: Text.StyledText }
+                        Heading { text: "EXTRAS" }
+                        Hint {
+                            text: app.xMissing.length ? "These need your password once. Tick the ones you want, then Install."
+                                : "Everything extra is installed: dictation, typing, the glass Dolphin and the dotted title bars."
+                        }
+                        Repeater {
+                            model: app.xMissing
+                            delegate: Setting {
+                                required property string modelData
+                                name: (app.xText[modelData] || [modelData])[0]
+                                about: (app.xText[modelData] || ["", ""])[1]
+                                QQC2.CheckBox {
+                                    checked: app.xPick[modelData] !== false; enabled: app.xState !== "installing"
+                                    onToggled: { var o = Object.assign({}, app.xPick); o[modelData] = checked; app.xPick = o }
+                                }
+                            }
+                        }
+                        Setting {
+                            visible: app.xMissing.length > 0 || app.xState !== ""
+                            name: app.xState === "installing" ? "Installing…" : app.xState === "error" ? "That didn't finish" : app.xState === "done" ? "Done" : ""
+                            about: app.xState === "installing" ? "KDE asks for your password; packages can take a minute." : app.xMsg
+                            RowLayout {
+                                spacing: 8
+                                QQC2.BusyIndicator { running: visible; visible: app.xState === "installing"; implicitWidth: 28; implicitHeight: 28 }
+                                DotButton {
+                                    label: "Install"; glyph: app.glyphs.down
+                                    visible: app.xMissing.length > 0
+                                    enabled: app.xState !== "installing" && app.xMissing.some(k => app.xPick[k] !== false)
+                                    onClicked: app.installExtras()
+                                }
+                            }
+                        }
                     }
                 }
             }

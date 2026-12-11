@@ -9,10 +9,14 @@
 #   --fastfetch dots|compact|minimal   the fastfetch design (dots: big dotted logo and the full list)
 #   --desktop-search / --no-desktop-search   typing on the desktop opens Dot Search instead of KRunner
 #   --glow / --no-glow           a dotted glow around the window you're using
+#   --floorp / --no-floorp       the Floorp browser theme (if Floorp is installed)
+#   --claude-usage / --no-claude-usage   plan limits in the Claude Code usage widget (sets Claude Code's statusLine)
+#   --extras / --no-extras       the extras that need your password once: dictation's packages, letting it type and start
+#                                a Framework fan, Kvantum for the glass Dolphin, Aurorae for the title bars (only what's missing)
 set -euo pipefail
 
-yes=0 layout="" wall="" kitty="" term="" ff="" dsearch="" glow=""
-usage() { sed -n '2,12s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+yes=0 layout="" wall="" kitty="" term="" ff="" dsearch="" glow="" floorp="" claude="" extras=""
+usage() { sed -n '2,16s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes) yes=1 ;;
@@ -22,6 +26,9 @@ while [ $# -gt 0 ]; do
     --kitty) kitty=y ;; --no-kitty) kitty=n ;;
     --desktop-search) dsearch=y ;; --no-desktop-search) dsearch=n ;;
     --glow) glow=y ;; --no-glow) glow=n ;;
+    --floorp) floorp=y ;; --no-floorp) floorp=n ;;
+    --claude-usage) claude=y ;; --no-claude-usage) claude=n ;;
+    --extras) extras=y ;; --no-extras) extras=n ;;
     --wallpaper) wall="${2:-}"; case "$wall" in moving) wall=dots; shift ;; dots|still|none) shift ;; waywallen) wall=none+moving; shift ;; *) echo "--wallpaper needs dots, still, waywallen or none."; exit 2 ;; esac ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1"; usage; exit 2 ;;
@@ -63,14 +70,14 @@ if [ "$yes" = 0 ] && [ ! -t 0 ] && [ -z "${FD_ANSWERS:-}" ]; then
   echo "There's no keyboard to answer questions with. Run it in a terminal, or add --yes."; exit 1
 fi
 
-# ---- questions ----
+# ---- choices ----
 cat <<'T'
 
   Dotware
 
   This changes your KDE colours, icons, pointer, fonts, splash screen, panel style, volume
   pop-up and a few Dolphin settings. Your current settings are saved first, and
-  the uninstaller can put them back. No password is needed.
+  the uninstaller can put them back. Only the extras marked below need your password.
 
 T
 has_layout=0
@@ -80,64 +87,117 @@ fi
 if [ "$has_layout" = 1 ]; then
   [ "$layout" != y ] || echo "The bar and dock are already there, so they won't be added again."
   layout=n
-elif [ -z "$layout" ]; then
-  if [ "$yes" = 0 ] && ask "Add the top bar, dock and desktop widgets? (your own panels stay)" y; then layout=y; else layout=n; fi
 fi
-if [ -z "$kitty" ]; then
-  kitty=n
-  if [ "$yes" = 0 ] && command -v kitty >/dev/null; then
-    d=y; [ ! -e "$C/kitty/kitty.conf" ] || d=n
-    ! ask "Use the kitty terminal colours? (replaces kitty.conf)" "$d" || kitty=y
-  fi
+# Floorp: the profile each Floorp install starts with (profiles.ini's Install sections, or the one marked Default)
+floorp_profiles() {
+  local b
+  for b in "$C/floorp" "$HOME/.floorp"; do
+    [ -f "$b/profiles.ini" ] || continue
+    awk -F= -v b="$b" '
+      /^\[/ { sec = $0; next }
+      sec ~ /^\[Install/ && $1 == "Default" { print ($2 ~ /^\//) ? $2 : b "/" $2; found = 1 }
+      sec ~ /^\[Profile/ && $1 == "Path" { path = $2 } sec ~ /^\[Profile/ && $1 == "IsRelative" { rel = $2 }
+      sec ~ /^\[Profile/ && $1 == "Default" && $2 == 1 { dpath = path; drel = rel }
+      END { if (!found && dpath != "") print (drel == 0) ? dpath : b "/" dpath }' "$b/profiles.ini"
+  done | while read -r d; do [ -d "$d" ] && echo "$d"; done | sort -u
+}
+fprofiles="$(floorp_profiles)"
+# Claude Code: only if it's here and has no status line of its own yet
+claude_ok=0
+if [ -d "$HOME/.claude" ] && command -v python3 >/dev/null && python3 -I -c '
+import json, os, sys
+p = os.path.expanduser("~/.claude/settings.json")
+d = json.load(open(p)) if os.path.exists(p) else {}
+sys.exit(1 if "statusLine" in d else 0)' 2>/dev/null; then claude_ok=1; fi
+missing="$(bash "$here/system-extras.sh" --check 2>/dev/null || true)"
+
+# defaults; an option on the command line wins. An update keeps the Floorp theme up to date if you had it.
+[ -n "$floorp" ] || [ ! -s "$state/floorp" ] || floorp=y
+if [ "$yes" = 1 ]; then    # no questions: the theme only, plus what the options ask for
+  [ -n "$layout" ] || layout=n; [ -n "$term" ] || term=n; [ -n "$wall" ] || wall=none; [ -n "$kitty" ] || kitty=n
+  [ -n "$floorp" ] || floorp=n; [ -n "$claude" ] || claude=n
 fi
-if [ -z "$term" ]; then
-  term=n
-  if [ "$yes" = 0 ] && ask "Add the terminal looks (fastfetch, fish, btop, cava, bat, delta, lazygit, fzf, eza, micro, nvim)? (your own configs are never replaced)" y; then term=y; fi
-fi
-if [ "$term" = y ] && [ -z "$ff" ]; then
-  ff=dots
-  if [ "$yes" = 0 ]; then
-    echo "Which fastfetch design?"
-    echo "  1) dots     big dotted logo and the full list, with memory, disk and battery bars"
-    echo "  2) compact  small dotted logo and the essentials"
-    echo "  3) minimal  no logo, a short dotted list"
-    while :; do
-      printf 'Pick 1, 2 or 3 [1] '; read -r a || { echo; echo "No answer, so nothing more was done."; exit 1; }
-      case "${a:-1}" in 1|d*) ff=dots; break ;; 2|c*) ff=compact; break ;; 3|m*) ff=minimal; break ;; *) echo "Please type 1, 2 or 3." ;; esac
-    done
-  fi
-fi
-if [ -z "$wall" ]; then
-  wall=none
-  if [ "$yes" = 0 ]; then
-    if ask "Use the moving dot wallpaper? (light on battery, pauses behind windows)" y; then wall=dots
-    elif ask "Use the black hole picture instead?" y; then wall=still; fi
-  fi
-fi
-if [ -z "$glow" ]; then
-  # an update keeps what you had
-  d=n; [ "$(kreadconfig6 --file kwinrc --group Plugins --key framework_dots_glowEnabled 2>/dev/null)" != true ] || d=y; glow=$d
-  if [ "$yes" = 0 ]; then
-    if ask "Add a glow of dots around the window you're using? (it flies over when you switch; about half a watt)" $d; then glow=y; else glow=n; fi
-  fi
-fi
-if [ -z "$dsearch" ]; then
-  dsearch=n
-  # Alt+Space always opens Dot Search (it's part of the launcher); this is only about typing on the desktop
-  if [ "$yes" = 0 ] && { [ "$layout" = y ] || [ "$has_layout" = 1 ]; }; then
-    ! ask "Open Dot Search when you type on the desktop too? (it stands in for KRunner, which stays installed)" n || dsearch=y
-  fi
-fi
+[ -n "$layout" ] || layout=y
+[ -n "$term" ] || term=y
+[ -n "$ff" ] || ff=dots
+[ -n "$wall" ] || wall=dots
+[ -n "$dsearch" ] || dsearch=n
+if [ -z "$glow" ]; then glow=n; [ "$(kreadconfig6 --file kwinrc --group Plugins --key framework_dots_glowEnabled 2>/dev/null)" != true ] || glow=y; fi   # an update keeps what you had
+if [ -z "$kitty" ]; then kitty=n; if command -v kitty >/dev/null && [ ! -e "$C/kitty/kitty.conf" ]; then kitty=y; fi; fi
+[ -n "$floorp" ] || floorp=y; [ -n "$fprofiles" ] || floorp=n
+[ -n "$claude" ] || claude=y; [ "$claude_ok" = 1 ] || claude=n
+x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n
+for x in $missing; do if [ "$extras" != n ]; then eval "x_$x=y"; fi; done
+if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n; fi
+
+# One page with every choice as a numbered line: type numbers to change them, Enter on its own to install
 if [ "$yes" = 0 ]; then
-  echo; echo "  Theme:      yes"
-  echo "  Bar, dock:  $([ "$layout" = y ] && echo yes || { [ "$has_layout" = 1 ] && echo "already there" || echo no; })"
-  echo "  Kitty:      $([ "$kitty" = y ] && echo yes || echo no)"
-  echo "  Terminal:   $([ "$term" = y ] && echo "yes, $ff fastfetch" || echo no)"
-  case "$wall" in none) w=no ;; dots) w="moving dots" ;; still) w=picture ;; none+moving) w="Waywallen app" ;; *) w="picture, and the Waywallen app" ;; esac
-  echo "  Wallpaper:  $w"
-  echo "  Window glow: $([ "$glow" = y ] && echo yes || echo no)"
-  echo "  Typing on the desktop opens: $([ "$dsearch" = y ] && echo "Dot Search" || echo KRunner)"; echo
-  ask "Install now?" y || { echo "Nothing was changed."; exit 0; }
+  while :; do
+    n=0; keys=()
+    line() {  # key, label, value ("y"/"n", or a word for the ones that switch between several)
+      n=$((n + 1)); keys+=("$1")
+      case "$3" in y) printf '  %3d  [x]  %s\n' "$n" "$2" ;; n) printf '  %3d  [ ]  %s\n' "$n" "$2" ;; *) printf '  %3d  %s: %s\n' "$n" "$2" "$3" ;; esac
+    }
+    echo "  The theme itself: always"
+    echo
+    echo "  DESKTOP"
+    if [ "$has_layout" = 1 ]; then echo "            Top bar, dock and desktop widgets: already there"
+    else line layout "Top bar, dock and desktop widgets (your own panels stay)" "$layout"; fi
+    case "$wall" in dots) w="moving dots" ;; still) w="black hole picture" ;; none+moving) w="Waywallen app" ;; *) w="keep mine" ;; esac
+    line wall "Wallpaper" "$w"
+    line glow "Window glow: dots that follow the window you're using (about half a watt)" "$glow"
+    line dsearch "Dot Search opens when you type on the desktop (instead of KRunner)" "$dsearch"
+    echo
+    echo "  TERMINAL"
+    line term "Terminal looks: fastfetch, fish, btop and 8 more (yours are never replaced)" "$term"
+    [ "$term" = n ] || line ff "    Fastfetch design" "$ff"
+    ! command -v kitty >/dev/null || line kitty "kitty colours (replaces kitty.conf)" "$kitty"
+    if [ -n "$fprofiles" ] || [ "$claude_ok" = 1 ]; then echo; echo "  APPS"; fi
+    [ -z "$fprofiles" ] || line floorp "Floorp browser theme" "$floorp"
+    [ "$claude_ok" = 0 ] || line claude "Claude Code widget: show plan limits too (sets its status line)" "$claude"
+    if [ -n "$missing" ]; then
+      echo; echo "  NEEDS YOUR PASSWORD ONCE"
+      for x in $missing; do
+        case $x in
+          dictation) line x_dictation "Dictation (Super+H): install whisper-cpp and ydotool" "$x_dictation" ;;
+          typing) line x_typing "Let dictation type the words (a udev rule for /dev/uinput)" "$x_typing" ;;
+          fan) line x_fan "Let dictation start this Framework laptop's fan (a udev rule)" "$x_fan" ;;
+          glass) line x_glass "Glass Dolphin: install Kvantum" "$x_glass" ;;
+          titlebars) line x_titlebars "Dotted title bars: install KDE's Aurorae engine" "$x_titlebars" ;;
+        esac
+      done
+    fi
+    echo
+    printf '  Type a number to change it (or several, like 3 5). Enter on its own installs, q quits. [Enter to install] '
+    read -r a || { echo; echo "No answer, so nothing more was done."; exit 1; }
+    case "$a" in q|Q) echo "Nothing was changed."; exit 0 ;; "") break ;; esac
+    for i in $a; do
+      case "$i" in ''|*[!0-9]*) echo "  \"$i\" isn't one of the numbers."; continue ;; esac
+      [ "$i" -ge 1 ] && [ "$i" -le "$n" ] || { echo "  There's no $i."; continue; }
+      k="${keys[$((i - 1))]}"
+      case "$k" in
+        wall) case "$wall" in dots) wall=still ;; still) wall=none ;; *) wall=dots ;; esac ;;
+        ff) case "$ff" in dots) ff=compact ;; compact) ff=minimal ;; *) ff=dots ;; esac ;;
+        *) if [ "${!k}" = y ]; then printf -v "$k" n; else printf -v "$k" y; fi ;;
+      esac
+    done
+    echo
+  done
+fi
+# Dot Search on the desktop needs the bar's launcher
+[ "$layout" = y ] || [ "$has_layout" = 1 ] || dsearch=n
+
+# ---- the extras that need a password: before the files, so the checks below find what they installed ----
+xtra=""; for x in dictation typing fan glass titlebars; do v="x_$x"; [ "${!v}" != y ] || xtra="$xtra $x"; done
+if [ -n "$xtra" ]; then
+  echo "Setting up the extras you picked ($(echo $xtra | sed 's/ /, /g')). This asks for your password once."
+  read -r -a sudo_cmd <<< "${FD_SUDO:-sudo}"
+  mkdir -p "$state"; xlog="$(mktemp)"
+  if "${sudo_cmd[@]}" bash "$here/system-extras.sh" --user "$(id -un)" $xtra 2>&1 | tee "$xlog"; then
+    # packages it installed, so the uninstaller can mention them (it leaves them: other apps may use them)
+    sed -n 's/^FDX installed //p' "$xlog" | tr ' ' '\n' | grep . >> "$state/extras-installed" || true
+  else echo "The extras weren't set up (no password, or something failed). Dot Settings → Updates can do it later."; fi
+  rm -f "$xlog"
 fi
 
 # ---- save the original settings (only the first time, so a reinstall can't replace them) ----
@@ -146,6 +206,8 @@ conf="kdeglobals kwinrc breezerc dolphinrc ksplashrc plasmarc kcminputrc kitty/k
 save() { local f; for f in $conf; do if [ -e "$C/$f" ]; then mkdir -p "$1/$(dirname "$f")"; cp -a "$C/$f" "$1/$f"; fi; done; }
 bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$bak" "$state"; save "$bak"
 cp "$here/uninstall.sh" "$state/uninstall.sh"
+# for Dot Settings: the password extras, and what the glass Dolphin needs once Kvantum is there
+cp "$here/system-extras.sh" "$state/system-extras.sh"; mkdir -p "$state/extras"; cp "$here/kvantum/dolphin" "$here/kvantum/plasma-dolphin-kvantum.conf" "$state/extras/"
 if [ ! -d "$state/original" ]; then
   # Installed earlier with the old installer? Then its oldest backup has the real originals.
   old=""; if [ -d "$S/icons/nothing-dots" ]; then old="$(find "$S" -maxdepth 1 -type d -name 'framework-dots-backup-*' ! -path "$bak" | sort | head -1)"; fi
@@ -294,6 +356,40 @@ else
   echo "Skipping the dotted volume pop-up: KDE keeps its files somewhere else on this system."
 fi
 fc-cache -f "$S/fonts" 2>/dev/null || true
+
+# Floorp: the theme's two files in each profile's chrome folder, and the setting that lets Floorp read them (user.js)
+if [ "$floorp" = y ] && [ -n "$fprofiles" ]; then
+  { while read -r d; do
+    mkdir -p "$d/chrome"
+    for f in userChrome.css userContent.css; do
+      if [ -e "$d/chrome/$f" ] && ! grep -qs 'Graphite / orange dot theme' "$d/chrome/$f"; then   # your own: kept for the uninstaller
+        b="$state/floorp-before/$(basename "$d")"; mkdir -p "$b"; [ -e "$b/$f" ] || cp -a "$d/chrome/$f" "$b/$f"
+      fi
+      cp "$here/floorp/$f" "$d/chrome/$f"
+    done
+    if ! grep -qs '"toolkit.legacyUserProfileCustomizations.stylesheets", true' "$d/user.js"; then
+      printf '// Dotware: lets Floorp read the theme in chrome/ (the uninstaller takes these two lines out)\nuser_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);\n' >> "$d/user.js"
+    fi
+    echo "$d"
+  done <<< "$fprofiles"; cat "$state/floorp" 2>/dev/null || true; } | sort -u > "$state/floorp.new"
+  mv "$state/floorp.new" "$state/floorp"
+  echo "Added the Floorp theme (restart Floorp to see it)."
+fi
+# Claude Code: its status line records the plan limits for the usage widget (only if it had none)
+if [ "$claude" = y ]; then
+  if python3 -I - <<'P'
+import json, os
+p = os.path.expanduser("~/.claude/settings.json")
+d = json.load(open(p)) if os.path.exists(p) else {}
+if "statusLine" not in d:
+    d["statusLine"] = {"type": "command", "command": "~/.local/bin/claude-usage --record"}
+    t = p + ".fdtmp"
+    with open(t, "w") as f: json.dump(d, f, indent=2); f.write("\n")
+    os.replace(t, p)
+P
+  then touch "$state/claude-statusline"; echo "Claude Code now records your plan limits for the usage widget."
+  else echo "Couldn't change Claude Code's settings, so the widget shows tokens only."; fi
+fi
 
 if [ -e "$C/framework-dots/accent" ]; then "$accent" reapply --files-only --quiet || echo "Couldn't put your accent colour back. Run: framework-dots-accent reapply"; fi
 

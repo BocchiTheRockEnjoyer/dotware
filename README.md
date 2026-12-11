@@ -131,10 +131,11 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Wallpapers** | A moving dotted black hole, swirl or dunes, or a black hole that dives into its disc while music plays (and a jet for portrait screens), that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
 | **Splash screen** | Dotted, in dark and light |
 | **Dot Settings** | One window for the window glow, gaps, animations, accent colour, light/dark, wallpaper, typing on the desktop, dictation and fastfetch; for the rest it says where Plasma keeps it |
-| **Installer** | One command, no password, saves your settings first, with an uninstaller. Dictation needs one extra package |
+| **Installer** | One command and one page of choices; saves your settings first, with an uninstaller. Only the extras you tick (dictation's packages, Kvantum, Aurorae) ask for your password, once |
 
-The lock and login screens are left alone. Everything installs in your home folder, so no system files are changed. (The one
-exception is optional: on a Framework laptop, `sudo framework-dots-fan-access` adds a rule so dictation can start the fan.)
+The lock and login screens are left alone. Everything installs in your home folder, so no system files are changed, except
+the extras you tick under **Needs your password once**: a few packages, and small rules that let dictation type and start a
+Framework laptop's fan.
 
 New to Linux? This guide assumes no experience. Copy each grey box into a terminal and press Enter.
 
@@ -206,8 +207,11 @@ If you try it on something else, please open an **Issue** and say how it went.
 curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/dotware/main/get.sh | bash
 ```
 
-It downloads the theme and asks a few yes/no questions. Press Enter to accept the suggested answer. Nothing changes until you
-say yes to **Install now?** Don't put `sudo` in front. When it says **Done**, it's ready: the bar, widgets, glow and
+It downloads the theme and shows one page of choices: the bar and dock, the wallpaper, the window glow, the terminal looks,
+the Floorp theme if you use Floorp, and the extras your computer is missing (dictation, the glass Dolphin, the dotted title
+bars). Type a number and press Enter to tick or untick it; press Enter on its own to install. Nothing changes until then.
+Only the extras under **Needs your password once** ask for your password, all in one go; untick them and it never asks.
+Don't put `sudo` in front. When it says **Done**, it's ready: the bar, widgets, glow and
 animations reload by themselves, so there's no need to log out. Reopen any apps that were open to see the new fonts and
 colours in them. Updating works the same way (run the same command again, or use **Dot Settings** → **Updates**), and keeps what you changed in **Dot Settings**.
 
@@ -245,7 +249,7 @@ cd dotware
 
 ## 3. Add the bar, dock and widgets
 
-Optional. The installer asks about this. If you said no, run it again and say yes; it won't add a second set. Afterwards:
+Optional: it's the first line on the installer's page. If you unticked it, run the installer again and tick it; it won't add a second set. Afterwards:
 
 - **Remove your old panel:** right-click it, choose **Show Panel Configuration**, then **Remove** or **Delete**.
 - **Keep apps in the dock:** open an app, right-click it in the dock, choose **Pin to Task Manager**.
@@ -276,14 +280,16 @@ is on, and click it to switch networks. It replaces KDE's network icon, which sh
 **Dictation:** press **Super+H** (the Windows-logo key and H) anywhere and talk. Tap it to start and tap again to finish, or hold it while you talk and
 let go. The text is pasted where you're typing. A dotted level meter shows in the tray while it listens. Speech is turned
 into text on your computer by [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing is sent online. It needs
-the `whisper-cpp` package (Arch and CachyOS: `sudo pacman -S whisper-cpp`) and `ydotool`; the first time, it downloads
+the `whisper-cpp` and `ydotool` packages: tick **Dictation** on the installer's page (or later in **Dot Settings** →
+**Updates** → **Extras**) and it installs them, plus the rule ydotool needs to type, if your system lacks it. The first time, it downloads
 the speech model (about 550 MB). For words as you talk, click the microphone in the tray (or find it under the tray's
 arrow) and choose **Live**: a bubble shows what you're saying, and the text is ready sooner when you finish. Live
 text uses a smaller English-only model (about 190 MB), so it's a little less accurate.
 
-**On a Framework laptop**, run `sudo framework-dots-fan-access` once, and the fan starts while you talk, so it's already
-moving when whisper makes the CPU hot (a steady 40%; change it with `fan=60` and so on, or `fan=no`); afterwards the laptop's own fan curve takes over again (undo it with
-`sudo framework-dots-fan-access --remove`). For hardly any heat at about half the speed, put `cool=yes` in the settings
+**On a Framework laptop**, tick the fan on the installer's page (or press **Allow** in **Dot Settings** → **Dictation**), and
+the fan starts while you talk, so it's already moving when whisper makes the CPU hot (a steady 40%; change it with `fan=60`
+and so on, or `fan=no`); afterwards the laptop's own fan curve takes over again. From a terminal it's
+`sudo framework-dots-fan-access` (and `--remove` to undo it). For hardly any heat at about half the speed, put `cool=yes` in the settings
 file below (power-saver mode while it works). Change the shortcut in **System Settings → Keyboard → Shortcuts → Dotware** (KDE lists Super as Meta there). To
 pick a language instead of detecting it, use **Dot Settings** → **Dictation** (it also has the mode, staying cool and the fan),
 or put `language=en` (or another code) in `~/.config/framework-dots/dictate`.
@@ -533,9 +539,12 @@ Anything you've changed yourself since installing stays as it is. If there'd be 
 
 It also removes dictation and its speech models, and puts KDE's own network icon back in the tray.
 
-**What it can't do:** bring back a panel you removed yourself, or undo the optional Floorp theme. Copies of your old settings
-stay in `~/.local/share/framework-dots-backup-…`. If you gave dictation the fan, remove that rule with
-`sudo framework-dots-fan-access --remove` *before* uninstalling (the uninstaller removes that script too).
+It takes the Floorp theme out again (putting back your own `userChrome.css` if you had one) and the Claude Code status
+line it added. If the extras added rules for typing or the fan, it offers to take them out (that asks for your password).
+Packages it installed stay, because other apps may use them; it lists them so you can remove them yourself.
+
+**What it can't do:** bring back a panel you removed yourself. Copies of your old settings stay in
+`~/.local/share/framework-dots-backup-…`.
 
 ## 6. Something went wrong
 
@@ -568,8 +577,9 @@ Still stuck? Open an **Issue** at the top of this page. Say which system and Pla
 
 ## Optional extras
 
-- **Floorp browser:** copy the two files in `floorp` into the `chrome` folder of your Floorp profile, and restart it.
-  If nothing changes, open `about:config` and set `toolkit.legacyUserProfileCustomizations.stylesheets` to true.
+- **Floorp browser:** if you use Floorp, the installer's page has it ticked: it puts the theme in your Floorp profile and
+  turns on the setting that lets Floorp read it (through `user.js`). Restart Floorp to see it. Your own `userChrome.css`, if
+  you had one, is kept and comes back when you uninstall.
 - **Terminal looks:** the installer can add a fastfetch logo, a [fish](https://fishshell.com) prompt, and themes for
   [btop](https://github.com/aristocratos/btop), [cava](https://github.com/karlstav/cava), bat, delta, lazygit, fzf, eza, micro,
   Neovim, Ghostty, Konsole and Alacritty. For delta it adds one line to your git settings, for Alacritty one `import` line to
@@ -580,14 +590,16 @@ Still stuck? Open an **Issue** at the top of this page. Say which system and Pla
 - **Glass terminals:** Ghostty, kitty, Konsole and Alacritty get a slightly see-through background that KWin blurs,
   at 85% opacity (solid enough to read over a white window). For a fully solid one set it to 1: `background-opacity` in `framework-dots.ghostty`, `background_opacity` in
   `kitty.conf`, `opacity` in Alacritty's `framework-dots-dark.toml` and `-light.toml`, or Konsole's profile settings.
-- **Glass Dolphin:** with the `kvantum` package installed (`sudo pacman -S kvantum` on Arch), Dolphin gets a frosted-glass
+- **Glass Dolphin:** with Kvantum installed (tick **Glass Dolphin** on the installer's page, or in **Dot Settings** →
+  **Updates** → **Extras**), Dolphin gets a frosted-glass
   sidebar and toolbar in the theme's colours, following light/dark mode. Only Dolphin uses it; every other app keeps its
   usual look. It works through a small `~/.local/bin/dolphin` launcher, which the uninstaller removes.
 - **Fastfetch designs:** the installer asks which one you want: **dots** (big dotted logo and the full list), **compact**
   (small logo and the essentials) or **minimal** (no logo, a short list). With `--yes`, add `--fastfetch compact` (or
   `dots`, `minimal`). All three are in `~/.config/fastfetch/styles`; to try one, run `fastfetch -c ~/.config/fastfetch/styles/compact.jsonc`.
-- **Claude Code usage widget:** shows tokens by itself. For plan limits, set `statusLine` in `~/.claude/settings.json` to
-  `{"type": "command", "command": "~/.local/bin/claude-usage --record"}`. It only reads files on your computer.
+- **Claude Code usage widget:** shows tokens by itself. For plan limits too, leave **Claude Code widget** ticked on the
+  installer's page: it sets Claude Code's status line (only if you don't have one) to `~/.local/bin/claude-usage --record`.
+  It only reads files on your computer.
 - **Colours:** orange `#F3531A`, boards `#0C0C0C`, outline `#4A4A4A`, graphite `#252525` and `#1A1A1A`.
 - **For tinkerers:** `sources` has the rough scripts that drew the icons, and the wallpaper's shader code (`sources/wallpaper`).
 
