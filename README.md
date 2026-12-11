@@ -17,6 +17,8 @@ curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/dotware/main/g
 You get one page of choices. Type a number and press Enter to tick or untick it, then press Enter on its own to install.
 Nothing changes until then, and only the extras marked **Needs your password once** ask for your password.
 
+<img src="preview/installer.png" width="640" alt="The installer's page of choices in a terminal: desktop, terminal, apps, and extras that need a password">
+
 There's no need to log out afterwards: everything reloads by itself. Your old settings are saved first, and
 [one command undoes it all](#uninstall). To update, run the same command again, or use **Dot Settings** → **Updates**.
 

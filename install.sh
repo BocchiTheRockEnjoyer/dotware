@@ -136,7 +136,7 @@ if [ "$yes" = 0 ]; then
     n=0; keys=()
     line() {  # key, label, value ("y"/"n", or a word for the ones that switch between several)
       n=$((n + 1)); keys+=("$1")
-      case "$3" in y) printf '  %3d  [x]  %s\n' "$n" "$2" ;; n) printf '  %3d  [ ]  %s\n' "$n" "$2" ;; *) printf '  %3d  %s: %s\n' "$n" "$2" "$3" ;; esac
+      case "$3" in y) printf '  %3d  [x]  %s\n' "$n" "$2" ;; n) printf '  %3d  [ ]  %s\n' "$n" "$2" ;; *) printf '  %3d       %s: %s\n' "$n" "$2" "$3" ;; esac
     }
     echo "  The theme itself: always"
     echo
@@ -150,7 +150,7 @@ if [ "$yes" = 0 ]; then
     echo
     echo "  TERMINAL"
     line term "Terminal looks: fastfetch, fish, btop and 8 more (yours are never replaced)" "$term"
-    [ "$term" = n ] || line ff "    Fastfetch design" "$ff"
+    [ "$term" = n ] || line ff "  Fastfetch design" "$ff"
     ! command -v kitty >/dev/null || line kitty "kitty colours (replaces kitty.conf)" "$kitty"
     if [ -n "$fprofiles" ] || [ "$claude_ok" = 1 ]; then echo; echo "  APPS"; fi
     [ -z "$fprofiles" ] || line floorp "Floorp browser theme" "$floorp"
@@ -168,7 +168,7 @@ if [ "$yes" = 0 ]; then
       done
     fi
     echo
-    printf '  Type a number to change it (or several, like 3 5). Enter on its own installs, q quits. [Enter to install] '
+    printf '  Type numbers to change them (like 3 5), or q to quit. [Enter to install] '
     read -r a || { echo; echo "No answer, so nothing more was done."; exit 1; }
     case "$a" in q|Q) echo "Nothing was changed."; exit 0 ;; "") break ;; esac
     for i in $a; do
