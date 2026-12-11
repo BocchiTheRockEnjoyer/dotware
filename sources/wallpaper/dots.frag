@@ -1,5 +1,6 @@
 #version 440
-// Draws each dot from its brightness. The same look as the old web wallpaper.
+// Draws each dot from its brightness. The same look as the old web wallpaper. While diving (black hole into dunes),
+// "sand" blends from the black hole's picture (field) to the dunes' (field2).
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
@@ -17,12 +18,19 @@ layout(std140, binding = 0) uniform buf {
     vec4 col;
     vec4 hot;
     vec4 bg;
+    vec2 ptr;       // the pointer, in pixels
+    float pull;     // 0 off; how strongly the dots part around it
+    float sand;     // 0 black hole only, 1 dunes only
+    vec2 sandFocus; // while diving, the dunes come towards you from this point (in dots)...
+    float sandScale;// ...this much enlarged (1 = normal)...
+    float sandDrop; // ...and this many dots lower, rising into place
     float time;     // the wallpaper's clock (stops while it's paused)
     float weather;  // 0 none, 1 rain, 2 snow
     float wet;      // how heavy, 0..1
     float flash;    // storm lightning, 0..1
 };
 layout(binding = 1) uniform sampler2D field;
+layout(binding = 2) uniform sampler2D field2;
 float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 // Rain: columns carry falling streaks of dots, brightest at the head; heavier rain, more columns and more streaks
 float rain(vec2 c) {
@@ -53,10 +61,27 @@ float snow(vec2 c) {
 }
 void main() {
     vec2 px = qt_TexCoord0 * res;
-    vec2 c = floor(px / pitch);
+    // The pointer is a small black hole of its own. It bends the light of what's behind it, like a point mass: a dot at
+    // distance r from it shows what is really at r - RE^2/r along the same line (RE: the Einstein radius). So the picture
+    // stretches round it, and just outside the shadow there's a flipped second image. In the middle the shadow, edged by
+    // a thin photon ring.
+    // (worked out per dot, from its centre, so dots are lit or dark whole, like everywhere else)
+    vec2 c = floor(px / pitch), pc = (c + 0.5) * pitch;
+    vec2 dp = pc - ptr; float pr = length(dp);
+    float RE = 0.032 * res.y, rsh = 0.5 * RE;
+    vec2 seen = pc - pull * dp * (RE * RE) / max(pr * pr, rsh * rsh);
+    vec2 cs = floor(seen / pitch);
+    float shadow = pull * step(pr, rsh);
+    float photon = pull * exp(-pow((pr - rsh * 1.12) / (0.14 * rsh), 2.0));
     float fc = clamp(1.0 + 0.15 * min(1.0, fade / 50.0) - (c.x / grid.x) * 1.05 * fade / 100.0, 0.1, 1.0);
-    vec4 fv = texture(field, (c + 0.5) / grid);
-    float e = fv.r * gain * fc;
+    vec2 c2 = sandFocus + (cs - sandFocus) / sandScale - vec2(0.0, sandDrop);
+    vec4 fa = texture(field, (cs + 0.5) / grid), fb = texture(field2, (floor(c2) + 0.5) / grid);
+    fb.r *= step(0.0, c2.y);                                             // nothing above the dunes' own top edge
+    vec4 fv = vec4(mix(fa.r, fb.r, sand), fa.g * (1.0 - sand), 0.0, 1.0);
+    // lensing also changes brightness: the picture is concentrated (brighter) near the Einstein ring, and the flipped
+    // inner image is squeezed and dimmer. For a point lens that's 1 / |1 - (RE/r)^4|.
+    float mag = mix(1.0, min(2.6, 1.0 / max(abs(1.0 - pow(RE / max(pr, 1.0), 4.0)), 0.05)), pull);
+    float e = fv.r * gain * fc * mag * (1.0 - shadow) + 1.1 * photon;
     float v = 1.0 - exp(-e);
     vec2 q = abs(fract(px / pitch) - 0.5) * 2.0;
     float dd = mix(length(q), max(q.x, q.y), square);
@@ -66,7 +91,7 @@ void main() {
     vec3 off = bg.rgb + vec3(mix(0.11, -0.14, lt)) * unlit;
     vec3 low = mix(col.rgb * 0.38, mix(bg.rgb, col.rgb, 0.72), lt);
     vec3 k = v < 0.22 ? mix(off, low, v / 0.22) : v < 0.68 ? mix(low, col.rgb, (v - 0.22) / 0.46) : mix(col.rgb, hot.rgb, (v - 0.68) / 0.32);
-    float vis = max(step(0.004, v), step(0.001, unlit));
+    float vis = max(step(0.004, v), step(0.001, unlit)) * (1.0 - shadow);     // the shadow hides even the unlit dots
     // light mode: the hole stays dark, so the shape still reads as a black hole
     float h = step(0.5, fv.g) * lt;
     float ah = clamp((0.86 - dd) * pitch * 0.5 + 0.5, 0.0, 1.0);
