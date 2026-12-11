@@ -110,12 +110,12 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | | |
 |---|---|
 | **Light and dark** | Everything follows KDE's light/dark switch (light mode is in beta) |
-| **Any accent colour** | Pick one in the notification center; it recolours icons, widgets, windows, terminal and wallpapers |
+| **Any accent colour** | Pick one in Dot Settings; it recolours icons, widgets, windows, terminal and wallpapers |
 | **Top bar** | Workspaces, keyboard shortcuts, system monitor, music with five visualiser styles, clock, focus timer with countdown timer and stopwatch tabs, Claude Code usage, battery (a green wave runs through it while charging; click for a 24-hour charge graph, power profiles and keep awake), a network icon that a VPN kill switch can't confuse, dictation (Super+H) and notification center |
 | **Dock** | Floating, dotted, with one-dot indicators for open apps |
 | **App launcher** | Full screen, with search, categories and favorites |
 | **Desktop boards** | Dotted clock, music player, timed lyrics, animated weather with a five-day view, calendar, notes and a big visualiser |
-| **Notification center** | Quick toggles, volume and brightness sliders, accent colours and notification history |
+| **Notification center** | Quick toggles, volume and brightness sliders and notification history |
 | **Pop-ups** | Matching notifications and a dotted volume/brightness pop-up |
 | **Windows** | Dotted title bars (close, maximise and minimise fill red, green and yellow on hover) and Alt+Tab cards |
 | **Animations** | Windows form from dots, dissolve when closed, break into dots when maximised, and pour into the dock when minimized; switching desktops sweeps them out and in, following your fingers on a three- or four-finger swipe |
@@ -130,7 +130,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Browser** | Optional Floorp theme |
 | **Wallpapers** | A moving dotted black hole, swirl or dunes, or a black hole that dives into its disc while music plays (and a jet for portrait screens), that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
 | **Splash screen** | Dotted, in dark and light |
-| **Dot Settings** | One window for the window glow, gaps, animations, accent colour, typing on the desktop, dictation and fastfetch; for the rest it says where Plasma keeps it |
+| **Dot Settings** | One window for the window glow, gaps, animations, accent colour, light/dark, wallpaper, typing on the desktop, dictation and fastfetch; for the rest it says where Plasma keeps it |
 | **Installer** | One command, no password, saves your settings first, with an uninstaller. Dictation needs one extra package |
 
 The lock and login screens are left alone. Everything installs in your home folder, so no system files are changed. (The one
@@ -330,8 +330,8 @@ Still pictures don't; there's a light one called `dot-matrix-blackhole-light.png
 
 ### Accent colour
 
-Don't want orange? Click the bell and pick a colour, or **+** for any other. You can also use **Dot Settings** → **Colours**,
-or a terminal:
+Don't want orange? Open **Dot Settings** → **Colours** and pick one of the presets, any #rrggbb, or one from the colour picker.
+Or use a terminal:
 
 ```
 ~/.local/bin/framework-dots-accent '#39ff14'

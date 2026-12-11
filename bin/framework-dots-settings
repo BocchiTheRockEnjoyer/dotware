@@ -131,7 +131,8 @@ set_() {
          kw Script-framework_dots_gaps Gap "$v"; script gaps reload ;;
     fx.dissolve|fx.minimize|fx.maximize|fx.desktops) case "$v" in on|off) effect "${k#fx.}" "$v" ;; *) return 2 ;; esac ;;
     search) case "$v" in on|off) search "$v" ;; *) return 2 ;; esac ;;
-    accent) "$HOME/.local/bin/framework-dots-accent" "$v" ;;
+    accent) # in its own session, so closing the window never stops the change halfway
+            if command -v setsid >/dev/null; then setsid -w "$HOME/.local/bin/framework-dots-accent" "$v"; else "$HOME/.local/bin/framework-dots-accent" "$v"; fi ;;
     dict.mode) case "$v" in accurate|live) dict_set mode "$v" ;; *) return 2 ;; esac ;;
     dict.language) case "$v" in auto|[a-z][a-z]|[a-z][a-z][a-z]) dict_set language "$v" ;; *) return 2 ;; esac ;;
     dict.fan) case "$v" in no) ;; ''|*[!0-9]*) return 2 ;; *) [ "$v" -ge 10 ] && [ "$v" -le 100 ] || return 2 ;; esac; dict_set fan "$v" ;;

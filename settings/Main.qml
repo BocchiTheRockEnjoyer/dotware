@@ -232,7 +232,7 @@ QQC2.ApplicationWindow {
                     Page {
                         title: "Colours"
                         Heading { text: "ACCENT COLOUR" }
-                        Hint { text: "Recolours the icons, widgets, windows, terminal looks, wallpapers and Floorp theme within a few seconds. Open apps like Floorp and btop need reopening. You can also pick one from the bell." }
+                        Hint { text: "Recolours the icons, widgets, windows, terminal looks, wallpapers and Floorp theme within a few seconds. Open apps like Floorp and btop need reopening." }
                         Flow {
                             Layout.fillWidth: true; Layout.topMargin: 6; spacing: 10
                             Repeater {

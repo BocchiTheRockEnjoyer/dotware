@@ -206,7 +206,7 @@ if [ -n "$kvp" ]; then
   k="$C/Kvantum/kvantum.kvconfig"
   if [ ! -e "$k" ] || grep -qsx 'theme=FrameworkDots\(Light\)\?' "$k"; then printf '[General]\ntheme=FrameworkDots\n' > "$k"; touch "$state/kvantum"; fi
 fi
- put "$here/applications/framework-dots-accent.desktop" "$S/applications"
+ rm -f "$S/applications/framework-dots-accent.desktop"     # the accent colour is in Dot Settings now
 # Dot Settings (the window that framework-dots-settings opens), and the fastfetch designs it can switch between
 put "$here/applications/framework-dots-settings.desktop" "$S/applications"; put "$here/settings" "$state"
 mkdir -p "$state/fastfetch-styles"; cp "$here"/terminal/fastfetch/styles/*.jsonc "$state/fastfetch-styles/"
