@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Pointil: your phone's contacts for Dot Search, as JSON: [[name, [[number, kind], ...], device id, reachable], ...].
+# Dotware: your phone's contacts for Dot Search, as JSON: [[name, [[number, kind], ...], device id, reachable], ...].
 # KDE Connect copies a paired phone's contacts to ~/.local/share/kpeoplevcard/kdeconnect-<device id>/ as vCards (once the
 # phone's KDE Connect app may read contacts). Contacts exported from the phone as a .vcf file and put in
 # ~/.local/share/framework-dots/contacts/ work too (for when that sync can't reach the laptop). Calls and texts go through

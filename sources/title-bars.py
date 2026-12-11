@@ -78,5 +78,5 @@ TitleHeight=20
 ''')
     json.dump({"KPlugin":{"Id":name,"Name":label,"Description":"Dot-matrix title bar buttons","License":"GPL-3.0-or-later","Version":"1.0"}},open(f'{d}/metadata.json','w'),indent=1)
     open(f'{d}/metadata.desktop','w').write(f'[Desktop Entry]\nName={label}\nComment=Dot-matrix title bar buttons\nX-KDE-PluginInfo-Name={name}\nX-KDE-PluginInfo-Version=1.0\nX-KDE-PluginInfo-License=GPL-3.0-or-later\nType=Service\n')
-theme('framework-dots','Pointil',dict(bg='#252525',ibg='#1e1e1e',line='#4a4a4a',iline='#3a3a3a',btn='#e8e8e8',ibtn='#6e6e6e',text='246,246,246',itext='122,122,122',sh=.42))
-theme('framework-dots-light','Pointil Light',dict(bg='#dedede',ibg='#e8e8e8',line='#b0b0b0',iline='#c4c4c4',btn='#252525',ibtn='#969696',text='37,37,37',itext='120,120,120',sh=.18))
+theme('framework-dots','Dotware',dict(bg='#252525',ibg='#1e1e1e',line='#4a4a4a',iline='#3a3a3a',btn='#e8e8e8',ibtn='#6e6e6e',text='246,246,246',itext='122,122,122',sh=.42))
+theme('framework-dots-light','Dotware Light',dict(bg='#dedede',ibg='#e8e8e8',line='#b0b0b0',iline='#c4c4c4',btn='#252525',ibtn='#969696',text='37,37,37',itext='120,120,120',sh=.18))

@@ -1,4 +1,4 @@
-# Pointil: fish and fzf colours. Delete this file to go back.
+# Dotware: fish and fzf colours. Delete this file to go back.
 status is-interactive; or exit
 set -g fish_color_normal normal
 set -g fish_color_command f3531a

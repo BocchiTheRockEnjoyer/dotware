@@ -1,13 +1,13 @@
 {
     "KPackageStructure": "KWin/Script",
     "KPlugin": {
-        "Authors": [{ "Name": "Pointil" }],
+        "Authors": [{ "Name": "Dotware" }],
         "Description": "A dotted glow around the window you're using that moves over when you switch",
         "EnabledByDefault": false,
         "Id": "framework_dots_glow",
         "License": "GPL-3.0-or-later",
         "Name": "Dot Glow",
-        "Version": "1.8"
+        "Version": "1.9"
     },
     "X-Plasma-API": "declarativescript",
     "X-Plasma-MainScript": "ui/main.qml"

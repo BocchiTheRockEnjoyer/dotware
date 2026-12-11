@@ -1,4 +1,4 @@
-; Pointil for cava.  Plain bars:  cava -p ~/.config/cava/framework-dots   Dots:  cava-dots
+; Dotware for cava.  Plain bars:  cava -p ~/.config/cava/framework-dots   Dots:  cava-dots
 [general]
 framerate = 60
 bar_width = 2

@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I
-"""Changes the accent colour of Pointil.
+"""Changes the accent colour of Dotware.
 
   framework-dots-accent '#39ff14'    any colour, as #rrggbb
   framework-dots-accent green        a preset: orange red pink purple blue cyan green lime yellow white

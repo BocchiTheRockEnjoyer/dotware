@@ -1,5 +1,5 @@
 [Unit]
-Description=Pointil dictation (Super+H)
+Description=Dotware dictation (Super+H)
 PartOf=graphical-session.target
 After=graphical-session.target
 

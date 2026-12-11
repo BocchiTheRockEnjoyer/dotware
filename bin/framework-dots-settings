@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pointil settings. With no arguments it opens the Dot Settings window; the window (and you) can also use it
+# Dotware settings. With no arguments it opens the Dot Settings window; the window (and you) can also use it
 # from a terminal:
 #   framework-dots-settings open [Windows|Colours|Desktop|Dictation|Terminal|Shortcuts]
 #   framework-dots-settings get                  every setting, one key=value per line
@@ -136,7 +136,7 @@ search() {   # typing on the desktop: Dot Search (on) or KRunner (off); the same
   local d="$C/systemd/user/plasma-krunner.service.d"
   if [ "$1" = on ]; then
     mkdir -p "$d"
-    printf '# Pointil: Dot Search stands in for KRunner. Delete this file to get KRunner back.\n[Service]\nExecStart=\nExecStart=/usr/bin/env python3 %%h/.local/bin/framework-dots-search\n' > "$d/framework-dots-search.conf"
+    printf '# Dotware: Dot Search stands in for KRunner. Delete this file to get KRunner back.\n[Service]\nExecStart=\nExecStart=/usr/bin/env python3 %%h/.local/bin/framework-dots-search\n' > "$d/framework-dots-search.conf"
     touch "$state/desktop-search"
   else
     rm -f "$d/framework-dots-search.conf" "$state/desktop-search"; rmdir "$d" 2>/dev/null
@@ -241,7 +241,7 @@ accent() {   # with a full-screen cover (a loading wheel of dots) while KDE repa
 }
 
 # ---- updates: the newest version on GitHub, against the one the installer noted ----
-REPO="${FD_REPO:-BocchiTheRockEnjoyer/pointil}"
+REPO="${FD_REPO:-BocchiTheRockEnjoyer/dotware}"
 latest() {   # sha, date, title of the newest commit, one per line
   curl -fsSL --max-time 20 -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/commits/main" 2>/dev/null | python3 -I -c '
 import json, sys

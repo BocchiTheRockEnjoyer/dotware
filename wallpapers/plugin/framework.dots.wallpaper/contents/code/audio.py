@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Pointil wallpaper: hears the music for the dunes.
+# Dotware wallpaper: hears the music for the dunes.
 #
 # Started by the wallpaper only while music plays and the desktop can be seen. Taps the sound going to the speakers
 # (the default output's monitor, through parec) at a low sample rate, and 40 times a second sends three numbers to the
@@ -64,7 +64,7 @@ def graph_latency_ms():
 
 try:
     tap = subprocess.Popen(["parec", "--device=@DEFAULT_MONITOR@", "--format=s16le", "--rate=%d" % RATE, "--channels=1",
-                            "--latency-msec=%d" % graph_latency_ms(), "--client-name=Pointil wallpaper"],
+                            "--latency-msec=%d" % graph_latency_ms(), "--client-name=Dotware wallpaper"],
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 except OSError:
     sys.exit(2)                              # no parec: the dunes just don't hear the music

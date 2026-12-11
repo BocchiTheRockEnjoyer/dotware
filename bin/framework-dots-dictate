@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Pointil dictation: press Super+H anywhere and talk. Tap it to start and tap again to finish, or hold it while you
+# Dotware dictation: press Super+H anywhere and talk. Tap it to start and tap again to finish, or hold it while you
 # talk and let go. whisper.cpp turns the speech into text on this computer (nothing is sent online), and the text is
 # pasted where you're typing. Runs in the background (framework-dots-dictate.service); the tray's Dot Dictate shows it.
 #
@@ -27,7 +27,7 @@ DEFAULTS = {"mode": "accurate", "language": "auto", "cool": "no", "fan": "40",
             "model": "ggml-large-v3-turbo-q5_0.bin", "live_model": "ggml-small.en-q5_1.bin"}
 RATE = 16000
 CHUNK = 1600                     # bytes read at a time: 50 ms
-ACTION = ["framework-dots-dictate", "dictate", "Pointil", "Dictate (tap to start and stop, or hold while you talk)"]
+ACTION = ["framework-dots-dictate", "dictate", "Dotware", "Dictate (tap to start and stop, or hold while you talk)"]
 KEY = 0x10000000 | 0x48          # Super+H
 HOLD = 0.45                      # held longer than this (seconds) = push-to-talk; shorter = a tap
 FAN_MARK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "framework-dots-dictate-fan")   # we have the fan

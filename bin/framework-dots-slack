@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Pointil: Slack shortcuts for Dot Search, as JSON: [[name, slack:// link, where], ...].
+# Dotware: Slack shortcuts for Dot Search, as JSON: [[name, slack:// link, where], ...].
 # Workspaces are found by themselves (the Slack app's saved state). Channels and people are the ones you add to
 # ~/.config/framework-dots/slack-links, one per line: a name, then the link from Slack's "Copy link", e.g.
 #   standup  https://myteam.slack.com/archives/C0123ABCD

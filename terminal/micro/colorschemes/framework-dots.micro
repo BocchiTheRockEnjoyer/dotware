@@ -1,4 +1,4 @@
-# Pointil: terminal colours plus the accent, so it follows light and dark mode
+# Dotware: terminal colours plus the accent, so it follows light and dark mode
 color-link default "default"
 color-link comment "italic brightblack"
 color-link identifier "default"

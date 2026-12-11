@@ -1,4 +1,4 @@
-# Pointil
+# Dotware
 filekinds:
   normal: {foreground: Default}
   directory: {foreground: "#f3531a", is_bold: true}
