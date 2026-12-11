@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Dot Settings
+GenericName=Framework Dots Settings
+Comment=Window glow, gaps, animations, accent colour, dictation and more
+Exec=sh -c "exec \\"\\$HOME/.local/bin/framework-dots-settings\\""
+Icon=preferences-system
+Categories=Settings;
+StartupWMClass=framework.dots.qml
+Keywords=framework;dots;glow;gaps;accent;theme;dictation;fastfetch;

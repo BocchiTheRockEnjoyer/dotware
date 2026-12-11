@@ -130,6 +130,7 @@ Pictures use demo music and notifications, London weather, and sample Claude usa
 | **Browser** | Optional Floorp theme |
 | **Wallpapers** | A moving dotted black hole, swirl or dunes, or a black hole that dives into its disc while music plays (and a jet for portrait screens), that pauses behind windows (in light mode the hole stays dark), plus stills in dark and light |
 | **Splash screen** | Dotted, in dark and light |
+| **Dot Settings** | One window for the window glow, gaps, animations, accent colour, typing on the desktop, dictation and fastfetch; for the rest it says where Plasma keeps it |
 | **Installer** | One command, no password, saves your settings first, with an uninstaller. Dictation needs one extra package |
 
 The lock and login screens are left alone. Everything installs in your home folder, so no system files are changed. (The one
@@ -281,7 +282,8 @@ text uses a smaller English-only model (about 190 MB), so it's a little less acc
 moving when whisper makes the CPU hot (a steady 40%; change it with `fan=60` and so on, or `fan=no`); afterwards the laptop's own fan curve takes over again (undo it with
 `sudo framework-dots-fan-access --remove`). For hardly any heat at about half the speed, put `cool=yes` in the settings
 file below (power-saver mode while it works). Change the shortcut in **System Settings → Keyboard → Shortcuts → Framework Dots** (KDE lists Super as Meta there). To
-pick a language instead of detecting it, put `language=en` (or another code) in `~/.config/framework-dots/dictate`.
+pick a language instead of detecting it, use **Dot Settings** → **Dictation** (it also has the mode, staying cool and the fan),
+or put `language=en` (or another code) in `~/.config/framework-dots/dictate`.
 
 The nine dots in the dock open the **app launcher**. Just start typing to search, or use the arrow keys, **Tab** for the next
 category, **Enter** to open and **Esc** to close. Right-click an app to add it to your favorites.
@@ -294,6 +296,26 @@ by default: **Dot Board Calendar**, **Dot Board Notes** (click it and type; it s
 Most boards (the clock, calendar, notes, weather, media and visualiser) have a **Dense dots** setting: right-click the board,
 **Configure**, and tick it for four times the dots (same pictures and digits, finer dots, and finer letters on the clock,
 calendar and weather). An older **Dense Dot Clock** on your desktop becomes a Dot Board Clock with Dense dots when you update.
+
+### Dot Settings
+
+Open **Dot Settings** from the app menu (or run `framework-dots-settings`) to change the theme's own options without a
+terminal. Changes apply straight away, and the uninstaller still undoes them.
+
+- **Windows:** the window glow, gaps for tiled windows and their size, each dotted animation (switch one off and KDE's
+  own takes its place), and the dotted Alt+Tab cards and title bars.
+- **Colours:** light or dark mode, and the accent colour (the presets, any #rrggbb, or the colour picker).
+- **Desktop:** the moving dots or the black hole picture; the wallpaper's pattern, frames per second, speed, brightness,
+  pausing on battery, moving with the beat and weather (for every screen at once); Dense dots on every board; KDE's own
+  bell in the tray; whether typing on the desktop opens Dot Search; and the Slack and contacts lists Dot Search uses.
+- **Dictation:** Accurate or Live, the language, staying cool, and the fan (on a Framework laptop).
+- **Terminal:** the fastfetch design (dots, compact or minimal).
+
+Shortcuts, fonts, icons, the pointer, each widget's own options and different wallpaper settings per screen stay in
+Plasma's own settings, which handle them best. Dot Settings says where each one is, with a button that opens the right page.
+
+From a terminal: `framework-dots-settings get` lists everything, and `framework-dots-settings set glow off` (or
+`gap 14`, `fx.desktops off`, `accent purple`, `wp.Pattern swirl`, `mode light`, ...) changes one. `framework-dots-settings --help` lists the rest.
 
 ### Light and dark mode
 
@@ -308,8 +330,8 @@ Still pictures don't; there's a light one called `dot-matrix-blackhole-light.png
 
 ### Accent colour
 
-Don't want orange? Click the bell and pick a colour, or **+** for any other. You can also open **Accent Colour** from the app menu,
-or use a terminal:
+Don't want orange? Click the bell and pick a colour, or **+** for any other. You can also use **Dot Settings** → **Colours**,
+or a terminal:
 
 ```
 ~/.local/bin/framework-dots-accent '#39ff14'
@@ -377,7 +399,8 @@ To change the pointer or its size, go to System Settings → **Cursors**. Switch
 
 Windows form from dots when they open, dissolve when they close, break into dots while they grow or shrink when maximised,
 and pour into the dock when minimized. Switching desktops sweeps the old windows away as dots and forms the new ones behind.
-To change that, go to System Settings → **Window Management** → **Desktop Effects**, and pick another under
+Switch any of them off in **Dot Settings** → **Windows**, and KDE's own takes its place. Or go to System Settings →
+**Window Management** → **Desktop Effects**, and pick another under
 **Window Open/Close Animation**, another maximize or minimize effect under **Appearance**, or another **Virtual Desktop Switching Animation**.
 
 ### Window glow
@@ -396,8 +419,8 @@ The installer asks about this; it's off unless you say yes.
 - Windows you tile with **Super + arrow keys** get a 10 px gap, so the glow has room. Tiles you set up yourself with
   **Super+T** keep their own padding.
 - It costs about half a watt on a Framework 13 (8.3 W → 8.9 W at idle, so roughly 7% shorter battery life when idle).
-- It's two small KWin scripts, **Dot Glow** and **Dot Gaps**. Switch either off in **System Settings → Window
-  Management → KWin Scripts**.
+- It's two small KWin scripts, **Dot Glow** and **Dot Gaps**. Switch either on or off, or change the gap, in
+  **Dot Settings** → **Windows**.
 
 ## 4. Set the wallpaper
 

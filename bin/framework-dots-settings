@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# Framework Dots settings. With no arguments it opens the Dot Settings window; the window (and you) can also use it
+# from a terminal:
+#   framework-dots-settings open [Windows|Colours|Desktop|Dictation|Terminal|Shortcuts]
+#   framework-dots-settings get                  every setting, one key=value per line
+#   framework-dots-settings set KEY VALUE        change one, e.g.  set glow off   set gap 14   set fx.desktops on
+# Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
+#       accent (#rrggbb, a preset or reset)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
+#       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
+#       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
+#       wp.Brightness (40-160)  wp.PauseBattery wp.HearMusic wp.ShowWeather (on|off)  dense (on|off: every board)
+#       alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
+# Everything it changes is a setting the installer already makes, so the uninstaller still undoes it.
+set -u
+S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}"; state="$S/framework-dots"
+DICT="$C/framework-dots/dictate"
+
+kr() { kreadconfig6 --file kwinrc --group "$1" --key "$2" ${3:+--default "$3"}; }
+kw() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" "$3"; }
+kd() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" --delete; }
+bus() { busctl --user call org.kde.KWin "$@" >/dev/null 2>&1 || true; }
+onoff() { [ "$1" = true ] && echo on || echo off; }
+# KDE's own animations that each of ours stands in for (KDE's default first): switching ours off hands the job back to it
+kde_fx() { case "$1" in dissolve) echo "scale glide fade" ;; minimize) echo "squash magiclamp" ;; desktops) echo "slide fadedesktop" ;; maximize) echo maximize ;; esac; }
+dict_get() { local v; v="$(sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$DICT" 2>/dev/null | tail -1)"; echo "${v:-$2}"; }
+dict_set() {
+  mkdir -p "$(dirname "$DICT")"; touch "$DICT"
+  if grep -q "^[[:space:]]*$1[[:space:]]*=" "$DICT"; then sed -i "s|^[[:space:]]*$1[[:space:]]*=.*|$1=$2|" "$DICT"; else echo "$1=$2" >> "$DICT"; fi
+}
+fan_dir() { local h; for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = cros_ec ] && [ -e "$h/pwm1" ] && { echo "$h"; return; }; done; }
+plasma() {   # runs a Plasma script and prints what it prints
+  local q; for q in qdbus6 qdbus-qt6 /usr/lib/qt6/bin/qdbus; do
+    if command -v "$q" >/dev/null; then "$q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1" 2>/dev/null; return; fi
+  done
+  busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$1" 2>/dev/null | sed 's/^s "//; s/"$//; s/\\n/\n/g'
+}
+WP='["Wallpaper", "framework.dots.wallpaper", "General"]'
+BOARDS='["local.dotboard", "local.dotcalendar", "local.dotmedia", "local.dotnotes", "local.dotvisual", "local.dotweather"]'
+is_light() { [ "$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage)" = "$(kreadconfig6 --file kdeglobals --group KDE --key DefaultLightLookAndFeel --default org.kde.breeze.desktop)" ]; }
+ff_now() {   # which fastfetch design is in place: one of ours, "edited" (your own changes; left alone) or "none"
+  local f="$C/fastfetch/config.jsonc" s
+  [ -e "$f" ] || { echo none; return; }
+  for s in dots compact minimal; do cmp -s "$f" "$state/fastfetch-styles/$s.jsonc" && { echo "$s"; return; }; done
+  echo edited
+}
+
+get() {
+  echo "glow=$(onoff "$(kr Plugins framework_dots_glowEnabled false)")"
+  echo "gaps=$(onoff "$(kr Plugins framework_dots_gapsEnabled false)")"
+  echo "gap=$(kr Script-framework_dots_gaps Gap 10)"
+  for x in dissolve minimize maximize desktops; do echo "fx.$x=$(onoff "$(kr Plugins framework_dots_${x}Enabled false)")"; done
+  [ -e "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf" ] && echo search=on || echo search=off
+  echo "accent=$("$HOME/.local/bin/framework-dots-accent" show 2>/dev/null | grep -o '#[0-9a-fA-F]\{6\}' | head -1)"
+  [ -x "$HOME/.local/bin/framework-dots-dictate" ] && echo dict=yes || echo dict=no
+  command -v whisper-cli >/dev/null && echo dict.whisper=yes || echo dict.whisper=no
+  echo "dict.mode=$(dict_get mode accurate)"; echo "dict.language=$(dict_get language auto)"
+  echo "dict.fan=$(dict_get fan 40)"; echo "dict.cool=$(dict_get cool no)"
+  local h; h="$(fan_dir)"
+  if [ -z "$h" ]; then echo dict.fanaccess=none; elif [ -w "$h/pwm1" ]; then echo dict.fanaccess=yes; else echo dict.fanaccess=no; fi
+  echo "fastfetch=$(ff_now)"
+  [ -e "$state/fastfetch-styles/dots.jsonc" ] && echo fastfetch.styles=yes || echo fastfetch.styles=no
+  is_light && echo mode=light || echo mode=dark
+  [ "$(kr TabBox LayoutName)" = framework_dots ] && echo alttab=on || echo alttab=off
+  case "$(kr org.kde.kdecoration2 theme)" in __aurorae__svg__framework-dots*) echo titlebars=on ;; *) echo titlebars=off ;; esac
+  # from Plasma: the wallpaper (from the first desktop that has ours), Dense dots on the boards, and KDE's bell
+  plasma 'var wp = "other", o = "", on = 0, off = 0, bell = "on";
+    desktops().forEach(function(d) {
+      if (d.wallpaperPlugin == "framework.dots.wallpaper") { if (wp != "dots") { wp = "dots"; d.currentConfigGroup = '"$WP"';
+        var def = { Pattern: "blackhole", Fps: 20, Speed: 100, Brightness: 100, PauseBattery: false, HearMusic: true, ShowWeather: false };
+        Object.keys(def).forEach(function(k) { var v = d.readConfig(k); if (v === undefined || v === null || v === "") v = def[k]; o += "wp." + k + "=" + (v === true || v === "true" ? "on" : v === false || v === "false" ? "off" : v) + "\n" }) } }
+      else if (wp == "other" && d.wallpaperPlugin == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; if (String(d.readConfig("Image")).indexOf("dot-matrix-blackhole") >= 0) wp = "picture" }
+      '"$BOARDS"'.forEach(function(n) { d.widgets(n).forEach(function(w) { w.currentConfigGroup = ["General"]; var v = w.readConfig("dense"); if (v === true || v === "true") on++; else off++ }) })
+    });
+    panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) { t.currentConfigGroup = ["General"]; var h = t.readConfig("hiddenItems") || []; if (typeof h === "string") h = h.split(","); if (h.indexOf("org.kde.plasma.notifications") >= 0) bell = "off" }) });
+    print("wallpaper=" + wp + "\n" + o + "dense=" + (on && !off ? "on" : on ? "mixed" : off ? "off" : "none") + "\nbell=" + bell + "\n")' | grep '='
+}
+
+script() {   # $1 glow|gaps, $2 on|off|reload
+  local n="framework_dots_$1"
+  [ -e "$S/kwin/scripts/$n" ] || { echo "Dot ${1^} isn't installed." >&2; return 1; }
+  case "$2" in
+    on) kw Plugins "${n}Enabled" true; bus /Scripting org.kde.kwin.Scripting start ;;
+    off) kw Plugins "${n}Enabled" false; bus /Scripting org.kde.kwin.Scripting unloadScript s "$n" ;;
+    reload) [ "$(kr Plugins "${n}Enabled" false)" = true ] || return 0
+            bus /Scripting org.kde.kwin.Scripting unloadScript s "$n"; sleep 0.3; bus /Scripting org.kde.kwin.Scripting start ;;
+  esac
+}
+
+effect() {   # $1 dissolve|minimize|maximize|desktops, $2 on|off
+  local x
+  if [ "$2" = on ]; then
+    for x in $(kde_fx "$1"); do kw Plugins "${x}Enabled" false; bus /Effects org.kde.kwin.Effects unloadEffect s "$x"; done
+    kw Plugins "framework_dots_$1Enabled" true; bus /Effects org.kde.kwin.Effects loadEffect s "framework_dots_$1"
+  else
+    kw Plugins "framework_dots_$1Enabled" false; bus /Effects org.kde.kwin.Effects unloadEffect s "framework_dots_$1"
+    for x in $(kde_fx "$1"); do kd Plugins "${x}Enabled"; done
+    set -- $(kde_fx "$1"); bus /Effects org.kde.kwin.Effects loadEffect s "$1"      # KDE's default for it (the first one) comes back
+  fi
+}
+
+search() {   # typing on the desktop: Dot Search (on) or KRunner (off); the same as the installer's question
+  local d="$C/systemd/user/plasma-krunner.service.d"
+  if [ "$1" = on ]; then
+    mkdir -p "$d"
+    printf '# Framework Dots: Dot Search stands in for KRunner. Delete this file to get KRunner back.\n[Service]\nExecStart=\nExecStart=/usr/bin/env python3 %%h/.local/bin/framework-dots-search\n' > "$d/framework-dots-search.conf"
+    touch "$state/desktop-search"
+  else
+    rm -f "$d/framework-dots-search.conf" "$state/desktop-search"; rmdir "$d" 2>/dev/null
+  fi
+  systemctl --user daemon-reload 2>/dev/null; systemctl --user stop plasma-krunner.service 2>/dev/null
+  [ -n "${FD_TEST:-}" ] || pkill -u "$(id -u)" -x krunner 2>/dev/null     # one started some other way still holds the name
+  [ "$1" = off ] || { sleep 1; systemctl --user start plasma-krunner.service 2>/dev/null; }
+  return 0
+}
+
+fastfetch() {
+  local f="$C/fastfetch/config.jsonc" src="$state/fastfetch-styles/$1.jsonc" m="$state/terminal.sha256" now
+  [ -e "$src" ] || { echo "The fastfetch designs aren't installed. Run the installer again." >&2; return 1; }
+  now="$(ff_now)"
+  [ "$now" != edited ] || { echo "Your fastfetch config has your own changes, so it was left alone." >&2; return 1; }
+  mkdir -p "$(dirname "$f")"; cp "$src" "$f"
+  # keep the uninstaller's list in step, so it still knows this file is ours
+  if [ -e "$m" ]; then grep -v '  \.config/fastfetch/config\.jsonc$' "$m" > "$m.new"; (cd "$HOME" && sha256sum .config/fastfetch/config.jsonc) >> "$m.new"; mv "$m.new" "$m"; fi
+}
+
+set_() {
+  local k="$1" v="${2:-}"
+  case "$k" in
+    glow|gaps) case "$v" in on|off) script "$k" "$v" ;; *) return 2 ;; esac ;;
+    gap) case "$v" in ''|*[!0-9]*) return 2 ;; esac; [ "$v" -le 40 ] || return 2
+         kw Script-framework_dots_gaps Gap "$v"; script gaps reload ;;
+    fx.dissolve|fx.minimize|fx.maximize|fx.desktops) case "$v" in on|off) effect "${k#fx.}" "$v" ;; *) return 2 ;; esac ;;
+    search) case "$v" in on|off) search "$v" ;; *) return 2 ;; esac ;;
+    accent) "$HOME/.local/bin/framework-dots-accent" "$v" ;;
+    dict.mode) case "$v" in accurate|live) dict_set mode "$v" ;; *) return 2 ;; esac ;;
+    dict.language) case "$v" in auto|[a-z][a-z]|[a-z][a-z][a-z]) dict_set language "$v" ;; *) return 2 ;; esac ;;
+    dict.fan) case "$v" in no) ;; ''|*[!0-9]*) return 2 ;; *) [ "$v" -ge 10 ] && [ "$v" -le 100 ] || return 2 ;; esac; dict_set fan "$v" ;;
+    dict.cool) case "$v" in yes|no) dict_set cool "$v" ;; *) return 2 ;; esac ;;
+    fastfetch) case "$v" in dots|compact|minimal) fastfetch "$v" ;; *) return 2 ;; esac ;;
+    mode) case "$v" in dark|light) # what the bell's Dark/Light button does
+            local k=DefaultDarkLookAndFeel d=org.kde.breezedark.desktop; [ "$v" = dark ] || { k=DefaultLightLookAndFeel; d=org.kde.breeze.desktop; }
+            plasma-apply-lookandfeel -a "$(kreadconfig6 --file kdeglobals --group KDE --key $k --default $d)" >/dev/null 2>&1 ;; *) return 2 ;; esac ;;
+    wallpaper) case "$v" in dots|picture) wallpaper "$v" ;; *) return 2 ;; esac ;;
+    wp.Pattern) case "$v" in blackhole|swirl|dunes|dive|jet) wp_set Pattern "$v" ;; *) return 2 ;; esac ;;
+    wp.Fps) num "$v" 10 60 || return 2; wp_set Fps "$v" ;;
+    wp.Speed) num "$v" 25 200 || return 2; wp_set Speed "$v" ;;
+    wp.Brightness) num "$v" 40 160 || return 2; wp_set Brightness "$v" ;;
+    wp.PauseBattery|wp.HearMusic|wp.ShowWeather) case "$v" in on|off) wp_set "${k#wp.}" "$v" ;; *) return 2 ;; esac ;;
+    dense) case "$v" in on|off)
+             plasma 'desktops().forEach(function(d) { '"$BOARDS"'.forEach(function(n) { d.widgets(n).forEach(function(w) { w.currentConfigGroup = ["General"]; w.writeConfig("dense", '"$([ "$v" = on ] && echo true || echo false)"'); w.reloadConfig() }) }) })' >/dev/null ;;
+           *) return 2 ;; esac ;;
+    alttab) case "$v" in on) kw TabBox LayoutName framework_dots ;; off) kd TabBox LayoutName ;; *) return 2 ;; esac; bus /KWin org.kde.KWin reconfigure ;;
+    titlebars) local g=org.kde.kdecoration2
+      case "$v" in
+        on) local t=__aurorae__svg__framework-dots; ! is_light || t=__aurorae__svg__framework-dots-light
+            [ -e "$S/aurorae/themes/${t#__aurorae__svg__}" ] || { echo "The dotted title bars aren't installed." >&2; return 1; }
+            kw $g library org.kde.kwin.aurorae; kw $g theme "$t"; kw $g BorderSize Tiny; kw $g BorderSizeAuto false ;;
+        off) kw $g library org.kde.breeze; kw $g theme Breeze; kd $g BorderSize; kd $g BorderSizeAuto ;;
+        *) return 2 ;;
+      esac; bus /KWin org.kde.KWin reconfigure ;;
+    bell) case "$v" in on|off)
+            plasma 'panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) { t.currentConfigGroup = ["General"];
+              var h = t.readConfig("hiddenItems") || []; if (typeof h === "string") h = h ? h.split(",") : []; var x = "org.kde.plasma.notifications";
+              h = h.filter(function(i) { return i !== x }); if ("'"$v"'" === "off") h.push(x); t.writeConfig("hiddenItems", h); t.reloadConfig() }) })' >/dev/null ;;
+          *) return 2 ;; esac ;;
+    *) return 2 ;;
+  esac
+}
+
+wallpaper() {
+  case "$1" in
+    dots) plasma 'desktops().forEach(function(d) { d.wallpaperPlugin = "framework.dots.wallpaper" }); print("ok")' | grep -q ok ;;
+    picture) local f="$HOME/Pictures/Wallpapers/dot-matrix-blackhole.png"; ! is_light || f="$HOME/Pictures/Wallpapers/dot-matrix-blackhole-light.png"
+             [ -e "$f" ] || { echo "The black hole picture isn't in ~/Pictures/Wallpapers." >&2; return 1; }
+             plasma-apply-wallpaperimage "$f" >/dev/null 2>&1 ;;
+  esac
+}
+wp_set() {   # one moving-wallpaper setting, on every desktop that has it
+  local v="$2"; case "$v" in on) v=true ;; off) v=false ;; *) v="\"$v\"" ;; esac
+  plasma 'var n = 0; desktops().forEach(function(d) { if (d.wallpaperPlugin == "framework.dots.wallpaper") { d.currentConfigGroup = '"$WP"'; d.writeConfig("'"$1"'", '"$v"'); d.reloadConfig(); n++ } }); print("n=" + n)' | grep -q 'n=[1-9]' \
+    || { echo "No desktop uses the moving dot wallpaper." >&2; return 1; }
+}
+num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
+
+find_qml() {
+  local q; for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/bin/qml /usr/lib/aarch64-linux-gnu/qt6/bin/qml; do
+    if command -v "$q" >/dev/null 2>&1; then echo "$q"; return; fi
+  done
+}
+
+case "${1:-}" in
+  get) get ;;
+  set) shift; set_ "$@"; r=$?; [ $r -ne 2 ] || echo "Can't set that: $*" >&2; exit $r ;;
+  ""|open)
+    shift
+    q="$(find_qml)"
+    [ -n "$q" ] || { echo "Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu)." >&2
+                     notify-send -a "Dot Settings" "Dot Settings can't open" "It needs Qt's qml program (qt6-declarative)." 2>/dev/null; exit 1; }
+    QT_QUICK_CONTROLS_STYLE=org.kde.desktop exec "$q" "$state/settings/Main.qml" -- "$@" ;;
+  -h|--help|help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "Unknown: $1 (try --help)" >&2; exit 2 ;;
+esac

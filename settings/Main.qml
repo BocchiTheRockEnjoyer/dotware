@@ -1,0 +1,561 @@
+// Dot Settings: one window for the parts of Framework Dots that used to need a terminal. Each switch runs
+// `framework-dots-settings set ...`, which writes the same setting the installer does and applies it straight away.
+// What Plasma already has a good page for (the wallpaper, widgets, shortcuts, Alt+Tab, fonts) is explained here,
+// with a button that opens the right page, rather than copied.
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasma5support as P5Support
+
+QQC2.ApplicationWindow {
+    id: app
+    title: "Dot Settings"
+    width: 900; height: 640
+    minimumWidth: 720; minimumHeight: 480
+    visible: false                    // shown once named, below
+    color: Kirigami.Theme.backgroundColor
+    font.family: "Space Mono"
+
+    readonly property color ink: Kirigami.Theme.textColor
+    readonly property color accent: Kirigami.Theme.highlightColor
+    readonly property string tool: '"$HOME/.local/bin/framework-dots-settings"'
+    property var s: ({})              // the current settings, from `framework-dots-settings get`
+    property bool loaded: false
+    property int busy: 0
+    property string message: ""
+    property int page: 0
+
+    // ---- running commands ----
+    P5Support.DataSource {
+        id: sh
+        engine: "executable"
+        property var cbs: ({})
+        onNewData: (src, d) => {
+            var cb = cbs[src]; delete cbs[src]; disconnectSource(src)
+            if (cb) cb(d["exit code"], String(d.stdout || ""), String(d.stderr || ""))
+        }
+    }
+    function run(cmd, cb) { var c = cmd; while (sh.cbs[c] !== undefined) c += " "; sh.cbs[c] = cb || null; sh.connectSource(c) }
+    function refresh() {
+        run(tool + " get", (code, out) => {
+            var o = {}
+            out.split("\n").forEach(l => { var i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1) })
+            s = o; loaded = true
+        })
+    }
+    function set(key, value, done) {
+        busy++; message = ""
+        run(tool + " set " + key + " '" + String(value).replace(/'/g, "") + "'", (code, out, err) => {
+            busy--
+            if (code !== 0) message = err.trim() || "That didn't work."
+            refresh(); if (done) done(code)
+        })
+    }
+    function kcm(name) { run("systemsettings " + name + " >/dev/null 2>&1 &") }
+    function on(key) { return s[key] === "on" }
+    Component.onCompleted: {
+        // Wayland names a window by its program (qml) and organisation; this makes it framework.dots.qml, which the
+        // Dot Settings menu entry claims (StartupWMClass), so it gets its own name and icon in the dock
+        Qt.application.domain = "dots.framework"; Qt.application.name = "Dot Settings"
+        visible = true
+        refresh()
+        // `framework-dots-settings open Colours` opens on that section
+        var a = Qt.application.arguments, i = pages.indexOf(a[a.length - 1])
+        if (i >= 0) page = i
+    }
+
+    TextEdit { id: clip; visible: false }
+    function copy(t) { clip.text = t; clip.selectAll(); clip.copy(); message = "Copied: " + t }
+
+    // ---- pieces ----
+    // a dotted rule: a row of dots in the accent colour that dither out to the right, like the glow
+    component DotRule: Item {
+        implicitHeight: 6; Layout.fillWidth: true
+        Row {
+            spacing: 3
+            Repeater {
+                model: Math.floor(parent.parent.width / 7)
+                Rectangle {
+                    required property int index
+                    readonly property real t: index / Math.max(1, parent.parent.width / 7)
+                    readonly property real b: [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5][index % 16] / 16
+                    width: 4; height: 4; radius: 2; color: app.accent
+                    opacity: b > (1 - t) * 1.15 - 0.15 ? 0 : 0.9
+                }
+            }
+        }
+    }
+    component Heading: QQC2.Label {
+        Layout.fillWidth: true; Layout.topMargin: Kirigami.Units.largeSpacing * 2
+        font.pixelSize: 13; font.bold: true; font.letterSpacing: 1.5; color: app.accent
+        text: ""
+    }
+    component Hint: QQC2.Label {
+        Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 12; textFormat: Text.StyledText
+    }
+    // one setting: a name and a line about it on the left, its control on the right
+    component Setting: RowLayout {
+        id: row
+        property string name
+        property string about
+        default property alias control: holder.data
+        Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 2
+            QQC2.Label { text: row.name; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            QQC2.Label { visible: row.about !== ""; text: row.about; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6; font.pixelSize: 12; textFormat: Text.StyledText }
+        }
+        Item { id: holder; implicitWidth: childrenRect.width; implicitHeight: childrenRect.height; Layout.alignment: Qt.AlignVCenter }
+    }
+    component Toggle: QQC2.Switch {
+        property string key
+        checked: app.on(key)
+        enabled: app.loaded && app.busy === 0
+        onToggled: app.set(key, checked ? "on" : "off")
+    }
+    // Where to change something in Plasma, and a button that opens that page
+    component PlasmaPage: Setting {
+        id: pp
+        property string kcmName
+        property string button: "Open"
+        QQC2.Button { text: pp.button; icon.name: "configure"; onClicked: app.kcm(pp.kcmName) }
+    }
+    component Steps: ColumnLayout {
+        property var lines: []
+        Layout.fillWidth: true; spacing: 3
+        Repeater {
+            model: parent.lines
+            RowLayout {
+                required property string modelData
+                required property int index
+                Layout.fillWidth: true; spacing: 8
+                Rectangle { width: 5; height: 5; radius: 2.5; color: app.accent; Layout.alignment: Qt.AlignTop; Layout.topMargin: 7 }
+                QQC2.Label { text: modelData; Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.StyledText; font.pixelSize: 13 }
+            }
+        }
+    }
+
+    // ---- layout: sections on the left, the open one on the right ----
+    readonly property var pages: ["Windows", "Colours", "Desktop", "Dictation", "Terminal", "Shortcuts"]
+    readonly property var icons: ["window", "color-management", "user-desktop", "audio-input-microphone", "utilities-terminal", "input-keyboard"]
+
+    RowLayout {
+        anchors.fill: parent; spacing: 0
+        Rectangle {
+            Layout.fillHeight: true; Layout.preferredWidth: 210
+            color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.04)
+            ColumnLayout {
+                anchors { fill: parent; margins: Kirigami.Units.largeSpacing * 1.5 }
+                spacing: 4
+                QQC2.Label { text: "DOT SETTINGS"; font.pixelSize: 15; font.bold: true; font.letterSpacing: 2 }
+                DotRule { Layout.bottomMargin: Kirigami.Units.largeSpacing }
+                Repeater {
+                    model: app.pages
+                    QQC2.ItemDelegate {
+                        id: tab
+                        required property string modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        text: modelData; icon.name: app.icons[index]
+                        highlighted: app.page === index
+                        onClicked: { app.page = index; app.message = "" }
+                    }
+                }
+                Item { Layout.fillHeight: true }
+                QQC2.Label {
+                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5
+                    text: "Changes apply straight away. The uninstaller undoes them too."
+                }
+            }
+        }
+        Rectangle { Layout.fillHeight: true; width: 1; color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.08) }
+
+        ColumnLayout {
+            Layout.fillWidth: true; Layout.fillHeight: true; spacing: 0
+            Rectangle {
+                visible: app.message !== ""
+                Layout.fillWidth: true; implicitHeight: msg.implicitHeight + 16
+                color: Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.15)
+                QQC2.Label { id: msg; anchors { fill: parent; margins: 8; leftMargin: 16 } text: app.message; wrapMode: Text.Wrap; verticalAlignment: Text.AlignVCenter }
+            }
+            QQC2.ScrollView {
+                id: scroll
+                Layout.fillWidth: true; Layout.fillHeight: true
+                contentWidth: availableWidth
+                StackLayout {
+                    width: scroll.availableWidth
+                    currentIndex: app.page
+
+                    // ---------------- Windows ----------------
+                    Page {
+                        title: "Windows"
+                        Heading { text: "WINDOW GLOW" }
+                        Setting {
+                            name: "Glow around the window you're using"
+                            about: "A band of dots in your accent colour. It flies over when you switch windows, follows a window you drag, and fills up while the Focus Timer runs. About half a watt."
+                            Toggle { key: "glow" }
+                        }
+                        Setting {
+                            name: "Gaps between tiled windows"
+                            about: "For windows you tile with Super + arrow keys, so the glow has room. Tiles you set up yourself with Super+T keep their own padding."
+                            Toggle { key: "gaps" }
+                        }
+                        Setting {
+                            name: "Gap size"
+                            about: "In pixels."
+                            enabled: app.on("gaps")
+                            QQC2.SpinBox {
+                                from: 0; to: 40; editable: true
+                                value: Number(app.s.gap || 10)
+                                enabled: app.loaded && app.busy === 0
+                                onValueModified: gapApply.restart()
+                                Timer { id: gapApply; interval: 600; onTriggered: app.set("gap", parent.value) }
+                            }
+                        }
+                        Heading { text: "ANIMATIONS" }
+                        Hint { text: "Switch one off and KDE's own animation takes its place." }
+                        Setting { name: "Windows form from dots and dissolve"; about: "When they open and close."; Toggle { key: "fx.dissolve" } }
+                        Setting { name: "Minimize pours into the dock"; Toggle { key: "fx.minimize" } }
+                        Setting { name: "Maximize breaks into dots"; about: "While a window grows or shrinks."; Toggle { key: "fx.maximize" } }
+                        Setting { name: "Dot Wipe between desktops"; about: "The old windows sweep away as dots and the new ones form behind."; Toggle { key: "fx.desktops" } }
+                        Heading { text: "LOOK" }
+                        Setting { name: "Dotted Alt+Tab cards"; about: "Off: KDE's own switcher."; Toggle { key: "alttab" } }
+                        Setting { name: "Dotted title bars"; about: "Close, maximise and minimise fill red, green and yellow on hover. Off: KDE's Breeze."; Toggle { key: "titlebars" } }
+                        Heading { text: "IN PLASMA'S SETTINGS" }
+                        PlasmaPage { name: "Alt+Tab"; about: "Other switchers and their options."; kcmName: "kcm_kwintabbox" }
+                        PlasmaPage { name: "Title bars"; about: "Other window decorations, border size, and which buttons."; kcmName: "kcm_kwindecoration" }
+                        PlasmaPage { name: "Other effects"; about: "Every desktop effect, including the ones above."; kcmName: "kcm_kwin_effects" }
+                    }
+
+                    // ---------------- Colours ----------------
+                    Page {
+                        title: "Colours"
+                        Heading { text: "ACCENT COLOUR" }
+                        Hint { text: "Recolours the icons, widgets, windows, terminal looks, wallpapers and Floorp theme within a few seconds. Open apps like Floorp and btop need reopening. You can also pick one from the bell." }
+                        Flow {
+                            Layout.fillWidth: true; Layout.topMargin: 6; spacing: 10
+                            Repeater {
+                                model: [["orange", "#f3531a"], ["red", "#ff3b3b"], ["pink", "#ff4fa3"], ["purple", "#a970ff"], ["blue", "#4c8dff"],
+                                        ["cyan", "#22d3ee"], ["green", "#39d353"], ["lime", "#39ff14"], ["yellow", "#ffd60a"], ["white", "#f2f2f2"]]
+                                QQC2.AbstractButton {
+                                    id: sw
+                                    required property var modelData
+                                    readonly property bool current: String(app.s.accent || "").toLowerCase() === modelData[1]
+                                    width: 54; height: 62; enabled: app.busy === 0
+                                    hoverEnabled: true
+                                    onClicked: app.set("accent", modelData[0])
+                                    QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: modelData[0]
+                                    contentItem: Column {
+                                        spacing: 4
+                                        Rectangle {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            width: 40; height: 40; radius: 20; color: sw.modelData[1]
+                                            border.width: sw.current ? 3 : sw.hovered ? 1 : 0; border.color: app.ink
+                                        }
+                                        QQC2.Label { anchors.horizontalCenter: parent.horizontalCenter; text: sw.modelData[0]; font.pixelSize: 10; opacity: sw.current ? 1 : 0.6 }
+                                    }
+                                }
+                            }
+                        }
+                        Setting {
+                            name: "Any other colour"
+                            about: "As #rrggbb. Very dark colours are lightened so you can see them on black."
+                            RowLayout {
+                                QQC2.TextField {
+                                    id: hex; placeholderText: "#39ff14"; implicitWidth: 110
+                                    text: app.s.accent || ""
+                                    validator: RegularExpressionValidator { regularExpression: /#?[0-9a-fA-F]{0,6}/ }
+                                    onAccepted: apply.clicked()
+                                }
+                                QQC2.Button {
+                                    id: apply; text: "Use"; enabled: app.busy === 0 && /^#?[0-9a-fA-F]{6}$/.test(hex.text)
+                                    onClicked: app.set("accent", hex.text.charAt(0) === "#" ? hex.text : "#" + hex.text)
+                                }
+                                QQC2.Button { text: "Pick…"; icon.name: "color-picker"; onClicked: app.run('"$HOME/.local/bin/framework-dots-accent" pick; true', () => app.refresh()) }
+                                QQC2.Button { text: "Reset"; enabled: app.busy === 0; onClicked: app.set("accent", "reset") }
+                            }
+                        }
+                        Heading { text: "LIGHT AND DARK" }
+                        Setting {
+                            name: "Mode"
+                            about: "The same as the Dark/Light button in the bell. Light mode is in beta."
+                            RowLayout {
+                                spacing: 0
+                                Repeater {
+                                    model: ["dark", "light"]
+                                    QQC2.Button {
+                                        required property string modelData
+                                        text: modelData === "dark" ? "Dark" : "Light"
+                                        checkable: true; checked: app.s.mode === modelData
+                                        enabled: app.busy === 0
+                                        onClicked: { checked = Qt.binding(() => app.s.mode === modelData); if (app.s.mode !== modelData) app.set("mode", modelData) }
+                                    }
+                                }
+                            }
+                        }
+                        Heading { text: "IN PLASMA'S SETTINGS" }
+                        PlasmaPage { name: "Global Theme"; about: "Framework Dots and Framework Dots Light are here too (leave the layout option unticked)."; kcmName: "kcm_lookandfeel" }
+                        PlasmaPage { name: "Fonts"; about: "Space Mono everywhere, as set by the installer."; kcmName: "kcm_fonts" }
+                        PlasmaPage { name: "Icons"; about: "Nothing Dots."; kcmName: "kcm_icons" }
+                        PlasmaPage { name: "Pointer"; about: "The dotted pointer."; kcmName: "kcm_cursortheme" }
+                    }
+
+                    // ---------------- Desktop ----------------
+                    Page {
+                        title: "Desktop"
+                        Heading { text: "WALLPAPER" }
+                        Setting {
+                            name: "Wallpaper"
+                            about: app.s.wallpaper === "other" ? "Something else is on the desktop now." : "On every screen."
+                            QQC2.ComboBox {
+                                model: ["Moving dots", "Black hole picture"]; implicitWidth: 220
+                                currentIndex: app.s.wallpaper === "dots" ? 0 : app.s.wallpaper === "picture" ? 1 : -1
+                                displayText: currentIndex < 0 ? "Choose…" : currentText
+                                enabled: app.busy === 0
+                                onActivated: i => app.set("wallpaper", i === 0 ? "dots" : "picture")
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
+                            visible: app.s.wallpaper === "dots"
+                            Setting {
+                                name: "Pattern"
+                                QQC2.ComboBox {
+                                    id: pat
+                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet"]
+                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)"]; implicitWidth: 220
+                                    currentIndex: Math.max(0, values.indexOf(app.s["wp.Pattern"] || "blackhole"))
+                                    enabled: app.busy === 0
+                                    onActivated: i => app.set("wp.Pattern", values[i])
+                                }
+                            }
+                            Setting {
+                                name: "Frames per second"; about: "Fewer save battery."
+                                QQC2.SpinBox {
+                                    from: 10; to: 60; stepSize: 5; editable: true
+                                    value: Number(app.s["wp.Fps"] || 20); enabled: app.busy === 0
+                                    onValueModified: fpsApply.restart()
+                                    Timer { id: fpsApply; interval: 600; onTriggered: app.set("wp.Fps", parent.value) }
+                                }
+                            }
+                            Setting {
+                                name: "Speed"; about: Math.round(sp.value) + "%"
+                                QQC2.Slider {
+                                    id: sp; from: 25; to: 200; stepSize: 5; implicitWidth: 220
+                                    value: Number(app.s["wp.Speed"] || 100); enabled: app.busy === 0
+                                    onPressedChanged: if (!pressed) app.set("wp.Speed", Math.round(value))
+                                }
+                            }
+                            Setting {
+                                name: "Brightness"; about: Math.round(br.value) + "%"
+                                QQC2.Slider {
+                                    id: br; from: 40; to: 160; stepSize: 5; implicitWidth: 220
+                                    value: Number(app.s["wp.Brightness"] || 100); enabled: app.busy === 0
+                                    onPressedChanged: if (!pressed) app.set("wp.Brightness", Math.round(value))
+                                }
+                            }
+                            Setting { name: "Pause on battery"; about: "It always pauses behind windows that cover the desktop."; Toggle { key: "wp.PauseBattery" } }
+                            Setting { name: "Move with the beat"; about: "Dunes, the disc and the jet react to the music playing."; Toggle { key: "wp.HearMusic" } }
+                            Setting { name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
+                            Hint { text: "These go to every screen. For different settings on each screen, right-click that screen's desktop and choose <b>Desktop and Wallpaper</b>." }
+                        }
+                        Heading { text: "WIDGETS" }
+                        Setting {
+                            name: "Dense dots on every board"
+                            about: app.s.dense === "none" ? "There are no Dot Boards on the desktop." : app.s.dense === "mixed" ? "On some boards now. Four times the dots: finer dots, digits and letters." : "Four times the dots: finer dots, digits and letters."
+                            enabled: app.s.dense !== "none"
+                            Toggle { key: "dense" }
+                        }
+                        Setting { name: "KDE's own bell in the tray"; about: "The Framework Dots bell does the same and more. Pop-ups appear either way."; Toggle { key: "bell" } }
+                        Steps { lines: [
+                            "<b>Add one:</b> right-click the desktop, <b>Add Widgets</b>, and search for <b>Dot</b>.",
+                            "<b>Move them:</b> right-click the desktop and choose <b>Enter Edit Mode</b>.",
+                            "<b>Each widget's own options:</b> right-click the widget and choose <b>Configure</b>."
+                        ] }
+                        Heading { text: "DOT SEARCH" }
+                        Setting {
+                            name: "Typing on the desktop opens Dot Search"
+                            about: "Instead of KRunner, which stays installed. Alt+Space opens Dot Search either way."
+                            Toggle { key: "search" }
+                        }
+                        Setting {
+                            name: "Slack channels and people"
+                            about: "One per line: a name, then the link from Slack's <b>Copy link</b>."
+                            QQC2.Button {
+                                text: "Edit list"; icon.name: "document-edit"
+                                onClicked: app.run('f="${XDG_CONFIG_HOME:-$HOME/.config}/framework-dots/slack-links"; mkdir -p "$(dirname "$f")"; [ -e "$f" ] || printf "# name  link from Slack (Copy link)\\n" > "$f"; xdg-open "$f" >/dev/null 2>&1 &')
+                            }
+                        }
+                        Setting {
+                            name: "Phone contacts from a .vcf file"
+                            about: "For when KDE Connect can't sync them. Export them from your phone and put the file in this folder."
+                            QQC2.Button {
+                                text: "Open folder"; icon.name: "folder-open"
+                                onClicked: app.run('d="$HOME/.local/share/framework-dots/contacts"; mkdir -p "$d"; xdg-open "$d" >/dev/null 2>&1 &')
+                            }
+                        }
+                    }
+
+                    // ---------------- Dictation ----------------
+                    Page {
+                        title: "Dictation"
+                        Heading { text: "DICTATION" }
+                        Hint { text: "Press <b>Super+H</b> anywhere and talk. Tap it to start and again to finish, or hold it while you talk. Speech is turned into text on this computer; nothing is sent online." }
+                        Hint {
+                            visible: app.loaded && app.s.dict === "yes" && app.s["dict.whisper"] !== "yes"
+                            opacity: 1; color: app.accent
+                            text: "It needs the <b>whisper-cpp</b> package (and <b>ydotool</b>). On Arch and CachyOS: sudo pacman -S whisper-cpp"
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
+                            visible: app.s.dict === "yes"
+                            Setting {
+                                name: "Mode"
+                                about: "<b>Accurate</b> reads it all once you finish: best with names, accents and other languages. <b>Live</b> writes as you talk, in English, with a smaller model."
+                                QQC2.ComboBox {
+                                    model: ["accurate", "live"]; implicitWidth: 150
+                                    currentIndex: app.s["dict.mode"] === "live" ? 1 : 0
+                                    enabled: app.busy === 0
+                                    onActivated: i => app.set("dict.mode", model[i])
+                                }
+                            }
+                            Setting {
+                                name: "Language"
+                                about: "Detected by itself, or pick one. Live mode is always English."
+                                QQC2.ComboBox {
+                                    id: lang
+                                    readonly property var codes: ["auto", "en", "de", "fr", "es", "it", "nl", "pt", "pl", "sv", "ja", "zh", "ko", "hi", "ar", "ru"]
+                                    readonly property var names: ["Detect", "English", "German", "French", "Spanish", "Italian", "Dutch", "Portuguese", "Polish", "Swedish", "Japanese", "Chinese", "Korean", "Hindi", "Arabic", "Russian"]
+                                    readonly property string cur: app.s["dict.language"] || "auto"
+                                    model: codes.indexOf(cur) >= 0 ? names : names.concat([cur])
+                                    currentIndex: codes.indexOf(cur) >= 0 ? codes.indexOf(cur) : names.length
+                                    implicitWidth: 150; enabled: app.busy === 0
+                                    onActivated: i => { if (i < codes.length) app.set("dict.language", codes[i]) }
+                                }
+                            }
+                            Setting {
+                                name: "Stay cool"
+                                about: "Power-saver mode while it works: about half the speed, but hardly any heat."
+                                QQC2.Switch {
+                                    checked: app.s["dict.cool"] === "yes"; enabled: app.busy === 0
+                                    onToggled: app.set("dict.cool", checked ? "yes" : "no")
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
+                                visible: app.s["dict.fanaccess"] !== "none"           // only on a Framework laptop
+                                Heading { text: "FAN" }
+                                Hint { text: "On a Framework laptop the fan can start while you talk, so it's already moving when the CPU gets hot. Afterwards the laptop's own fan curve takes over again." }
+                                Setting {
+                                    visible: app.s["dict.fanaccess"] === "no"
+                                    name: "Let dictation set the fan"
+                                    about: "Run this once in a terminal (it asks for your password). It only gives your account access to the fan speed."
+                                    QQC2.Button { text: "Copy command"; icon.name: "edit-copy"; onClicked: app.copy("sudo framework-dots-fan-access") }
+                                }
+                                Setting {
+                                    name: "Start the fan while listening"
+                                    enabled: app.s["dict.fanaccess"] === "yes"
+                                    QQC2.Switch {
+                                        checked: app.s["dict.fan"] !== "no"; enabled: app.busy === 0 && parent.parent.enabled
+                                        onToggled: app.set("dict.fan", checked ? "40" : "no")
+                                    }
+                                }
+                                Setting {
+                                    name: "Fan speed"
+                                    about: "In percent."
+                                    enabled: app.s["dict.fanaccess"] === "yes" && app.s["dict.fan"] !== "no"
+                                    QQC2.SpinBox {
+                                        from: 10; to: 100; stepSize: 10; editable: true
+                                        value: app.s["dict.fan"] === "no" ? 40 : Number(app.s["dict.fan"] || 40)
+                                        enabled: app.busy === 0 && parent.parent.enabled
+                                        onValueModified: fanApply.restart()
+                                        Timer { id: fanApply; interval: 600; onTriggered: app.set("dict.fan", parent.value) }
+                                    }
+                                }
+                            }
+                            Heading { text: "SHORTCUT" }
+                            PlasmaPage { name: "Change Super+H"; about: "Under <b>Framework Dots</b> (KDE calls Super \"Meta\" there)."; kcmName: "kcm_keys" }
+                        }
+                        Hint { visible: app.loaded && app.s.dict !== "yes"; text: "Dictation isn't installed. Run the installer again to add it." }
+                    }
+
+                    // ---------------- Terminal ----------------
+                    Page {
+                        title: "Terminal"
+                        Heading { text: "FASTFETCH" }
+                        Hint { text: "The system summary that fastfetch shows when you open a terminal." }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: app.s.fastfetch !== "edited" && app.s.fastfetch !== "none" && app.s["fastfetch.styles"] === "yes"
+                            Repeater {
+                                model: [["dots", "Dots", "Big dotted logo and the full list, with memory, disk and battery bars."],
+                                        ["compact", "Compact", "Small dotted logo and the essentials."],
+                                        ["minimal", "Minimal", "No logo, a short dotted list."]]
+                                QQC2.RadioButton {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    text: modelData[1] + "  ·  " + modelData[2]
+                                    checked: app.s.fastfetch === modelData[0]
+                                    enabled: app.busy === 0
+                                    onClicked: app.set("fastfetch", modelData[0])
+                                }
+                            }
+                        }
+                        Hint {
+                            visible: app.loaded && (app.s.fastfetch === "edited" || app.s.fastfetch === "none" || app.s["fastfetch.styles"] !== "yes")
+                            text: app.s.fastfetch === "edited" ? "Your fastfetch config has your own changes, so it's left alone."
+                                : "The terminal looks aren't installed. Run the installer again and say yes to them."
+                        }
+                        Heading { text: "COLOURS" }
+                        Hint { text: "Ghostty, kitty, Konsole, Alacritty, btop, bat, delta, lazygit and the fish prompt follow the accent colour and light/dark mode by themselves." }
+                        Heading { text: "SUPER+T" }
+                        Hint { text: "Opens a terminal: Ghostty if you have it, then kitty, otherwise Konsole." }
+                        PlasmaPage { name: "Change which terminal or key"; about: "Search for the terminal's name in Shortcuts."; kcmName: "kcm_keys" }
+                    }
+
+                    // ---------------- Shortcuts ----------------
+                    Page {
+                        title: "Shortcuts"
+                        Heading { text: "FRAMEWORK DOTS KEYS" }
+                        GridLayout {
+                            columns: 2; columnSpacing: 24; rowSpacing: 8; Layout.fillWidth: true; Layout.topMargin: 4
+                            Repeater {
+                                model: [["Super", "App menu"], ["Alt+Space", "Dot Search"], ["Super+T", "Terminal"], ["Super+Shift+T", "Edit tiles (KDE's, moved)"],
+                                        ["Super+H", "Dictation"], ["Super + arrows", "Tile the window (with gaps)"], ["Super+Alt+arrows", "Jump to the window that way"],
+                                        ["Alt+Tab", "Switch windows"], ["Alt+`", "Windows of the same app"]]
+                                delegate: Item {
+                                    required property var modelData
+                                    Layout.columnSpan: 2; Layout.fillWidth: true; implicitHeight: 26
+                                    Rectangle {
+                                        id: key; height: 24; width: keyText.implicitWidth + 16; radius: 4
+                                        color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.07); border.width: 1; border.color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.18)
+                                        QQC2.Label { id: keyText; anchors.centerIn: parent; text: modelData[0]; font.pixelSize: 12 }
+                                    }
+                                    QQC2.Label { x: 190; anchors.verticalCenter: key.verticalCenter; text: modelData[1] }
+                                }
+                            }
+                        }
+                        Hint { text: "The keyboard icon in the top bar lists the rest." }
+                        PlasmaPage { name: "Change any of them"; about: "KDE calls Super \"Meta\" there."; kcmName: "kcm_keys" }
+                    }
+                }
+            }
+        }
+    }
+
+    // one section's page
+    component Page: Item {
+        id: pg
+        property string title
+        default property alias content: col.data
+        implicitHeight: col.implicitHeight + Kirigami.Units.largeSpacing * 5
+        ColumnLayout {
+            id: col
+            x: Kirigami.Units.largeSpacing * 3; y: Kirigami.Units.largeSpacing * 2
+            width: Math.min(720, pg.width - Kirigami.Units.largeSpacing * 6)
+            spacing: Kirigami.Units.largeSpacing
+            QQC2.Label { text: pg.title; font.pixelSize: 22; font.bold: true }
+        }
+    }
+}

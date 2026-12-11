@@ -194,7 +194,7 @@ for f in "$here"/wallpapers/still/*; do
   if [ ! -e "$t" ]; then cp "$f" "$t"; fi
   ! cmp -s "$f" "$t" || (cd "$HOME" && sha256sum "Pictures/Wallpapers/$(basename "$f")")
 done > "$state/pictures.sha256"
-for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access; do put "$here/bin/$f" "$HOME/.local/bin"; done
+for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings; do put "$here/bin/$f" "$HOME/.local/bin"; done
 # Glass Dolphin: our Kvantum style, used by Dolphin only (needs the kvantum package; other apps keep their look)
 put "$here/kvantum/FrameworkDots" "$C/Kvantum"; put "$here/kvantum/FrameworkDotsLight" "$C/Kvantum"
 kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && kvp=1; done
@@ -207,6 +207,9 @@ if [ -n "$kvp" ]; then
   if [ ! -e "$k" ] || grep -qsx 'theme=FrameworkDots\(Light\)\?' "$k"; then printf '[General]\ntheme=FrameworkDots\n' > "$k"; touch "$state/kvantum"; fi
 fi
  put "$here/applications/framework-dots-accent.desktop" "$S/applications"
+# Dot Settings (the window that framework-dots-settings opens), and the fastfetch designs it can switch between
+put "$here/applications/framework-dots-settings.desktop" "$S/applications"; put "$here/settings" "$state"
+mkdir -p "$state/fastfetch-styles"; cp "$here"/terminal/fastfetch/styles/*.jsonc "$state/fastfetch-styles/"
 mkdir -p "$C/systemd/user"; cp "$here"/systemd/* "$C/systemd/user/"
 if [ "$kitty" = y ]; then mkdir -p "$C/kitty"; rm -f "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$state/kitty.conf.ours"
   # kitty switches between these by itself
