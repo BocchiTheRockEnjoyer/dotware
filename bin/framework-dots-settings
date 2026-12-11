@@ -233,7 +233,8 @@ accent() {   # with a full-screen cover (a loading wheel of dots) while KDE repa
   fi
   # in its own session, so closing Dot Settings never stops the change halfway
   if command -v setsid >/dev/null; then setsid -w "$HOME/.local/bin/framework-dots-accent" "$1"; else "$HOME/.local/bin/framework-dots-accent" "$1"; fi; r=$?
-  if [ -e "$busy" ]; then sleep 1.5; rm -f "$busy"; fi      # the last repaints settle under the cover
+  # the last repaints (and Dot Settings reopening with the new colours) settle under the cover; it lifts by itself
+  if [ -e "$busy" ]; then ( sleep 2.5; rm -f "$busy" ) >/dev/null 2>&1 & fi
   return $r
 }
 

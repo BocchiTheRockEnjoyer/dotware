@@ -311,7 +311,7 @@ terminal. Changes apply straight away, and the uninstaller still undoes them.
 - **Windows:** the window glow and how often it updates once settled, gaps for tiled windows and their size, each dotted animation (switch one off and KDE's
   own takes its place), and the dotted Alt+Tab cards and title bars.
 - **Colours:** light or dark mode, and the accent colour (the presets, any #rrggbb, or the colour picker). While the colour
-  changes, a loading wheel of dots covers the screen, since KDE repaints everything a few times on the way.
+  changes, a dithered loading wheel of dots covers the screen, since KDE repaints everything a few times on the way.
 - **Desktop:** the moving dots or the black hole picture; the wallpaper's pattern, frames per second, speed, brightness,
   pausing on battery, moving with the beat and weather (for every screen at once); Dense dots on every board; quiet focus
   rounds (on unless you switch it off: a **Focus Timer** round turns on Do Not Disturb until it ends, and the break turns it off again); KDE's own

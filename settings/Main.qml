@@ -49,9 +49,13 @@ QQC2.ApplicationWindow {
         run(tool + " set " + key + " '" + String(value).replace(/'/g, "") + "'", (code, out, err) => {
             busy--
             if (code !== 0) message = err.trim() || "That didn't work."
+            // KDE's palette in this window stays one colour behind, so after a new accent the window reopens itself
+            // (on this page, still under the loading cover) with the right colours
+            if (key === "accent" && code === 0) { run("setsid " + tool + " open Colours >/dev/null 2>&1 &", () => reopened.start()); return }
             refresh(); if (done) done(code)
         })
     }
+    Timer { id: reopened; interval: 1200; onTriggered: Qt.quit() }      // once the new window is up
     function kcm(name) { run("systemsettings " + name + " >/dev/null 2>&1 &") }
     function on(key) { return s[key] === "on" }
     Component.onCompleted: {

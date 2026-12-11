@@ -98,10 +98,21 @@ Item {
             else { root.focusRun = tRun; root.focusEnd = Number(f[6]); root.focusTotal = tTot; root.focusLeft = tLeft }
             root.focusOn = useF || useT
             root.focusP = root.focusNow()
-            if (wasRun && !root.focusRun && Date.now() >= wasEnd - 2000) root.cheer()      // it ran out (not paused early)
+            if (wasRun && !root.focusRun && Date.now() >= wasEnd - 2000 && root.cheered !== wasEnd) { root.cheered = wasEnd; root.cheer() }      // it ran out (not paused early), if the clock missed it
+            root.planEnd()
         }
     }
-    Timer { interval: 10000; repeat: true; running: true; triggeredOnStart: true; onTriggered: askTimer.call() }
+    Timer { interval: root.shellPopup ? 1000 : 10000; repeat: true; running: true; triggeredOnStart: true; onTriggered: askTimer.call() }
+    // the round's end comes by the clock, not the next look: burst right on time
+    Timer {
+        id: endsAt
+        onTriggered: { if (root.focusOn && root.focusRun && Date.now() >= root.focusEnd - 1500) { root.cheered = root.focusEnd; root.cheer() } }
+    }
+    property real cheered: 0
+    function planEnd() {
+        var left = focusOn && focusRun ? focusEnd - Date.now() : -1
+        if (left > 0 && cheered !== focusEnd) { endsAt.interval = Math.max(1, left); endsAt.restart() } else endsAt.stop()
+    }
     // the round's end: the bees burst out and settle back in
     property real cheerK: 1
     function cheer() {
@@ -165,13 +176,19 @@ Item {
     function onDesk(w) { return w.onAllDesktops || w.desktops.indexOf(Workspace.currentDesktop) >= 0 }
     function overhead(w) { return !w.deleted && w.layer >= 3 && String(w.caption).indexOf("framework-dots-glow") !== 0 && !w.minimized && !w.hidden && onDesk(w) }
     function recover() {
-        var out = [], list = Workspace.stackingOrder
-        for (var i = 0; i < list.length && out.length < 8; i++) {
+        var out = [], list = Workspace.stackingOrder, pop = false
+        for (var i = 0; i < list.length; i++) {
             var w = list[i]; if (!overhead(w)) continue
+            if (!w.dock && !w.notification && !w.criticalNotification && String(w.resourceClass).indexOf("plasmashell") >= 0) pop = true
+            if (out.length >= 8) continue
             var g = w.frameGeometry; if (g.width > 0) out.push(Qt.rect(g.x - area.x, g.y - area.y, g.width, g.height))
         }
         covers = out
+        if (pop !== shellPopup) { shellPopup = pop; askTimer.call() }
     }
+    // A Plasma pop-up (the Focus Timer's among them) is open: ask about the timer every second meanwhile, and once
+    // more as it closes, so a round shows straight away. Otherwise every 10 s is plenty.
+    property bool shellPopup: false
     // many changes come in bursts: count once, a moment after the last one
     Timer { id: recoverSoon; interval: 30; onTriggered: root.recover() }
     function queueRecover() { if (recoverSoon) recoverSoon.restart() }     // (null while the script is being torn down)

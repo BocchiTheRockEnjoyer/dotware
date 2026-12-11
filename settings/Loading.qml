@@ -1,5 +1,5 @@
 // A full-screen cover while the accent colour changes: KDE repaints every app and widget a few times on the way, which
-// looks like stutter. A swarm of dots circles like a loading wheel, in the new colour, until the change is done.
+// looks like stutter. A dithered comet of dots circles like a loading wheel, in the new colour, until the change is done.
 // framework-dots-settings starts it with two arguments: a file that exists while the change runs, and the new colour.
 import QtQuick
 import QtQuick.Window
@@ -32,28 +32,22 @@ Window {
         Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
     }
 
-    // the swarm: dots chase a point round a circle; the ones further behind are fainter and drift outward a little,
-    // like bees trailing the queen
+    // the wheel, as dither: a comet of dots circles a faint dotted track (shader: sources/settings/loading.frag)
     Item {
         id: wheel
         anchors.centerIn: parent
         width: 160; height: 160
         opacity: shade.opacity / 0.9
-        Repeater {
-            model: 42
-            Rectangle {
-                required property int index
-                readonly property real lag: index / 42                         // 0 at the head, 1 at the tail
-                readonly property real seed: Math.sin(index * 12.9898) * 43758.5453 % 1
-                readonly property real a: win.t * 4.2 - lag * 4.4
-                readonly property real r: 52 + lag * 10 + Math.sin(win.t * 3 + index * 1.7) * (2 + lag * 5)
-                width: 7 - lag * 3; height: width; radius: width / 2
-                color: win.accent
-                opacity: 1 - lag * 0.85
-                x: wheel.width / 2 + Math.cos(a) * r - width / 2 + Math.cos(win.t * 5 + seed * 9) * lag * 3
-                y: wheel.height / 2 + Math.sin(a) * r - height / 2 + Math.sin(win.t * 4 + seed * 7) * lag * 3
-            }
-        }
+    }
+    ShaderEffect {
+        anchors.fill: parent
+        opacity: wheel.opacity
+        readonly property vector2d size: Qt.vector2d(width, height)
+        readonly property color color: win.accent
+        readonly property real time: win.t
+        readonly property real cell: 5
+        readonly property real radius: 58
+        fragmentShader: Qt.resolvedUrl("loading.frag.qsb")
     }
     Text {
         anchors { top: wheel.bottom; topMargin: 28; horizontalCenter: parent.horizontalCenter }
