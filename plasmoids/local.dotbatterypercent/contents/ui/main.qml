@@ -47,6 +47,13 @@ PlasmoidItem {
     readonly property bool acPlugged: !!source.data["AC Adapter"] && source.data["AC Adapter"]["Plugged in"] === true
     readonly property bool charging: batState === "Charging" || batState === "FullyCharged" || (batState === "NoCharge" && acPlugged) || (batState === "" && acPlugged)
     readonly property bool low: percent <= 20 && !charging
+    // 10%: tell the window glow once per discharge (it pulses red)
+    readonly property bool veryLow: present && percent <= 10 && !charging
+    onVeryLowChanged: if (veryLow) Plasmoid.configuration.warnAt = String(Date.now())
+    // Dot Settings' Auto power mode: Laptop on battery, PC plugged in. A short wait rides out a wobbly plug.
+    onChargingChanged: if (present) powerTick.restart()
+    Timer { id: powerTick; interval: 3000; onTriggered: sh.run("\"$HOME/.local/bin/framework-dots-settings\" tick-power >/dev/null 2>&1; true") }
+    Timer { interval: 8000; running: true; onTriggered: if (root.present) powerTick.restart() }     // and once after logging in
 
     // 5x7 dot digits
     readonly property var digits: [

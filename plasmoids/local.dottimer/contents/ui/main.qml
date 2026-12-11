@@ -5,6 +5,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PC
 import org.kde.kirigami as Kirigami
 import org.kde.notification
+import org.kde.notificationmanager as NM
 
 // Three tools in one widget, each on its own tab: Focus (work/break rounds), Timer (count down any
 // length) and Stopwatch (with laps). They run independently; the bar shows whichever one is going.
@@ -86,6 +87,18 @@ PlasmoidItem {
     onFPausedChanged: publish()
     onFMinutesChanged: publish()
     onFBreakChanged: publish()
+
+    // Quiet focus: a focus round turns on Do Not Disturb until its end, and the break (or stopping) turns it off again,
+    // but only if it was this that turned it on. Ending at the round's end means it lapses by itself if Plasma restarts.
+    NM.Settings { id: nm; live: true }
+    property bool quietByUs: false
+    readonly property bool wantQuiet: Plasmoid.configuration.focusQuiet && fRunning && !fBreak
+    function inhibited() { var t = nm.notificationsInhibitedUntil; return !!t && !isNaN(t.getTime()) && t.getTime() > Date.now() }
+    function quiet() {
+        if (wantQuiet && (quietByUs || !inhibited())) { nm.notificationsInhibitedUntil = new Date(fEnd + 1000); nm.save(); quietByUs = true }
+        else if (!wantQuiet && quietByUs) { if (inhibited()) { nm.notificationsInhibitedUntil = undefined; nm.save() } quietByUs = false }
+    }
+    onWantQuietChanged: quiet()
     function notify(title, text) { note.title = title; note.text = text; note.sendEvent() }
 
     toolTipMainText: active(shown) ? names[shown] + (shown === 0 && fBreak ? " · Break" : "") : "Focus · Timer · Stopwatch"
@@ -105,7 +118,7 @@ PlasmoidItem {
     onAnyRunningChanged: schedule()
     onFineChanged: schedule()
     onShownChanged: schedule()
-    onFEndChanged: { schedule(); publish() }
+    onFEndChanged: { schedule(); publish(); if (wantQuiet) quiet() }
     onTEndChanged: { schedule(); publish() }
     onSStartChanged: schedule()
     Timer {

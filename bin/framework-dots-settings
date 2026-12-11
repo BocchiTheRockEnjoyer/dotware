@@ -9,7 +9,8 @@
 #       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
 #       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
 #       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather (on|off)  dense (on|off: every board)
-#       power (laptop: easy on the battery | pc: smoothest)  glow.fps (1-10: the settled glow's updates a second)  alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
+#       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  quiet (on|off: Do Not Disturb during focus rounds)
+#       glow.fps (1-10: the settled glow's updates a second)  alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
 # Everything it changes is a setting the installer already makes, so the uninstaller still undoes it.
 set -u
 S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}"; state="$S/framework-dots"
@@ -74,15 +75,37 @@ get() {
       '"$BOARDS"'.forEach(function(n) { d.widgets(n).forEach(function(w) { w.currentConfigGroup = ["General"]; var v = w.readConfig("dense"); if (v === true || v === "true") on++; else off++ }) })
     });
     panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) { t.currentConfigGroup = ["General"]; var h = t.readConfig("hiddenItems") || []; if (typeof h === "string") h = h.split(","); if (h.indexOf("org.kde.plasma.notifications") >= 0) bell = "off" }) });
-    print("wallpaper=" + wp + "\n" + o + "dense=" + (on && !off ? "on" : on ? "mixed" : off ? "off" : "none") + "\nbell=" + bell + "\n")' | grep '=' > "$tmp"
+    var quiet = "none"; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; var v = w.readConfig("focusQuiet"); quiet = v === false || v === "false" ? "off" : "on" }) });
+    print("quiet=" + quiet + "\n" + "wallpaper=" + wp + "\n" + o + "dense=" + (on && !off ? "on" : on ? "mixed" : off ? "off" : "none") + "\nbell=" + bell + "\n")' | grep '=' > "$tmp"
   cat "$tmp"
   # which power mode the settings match
   local gf wf wb; gf="$(kr Script-framework_dots_glow Fps 2)"; wf="$(sed -n 's/^wp.Fps=//p' "$tmp")"; wb="$(sed -n 's/^wp.PauseBattery=//p' "$tmp")"
   if [ "$gf" = 2 ] && { [ -z "$wf" ] || { [ "$wf" = 20 ] && [ "$wb" = on ]; }; }; then echo power=laptop
   elif [ "$gf" = 8 ] && { [ -z "$wf" ] || { [ "$wf" = 60 ] && [ "$wb" = off ]; }; }; then echo power=pc
   else echo power=custom; fi
+  [ -e "$state/power-auto" ] && echo power.auto=on || echo power.auto=off
   ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && echo battery=yes || echo battery=no
   rm -f "$tmp"
+}
+
+power_apply() {
+  case "$1" in
+    laptop) set_ glow.fps 2; set_ wp.Fps 20 2>/dev/null; set_ wp.PauseBattery on 2>/dev/null ;;
+    pc) set_ glow.fps 8; set_ wp.Fps 60 2>/dev/null; set_ wp.PauseBattery off 2>/dev/null ;;
+  esac
+  return 0
+}
+plugged() {   # 0 when the charger is in (or there's no battery); FD_AC=1|0 pretends, for tests
+  [ -z "${FD_AC:-}" ] || { [ "$FD_AC" = 1 ]; return; }
+  ls /sys/class/power_supply/BAT* >/dev/null 2>&1 || return 0
+  local d; for d in /sys/class/power_supply/*; do
+    [ "$(cat "$d/type" 2>/dev/null)" = Mains ] && [ "$(cat "$d/online" 2>/dev/null)" = 1 ] && return 0
+  done; return 1
+}
+power_tick() {   # Auto: Laptop on battery, PC plugged in. The battery widget runs it when the charger goes in or out.
+  [ -e "$state/power-auto" ] || return 0
+  local want=laptop; ! plugged || want=pc
+  [ "$(get 2>/dev/null | sed -n 's/^power=//p')" = "$want" ] || power_apply "$want"
 }
 
 script() {   # $1 glow|gaps, $2 on|off|reload
@@ -140,10 +163,14 @@ set_() {
     gap) case "$v" in ''|*[!0-9]*) return 2 ;; esac; [ "$v" -le 40 ] || return 2
          kw Script-framework_dots_gaps Gap "$v"; script gaps reload ;;
     power) case "$v" in   # the settings that cost battery, all at once
-             laptop) set_ glow.fps 2; set_ wp.Fps 20 2>/dev/null; set_ wp.PauseBattery on 2>/dev/null; return 0 ;;
-             pc) set_ glow.fps 8; set_ wp.Fps 60 2>/dev/null; set_ wp.PauseBattery off 2>/dev/null; return 0 ;;
+             laptop|pc) rm -f "$state/power-auto"; power_apply "$v" ;;
+             auto) mkdir -p "$state"; touch "$state/power-auto"; power_tick ;;
              *) return 2 ;;
            esac ;;
+    quiet) case "$v" in on|off)   # the Focus Timer turns on Do Not Disturb for a focus round
+             plasma 'var n = 0; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; w.writeConfig("focusQuiet", '"$( [ "$v" = on ] && echo true || echo false )"'); w.reloadConfig(); n++ }) }); print("n=" + n)' | grep -q 'n=[1-9]' \
+               || { echo "The Focus Timer isn't on a bar or the desktop." >&2; return 1; } ;;
+           *) return 2 ;; esac ;;
     glow.fps) num "$v" 1 10 || return 2; kw Script-framework_dots_glow Fps "$v"; script glow reload ;;
     fx.dissolve|fx.minimize|fx.maximize|fx.desktops) case "$v" in on|off) effect "${k#fx.}" "$v" ;; *) return 2 ;; esac ;;
     search) case "$v" in on|off) search "$v" ;; *) return 2 ;; esac ;;
@@ -218,6 +245,7 @@ find_qml() {
 
 case "${1:-}" in
   get) get ;;
+  tick-power) power_tick ;;
   set) shift; set_ "$@"; r=$?; [ $r -ne 2 ] || echo "Can't set that: $*" >&2
        # remember what's switched off, so the installer leaves it off when you update
        if [ $r -eq 0 ]; then case "$1" in alttab|titlebars|fx.*) mkdir -p "$state"; if [ "${2:-}" = off ]; then touch "$state/off.$1"; else rm -f "$state/off.$1"; fi ;; esac; fi

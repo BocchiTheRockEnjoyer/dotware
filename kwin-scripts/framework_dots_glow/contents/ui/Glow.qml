@@ -56,7 +56,7 @@ Item {
     property vector4d rectB: Qt.vector4d(0, 0, 0, 0)      // arriving
     property double last: 0
     Timer {
-        running: root.shown || root.spread > 0 || root.spreadTarget > 0
+        running: root.shown || root.beesOut || root.spread > 0 || root.spreadTarget > 0
         repeat: true
         interval: root.flying || root.beesOut || root.spread > 0 || root.spreadTarget > 0 ? 16 : Math.round(1000 / root.idleFps)   // 60 frames a second while it flies
         onTriggered: { var n = Date.now(), dt = 0; if (root.last) { dt = Math.min(0.3, (n - root.last) / 1000); root.time += dt; root.ripple += dt * (root.flying ? 1 : 0.2) } if (root.focusOn) root.focusP = root.focusNow(); root.last = n; if (root.spread > 0 || root.spreadTarget > 0) root.moveSpread(dt); else if (root.flying || root.beesOut) root.moveBees() }
@@ -80,12 +80,14 @@ Item {
     DBusCall {
         id: askTimer
         service: "org.kde.plasmashell"; path: "/PlasmaShell"; dbusInterface: "org.kde.PlasmaShell"; method: "evaluateScript"
-        arguments: ['var r = ""; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; r = ["focusRunning", "focusEnd", "focusTotal", "focusLeft", "focusBreak", "timerRunning", "timerEnd", "timerTotal", "timerLeft"].map(function(k) { var v = w.readConfig(k); return v === undefined || v === null ? "" : String(v) }).join("|") }) }); print("FDT|" + r)']
+        arguments: ['var r = ""; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; r = ["focusRunning", "focusEnd", "focusTotal", "focusLeft", "focusBreak", "timerRunning", "timerEnd", "timerTotal", "timerLeft"].map(function(k) { var v = w.readConfig(k); return v === undefined || v === null ? "" : String(v) }).join("|") }) }); var wn = "", bl = ""; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dotbatterypercent").forEach(function(w) { w.currentConfigGroup = ["General"]; wn = String(w.readConfig("warnAt") || "") }); c.widgets("local.dotcenter").forEach(function(w) { w.currentConfigGroup = ["General"]; bl = String(w.readConfig("bellAt") || "") }) }); print("FDT|" + r + "|FDW|" + wn + "|FDB|" + bl)']
         onFinished: function (ret) {
             // Plasma leaves out settings that are at their default, so a blank one means its default
             var raw = String(ret && ret.length ? ret[0] : "").trim(), i0 = raw.indexOf("FDT|")
             var def = ["false", "0", "1500", "1500", "false", "false", "0", "600", "600"]
-            var f = i0 < 0 ? [] : raw.slice(i0 + 4).split("|").map(function (v, i) { return v === "" ? def[i] : v })
+            var iw = raw.indexOf("|FDW|"), ib = raw.indexOf("|FDB|")
+            if (iw > 0 && ib > iw) { root.warnSeen(Number(raw.slice(iw + 5, ib)) || 0); root.bellAt = raw.slice(ib + 5).trim() }
+            var f = i0 < 0 ? [] : raw.slice(i0 + 4, iw > 0 ? iw : undefined).split("|").map(function (v, i) { return v === "" ? def[i] : v })
             var wasEnd = root.focusEnd, wasRun = root.focusRun && root.focusOn
             if (f.length < 9) { root.focusOn = false; root.focusP = -1; return }
             // a focus round (not a break) first; otherwise the countdown timer
@@ -107,6 +109,55 @@ Item {
         cheerK = 6; makeSpread(); spreadTarget = 1; layer.show(); cheerBack.restart()
     }
     Timer { id: cheerBack; interval: 500; onTriggered: root.spreadTarget = 0 }
+
+    // ---- low battery ----
+    // The battery widget notes when it falls to 10%; the glow blinks warning red twice, bursts once and goes back.
+    property real warnLast: -1
+    property real warn: 0
+    function warnSeen(t) {
+        var first = warnLast < 0; if (t <= warnLast) return
+        warnLast = t
+        if (!first || Date.now() - t < 30000) { warnPulse.restart(); cheer() }
+    }
+    SequentialAnimation {
+        id: warnPulse
+        // two blinks, so it reads as a warning even next to an orange accent
+        NumberAnimation { target: root; property: "warn"; to: 1; duration: 200; easing.type: Easing.OutQuad }
+        PauseAnimation { duration: 500 }
+        NumberAnimation { target: root; property: "warn"; to: 0.15; duration: 300 }
+        NumberAnimation { target: root; property: "warn"; to: 1; duration: 200; easing.type: Easing.OutQuad }
+        PauseAnimation { duration: 1200 }
+        NumberAnimation { target: root; property: "warn"; to: 0; duration: 1200; easing.type: Easing.InOutQuad }
+    }
+
+    // ---- notification bees ----
+    // A pop-up notification: a little stream of bees leaves the bell (from under the bar) and lands round it.
+    property string bellAt: ""
+    property var notifWin: null
+    Timer { id: notifSoon; interval: 140; onTriggered: root.notifBees(root.notifWin) }      // its size settles first
+    function bellPoint() {
+        var m = bellAt.split(","), bx = Number(m[0]), by = Number(m[1]), bar = null
+        Workspace.stackingOrder.forEach(function (w) { if (w.dock && !w.deleted && (!bar || w.frameGeometry.y < bar.frameGeometry.y)) bar = w })
+        if (!bar || m.length < 2 || isNaN(bx)) return Qt.point(area.width - 160, 8)
+        return Qt.point(bar.frameGeometry.x - area.x + bx, bar.frameGeometry.y - area.y + by)
+    }
+    function notifBees(w) {
+        if (!w || w.deleted || big || dragging || flying || beesOut || spread > 0 || spreadTarget > 0) return
+        var g = w.frameGeometry, b = Qt.vector4d(g.x - area.x, g.y - area.y, g.width, g.height)
+        if (b.z < 8 || b.w < 8) return
+        var p = bellPoint(), cb = Qt.point(b.x + b.z / 2, b.y + b.w / 2), en = nearest(b, p), n = 90, list = []
+        cloud = Qt.point(p.x + (en.x - p.x) * 0.45, p.y + (en.y - p.y) * 0.45)
+        for (var i = 0; i < n; i++) {
+            var s = (i + Math.random()) / n, k = Math.random()
+            list.push({ p0: Qt.point(p.x + (Math.random() - 0.5) * 10, p.y + (Math.random() - 0.5) * 8), p3: edgePoint(b, s, 2 + Math.random() * 4),
+                        r: 4 + 22 * k * k, w: (Math.random() < 0.5 ? -1 : 1) * (5 + 7 * Math.random()), ph: Math.random() * 6.3,
+                        delay: Math.random() * 0.2, len: 0.62 + Math.random() * 0.14,
+                        buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 2 })
+        }
+        beeStart = time; beeFlight = 1.0; bees = list; beesOut = true
+        for (var j = 0; j < swarm.count; j++) { var it = swarm.itemAt(j); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
+        moveBees()
+    }
 
     // what the glow stays under: everything KWin keeps above ordinary windows (up to 8 of them)
     property var covers: []
@@ -131,7 +182,7 @@ Item {
         if (w.layer >= 3) { w.frameGeometryChanged.connect(queueRecover); queueRecover() } }
     Connections {
         target: Workspace
-        function onWindowAdded(w) { root.watchCover(w) }
+        function onWindowAdded(w) { root.watchCover(w); if (w && (w.notification || w.criticalNotification)) { root.notifWin = w; notifSoon.restart() } }
         function onWindowRemoved() { root.queueRecover(); lateRecover.restart() }
         function onWindowActivated() { root.queueRecover() }
         function onCurrentDesktopChanged() { root.queueRecover() }
@@ -195,7 +246,7 @@ Item {
                         delay: Math.random() * 0.25, len: 0.6 + Math.random() * 0.12,
                         buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 2 })
         }
-        bees = list; beesOut = true
+        beeStart = time; beeFlight = flight; bees = list; beesOut = true
         for (var k = 0; k < swarm.count; k++) { var it = swarm.itemAt(k); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
         moveBees()
     }
@@ -250,8 +301,10 @@ Item {
         for (var k = 0; k < covers.length; k++) { var c = covers[k]; if (x >= c.x && y >= c.y && x < c.x + c.width && y < c.y + c.height) return true }
         return false
     }
+    property real beeStart: -100
+    property real beeFlight: 1
     function moveBees() {
-        var t = (time - flyStart) / flight, any = false
+        var t = (time - beeStart) / beeFlight, any = false
         for (var i = 0; i < swarm.count; i++) {
             var it = swarm.itemAt(i), b = bees[i]; if (!it) continue
             if (!b) { it.visible = false; continue }
@@ -287,7 +340,8 @@ Item {
             readonly property vector2d size: Qt.vector2d(width, height)
             readonly property vector4d rectA: root.rectA
             readonly property vector4d rectB: root.rectB
-            readonly property color color: Kirigami.Theme.highlightColor
+            // (KDE's colours only resolve inside the window, so the warning red is mixed in here)
+            readonly property color color: Qt.tint(Kirigami.Theme.highlightColor, Qt.rgba(1, 0.24, 0.18, root.warn))      // #ff3d2e
             readonly property real time: root.time
             readonly property real flyP: root.flyP
             readonly property real cell: 3

@@ -306,13 +306,15 @@ Open **Dot Settings** from the app menu (or run `framework-dots-settings`) to ch
 terminal. Changes apply straight away, and the uninstaller still undoes them.
 
 - **Power:** **Laptop** (easy on the battery: the wallpaper at 20 frames a second and paused on battery, the glow
-  updating twice a second) or **PC** (smoothest: 60 frames a second, never paused for the battery, the glow 8 times a second).
+  updating twice a second), **PC** (smoothest: 60 frames a second, never paused for the battery, the glow 8 times a second),
+  or **Auto**, which switches to Laptop a few seconds after you unplug and to PC when you plug in.
 - **Windows:** the window glow and how often it updates once settled, gaps for tiled windows and their size, each dotted animation (switch one off and KDE's
   own takes its place), and the dotted Alt+Tab cards and title bars.
 - **Colours:** light or dark mode, and the accent colour (the presets, any #rrggbb, or the colour picker). While the colour
   changes, a loading wheel of dots covers the screen, since KDE repaints everything a few times on the way.
 - **Desktop:** the moving dots or the black hole picture; the wallpaper's pattern, frames per second, speed, brightness,
-  pausing on battery, moving with the beat and weather (for every screen at once); Dense dots on every board; KDE's own
+  pausing on battery, moving with the beat and weather (for every screen at once); Dense dots on every board; quiet focus
+  rounds (on unless you switch it off: a **Focus Timer** round turns on Do Not Disturb until it ends, and the break turns it off again); KDE's own
   bell in the tray; whether typing on the desktop opens Dot Search; and the Slack and contacts lists Dot Search uses.
 - **Dictation:** Accurate or Live, the language, staying cool, and the fan (on a Framework laptop).
 - **Terminal:** the fastfetch design (dots, compact or minimal).
@@ -420,6 +422,8 @@ The installer asks about this; it's off unless you say yes.
   into the band when you let go.
 - While a **Focus Timer** round (or its countdown timer) runs, the band fills up clockwise from the window's top-left corner like a progress ring
   (the part still to go is faint), and when the time is up the dots burst out and settle back in.
+- When a notification pops up, a small stream of dots flies out from under the bell and lands round it.
+- When the battery falls to 10%, the band blinks red twice and bursts once.
 - It stays under the top bar, the dock, tray pop-ups, menus and notifications, and hides while a window fills the
   screen.
 - Windows you tile with **Super + arrow keys** get a 10 px gap, so the glow has room. Tiles you set up yourself with

@@ -254,11 +254,13 @@ QQC2.ApplicationWindow {
                         Hint { text: "Pick how Framework Dots treats your battery. Each mode sets the few things that cost power; you can still change any of them on the other pages." }
                         Repeater {
                             model: [["laptop", "Laptop", "Easy on the battery. The wallpaper runs at 20 frames a second and stops on battery, and the glow updates twice a second once settled."],
-                                    ["pc", "PC", "Smoothest, for a computer that's always plugged in. The wallpaper runs at 60 frames a second and never stops for the battery, and the glow updates 8 times a second."]]
+                                    ["pc", "PC", "Smoothest, for a computer that's always plugged in. The wallpaper runs at 60 frames a second and never stops for the battery, and the glow updates 8 times a second."],
+                                    ["auto", "Auto", "Laptop on battery, PC when plugged in. It switches by itself a few seconds after the charger goes in or out."]]
                             QQC2.AbstractButton {
                                 id: pm
                                 required property var modelData
-                                readonly property bool current: app.s.power === modelData[0]
+                                readonly property bool current: app.s["power.auto"] === "on" ? modelData[0] === "auto" : app.s.power === modelData[0]
+                                visible: modelData[0] !== "auto" || app.s.battery !== "no"
                                 Layout.fillWidth: true; implicitHeight: pmCol.implicitHeight + 28
                                 enabled: app.loaded && app.busy === 0
                                 hoverEnabled: true
@@ -285,7 +287,7 @@ QQC2.ApplicationWindow {
                             }
                         }
                         Hint {
-                            visible: app.loaded && app.s.power === "custom"
+                            visible: app.loaded && app.s.power === "custom" && app.s["power.auto"] !== "on"
                             text: "Your settings are a mix of both right now (you changed some yourself). Pick one to set them all."
                         }
                         Hint {
@@ -498,6 +500,7 @@ QQC2.ApplicationWindow {
                             enabled: app.s.dense !== "none"
                             Toggle { key: "dense" }
                         }
+                        Setting { name: "Quiet during focus rounds"; about: "The Focus Timer turns on Do Not Disturb while a focus round runs, and off again for the break."; Toggle { key: "quiet" } }
                         Setting { name: "KDE's own bell in the tray"; about: "The Framework Dots bell does the same and more. Pop-ups appear either way."; Toggle { key: "bell" } }
                         Steps { lines: [
                             "<b>Add one:</b> right-click the desktop, <b>Add Widgets</b>, and search for <b>Dot</b>.",

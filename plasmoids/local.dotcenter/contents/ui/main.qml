@@ -36,6 +36,9 @@ PlasmoidItem {
         Layout.maximumWidth: Layout.minimumWidth
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         onClicked: m => { if (m.button === Qt.MiddleButton && root.notifs) root.notifs.setDnd(!root.dnd); else root.expanded = !root.expanded }
+        // where the bell sits in its bar, for the window glow's notification bees
+        function tellBell() { var m = icon.mapToItem(null, icon.width / 2, icon.height / 2); var v = Math.round(m.x) + "," + Math.round(m.y); if (Plasmoid.configuration.bellAt !== v) Plasmoid.configuration.bellAt = v }
+        Timer { id: bellTell; interval: 30000; repeat: true; running: true; triggeredOnStart: true; onTriggered: parent.tellBell() }     // (the bar can shift it)
         DotIcon { id: icon; anchors.centerIn: parent; rows: root.dnd ? root.bellOff : root.bell; color: root.ink; opacity: root.dnd ? 0.6 : 1 }
         Rectangle { visible: root.fresh > 0 && !root.dnd; width: 7; height: 7; radius: 3.5; color: Kirigami.Theme.highlightColor; anchors { right: icon.right; top: icon.top; rightMargin: -1; topMargin: -1 } }
     }
