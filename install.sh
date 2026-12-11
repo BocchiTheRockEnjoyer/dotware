@@ -439,6 +439,10 @@ elif [ -e "$state/desktop-search" ]; then      # chosen before, not this time: K
   systemctl --user daemon-reload 2>/dev/null || true; systemctl --user stop plasma-krunner.service 2>/dev/null || true
 fi
 trap - ERR
+# which version this is, for Dot Settings' update check (from the download, or from git)
+if [ -n "${FD_COMMIT:-}" ]; then echo "$FD_COMMIT" > "$state/commit"
+elif command -v git >/dev/null && git -C "$here" rev-parse HEAD >/dev/null 2>&1; then git -C "$here" rev-parse HEAD > "$state/commit"
+else rm -f "$state/commit"; fi
 # the tray moved: the bar shows the new order once it restarts
 if [ -n "${trayrestart:-}" ]; then systemctl --user restart plasma-plasmashell 2>/dev/null || true; fi
 case "$wall" in *moving) bash "$here/wallpaper-setup.sh" || echo "The moving wallpaper didn't install. Everything else did." ;; esac

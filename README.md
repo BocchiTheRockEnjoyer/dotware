@@ -209,7 +209,7 @@ curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/framework-dots
 It downloads the theme and asks a few yes/no questions. Press Enter to accept the suggested answer. Nothing changes until you
 say yes to **Install now?** Don't put `sudo` in front. When it says **Done**, it's ready: the bar, widgets, glow and
 animations reload by themselves, so there's no need to log out. Reopen any apps that were open to see the new fonts and
-colours in them. Updating works the same way (run the same command again), and keeps what you changed in **Dot Settings**.
+colours in them. Updating works the same way (run the same command again, or use **Dot Settings** → **Updates**), and keeps what you changed in **Dot Settings**.
 
 <details>
 <summary><b>Rather look before you run it?</b> Download it with git instead</summary>
@@ -318,6 +318,7 @@ terminal. Changes apply straight away, and the uninstaller still undoes them.
   bell in the tray; whether typing on the desktop opens Dot Search; and the Slack and contacts lists Dot Search uses.
 - **Dictation:** Accurate or Live, the language, staying cool, and the fan (on a Framework laptop).
 - **Terminal:** the fastfetch design (dots, compact or minimal).
+- **Updates:** whether a newer version is on GitHub, and a button that installs it (or run `framework-dots-settings update now`).
 
 Shortcuts, fonts, icons, the pointer, each widget's own options and different wallpaper settings per screen stay in
 Plasma's own settings, which handle them best. Dot Settings says where each one is, with a button that opens the right page.
@@ -423,6 +424,8 @@ The installer asks about this; it's off unless you say yes.
 - While a **Focus Timer** round (or its countdown timer) runs, the band fills up clockwise from the window's top-left corner like a progress ring
   (the part still to go is faint), and when the time is up the dots burst out and settle back in.
 - When a notification pops up, a small stream of dots flies out from under the bell and lands round it.
+- When a window in the background asks for attention (a finished download, a chat message), a stream of dots flies to it,
+  or to its button in the dock if it's minimised or on another desktop.
 - When the battery falls to 10%, the band blinks red twice and bursts once.
 - It stays under the top bar, the dock, tray pop-ups, menus and notifications, and hides while a window fills the
   screen.

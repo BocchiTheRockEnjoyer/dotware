@@ -153,14 +153,41 @@ Item {
         return Qt.point(bar.frameGeometry.x - area.x + bx, bar.frameGeometry.y - area.y + by)
     }
     function notifBees(w) {
-        if (!w || w.deleted || big || dragging || flying || beesOut || spread > 0 || spreadTarget > 0) return
-        var g = w.frameGeometry, b = Qt.vector4d(g.x - area.x, g.y - area.y, g.width, g.height)
-        if (b.z < 8 || b.w < 8) return
-        var p = bellPoint(), cb = Qt.point(b.x + b.z / 2, b.y + b.w / 2), en = nearest(b, p), n = 90, list = []
+        if (!w || w.deleted) return
+        var g = w.frameGeometry, p = bellPoint()
+        stream(function () { return Qt.point(p.x + (Math.random() - 0.5) * 10, p.y + (Math.random() - 0.5) * 8) }, Qt.vector4d(g.x - area.x, g.y - area.y, g.width, g.height), 90)
+    }
+
+    // ---- attention ----
+    // A window in the background asks for attention (a finished download, a chat message, a terminal bell): a stream of
+    // bees leaves the band round your window and lands round it, or round its taskbar button if it's out of sight.
+    property var attnLast: ({})
+    function watchAttention(w) {
+        if (!w || !w.normalWindow || !w.demandsAttentionChanged) return
+        w.demandsAttentionChanged.connect(function () { if (w.demandsAttention) root.attentionBees(w) })
+    }
+    function attentionBees(w) {
+        if (!w || w.deleted || w === Workspace.activeWindow) return
+        var key = String(w.internalId), now = Date.now()
+        if (attnLast[key] && now - attnLast[key] < 8000) return          // a blinking window gets one stream, not one a second
+        attnLast[key] = now
+        var g = w.frameGeometry, n = 90
+        if (w.minimized || !onDesk(w)) { g = w.iconGeometry; n = 45 }          // its button in the dock
+        if (!g || g.width <= 0) return
+        var b = Qt.vector4d(g.x - area.x, g.y - area.y, g.width, g.height)
+        var from = win && shown ? rectB : Qt.vector4d(area.width / 2 - 40, area.height / 2 - 40, 80, 80)
+        var face = nearest(from, Qt.point(b.x + b.z / 2, b.y + b.w / 2))   // leave from the side facing it
+        stream(function () { var q = edgePoint(from, Math.random(), 2); return Math.random() < 0.6 ? Qt.point(face.x + (Math.random() - 0.5) * 60, face.y + (Math.random() - 0.5) * 60) : q }, b, n)
+    }
+
+    // a stream of n bees from points `from()` gives, through a swirl part-way, landing round rect b
+    function stream(from, b, n) {
+        if (big || dragging || flying || beesOut || spread > 0 || spreadTarget > 0 || b.z < 8 || b.w < 8) return
+        var p = from(), en = nearest(b, p), list = []
         cloud = Qt.point(p.x + (en.x - p.x) * 0.45, p.y + (en.y - p.y) * 0.45)
         for (var i = 0; i < n; i++) {
             var s = (i + Math.random()) / n, k = Math.random()
-            list.push({ p0: Qt.point(p.x + (Math.random() - 0.5) * 10, p.y + (Math.random() - 0.5) * 8), p3: edgePoint(b, s, 2 + Math.random() * 4),
+            list.push({ p0: from(), p3: edgePoint(b, s, 2 + Math.random() * 4),
                         r: 4 + 22 * k * k, w: (Math.random() < 0.5 ? -1 : 1) * (5 + 7 * Math.random()), ph: Math.random() * 6.3,
                         delay: Math.random() * 0.2, len: 0.62 + Math.random() * 0.14,
                         buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 2 })
@@ -199,7 +226,7 @@ Item {
         if (w.layer >= 3) { w.frameGeometryChanged.connect(queueRecover); queueRecover() } }
     Connections {
         target: Workspace
-        function onWindowAdded(w) { root.watchCover(w); if (w && (w.notification || w.criticalNotification)) { root.notifWin = w; notifSoon.restart() } }
+        function onWindowAdded(w) { root.watchCover(w); root.watchAttention(w); if (w && (w.notification || w.criticalNotification)) { root.notifWin = w; notifSoon.restart() } }
         function onWindowRemoved() { root.queueRecover(); lateRecover.restart() }
         function onWindowActivated() { root.queueRecover() }
         function onCurrentDesktopChanged() { root.queueRecover() }
@@ -232,7 +259,7 @@ Item {
         }
     }
     NumberAnimation { id: fadeIn; target: fx; property: "opacity"; to: 1; duration: 180; easing.type: Easing.OutQuad }
-    Component.onCompleted: { pick(); if (win) { rectB = v(rel); rectA = rectB } lastWin = win; Workspace.stackingOrder.forEach(watchCover); recover(); place() }
+    Component.onCompleted: { pick(); if (win) { rectB = v(rel); rectA = rectB } lastWin = win; Workspace.stackingOrder.forEach(watchCover); Workspace.stackingOrder.forEach(watchAttention); recover(); place() }
 
     // ---- the swarm ----
     // Each bee lifts off from its own spot on the old outline, a little after its neighbours, and is pulled into one

@@ -4,6 +4,7 @@
 #   framework-dots-settings open [Windows|Colours|Desktop|Dictation|Terminal|Shortcuts]
 #   framework-dots-settings get                  every setting, one key=value per line
 #   framework-dots-settings set KEY VALUE        change one, e.g.  set glow off   set gap 14   set fx.desktops on
+#   framework-dots-settings update check|now     look for a newer version on GitHub, or install it
 # Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
 #       accent (#rrggbb, a preset or reset)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
 #       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
@@ -238,6 +239,33 @@ accent() {   # with a full-screen cover (a loading wheel of dots) while KDE repa
   return $r
 }
 
+# ---- updates: the newest version on GitHub, against the one the installer noted ----
+REPO="${FD_REPO:-BocchiTheRockEnjoyer/framework-dots}"
+latest() {   # sha, date, title of the newest commit, one per line
+  curl -fsSL --max-time 20 -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/commits/main" 2>/dev/null | python3 -I -c '
+import json, sys
+try: d = json.load(sys.stdin); print(d["sha"]); print(d["commit"]["committer"]["date"]); print(d["commit"]["message"].splitlines()[0])
+except Exception: sys.exit(1)'
+}
+update_check() {
+  local l; l="$(latest)" || { echo "Couldn't reach GitHub." >&2; return 1; }
+  echo "update.latest=$(sed -n 1p <<<"$l")"; echo "update.date=$(sed -n 2p <<<"$l")"; echo "update.title=$(sed -n 3p <<<"$l")"
+  echo "update.installed=$(cat "$state/commit" 2>/dev/null || echo unknown)"
+}
+update_run() {   # downloads that exact version and runs its installer, which keeps the Dot Settings choices
+  local l sha tmp r
+  l="$(latest)" || { echo "Couldn't reach GitHub." >&2; return 1; }
+  sha="$(sed -n 1p <<<"$l")"; tmp="$(mktemp -d)"
+  if ! curl -fsSL --max-time 300 -o "$tmp/theme.tar.gz" "https://github.com/$REPO/archive/$sha.tar.gz" \
+     || ! mkdir "$tmp/theme" || ! tar -xzf "$tmp/theme.tar.gz" -C "$tmp/theme" --strip-components=1 || [ ! -f "$tmp/theme/install.sh" ]; then
+    rm -rf "${tmp:?}"; echo "The download failed. Nothing was changed." >&2; return 1
+  fi
+  FD_COMMIT="$sha" bash "$tmp/theme/install.sh" --yes > "$state/update.log" 2>&1 </dev/null; r=$?
+  rm -rf "${tmp:?}"
+  [ $r -eq 0 ] || { echo "The update stopped partway: see ~/.local/share/framework-dots/update.log" >&2; return 1; }
+  echo "update.installed=$sha"
+}
+
 find_qml() {
   local q; for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/bin/qml /usr/lib/aarch64-linux-gnu/qt6/bin/qml; do
     if command -v "$q" >/dev/null 2>&1; then echo "$q"; return; fi
@@ -247,6 +275,7 @@ find_qml() {
 case "${1:-}" in
   get) get ;;
   tick-power) power_tick ;;
+  update) case "${2:-}" in check) update_check ;; now) update_run ;; *) echo "Use: update check | update now" >&2; exit 2 ;; esac; exit $? ;;
   set) shift; set_ "$@"; r=$?; [ $r -ne 2 ] || echo "Can't set that: $*" >&2
        # remember what's switched off, so the installer leaves it off when you update
        if [ $r -eq 0 ]; then case "$1" in alttab|titlebars|fx.*) mkdir -p "$state"; if [ "${2:-}" = off ]; then touch "$state/off.$1"; else rm -f "$state/off.$1"; fi ;; esac; fi

@@ -25,6 +25,27 @@ QQC2.ApplicationWindow {
     property int busy: 0
     property string message: ""
     property int page: 0
+    // updates: the newest version on GitHub, and the one installed (asked for when the Updates page first opens)
+    property var upd: ({})
+    property string updState: ""        // "", "checking", "updating", "error"
+    property string updError: ""
+    readonly property bool updNewer: !!upd.latest && upd.latest !== upd.installed
+    function checkUpdates() {
+        updState = "checking"; updError = ""
+        run(tool + " update check", (code, out, err) => {
+            var o = {}; out.split("\n").forEach(l => { var i = l.indexOf("="); if (i > 0) o[l.slice(7, i)] = l.slice(i + 1) })
+            upd = o; updState = code === 0 ? "" : "error"; updError = code === 0 ? "" : (err.trim() || "Couldn't reach GitHub.")
+        })
+    }
+    function updateNow() {
+        updState = "updating"; updError = ""
+        run(tool + " update now", (code, out, err) => {
+            if (code !== 0) { updState = "error"; updError = err.trim() || "The update didn't finish."; return }
+            // the new version may bring a new Dot Settings: open that one on this page
+            run("setsid " + tool + " open Updates >/dev/null 2>&1 &", () => reopened.start())
+        })
+    }
+    onPageChanged: if (pages[page] === "Updates" && !upd.latest && updState === "") checkUpdates()
 
     // ---- running commands ----
     P5Support.DataSource {
@@ -99,7 +120,8 @@ QQC2.ApplicationWindow {
         copy:   ["####...", "#..####", "#..#..#", "####..#", "...#..#", "...####", "......."],
         edit:   [".....##", "....###", "...###.", "..###..", ".###...", "##.....", "#......"],
         folder: ["###....", "#######", "#.....#", "#.....#", "#.....#", "#######", "......."],
-        picker: ["...#...", "..###..", ".#####.", "#######", "#######", ".#####.", "..###.."]
+        picker: ["...#...", "..###..", ".#####.", "#######", "#######", ".#####.", "..###.."],
+        down:   ["...#...", "...#...", "#..#..#", ".#.#.#.", "..###..", "...#...", "#######"]
     })
     // a button with a dotted icon
     // (its words are in `label`, not `text`: KDE's button style would draw `text` a second time underneath)
@@ -186,7 +208,7 @@ QQC2.ApplicationWindow {
     }
 
     // ---- layout: sections on the left, the open one on the right ----
-    readonly property var pages: ["Power", "Windows", "Colours", "Desktop", "Dictation", "Terminal", "Shortcuts"]
+    readonly property var pages: ["Power", "Windows", "Colours", "Desktop", "Dictation", "Terminal", "Shortcuts", "Updates"]
     readonly property var icons: [
         ["........", "#######.", "#.....##", "#.###.##", "#.###.##", "#.....##", "#######.", "........"],   // a battery
         ["#########", "#########", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#########"],   // a window
@@ -194,7 +216,8 @@ QQC2.ApplicationWindow {
         ["#########", "#.......#", "#.......#", "#.......#", "#########", "....#....", "..#####.."],                // a screen
         ["...###...", "..#####..", "..#####..", "#.#####.#", "#..###..#", ".#.....#.", "..#####..", "....#...."],   // a microphone
         ["#########", "#.......#", "#.#.....#", "#..#....#", "#.#..##.#", "#.......#", "#########"],                // a terminal
-        ["#########", "#.#.#.#.#", "#########", "##.#.#.##", "#########", "#.#####.#", "#########"]                 // a keyboard
+        ["#########", "#.#.#.#.#", "#########", "##.#.#.##", "#########", "#.#####.#", "#########"],                // a keyboard
+        ["....#....", "....#....", "#...#...#", ".#..#..#.", "..#.#.#..", "...###...", "....#....", "#########"]    // an arrow down
     ]
 
     RowLayout {
@@ -676,6 +699,36 @@ QQC2.ApplicationWindow {
                         }
                         Hint { text: "The keyboard icon in the top bar lists the rest." }
                         PlasmaPage { name: "Change any of them"; about: "KDE calls Super \"Meta\" there."; kcmName: "kcm_keys" }
+                    }
+                    // ---------------- Updates ----------------
+                    Page {
+                        title: "Updates"
+                        Hint { text: "Framework Dots updates from GitHub. Updating keeps everything you chose here, and doesn't need a log out." }
+                        Setting {
+                            name: app.updState === "checking" ? "Looking for a newer version…"
+                                : app.updState === "updating" ? "Updating…"
+                                : !app.upd.latest ? "Not checked yet"
+                                : app.upd.installed === "unknown" ? "A version is available"
+                                : app.updNewer ? "A newer version is available" : "You have the newest version"
+                            about: app.updState === "updating" ? "About a minute. The bar may blink while it reloads; this window reopens when it's done."
+                                 : app.updState === "error" ? app.updError
+                                 : !app.upd.latest ? ""
+                                 : app.upd.installed === "unknown" ? "This copy doesn't say which version it is, so updating once makes sure. Newest: " + app.upd.title
+                                 : app.updNewer ? "Newest: " + app.upd.title + " (" + String(app.upd.date || "").slice(0, 10) + ")"
+                                 : "Installed " + String(app.upd.date || "").slice(0, 10) + ": " + app.upd.title
+                            RowLayout {
+                                spacing: 8
+                                QQC2.BusyIndicator { running: visible; visible: app.updState === "checking" || app.updState === "updating"; implicitWidth: 28; implicitHeight: 28 }
+                                QQC2.Button { text: "Check again"; enabled: app.updState !== "checking" && app.updState !== "updating"; visible: !app.updNewer || app.updState === "updating"; onClicked: app.checkUpdates() }
+                                DotButton {
+                                    label: "Update now"; glyph: app.glyphs.down
+                                    visible: app.updNewer && app.updState !== "updating"
+                                    enabled: app.updState === "" || app.updState === "error"
+                                    onClicked: app.updateNow()
+                                }
+                            }
+                        }
+                        Hint { text: "Or from a terminal: <tt>framework-dots-settings update now</tt>. What changed is on the project's GitHub page."; textFormat: Text.StyledText }
                     }
                 }
             }
