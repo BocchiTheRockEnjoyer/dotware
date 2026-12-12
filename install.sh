@@ -11,12 +11,14 @@
 #   --glow / --no-glow           a dotted glow around the window you're using
 #   --floorp / --no-floorp       the Floorp browser theme (if Floorp is installed)
 #   --claude-usage / --no-claude-usage   plan limits in the Claude Code usage widget (sets Claude Code's statusLine)
+#   --speakers / --no-speakers   an EasyEffects sound preset for the Framework Laptop 13 Pro's speakers (only on that laptop)
 #   --extras / --no-extras       the extras that need your password once: dictation's packages, letting it type and start
-#                                a Framework fan, Kvantum for the glass Dolphin, Aurorae for the title bars (only what's missing)
+#                                a Framework fan, Kvantum for the glass Dolphin, Aurorae for the title bars, EasyEffects
+#                                for the speaker preset (only what's missing)
 set -euo pipefail
 
-yes=0 layout="" wall="" kitty="" term="" ff="" dsearch="" glow="" floorp="" claude="" extras=""
-usage() { sed -n '2,16s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+yes=0 layout="" wall="" kitty="" term="" ff="" dsearch="" glow="" floorp="" claude="" speakers="" extras=""
+usage() { sed -n '2,18s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes) yes=1 ;;
@@ -28,6 +30,7 @@ while [ $# -gt 0 ]; do
     --glow) glow=y ;; --no-glow) glow=n ;;
     --floorp) floorp=y ;; --no-floorp) floorp=n ;;
     --claude-usage) claude=y ;; --no-claude-usage) claude=n ;;
+    --speakers) speakers=y ;; --no-speakers) speakers=n ;;
     --extras) extras=y ;; --no-extras) extras=n ;;
     --wallpaper) wall="${2:-}"; case "$wall" in moving) wall=dots; shift ;; dots|still|none) shift ;; waywallen) wall=none+moving; shift ;; *) echo "--wallpaper needs dots, still, waywallen or none."; exit 2 ;; esac ;;
     -h|--help) usage; exit 0 ;;
@@ -110,12 +113,24 @@ p = os.path.expanduser("~/.claude/settings.json")
 d = json.load(open(p)) if os.path.exists(p) else {}
 sys.exit(1 if "statusLine" in d else 0)' 2>/dev/null; then claude_ok=1; fi
 missing="$(bash "$here/system-extras.sh" --check 2>/dev/null || true)"
+# Framework Laptop 13 Pro: a tuned EasyEffects preset for its side-firing speakers (audio/README.md)
+fwpro=0
+case "${FD_PRODUCT-$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | tr '\n' ' ')}" in Framework*"Laptop 13 Pro"*) fwpro=1 ;; esac
+ee_dir() {  # where EasyEffects keeps its presets: its own folder (version 8, or 7's), or the Flatpak's
+  [ -z "${FD_NO_EE:-}" ] || return 0
+  if command -v easyeffects >/dev/null; then
+    case "$(easyeffects --version 2>/dev/null)" in *" "[1-7].*) echo "$C/easyeffects" ;; *) echo "$S/easyeffects" ;; esac
+  elif command -v flatpak >/dev/null && flatpak info com.github.wwmm.easyeffects >/dev/null 2>&1; then
+    echo "$HOME/.var/app/com.github.wwmm.easyeffects/data/easyeffects"
+  fi
+}
+ee="$(ee_dir)"
 
 # defaults; an option on the command line wins. An update keeps the Floorp theme up to date if you had it.
 [ -n "$floorp" ] || [ ! -s "$state/floorp" ] || floorp=y
 if [ "$yes" = 1 ]; then    # no questions: the theme only, plus what the options ask for
   [ -n "$layout" ] || layout=n; [ -n "$term" ] || term=n; [ -n "$wall" ] || wall=none; [ -n "$kitty" ] || kitty=n
-  [ -n "$floorp" ] || floorp=n; [ -n "$claude" ] || claude=n
+  [ -n "$floorp" ] || floorp=n; [ -n "$claude" ] || claude=n; [ -n "$speakers" ] || speakers=n
 fi
 [ -n "$layout" ] || layout=y
 [ -n "$term" ] || term=y
@@ -126,9 +141,12 @@ if [ -z "$glow" ]; then glow=n; [ "$(kreadconfig6 --file kwinrc --group Plugins 
 if [ -z "$kitty" ]; then kitty=n; if command -v kitty >/dev/null && [ ! -e "$C/kitty/kitty.conf" ]; then kitty=y; fi; fi
 [ -n "$floorp" ] || floorp=y; [ -n "$fprofiles" ] || floorp=n
 [ -n "$claude" ] || claude=y; [ "$claude_ok" = 1 ] || claude=n
-x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n
+[ -n "$speakers" ] || speakers=y; [ "$fwpro" = 1 ] || speakers=n
+x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_speakers=n
 for x in $missing; do if [ "$extras" != n ]; then eval "x_$x=y"; fi; done
-if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n; fi
+# without EasyEffects, the speaker preset moves to the password list (it installs EasyEffects first)
+if [ "$speakers" = y ] && [ -z "$ee" ]; then speakers=n; [ "$extras" = n ] || x_speakers=y; fi
+if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_speakers=n; fi
 
 # One page with every choice as a numbered line: type numbers to change them, Enter on its own to install
 if [ "$yes" = 0 ]; then
@@ -152,11 +170,13 @@ if [ "$yes" = 0 ]; then
     line term "Terminal looks: fastfetch, fish, btop and 8 more (yours are never replaced)" "$term"
     [ "$term" = n ] || line ff "  Fastfetch design" "$ff"
     ! command -v kitty >/dev/null || line kitty "kitty colours (replaces kitty.conf)" "$kitty"
-    if [ -n "$fprofiles" ] || [ "$claude_ok" = 1 ]; then echo; echo "  APPS"; fi
+    if [ -n "$fprofiles" ] || [ "$claude_ok" = 1 ] || { [ "$fwpro" = 1 ] && [ -n "$ee" ]; }; then echo; echo "  APPS"; fi
     [ -z "$fprofiles" ] || line floorp "Floorp browser theme" "$floorp"
     [ "$claude_ok" = 0 ] || line claude "Claude Code widget: show plan limits too (sets its status line)" "$claude"
-    if [ -n "$missing" ]; then
+    if [ "$fwpro" = 1 ] && [ -n "$ee" ]; then line speakers "Framework 13 Pro speakers: an EasyEffects preset with clearer voices" "$speakers"; fi
+    if [ -n "$missing" ] || { [ "$fwpro" = 1 ] && [ -z "$ee" ]; }; then
       echo; echo "  NEEDS YOUR PASSWORD ONCE"
+      if [ "$fwpro" = 1 ] && [ -z "$ee" ]; then line x_speakers "Framework 13 Pro speakers: install EasyEffects, and a preset with clearer voices" "$x_speakers"; fi
       for x in $missing; do
         case $x in
           dictation) line x_dictation "Dictation (Super+H): install whisper-cpp and ydotool" "$x_dictation" ;;
@@ -188,7 +208,7 @@ fi
 [ "$layout" = y ] || [ "$has_layout" = 1 ] || dsearch=n
 
 # ---- the extras that need a password: before the files, so the checks below find what they installed ----
-xtra=""; for x in dictation typing fan glass titlebars; do v="x_$x"; [ "${!v}" != y ] || xtra="$xtra $x"; done
+xtra=""; for x in dictation typing fan glass titlebars speakers; do v="x_$x"; [ "${!v}" != y ] || xtra="$xtra $x"; done
 if [ -n "$xtra" ]; then
   echo "Setting up the extras you picked ($(echo $xtra | sed 's/ /, /g')). This asks for your password once."
   read -r -a sudo_cmd <<< "${FD_SUDO:-sudo}"
@@ -198,6 +218,7 @@ if [ -n "$xtra" ]; then
     sed -n 's/^FDX installed //p' "$xlog" | tr ' ' '\n' | grep . >> "$state/extras-installed" || true
   else echo "The extras weren't set up (no password, or something failed). Dot Settings → Updates can do it later."; fi
   rm -f "$xlog"
+  if [ "$x_speakers" = y ]; then ee="$(ee_dir)"; if [ -n "$ee" ]; then speakers=y; else echo "EasyEffects isn't there, so the speaker preset was skipped."; fi; fi
 fi
 
 # ---- save the original settings (only the first time, so a reinstall can't replace them) ----
@@ -389,6 +410,46 @@ if "statusLine" not in d:
 P
   then touch "$state/claude-statusline"; echo "Claude Code now records your plan limits for the usage widget."
   else echo "Couldn't change Claude Code's settings, so the widget shows tokens only."; fi
+fi
+
+# Framework 13 Pro speakers: the preset, loaded for the speakers unless they already have a preset of their own
+if [ "$speakers" = y ] && [ -n "$ee" ]; then
+  pname="Dotware FW13 Pro Speakers"; mkdir -p "$ee/output" "$ee/autoload/output" "$state"
+  # EasyEffects watches its folder and can crash on a half-written file, so write under another name and rename
+  cp "$here/audio/$pname.json" "$ee/output/.fd-preset.tmp" && mv -f "$ee/output/.fd-preset.tmp" "$ee/output/$pname.json"
+  rec="preset $ee/output/$pname.json"
+  # EasyEffects names an autoload file after the sound card and port, like "alsa_output...analog-stereo:Speakers.json"
+  al="$(command -v pactl >/dev/null && pactl -f json list sinks 2>/dev/null | EE="$ee" PN="$pname" python3 -I -c '
+import json, os, sys
+try: sinks = json.load(sys.stdin)
+except Exception: sys.exit()
+for s in sinks:
+    for p in s.get("ports", []):
+        if "speaker" not in p.get("name", ""): continue
+        f = os.path.join(os.environ["EE"], "autoload/output", s["name"] + ":" + p["description"] + ".json")
+        if os.path.exists(f): print("kept"); sys.exit()
+        json.dump({"device": s["name"], "device-description": s.get("description", ""), "device-profile": p["description"],
+                   "preset-name": os.environ["PN"]}, open(f, "w"), indent=4)
+        print(f); sys.exit()' || true)"
+  case "$al" in
+    kept) echo "Added the speaker preset \"$pname\". Your speakers already load a preset of their own, so pick it in EasyEffects → Presets to try it." ;;
+    "") echo "Added the speaker preset \"$pname\". Pick it in EasyEffects → Presets." ;;
+    *) rec="$rec
+autoload $al"; echo "Added the speaker preset \"$pname\", and the speakers now load it (EasyEffects → Presets switches it)." ;;
+  esac
+  # EasyEffects has to run in the background for the preset to play: start it with the desktop, unless something does already
+  if [ -z "$(grep -ls -i 'easyeffects' "$C"/autostart/*.desktop 2>/dev/null | head -1)" ]; then
+    x="easyeffects"; case "$ee" in */.var/app/*) x="flatpak run com.github.wwmm.easyeffects" ;; esac
+    mkdir -p "$C/autostart"
+    printf '[Desktop Entry]\nType=Application\nName=Easy Effects\nExec=%s --service-mode --hide-window\nIcon=com.github.wwmm.easyeffects\nX-KDE-autostart-phase=2\nX-Dotware=speakers\n' "$x" > "$C/autostart/easyeffects-service.desktop"
+    rec="$rec
+autostart $C/autostart/easyeffects-service.desktop"
+  fi
+  { cat "$state/speakers" 2>/dev/null || true; echo "$rec"; } | sort -u > "$state/speakers.new"; mv "$state/speakers.new" "$state/speakers"
+  if [ -z "${FD_TEST:-}" ] && [ "$al" != kept ] && [ -n "$al" ]; then
+    if pgrep -u "$(id -u)" -x easyeffects >/dev/null; then easyeffects -l "$pname" >/dev/null 2>&1 || true
+    else case "$ee" in */.var/app/*) setsid flatpak run com.github.wwmm.easyeffects --service-mode --hide-window >/dev/null 2>&1 & ;; *) setsid easyeffects --service-mode --hide-window >/dev/null 2>&1 & ;; esac; fi
+  fi
 fi
 
 if [ -e "$C/framework-dots/accent" ]; then "$accent" reapply --files-only --quiet || echo "Couldn't put your accent colour back. Run: framework-dots-accent reapply"; fi

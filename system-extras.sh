@@ -8,6 +8,7 @@
 #       fan         lets dictation start a Framework laptop's fan (one udev rule, see framework-dots-fan-access)
 #       glass       installs Kvantum, for the glass Dolphin
 #       titlebars   installs KDE's Aurorae engine, for the dotted title bars
+#       speakers    installs EasyEffects and the LSP plugins it uses, for the Framework Laptop 13 Pro speaker preset
 #   system-extras.sh --remove-rules          (as root) takes the two udev rules out again. Packages stay: other apps may use them.
 # FD_EXTRAS_DRY=1 prints what it would do instead of doing it; FD_EXTRAS_MISSING="a b" pretends those are missing (tests).
 set -u
@@ -49,7 +50,7 @@ user="" want=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --user) user="${2:-}"; shift ;;
-    dictation|typing|fan|glass|titlebars) want="$want $1" ;;
+    dictation|typing|fan|glass|titlebars|speakers) want="$want $1" ;;
     *) echo "Unknown: $1"; exit 2 ;;
   esac
   shift
@@ -68,6 +69,8 @@ cands() {
     zypper:kvantum) echo "kvantum-qt6 kvantum-manager" ;;
     apt-get:kvantum) echo "qt6-style-kvantum qt-style-kvantum" ;;
     *:aurorae) echo "aurorae kwin-aurorae" ;;
+    *:easyeffects) echo "easyeffects" ;;
+    *:lsp) echo "lsp-plugins-lv2 lsp-plugins" ;;
   esac
 }
 avail() {
@@ -77,12 +80,16 @@ avail() {
 }
 pkgs="" none=""
 add() { local c; for c in $(cands "$1"); do if avail "$c"; then pkgs="$pkgs $c"; return; fi; done; none="$none $2"; }
-if has dictation || has glass || has titlebars; then
+if has dictation || has glass || has titlebars || has speakers; then
   if [ -z "$pm" ]; then echo "No package manager this knows (pacman, dnf, zypper or apt), so no packages were installed."
   else
     if has dictation; then command -v whisper-cli >/dev/null || add whisper whisper.cpp; command -v ydotool >/dev/null || add ydotool ydotool; fi
     if has glass; then add kvantum Kvantum; fi
     if has titlebars; then add aurorae Aurorae; fi
+    if has speakers; then
+      command -v easyeffects >/dev/null || add easyeffects EasyEffects
+      [ -n "$(ls -d /usr/lib/lv2/lsp-plugins*.lv2 /usr/lib64/lv2/lsp-plugins*.lv2 /usr/lib/*-linux-gnu/lv2/lsp-plugins*.lv2 2>/dev/null)" ] || add lsp "LSP plugins"
+    fi
     [ -z "$none" ] || echo "Not available from this system's packages:$none. Everything else goes ahead."
     if [ -n "$pkgs" ]; then
       echo "Installing:$pkgs"

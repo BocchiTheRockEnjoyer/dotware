@@ -35,6 +35,7 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 - **Dictation** (Super+H): talk anywhere and the words are typed for you, on your own computer
 - **Terminal:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop and more; also Kate and Floorp
 - **Dot Settings:** one window for all of the theme's options
+- **Framework Laptop 13 Pro:** an optional EasyEffects preset for clearer speakers (offered only on that laptop)
 
 <details>
 <summary><b>Screenshots</b></summary>
@@ -294,6 +295,7 @@ Things the installer can do with your password, if your computer is missing them
 - **Fan:** lets dictation start a Framework laptop's fan
 - **Glass Dolphin:** installs Kvantum, for Dolphin's frosted-glass look
 - **Dotted title bars:** installs KDE's Aurorae engine
+- **Framework 13 Pro speakers:** installs EasyEffects, for the speaker preset (see [audio](audio/README.md))
 
 Skipped them? **Dot Settings** → **Updates** → **Extras**.
 
@@ -328,5 +330,7 @@ several times more power, so the built-in one is better for most people.
   by Production Type, and **FD Dots**, modified from [Doto](https://github.com/oliverlalan/Doto) by Óliver Lalan. All SIL Open
   Font License; see each folder in `fonts`.
 - Framework logo shape from [Simple Icons](https://simpleicons.org)
+- The Framework 13 Pro speaker preset is tuned from [stirlingsilver](https://github.com/stirlingsilver/fw13pro-customizations)'s
+  V2 Loudness preset, shared on r/framework for others to build on
 
 Licensed GPL-3.0-or-later, except where noted above. Not affiliated with Framework, Nothing, KDE or Anthropic.

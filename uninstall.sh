@@ -341,6 +341,17 @@ if [ -s "$state/floorp" ]; then
   done < "$state/floorp"
   echo "Took the Floorp theme out (restart Floorp to see it gone)."
 fi
+# Framework 13 Pro speakers: the preset, and the autoload and autostart files only if they're still ours. EasyEffects stays.
+if [ -s "$state/speakers" ]; then
+  while read -r kind f; do
+    case "$kind" in
+      preset) rm -f -- "$f" ;;
+      autoload) if grep -qs '"Dotware FW13 Pro Speakers"' "$f"; then rm -f -- "$f"; fi ;;
+      autostart) if grep -qs '^X-Dotware=speakers' "$f"; then rm -f -- "$f"; fi ;;
+    esac
+  done < "$state/speakers"
+  echo "Removed the speaker preset. EasyEffects stays installed; pick another preset in it, or Nothing to turn it off."
+fi
 # The password extras: the udev rules come out if you said so; packages stay, because other apps may use them
 if [ "$rmrules" = 1 ]; then
   read -r -a sudo_cmd <<< "${FD_SUDO:-sudo}"
