@@ -53,7 +53,7 @@ PlasmoidItem {
     // Dot Settings' Auto power mode: Laptop on battery, PC plugged in. A short wait rides out a wobbly plug.
     onChargingChanged: if (present) powerTick.restart()
     Timer { id: powerTick; interval: 3000; onTriggered: sh.run("\"$HOME/.local/bin/framework-dots-settings\" tick-power >/dev/null 2>&1; true") }
-    Timer { interval: 8000; running: true; onTriggered: if (root.present) powerTick.restart() }     // and once after logging in
+    Timer { interval: 8000; running: true; onTriggered: if (root.present) { powerTick.restart(); sh.run(root.tool + " charge-apply >/dev/null 2>&1; true") } }     // and once after logging in (with your charge limit)
 
     // 5x7 dot digits
     readonly property var digits: [
@@ -112,6 +112,14 @@ PlasmoidItem {
     property string profile: ""      // power-saver, balanced, performance ("" if not available)
     property bool awake: false       // keep awake is on
     property bool canAwake: true
+    // the battery charge limit: a percent (100 = none), "setup" (needs the password extra once) or "none" (can't here)
+    property string charge: ""
+    readonly property string tool: "\"$HOME/.local/bin/framework-dots-settings\""
+    readonly property int chargeAt: { var n = Number(charge); return n > 0 && n < 100 ? n : 0 }
+    function setCharge(on) {
+        charge = on ? "80" : "100"
+        sh.run(tool + " set charge " + (on ? 80 : "off") + " >/dev/null 2>&1; true"); later.restart()
+    }
     readonly property string awakeCmd: "kde-inhibit --power --screenSaver sleep 99999998"   // how older versions ran it
     // Keep awake runs as its own little user service, so restarting the taskbar doesn't end it (as a child of plasmashell
     // it was stopped along with it). It ends at logout.
@@ -139,7 +147,7 @@ PlasmoidItem {
     P5Support.DataSource {
         id: probe
         engine: "executable"
-        readonly property string cmd: "LC_ALL=C; b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && upower -i \"$b\" | sed -n 's/^ *\\(time to empty\\|time to full\\|energy-rate\\|capacity\\|charge-cycles\\|state\\): *\\(.*\\)$/U|\\1|\\2/p'; echo \"P|$(powerprofilesctl get 2>/dev/null)\"; command -v kde-inhibit >/dev/null && echo 'A|1' || echo 'A|0'; { systemctl --user is-active --quiet " + root.awakeUnit + " || pgrep -fx '" + root.awakeCmd + "' >/dev/null; } && echo 'K|1' || echo 'K|0'"
+        readonly property string cmd: "LC_ALL=C; b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && upower -i \"$b\" | sed -n 's/^ *\\(time to empty\\|time to full\\|energy-rate\\|capacity\\|charge-cycles\\|state\\): *\\(.*\\)$/U|\\1|\\2/p'; echo \"P|$(powerprofilesctl get 2>/dev/null)\"; command -v kde-inhibit >/dev/null && echo 'A|1' || echo 'A|0'; { systemctl --user is-active --quiet " + root.awakeUnit + " || pgrep -fx '" + root.awakeCmd + "' >/dev/null; } && echo 'K|1' || echo 'K|0'; echo \"C|$(" + root.tool + " charge 2>/dev/null)\""
         interval: root.expanded ? 5000 : 60000
         connectedSources: [cmd]
         onNewData: (src, d) => {
@@ -150,6 +158,7 @@ PlasmoidItem {
                 else if (f[0] === "P") root.profile = f[1] || ""
                 else if (f[0] === "A") root.canAwake = f[1] === "1"
                 else if (f[0] === "K") root.awake = f[1] === "1"
+                else if (f[0] === "C") root.charge = f[1] || "none"
             })
             root.info = i
         }
@@ -289,6 +298,31 @@ PlasmoidItem {
                 }
                 Tile { visible: root.canAwake; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Awake"; glyph: root.cup; active: root.awake; onClicked: root.setAwake(!root.awake) }
             }
+            // the charge limit: stop at 80% (or what Dot Settings set), so a laptop that's mostly plugged in lasts longer
+            RowLayout {
+                visible: root.charge !== "" && root.charge !== "none"
+                spacing: 8; Layout.fillWidth: true
+                ColumnLayout {
+                    spacing: 0; Layout.fillWidth: true
+                    PC.Label { text: "Stop charging at " + (root.chargeAt || 80) + "%"; Layout.fillWidth: true }
+                    PC.Label {
+                        Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
+                        text: root.charge === "setup" ? "Needs your password once" : "Helps the battery last when you're mostly plugged in"
+                    }
+                }
+                PC.Button {
+                    visible: root.charge === "setup"
+                    text: "Set up"
+                    onClicked: { sh.run(root.tool + " extras install charge >/dev/null 2>&1; true"); setupCheck.restart() }
+                }
+                PC.Switch {
+                    visible: root.charge !== "setup"
+                    checked: root.chargeAt > 0
+                    onToggled: root.setCharge(checked)
+                }
+            }
+            // after the password prompt: look again a few times
+            Timer { id: setupCheck; interval: 4000; repeat: true; property int n: 0; onTriggered: { if (++n > 8 || root.charge !== "setup") { stop(); n = 0 } later.restart() } }
             PC.Label {
                 Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
                 text: [root.info["capacity"] ? "health " + Math.round(parseFloat(root.info["capacity"])) + "%" : "",

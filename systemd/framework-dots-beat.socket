@@ -1,0 +1,9 @@
+[Unit]
+Description=Dotware: hears the beat for the window glow (starts only when the glow asks)
+
+[Socket]
+ListenStream=127.0.0.1:47391
+Accept=no
+
+[Install]
+WantedBy=sockets.target

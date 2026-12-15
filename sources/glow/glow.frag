@@ -20,6 +20,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 c0; vec4 c1; vec4 c2; vec4 c3; vec4 c4; vec4 c5; vec4 c6; vec4 c7;   // panels, popups and notifications: the glow stays under them
     float dissolve;  // 0..1: the band breaking up dot by dot (when a drag starts)
     float ring;      // the Focus Timer's round, 0..1 (-1: none): the band fills clockwise from the top-left; the rest stays sparse
+    float beat;      // 0..1: a beat in the music just hit (Pulse to music); the band swells out and brightens, then settles
 };
 const float PI = 3.14159265;
 
@@ -54,7 +55,7 @@ float band(vec2 p, vec4 r, out float s) {
     s = along(p, r);
     if (d <= 0.0) return 0.0;
     float P = 2.0 * (r.z + r.w), x = s * P;
-    float w = 4.0 + 9.0 * vnoise(x / 46.0 - ripple * 1.7) * (0.6 + 0.4 * vnoise(x / 130.0 + ripple * 0.45));
+    float w = (4.0 + 9.0 * vnoise(x / 46.0 - ripple * 1.7) * (0.6 + 0.4 * vnoise(x / 130.0 + ripple * 0.45))) * (1.0 + 0.8 * beat);
     float u = (d - gap) / w;
     return d < gap ? 0.0 : clamp(1.15 - u * u, 0.0, 1.0);
 }
@@ -64,7 +65,7 @@ void main() {
     if (under(p, c0) || under(p, c1) || under(p, c2) || under(p, c3) || under(p, c4) || under(p, c5) || under(p, c6) || under(p, c7)) { fragColor = vec4(0.0); return; }
     vec2 g = floor(p / cell);
     vec2 c = (g + 0.5) * cell;                 // this dot's centre
-    float reach = gap + 16.0;
+    float reach = gap + 16.0 + 14.0 * beat;
     float dB = sdBox(c, rectB), dA = flyP < 1.0 ? sdBox(c, rectA) : 1e5;
     if (dB > reach && dA > reach) { fragColor = vec4(0.0); return; }
 
@@ -76,7 +77,7 @@ void main() {
         tone = max(band(c, rectA, sA) * leave, tone * land);
     }
     if (ring >= 0.0 && flyP >= 1.0) tone *= sB <= ring ? 1.0 : 0.12;
-    tone *= 1.0 - dissolve;
+    tone = min(1.0, tone * (1.0 + 0.6 * beat)) * (1.0 - dissolve);
     float lit = step(bayer(g), tone);
     float dotA = smoothstep(cell * 0.42, cell * 0.30, length(p - c));
     float a = lit * dotA * qt_Opacity;

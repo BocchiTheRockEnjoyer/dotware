@@ -58,8 +58,13 @@ T
 [ -n "$orig" ] || echo "  Your old settings weren't found, so KDE's defaults will be used."
 ask "Remove it now?" n || [ "$yes" = 1 ] || { echo "Nothing was changed."; exit 0; }
 ways=0; if [ -e "$state/waywallen" ] && ask "Also remove the Waywallen app and its KDE plugin?" y && [ "$yes" = 0 ]; then ways=1; fi
-rules=""; for r in /etc/udev/rules.d/70-framework-dots-fan.rules /etc/udev/rules.d/70-framework-dots-uinput.rules; do [ ! -e "$r" ] || rules="$rules $r"; done
-rmrules=0; if [ -n "$rules" ] && [ "$yes" = 0 ] && ask "Also take out the system rules that let dictation type and start the fan? (asks for your password)" y; then rmrules=1; fi
+rules=""; for r in /etc/udev/rules.d/70-framework-dots-fan.rules /etc/udev/rules.d/70-framework-dots-uinput.rules /etc/udev/rules.d/70-framework-dots-charge.rules /etc/modprobe.d/70-framework-dots-charge.conf; do [ ! -e "$r" ] || rules="$rules $r"; done
+rmrules=0; if [ -n "$rules" ] && [ "$yes" = 0 ] && ask "Also take out the system rules that let dictation type and start the fan, and set the charge limit? (asks for your password)" y; then rmrules=1; fi
+
+# A charge limit you set stays in the battery after the rest is gone, so take it off first
+if [ -s "$C/framework-dots/charge" ] && [ -x "$HOME/.local/bin/framework-dots-settings" ]; then
+  "$HOME/.local/bin/framework-dots-settings" set charge off >/dev/null 2>&1 && echo "Took off the battery charge limit." || true
+fi
 
 # A copy of how things are now, in case something needs to be looked up later
 bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)-uninstall"; mkdir -p "$bak" || exit 1
@@ -109,7 +114,7 @@ if [ -z "${FD_TEST:-}" ]; then
     desktops().forEach(clear)' >/dev/null
   sleep 2
   case "$(plasma 'print("FDN" + panels().length + ".")' || true)" in *FDN0.*) plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null; echo "Added KDE's standard panel, because there was no other one."; sleep 2 ;; esac
-  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-wallpaper-fix.service framework-dots-dictate.service >/dev/null 2>&1
+  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-wallpaper-fix.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service >/dev/null 2>&1
   busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-dictate dictate >/dev/null 2>&1 || true
 
   # ---- colours and icons ----
@@ -261,7 +266,7 @@ rm -f "$S/color-schemes/FrameworkGraphite.colors" "$S/color-schemes/FrameworkGra
 if [ -s "$state/pictures.sha256" ]; then
   while read -r h p; do case "$p" in Pictures/Wallpapers/*) if [ "$(sha256sum "$HOME/$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ]; then rm -f "$HOME/$p"; fi ;; esac; done < "$state/pictures.sha256"
 fi
-rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-wallpaper-fix.service" "$C/systemd/user/framework-dots-dictate.service"
+rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-wallpaper-fix.service" "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
 for x in glow gaps; do
   [ -e "$S/kwin/scripts/framework_dots_$x" ] || continue
@@ -313,7 +318,7 @@ if [ -s "$state/terminal.sha256" ]; then
 fi
 rm -f "$HOME/.local/bin/framework-dots-wallpaper-fix" "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"
 rm -f "$HOME/.local/bin/framework-dots-settings" "$S/applications/framework-dots-settings.desktop"
-rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$HOME/.local/bin/framework-dots-search" "$HOME/.local/bin/framework-dots-bookmarks" "$HOME/.local/bin/framework-dots-recent" "$HOME/.local/bin/framework-dots-slack" "$HOME/.local/bin/framework-dots-contacts" "$HOME/.local/bin/framework-dots-dictate" "$HOME/.local/bin/framework-dots-fan-access" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/bookmarks.json"
+rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$HOME/.local/bin/framework-dots-search" "$HOME/.local/bin/framework-dots-bookmarks" "$HOME/.local/bin/framework-dots-recent" "$HOME/.local/bin/framework-dots-slack" "$HOME/.local/bin/framework-dots-contacts" "$HOME/.local/bin/framework-dots-dictate" "$HOME/.local/bin/framework-dots-fan-access" "$HOME/.local/bin/framework-dots-beat" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/bookmarks.json"
 # Claude Code: the status line comes back out if the installer added it and it's still ours
 if [ -f "$state/claude-statusline" ] && command -v python3 >/dev/null; then
   python3 -I - <<'P'

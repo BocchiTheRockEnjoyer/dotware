@@ -8,17 +8,23 @@
 #       fan         lets dictation start a Framework laptop's fan (one udev rule, see framework-dots-fan-access)
 #       glass       installs Kvantum, for the glass Dolphin
 #       titlebars   installs KDE's Aurorae engine, for the dotted title bars
+#       charge      lets you set the battery's charge limit from the battery pop-up (one udev rule; on a Framework laptop also
+#                   a kernel option that turns on the kernel's standard charge limit for its embedded controller)
 #       speakers    installs EasyEffects and the LSP plugins it uses, for the Framework Laptop 13 Pro speaker preset
-#   system-extras.sh --remove-rules          (as root) takes the two udev rules out again. Packages stay: other apps may use them.
+#   system-extras.sh --remove-rules          (as root) takes the udev rules (and the charge limit's kernel option) out again. Packages stay: other apps may use them.
 # FD_EXTRAS_DRY=1 prints what it would do instead of doing it; FD_EXTRAS_MISSING="a b" pretends those are missing (tests).
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fanrule=/etc/udev/rules.d/70-framework-dots-fan.rules
 inrule=/etc/udev/rules.d/70-framework-dots-uinput.rules
+chrule=/etc/udev/rules.d/70-framework-dots-charge.rules
+chmod_conf=/etc/modprobe.d/70-framework-dots-charge.conf
 dry="${FD_EXTRAS_DRY:-}"
 do_() { if [ -n "$dry" ]; then echo "would run: $*"; else "$@"; fi; }
 
 pm=""; for p in pacman dnf zypper apt-get; do if command -v "$p" >/dev/null 2>&1; then pm=$p; break; fi; done
+batpath() { local b; for b in /sys/class/power_supply/*; do [ "$(cat "$b/type" 2>/dev/null)" = Battery ] && echo "$b" && return; done; }
+framework() { [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ] && modinfo cros_charge_control >/dev/null 2>&1; }
 fanpath() { local h; for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = cros_ec ] && [ -e "$h/pwm1" ] && echo "$h" && return; done; }
 
 # ---- what's missing (as yourself) ----
@@ -30,6 +36,11 @@ if [ "${1:-}" = --check ]; then
   fi
   [ ! -e /dev/uinput ] || [ -w /dev/uinput ] || m="$m typing"
   f="$(fanpath)"; [ -z "$f" ] || [ -w "$f/pwm1" ] || m="$m fan"
+  b="$(batpath)"
+  if [ -n "$b" ]; then
+    if [ -e "$b/charge_control_end_threshold" ]; then [ -w "$b/charge_control_end_threshold" ] || m="$m charge"
+    elif framework; then m="$m charge"; fi
+  fi
   if [ -n "$pm" ]; then
     k=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && k=1; done
     [ -n "$k" ] || m="$m glass"
@@ -41,7 +52,7 @@ fi
 [ "$(id -u)" = 0 ] || [ -n "$dry" ] || { echo "Run it with sudo, or from Dot Settings."; exit 1; }
 
 if [ "${1:-}" = --remove-rules ]; then
-  do_ rm -f "$fanrule" "$inrule"
+  do_ rm -f "$fanrule" "$inrule" "$chrule" "$chmod_conf"
   do_ udevadm control --reload; do_ udevadm trigger --subsystem-match=hwmon --action=change; do_ udevadm trigger --name-match=uinput --action=change
   echo "Removed the udev rules."; exit 0
 fi
@@ -50,7 +61,7 @@ user="" want=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --user) user="${2:-}"; shift ;;
-    dictation|typing|fan|glass|titlebars|speakers) want="$want $1" ;;
+    dictation|typing|fan|glass|titlebars|charge|speakers) want="$want $1" ;;
     *) echo "Unknown: $1"; exit 2 ;;
   esac
   shift
@@ -112,6 +123,24 @@ if has typing; then
   fi
   do_ modprobe uinput 2>/dev/null
   do_ udevadm control --reload; do_ udevadm trigger --name-match=uinput --action=change
+fi
+
+# ---- charge: your group may write the battery's charge limit, so the battery pop-up can set it ----
+if has charge; then
+  group="$(id -gn "$user")"
+  echo "Letting you set the battery's charge limit ..."
+  if framework && [ ! -e "$(batpath)/charge_control_end_threshold" ]; then
+    # Framework's embedded controller has its own charge limit (the one in the firmware setup), so the kernel leaves its
+    # standard one off there unless asked. This asks.
+    if [ -n "$dry" ]; then echo "would write $chmod_conf"
+    else printf '# Dotware: the kernel'"'"'s standard battery charge limit on a Framework laptop (Dot Settings, battery pop-up)\noptions cros_charge_control probe_with_fwk_charge_control=1\n' > "$chmod_conf"; fi
+    do_ modprobe -r cros_charge_control 2>/dev/null; do_ modprobe cros_charge_control
+  fi
+  if [ -n "$dry" ]; then echo "would write $chrule (group $group)"
+  else
+    printf '# Dotware: your group may set the battery charge limit (battery pop-up)\nACTION=="add|change", SUBSYSTEM=="power_supply", ATTR{type}=="Battery", RUN+="/bin/sh -c '"'"'chgrp %s /sys%%p/charge_control_end_threshold /sys%%p/charge_control_start_threshold; chmod g+w /sys%%p/charge_control_end_threshold /sys%%p/charge_control_start_threshold; true'"'"'"\n' "$group" > "$chrule"
+  fi
+  do_ udevadm control --reload; do_ sleep 1; do_ udevadm trigger --subsystem-match=power_supply --action=change
 fi
 
 # ---- fan: the same rule framework-dots-fan-access adds ----

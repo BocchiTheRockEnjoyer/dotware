@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window as QW
+import QtWebSockets
 import org.kde.kwin
 import org.kde.kirigami as Kirigami
 
@@ -15,6 +16,8 @@ Item {
     // frames a second once settled (Dot Settings: Updates per second); fewer save battery, the ripple just moves in bigger steps
     readonly property real idleFps: { var v = Number(KWin.readConfig("Fps", 2)); return v >= 1 && v <= 10 ? v : 2 }
     property var win: null
+    // Pulse to music (Dot Settings): off, on, or ac (only while plugged in)
+    readonly property string beatMode: { var v = String(KWin.readConfig("Beat", "off")); return v === "on" || v === "ac" ? v : "off" }
     readonly property real flight: 0.85           // seconds for the swarm to reach the next window
 
     function usable(w) { return !!w && w.normalWindow && !w.minimized && !w.skipTaskbar }
@@ -58,9 +61,59 @@ Item {
     Timer {
         running: root.shown || root.beesOut || root.spread > 0 || root.spreadTarget > 0
         repeat: true
-        interval: root.flying || root.beesOut || root.spread > 0 || root.spreadTarget > 0 ? 16 : Math.round(1000 / root.idleFps)   // 60 frames a second while it flies
-        onTriggered: { var n = Date.now(), dt = 0; if (root.last) { dt = Math.min(0.3, (n - root.last) / 1000); root.time += dt; root.ripple += dt * (root.flying ? 1 : 0.2) } if (root.focusOn) root.focusP = root.focusNow(); root.last = n; if (root.spread > 0 || root.spreadTarget > 0) root.moveSpread(dt); else if (root.flying || root.beesOut) root.moveBees() }
+        interval: root.flying || root.beesOut || root.spread > 0 || root.spreadTarget > 0 ? 16 : root.beat > 0 ? 33 : Math.round(1000 / root.idleFps)   // 60 frames a second while it flies, 30 while a beat settles
+        onTriggered: { var n = Date.now(), dt = 0; if (root.last) { dt = Math.min(0.3, (n - root.last) / 1000); root.time += dt; root.ripple += dt * (root.flying ? 1 : 0.2) } if (root.beat > 0) { root.beat *= Math.exp(-dt / 0.16); if (root.beat < 0.02) root.beat = 0 } if (root.focusOn) root.focusP = root.focusNow(); root.last = n; if (root.spread > 0 || root.spreadTarget > 0) root.moveSpread(dt); else if (root.flying || root.beesOut) root.moveBees() }
         onRunningChanged: root.last = 0
+    }
+
+    // ---- Pulse to music: the band swells on each beat ----
+    // Only while music plays (any MPRIS player says Playing) and the glow is showing, it connects to framework-dots-beat on
+    // 127.0.0.1 (systemd starts it on demand), which hears the sound going to the speakers and sends one number per beat.
+    // Each beat redraws at 30 frames a second for about half a second; between beats the glow is as still as ever.
+    property real beat: 0
+    property bool playing: false
+    property var players: []
+    property int playerAt: 0
+    property bool anyPlaying: false
+    function askNextPlayer() {
+        if (playerAt < players.length) { askStatus.service = players[playerAt++]; askStatus.call() }
+        else playing = anyPlaying
+    }
+    DBusCall {
+        id: listNames
+        service: "org.freedesktop.DBus"; path: "/org/freedesktop/DBus"; dbusInterface: "org.freedesktop.DBus"; method: "ListNames"
+        onFinished: function (ret) {
+            var all = ret && ret.length ? ret[0] : [], list = []
+            for (var i = 0; i < all.length; i++) if (String(all[i]).indexOf("org.mpris.MediaPlayer2.") === 0) list.push(String(all[i]))
+            root.players = list; root.playerAt = 0; root.anyPlaying = false; root.askNextPlayer()
+        }
+    }
+    DBusCall {
+        id: askStatus
+        path: "/org/mpris/MediaPlayer2"; dbusInterface: "org.freedesktop.DBus.Properties"; method: "Get"
+        arguments: ["org.mpris.MediaPlayer2.Player", "PlaybackStatus"]
+        onFinished: function (ret) { if (ret && ret.length && String(ret[0]).indexOf("Playing") >= 0) root.anyPlaying = true; root.askNextPlayer() }
+        onFailed: root.askNextPlayer()
+    }
+    Timer {
+        interval: 3000; repeat: true; triggeredOnStart: true
+        running: root.beatMode !== "off" && root.shown
+        onTriggered: listNames.call()
+        onRunningChanged: if (!running) root.playing = false
+    }
+    // after the helper says no (on battery with "only when plugged in", or no sound tap), or can't be reached: wait a bit
+    property bool beatHold: false
+    Timer { id: beatRetry; interval: 20000; onTriggered: root.beatHold = false }
+    WebSocket {
+        id: beatSock
+        url: "ws://127.0.0.1:47391/" + (root.beatMode === "ac" ? "ac" : "all")
+        active: root.beatMode !== "off" && root.shown && root.playing && !root.beatHold
+        onTextMessageReceived: function (m) {
+            var v = Number(m)
+            if (v > 0) root.beat = Math.max(root.beat, Math.min(1, v))
+            else if (m === "battery" || m === "nosound") { root.beatHold = true; beatRetry.restart() }
+        }
+        onStatusChanged: if ((status === WebSocket.Closed || status === WebSocket.Error) && active) { root.beatHold = true; beatRetry.interval = 20000; beatRetry.restart() }
     }
 
     // ---- the Focus Timer's round, as a progress ring ----
@@ -399,6 +452,7 @@ Item {
             vertexShader: Qt.resolvedUrl("shaders/glow.vert.qsb") + root.fresh
             readonly property real dissolve: root.dissolve
             readonly property real ring: root.focusP
+            readonly property real beat: root.beat
             fragmentShader: Qt.resolvedUrl("shaders/glow.frag.qsb") + root.fresh
         }
         Repeater {

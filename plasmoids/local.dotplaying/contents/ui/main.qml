@@ -6,6 +6,8 @@ import org.kde.plasma.components as PC
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.mpris as Mpris
 import QtQuick.Effects
+import QtQml
+import org.kde.plasma.plasma5support as P5Support
 
 PlasmoidItem {
     id: root
@@ -58,6 +60,30 @@ PlasmoidItem {
     toolTipMainText: track
     toolTipSubText: artist + (length > 0 ? "\n" + fmt(pos) + " / " + fmt(length) : "")
     readonly property string source: player?.identity ?? ""
+    // Speakers: EasyEffects' output preset, switched from the pop-up (only while EasyEffects runs)
+    property string spk: ""
+    property var spkList: []
+    readonly property string tool: "\"$HOME/.local/bin/framework-dots-settings\""
+    P5Support.DataSource {
+        id: spkProbe
+        engine: "executable"
+        readonly property string cmd: root.tool + " speakers 2>/dev/null"
+        interval: 5000
+        connectedSources: root.expanded ? [cmd] : []
+        onNewData: (src, d) => {
+            var now = "", list = []
+            d.stdout.split("\n").forEach(l => {
+                if (l.indexOf("speakers.list=") === 0) list = l.slice(14).split("|").filter(x => x)
+                else if (l.indexOf("speakers=") === 0) now = l.slice(9)
+            })
+            root.spk = now; root.spkList = list
+        }
+    }
+    P5Support.DataSource { id: spkRun; engine: "executable"; onNewData: (s, d) => { disconnectSource(s); spkProbe.disconnectSource(spkProbe.cmd); spkProbe.connectSource(spkProbe.cmd) } }
+    function setSpk(name) {
+        spk = name
+        spkRun.connectSource(tool + " set speakers '" + name.replace(/'/g, "'\\''") + "' >/dev/null 2>&1; true")
+    }
     readonly property int shuffle: player?.shuffle ?? 0      // 0 unknown, 1 off, 2 on
     readonly property int loop: player?.loopStatus ?? 0      // 0 unknown, 1 none, 2 playlist, 3 track
     function fmt(us) { var s = Math.max(0, Math.floor(us / 1e6)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0") }
@@ -369,7 +395,36 @@ PlasmoidItem {
                 Dots { cols: 25; value: root.player?.volume ?? 0; onPicked: f => { var v = Math.max(0, Math.min(1, f)); root.player.changeVolume(v - (root.player.volume ?? 0), false) } onScrolled: d => root.player.changeVolume(d * 0.05, false) }
                 PC.Label { text: Math.round((root.player?.volume ?? 0) * 100) + "%"; font: Kirigami.Theme.smallFont; opacity: 0.6; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
             }
-            PC.Label { visible: text !== ""; text: root.source; textFormat: Text.PlainText; font: Kirigami.Theme.smallFont; opacity: 0.45; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                PC.Label { visible: text !== ""; text: root.source; textFormat: Text.PlainText; font: Kirigami.Theme.smallFont; opacity: 0.45; elide: Text.ElideRight; horizontalAlignment: root.spk ? Text.AlignLeft : Text.AlignHCenter; Layout.fillWidth: true }
+                // which EasyEffects preset the speakers use; click for the others
+                PC.ToolButton {
+                    visible: root.spk !== ""
+                    flat: true
+                    icon.name: "audio-speakers-symbolic"
+                    text: root.spk
+                    font: Kirigami.Theme.smallFont
+                    Layout.maximumWidth: 170
+                    PC.ToolTip.text: "Speaker preset (EasyEffects)"
+                    PC.ToolTip.visible: hovered
+                    onClicked: spkMenu.popup()
+                    PC.Menu {
+                        id: spkMenu
+                        Instantiator {
+                            model: root.spkList
+                            delegate: PC.MenuItem {
+                                required property string modelData
+                                text: modelData; checkable: true; checked: modelData === root.spk
+                                onTriggered: root.setSpk(modelData)
+                            }
+                            onObjectAdded: (i, o) => spkMenu.insertItem(i, o)
+                            onObjectRemoved: (i, o) => spkMenu.removeItem(o)
+                        }
+                    }
+                }
+            }
         }
     }
 }

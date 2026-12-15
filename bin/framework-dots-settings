@@ -5,14 +5,18 @@
 #   framework-dots-settings get                  every setting, one key=value per line
 #   framework-dots-settings set KEY VALUE        change one, e.g.  set glow off   set gap 14   set fx.desktops on
 #   framework-dots-settings update check|now     look for a newer version on GitHub, or install it
-#   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars)
+#   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers)
+#   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
+#   framework-dots-settings charge-apply         puts your battery charge limit back (the battery widget runs it after login)
 # Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
 #       accent (#rrggbb, a preset or reset)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
 #       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
 #       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
 #       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather (on|off)  dense (on|off: every board)
 #       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  quiet focusdim (on|off: Do Not Disturb / dim the other windows during focus rounds)
-#       glow.fps (1-10: the settled glow's updates a second)  alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
+#       glow.fps (1-10: the settled glow's updates a second)  glow.beat (off|on|ac: the glow pulses to music; ac: only plugged in)
+#       charge (off|50-100: stop charging the battery at that percent)  speakers (an EasyEffects output preset's name)
+#       alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
 # Everything it changes is a setting the installer already makes, so the uninstaller still undoes it.
 set -u
 S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}"; state="$S/framework-dots"
@@ -30,6 +34,44 @@ dict_set() {
   mkdir -p "$(dirname "$DICT")"; touch "$DICT"
   if grep -q "^[[:space:]]*$1[[:space:]]*=" "$DICT"; then sed -i "s|^[[:space:]]*$1[[:space:]]*=.*|$1=$2|" "$DICT"; else echo "$1=$2" >> "$DICT"; fi
 }
+# ---- battery charge limit: the kernel's charge_control_end_threshold (FD_BAT_DIR pretends a battery, for tests) ----
+charge_dir() {
+  local b
+  if [ -n "${FD_BAT_DIR:-}" ]; then echo "$FD_BAT_DIR"; return; fi
+  for b in /sys/class/power_supply/*; do
+    [ "$(cat "$b/type" 2>/dev/null)" = Battery ] && [ -e "$b/charge_control_end_threshold" ] && { echo "$b"; return; }
+  done
+}
+charge_state() {   # the limit now (a percent; 100 = none), "setup" (needs the password extra once) or "none" (can't here)
+  local d; d="$(charge_dir)"
+  if [ -n "$d" ]; then if [ -w "$d/charge_control_end_threshold" ]; then cat "$d/charge_control_end_threshold"; else echo setup; fi
+  elif [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ] && modinfo cros_charge_control >/dev/null 2>&1; then echo setup
+  else echo none; fi
+}
+charge_write() {   # $1 = percent (100 = no limit). Charging starts again 5 below it. Order matters: start may not pass end.
+  local d e s; d="$(charge_dir)"; [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] || return 1
+  e="$1"; s=$(( e >= 100 ? 0 : e - 5 ))
+  if [ -w "$d/charge_control_start_threshold" ] && [ "$e" -lt "$(cat "$d/charge_control_end_threshold")" ]; then
+    echo "$s" > "$d/charge_control_start_threshold" 2>/dev/null; echo "$e" > "$d/charge_control_end_threshold" || return 1
+  else
+    echo "$e" > "$d/charge_control_end_threshold" || return 1
+    [ ! -w "$d/charge_control_start_threshold" ] || echo "$s" > "$d/charge_control_start_threshold" 2>/dev/null
+  fi
+  return 0
+}
+charge_apply() {   # after login: the battery forgets the limit when it loses all power, so put the one you chose back
+  local want d; want="$(cat "$C/framework-dots/charge" 2>/dev/null)"; d="$(charge_dir)"
+  [ -n "$want" ] && [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] || return 0
+  [ "$(cat "$d/charge_control_end_threshold")" = "$want" ] || charge_write "$want"
+}
+# ---- speakers: EasyEffects' output presets (the app's own, or the Flatpak) ----
+ee() { if command -v easyeffects >/dev/null; then easyeffects "$@"; else flatpak run com.github.wwmm.easyeffects "$@"; fi; }
+speakers() {   # only while EasyEffects runs: asking it otherwise would open its window
+  pgrep -u "$(id -u)" -x easyeffects >/dev/null || { echo "speakers="; return; }
+  echo "speakers=$(ee -a output 2>/dev/null | grep -v '^[[:space:]]*$' | tail -1)"
+  echo "speakers.list=$(ee -p 2>/dev/null | awk '/^Output presets:/ { on = 1; next } /^[[:space:]]*$/ { on = 0 } on { sub(/^[0-9]+\t/, ""); printf "%s%s", n++ ? "|" : "", $0 }')"
+}
+
 fan_dir() { local h; for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = cros_ec ] && [ -e "$h/pwm1" ] && { echo "$h"; return; }; done; }
 plasma() {   # runs a Plasma script and prints what it prints
   local q; for q in qdbus6 qdbus-qt6 /usr/lib/qt6/bin/qdbus; do
@@ -53,6 +95,8 @@ get() {
   echo "gaps=$(onoff "$(kr Plugins framework_dots_gapsEnabled false)")"
   echo "gap=$(kr Script-framework_dots_gaps Gap 10)"
   echo "glow.fps=$(kr Script-framework_dots_glow Fps 2)"
+  echo "glow.beat=$(kr Script-framework_dots_glow Beat off)"
+  echo "charge=$(charge_state)"
   for x in dissolve minimize maximize desktops; do echo "fx.$x=$(onoff "$(kr Plugins framework_dots_${x}Enabled false)")"; done
   [ -e "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf" ] && echo search=on || echo search=off
   echo "accent=$("$HOME/.local/bin/framework-dots-accent" show 2>/dev/null | grep -o '#[0-9a-fA-F]\{6\}' | head -1)"
@@ -175,6 +219,14 @@ set_() {
                || { echo "The Focus Timer isn't on a bar or the desktop." >&2; return 1; } ;;
            *) return 2 ;; esac ;;
     glow.fps) num "$v" 1 10 || return 2; kw Script-framework_dots_glow Fps "$v"; script glow reload ;;
+    glow.beat) case "$v" in off|on|ac) kw Script-framework_dots_glow Beat "$v"; script glow reload ;; *) return 2 ;; esac ;;
+    charge) case "$v" in off) v=100 ;; esac; num "$v" 50 100 || return 2
+            case "$(charge_state)" in none) echo "This computer doesn't let programs set a charge limit." >&2; return 1 ;;
+                                      setup) echo "The charge limit needs a one-time setup: framework-dots-settings extras install charge" >&2; return 1 ;; esac
+            charge_write "$v" || { echo "Couldn't set the charge limit." >&2; return 1; }
+            mkdir -p "$C/framework-dots"; if [ "$v" -ge 100 ]; then rm -f "$C/framework-dots/charge"; else echo "$v" > "$C/framework-dots/charge"; fi ;;
+    speakers) [ -n "$v" ] || return 2
+              case "|$(speakers | sed -n 's/^speakers.list=//p')|" in *"|$v|"*) ee -l "$v" >/dev/null 2>&1 ;; *) echo "No EasyEffects output preset called \"$v\" (or EasyEffects isn't running)." >&2; return 1 ;; esac ;;
     fx.dissolve|fx.minimize|fx.maximize|fx.desktops) case "$v" in on|off) effect "${k#fx.}" "$v" ;; *) return 2 ;; esac ;;
     search) case "$v" in on|off) search "$v" ;; *) return 2 ;; esac ;;
     accent) accent "$v" ;;
@@ -282,7 +334,7 @@ glass_on() {   # what the installer does for the glass Dolphin, once Kvantum is 
 extras_install() {   # the ticked extras, behind KDE's password prompt; then what they unlock is switched on
   local x log r
   [ $# -gt 0 ] || return 0
-  for x in "$@"; do case $x in dictation|typing|fan|glass|titlebars) ;; *) echo "Unknown extra: $x" >&2; return 2 ;; esac; done
+  for x in "$@"; do case $x in dictation|typing|fan|glass|titlebars|charge|speakers) ;; *) echo "Unknown extra: $x" >&2; return 2 ;; esac; done
   [ -f "$state/system-extras.sh" ] || { echo "Update Dotware first: this copy doesn't have the extras helper." >&2; return 1; }
   log="$(mktemp)"
   read -r -a pk <<< "${FD_PKEXEC:-pkexec}"
@@ -312,6 +364,9 @@ find_qml() {
 case "${1:-}" in
   get) get ;;
   tick-power) power_tick ;;
+  charge-apply) charge_apply ;;
+  charge) charge_state ;;
+  speakers) speakers ;;
   update) case "${2:-}" in check) update_check ;; now) update_run ;; *) echo "Use: update check | update now" >&2; exit 2 ;; esac; exit $? ;;
   extras) case "${2:-}" in check) extras_check ;; install) shift 2; extras_install "$@" ;; *) echo "Use: extras check | extras install ITEM..." >&2; exit 2 ;; esac; exit $? ;;
   set) shift; set_ "$@"; r=$?; [ $r -ne 2 ] || echo "Can't set that: $*" >&2
@@ -324,6 +379,6 @@ case "${1:-}" in
     [ -n "$q" ] || { echo "Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu)." >&2
                      notify-send -a "Dot Settings" "Dot Settings can't open" "It needs Qt's qml program (qt6-declarative)." 2>/dev/null; exit 1; }
     QT_QUICK_CONTROLS_STYLE=org.kde.desktop exec "$q" "$state/settings/Main.qml" -- "$@" ;;
-  -h|--help|help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "Unknown: $1 (try --help)" >&2; exit 2 ;;
 esac

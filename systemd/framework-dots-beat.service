@@ -1,0 +1,5 @@
+[Unit]
+Description=Dotware: hears the beat for the window glow
+
+[Service]
+ExecStart=/usr/bin/env python3 %h/.local/bin/framework-dots-beat

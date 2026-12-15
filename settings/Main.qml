@@ -57,7 +57,9 @@ QQC2.ApplicationWindow {
         typing: ["Let dictation type", "A udev rule, so ydotool can type the words into the window you're using."],
         fan: ["Let dictation start the fan", "A udev rule that gives your account this Framework laptop's fan speed, and nothing else."],
         glass: ["Glass Dolphin", "Installs Kvantum, for Dolphin's frosted-glass sidebar and toolbar."],
-        titlebars: ["Dotted title bars", "Installs KDE's Aurorae engine, and switches the dotted title bars on."]
+        titlebars: ["Dotted title bars", "Installs KDE's Aurorae engine, and switches the dotted title bars on."],
+        charge: ["Battery charge limit", "A udev rule, so the battery pop-up can stop charging at 80%. On a Framework laptop, also a kernel option that turns on the kernel's standard charge limit."],
+        speakers: ["EasyEffects", "Installs EasyEffects, for speaker presets."]
     })
     function checkExtras() {
         run(tool + " extras check", (code, out) => {
@@ -350,11 +352,27 @@ QQC2.ApplicationWindow {
                             visible: app.loaded && app.s.battery === "no" && app.s.power !== "pc"
                             text: "This computer has no battery, so PC mode suits it."
                         }
+                        Heading { text: "BATTERY"; visible: app.loaded && (app.s.charge || "none") !== "none" }
+                        Setting {
+                            visible: app.loaded && (app.s.charge || "none") !== "none"
+                            name: "Stop charging at"
+                            about: app.s.charge === "setup" ? "This needs a one-time setup with your password: Updates → Extras → Battery charge limit."
+                                 : "Keeping the battery below full when you're mostly plugged in helps it last for years. The battery pop-up has an 80% switch too."
+                            QQC2.ComboBox {
+                                readonly property var values: ["100", "90", "80", "70", "60"]
+                                model: ["No limit", "90%", "80%", "70%", "60%"]; implicitWidth: 220
+                                currentIndex: values.indexOf(String(app.s.charge))
+                                displayText: currentIndex < 0 ? (app.s.charge === "setup" ? "Needs setup" : app.s.charge + "%") : currentText
+                                enabled: app.loaded && app.busy === 0 && app.s.charge !== "setup"
+                                onActivated: i => app.set("charge", values[i] === "100" ? "off" : values[i])
+                            }
+                        }
                         Heading { text: "WHAT USES POWER" }
                         Steps { lines: [
                             "<b>The moving wallpaper</b> is the biggest: about 3 W on a Framework 13 while it's showing. It pauses by itself behind windows that cover the desktop.",
                             "<b>The window glow</b> is about half a watt. Switch it off on the Windows page.",
-                            "<b>Move with the beat</b> listens to the music while it plays (Desktop page)."
+                            "<b>Move with the beat</b> listens to the music while it plays (Desktop page).",
+                            "<b>Pulse to music</b> redraws the glow on every beat while music plays, up to about 1 W (Windows page)."
                         ] }
                     }
 
@@ -377,6 +395,18 @@ QQC2.ApplicationWindow {
                                 enabled: app.loaded && app.busy === 0
                                 onValueModified: glowFpsApply.restart()
                                 Timer { id: glowFpsApply; interval: 600; onTriggered: app.set("glow.fps", parent.value) }
+                            }
+                        }
+                        Setting {
+                            name: "Pulse to music"
+                            about: "While music plays, the band swells with each beat. It listens to the sound going to your speakers, on this computer only. Costs up to about 1 W while music plays."
+                            enabled: app.on("glow")
+                            QQC2.ComboBox {
+                                readonly property var values: ["off", "on", "ac"]
+                                model: ["Off", "On", "Only when plugged in"]; implicitWidth: 220
+                                currentIndex: Math.max(0, values.indexOf(app.s["glow.beat"] || "off"))
+                                enabled: app.loaded && app.busy === 0
+                                onActivated: i => app.set("glow.beat", values[i])
                             }
                         }
                         Setting {
