@@ -87,21 +87,26 @@ class DotWipe {
         return effects.desktops.find(d => d.x11DesktopNumber === n) || null;
     }
     unhold(w) { if (w.held !== undefined) { cancel(w.held); delete w.held; } }
-    // A touchscreen reports the swipe far more often than a touchpad: move the held sweep to the new point
-    // rather than rebuilding it, which made the windows lag and flicker
+    // Following the fingers: the touchpad (and more so a touchscreen) reports the swipe in uneven bursts, and moving
+    // the sweep on each report made it stop and start. So it moves at a steady pace instead: at most every STEP ms it
+    // heads for where the fingers are now, at an even speed over GLIDE ms. The glide outlasts the step, so the sweep is
+    // always on its way to the newest point and only its speed changes, gently. (Moving the held sweep, rather than
+    // rebuilding it, also keeps the windows from flickering.)
+    static get STEP() { return 30; }
+    static get GLIDE() { return 45; }
     hold(w, arriving, way, p) {
         if (w.held !== undefined && w.heldArriving === arriving) {
-            if (Math.abs(p - w.heldAt) < 0.004) return;
-            const ids = [].concat(w.held), wipe = ids[0], fade = ids[ids.length - 1], glide = this.glide;
-            let ok = retarget(wipe, this.shader ? p : arriving ? p : 1 - p, glide);
-            if (ok && fade !== wipe) ok = retarget(fade, arriving ? p : 1 - p, glide);
-            if (ok) { w.heldAt = p; return; }
+            if (Date.now() - w.heldT < DotWipe.STEP || Math.abs(p - w.heldAt) < 0.0005) return;
+            const ids = [].concat(w.held), wipe = ids[0], fade = ids[ids.length - 1];
+            let ok = retarget(wipe, this.shader ? p : arriving ? p : 1 - p, DotWipe.GLIDE);
+            if (ok && fade !== wipe) ok = retarget(fade, arriving ? p : 1 - p, DotWipe.GLIDE);
+            if (ok) { w.heldAt = p; w.heldT = Date.now(); return; }
         }
         this.unhold(w);
         for (const k of ["wipeIn", "wipeOut"]) if (w[k]) { cancel(w[k]); delete w[k]; }
         this.glass(w);
-        w.held = set({ window: w, duration: 1, fullScreen: true, keepAlive: false, animations: this.parts(w, arriving, way, p, p) });
-        w.heldArriving = arriving; w.heldAt = p;
+        w.held = set({ window: w, duration: 1, curve: QEasingCurve.Linear, fullScreen: true, keepAlive: false, animations: this.parts(w, arriving, way, p, p) });
+        w.heldArriving = arriving; w.heldAt = p; w.heldT = Date.now();
     }
     // ---- the window glow (the framework_dots_glow script's see-through layer over everything) ----
     // KWin tells only effects about a swipe in progress, so the glow would keep outlining a window this sweep has
@@ -126,10 +131,7 @@ class DotWipe {
     changing(cur, offset, moving) {
         if (effects.hasActiveFullScreenEffect && !effect.isActiveFullScreenEffect) return;
         if (!cur || !offset) return;
-        // A touchpad reports less often, and less evenly, than the screen draws: glide to each new point over about
-        // the time until the next one is due, so the sweep keeps moving instead of jumping and stopping
         const now = Date.now(), gap = this.lastStep ? now - this.lastStep : 16;
-        this.glide = Math.round(Math.max(16, Math.min(60, (this.glide || 16) * 0.6 + gap * 1.5 * 0.4)));
         const across = Math.abs(offset.x) >= Math.abs(offset.y), d = across ? offset.x : offset.y;
         const way = across ? [d < 0 ? -1 : 1, 0] : [0, d < 0 ? -1 : 1];
         const to = d === 0 ? null : DotWipe.neighbour(cur, way), want = Math.min(1, Math.abs(d));
