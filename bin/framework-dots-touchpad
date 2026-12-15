@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Dotware: click force and haptic strength of a haptic touchpad (Framework's PixArt PIXA3854).
+
+  framework-dots-touchpad state            ok (you may change it), setup (needs the password extra once) or none
+  framework-dots-touchpad click 1|2|3      force a click takes: 1 light, 2 medium, 3 firm
+  framework-dots-touchpad haptic 0-100     strength of the click you feel (0 = off)
+
+Both are HID feature reports on the touchpad's hidraw node (Framework's own guide sets them with hid-feature: 0x08 and
+0x09). The touchpad doesn't report them back, and forgets them when it loses power, so framework-dots-settings keeps
+your choice and sets it again after login and after waking.
+FD_TOUCHPAD_DRY=1 pretends there's one you may change and only prints what it would send (tests).
+"""
+import errno, fcntl, glob, os, sys
+
+NAMES = ('PIXA3854',)
+REPORT_CLICK, REPORT_HAPTIC = 0x08, 0x09
+DRY = os.environ.get('FD_TOUCHPAD_DRY') == '1'
+
+
+def node():
+    for ue in sorted(glob.glob('/sys/class/hidraw/hidraw*/device/uevent')):
+        try:
+            text = open(ue).read()
+        except OSError:
+            continue
+        if any(n in text for n in NAMES):
+            return '/dev/' + ue.split('/')[4]
+    return None
+
+
+def state():
+    if DRY:
+        return 'ok'
+    n = node()
+    if not n:
+        return 'none'
+    return 'ok' if os.access(n, os.R_OK | os.W_OK) else 'setup'
+
+
+def send(rid, val):
+    if DRY:
+        print(f'would send report {rid:#04x} = {val}')
+        return
+    n = node()
+    if not n:
+        sys.exit('There is no haptic touchpad here.')
+    try:
+        fd = os.open(n, os.O_RDWR)
+    except PermissionError:
+        sys.exit('The touchpad needs a one-time setup: framework-dots-settings extras install touchpad')
+    try:
+        buf = bytearray([rid, val])
+        # HIDIOCSFEATURE(len) = _IOC(_IOC_READ|_IOC_WRITE, 'H', 0x06, len)
+        fcntl.ioctl(fd, (3 << 30) | (len(buf) << 16) | (ord('H') << 8) | 0x06, buf)
+    except OSError as e:
+        # the touchpad's controller can be busy for a moment after waking
+        sys.exit(f"The touchpad didn't take it ({errno.errorcode.get(e.errno, e.errno)}). Try again in a few seconds.")
+    finally:
+        os.close(fd)
+
+
+def number(s, lo, hi):
+    try:
+        v = int(s)
+    except ValueError:
+        v = -1
+    if not lo <= v <= hi:
+        print(f'Use a number from {lo} to {hi}.', file=sys.stderr)
+        sys.exit(2)
+    return v
+
+
+def main(a):
+    if a[:1] == ['state']:
+        print(state())
+    elif len(a) == 2 and a[0] == 'click':
+        send(REPORT_CLICK, number(a[1], 1, 3))
+    elif len(a) == 2 and a[0] == 'haptic':
+        send(REPORT_HAPTIC, number(a[1], 0, 100))
+    else:
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

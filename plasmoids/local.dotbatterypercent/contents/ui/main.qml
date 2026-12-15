@@ -53,7 +53,14 @@ PlasmoidItem {
     // Dot Settings' Auto power mode: Laptop on battery, PC plugged in. A short wait rides out a wobbly plug.
     onChargingChanged: if (present) powerTick.restart()
     Timer { id: powerTick; interval: 3000; onTriggered: sh.run("\"$HOME/.local/bin/framework-dots-settings\" tick-power >/dev/null 2>&1; true") }
-    Timer { interval: 8000; running: true; onTriggered: if (root.present) { powerTick.restart(); sh.run(root.tool + " charge-apply >/dev/null 2>&1; true") } }     // and once after logging in (with your charge limit)
+    Timer { interval: 8000; running: true; onTriggered: if (root.present) { powerTick.restart(); sh.run(root.tool + " charge-apply >/dev/null 2>&1; " + root.tool + " touchpad-apply >/dev/null 2>&1; true") } }     // and once after logging in (with your charge limit and touchpad feel)
+    // After waking (the clock jumped while this timer slept): the haptic touchpad forgets its click force and haptic
+    // strength without power, so set Dot Settings' ones again once it has settled
+    Timer {
+        property double last: Date.now()
+        interval: 10000; running: root.present; repeat: true
+        onTriggered: { var now = Date.now(); if (now - last > 40000) sh.run("sleep 5; " + root.tool + " touchpad-apply >/dev/null 2>&1; true"); last = now }
+    }
 
     // 5x7 dot digits
     readonly property var digits: [

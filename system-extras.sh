@@ -10,6 +10,8 @@
 #       titlebars   installs KDE's Aurorae engine, for the dotted title bars
 #       charge      lets you set the battery's charge limit from the battery pop-up (one udev rule; on a Framework laptop also
 #                   a kernel option that turns on the kernel's standard charge limit for its embedded controller)
+#       touchpad    lets Dot Settings set a haptic touchpad's click force and haptic strength (one udev rule: the
+#                   desktop session's user may use the touchpad's raw device, like a game controller's)
 #       speakers    installs EasyEffects and the LSP plugins it uses, for the Framework Laptop 13 Pro speaker preset
 #   system-extras.sh --remove-rules          (as root) takes the udev rules (and the charge limit's kernel option) out again. Packages stay: other apps may use them.
 # FD_EXTRAS_DRY=1 prints what it would do instead of doing it; FD_EXTRAS_MISSING="a b" pretends those are missing (tests).
@@ -19,12 +21,14 @@ fanrule=/etc/udev/rules.d/70-framework-dots-fan.rules
 inrule=/etc/udev/rules.d/70-framework-dots-uinput.rules
 chrule=/etc/udev/rules.d/70-framework-dots-charge.rules
 chmod_conf=/etc/modprobe.d/70-framework-dots-charge.conf
+tprule=/etc/udev/rules.d/70-framework-dots-touchpad.rules
 dry="${FD_EXTRAS_DRY:-}"
 do_() { if [ -n "$dry" ]; then echo "would run: $*"; else "$@"; fi; }
 
 pm=""; for p in pacman dnf zypper apt-get; do if command -v "$p" >/dev/null 2>&1; then pm=$p; break; fi; done
 batpath() { local b; for b in /sys/class/power_supply/*; do [ "$(cat "$b/type" 2>/dev/null)" = Battery ] && echo "$b" && return; done; }
 framework() { [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ] && modinfo cros_charge_control >/dev/null 2>&1; }
+tpnode() { local u; for u in /sys/class/hidraw/hidraw*/device/uevent; do grep -qs 'PIXA3854' "$u" && echo "/dev/$(basename "$(dirname "$(dirname "$u")")")" && return; done; }
 fanpath() { local h; for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = cros_ec ] && [ -e "$h/pwm1" ] && echo "$h" && return; done; }
 
 # ---- what's missing (as yourself) ----
@@ -36,6 +40,7 @@ if [ "${1:-}" = --check ]; then
   fi
   [ ! -e /dev/uinput ] || [ -w /dev/uinput ] || m="$m typing"
   f="$(fanpath)"; [ -z "$f" ] || [ -w "$f/pwm1" ] || m="$m fan"
+  t="$(tpnode)"; [ -z "$t" ] || { [ -r "$t" ] && [ -w "$t" ]; } || m="$m touchpad"
   b="$(batpath)"
   if [ -n "$b" ]; then
     if [ -e "$b/charge_control_end_threshold" ]; then [ -w "$b/charge_control_end_threshold" ] || m="$m charge"
@@ -52,8 +57,9 @@ fi
 [ "$(id -u)" = 0 ] || [ -n "$dry" ] || { echo "Run it with sudo, or from Dot Settings."; exit 1; }
 
 if [ "${1:-}" = --remove-rules ]; then
-  do_ rm -f "$fanrule" "$inrule" "$chrule" "$chmod_conf"
+  do_ rm -f "$fanrule" "$inrule" "$chrule" "$chmod_conf" "$tprule"
   do_ udevadm control --reload; do_ udevadm trigger --subsystem-match=hwmon --action=change; do_ udevadm trigger --name-match=uinput --action=change
+  do_ udevadm trigger --subsystem-match=hidraw --action=change
   echo "Removed the udev rules."; exit 0
 fi
 
@@ -61,7 +67,7 @@ user="" want=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --user) user="${2:-}"; shift ;;
-    dictation|typing|fan|glass|titlebars|charge|speakers) want="$want $1" ;;
+    dictation|typing|fan|glass|titlebars|charge|speakers|touchpad) want="$want $1" ;;
     *) echo "Unknown: $1"; exit 2 ;;
   esac
   shift
@@ -141,6 +147,18 @@ if has charge; then
     printf '# Dotware: your group may set the battery charge limit (battery pop-up)\nACTION=="add|change", SUBSYSTEM=="power_supply", ATTR{type}=="Battery", RUN+="/bin/sh -c '"'"'chgrp %s /sys%%p/charge_control_end_threshold /sys%%p/charge_control_start_threshold; chmod g+w /sys%%p/charge_control_end_threshold /sys%%p/charge_control_start_threshold; true'"'"'"\n' "$group" > "$chrule"
   fi
   do_ udevadm control --reload; do_ sleep 1; do_ udevadm trigger --subsystem-match=power_supply --action=change
+fi
+
+# ---- touchpad: the logged-in user may send the haptic touchpad its feature reports (click force, haptic strength) ----
+if has touchpad; then
+  echo "Letting Dot Settings set the touchpad's click and haptics ..."
+  if [ -n "$dry" ]; then echo "would write $tprule"
+  else
+    printf '# Dotware: the logged-in user may set the haptic touchpad'"'"'s click force and haptic strength (Dot Settings)
+SUBSYSTEM=="hidraw", KERNELS=="i2c-PIXA3854:00", TAG+="uaccess"
+' > "$tprule"
+  fi
+  do_ udevadm control --reload; do_ udevadm trigger --subsystem-match=hidraw --action=change; do_ udevadm settle --timeout=5
 fi
 
 # ---- fan: the same rule framework-dots-fan-access adds ----

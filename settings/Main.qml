@@ -59,7 +59,8 @@ QQC2.ApplicationWindow {
         glass: ["Glass Dolphin", "Installs Kvantum, for Dolphin's frosted-glass sidebar and toolbar."],
         titlebars: ["Dotted title bars", "Installs KDE's Aurorae engine, and switches the dotted title bars on."],
         charge: ["Battery charge limit", "A udev rule, so the battery pop-up can stop charging at 80%. On a Framework laptop, also a kernel option that turns on the kernel's standard charge limit."],
-        speakers: ["EasyEffects", "Installs EasyEffects, for speaker presets."]
+        speakers: ["EasyEffects", "Installs EasyEffects, for speaker presets."],
+        touchpad: ["Haptic touchpad", "A udev rule, so Dot Settings can set the touchpad's click force and haptic strength."]
     })
     function checkExtras() {
         run(tool + " extras check", (code, out) => {
@@ -239,7 +240,7 @@ QQC2.ApplicationWindow {
     }
 
     // ---- layout: sections on the left, the open one on the right ----
-    readonly property var pages: ["Power", "Windows", "Colours", "Desktop", "Dictation", "Terminal", "Shortcuts", "Updates"]
+    readonly property var pages: ["Power", "Windows", "Colours", "Desktop", "Dictation", "Terminal", "Shortcuts", "Touchpad", "Updates"]
     readonly property var icons: [
         ["........", "#######.", "#.....##", "#.###.##", "#.###.##", "#.....##", "#######.", "........"],   // a battery
         ["#########", "#########", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#########"],   // a window
@@ -248,6 +249,7 @@ QQC2.ApplicationWindow {
         ["...###...", "..#####..", "..#####..", "#.#####.#", "#..###..#", ".#.....#.", "..#####..", "....#...."],   // a microphone
         ["#########", "#.......#", "#.#.....#", "#..#....#", "#.#..##.#", "#.......#", "#########"],                // a terminal
         ["#########", "#.#.#.#.#", "#########", "##.#.#.##", "#########", "#.#####.#", "#########"],                // a keyboard
+        ["#########", "#.......#", "#.......#", "#.......#", "#.......#", "#########", "#...#...#", "#########"],   // a touchpad
         ["....#....", "....#....", "#...#...#", ".#..#..#.", "..#.#.#..", "...###...", "....#....", "#########"]    // an arrow down
     ]
 
@@ -268,6 +270,7 @@ QQC2.ApplicationWindow {
                         required property string modelData
                         required property int index
                         Layout.fillWidth: true
+                        visible: modelData !== "Touchpad" || (app.s.touchpad || "none") !== "none"
                         text: modelData
                         highlighted: app.page === index
                         contentItem: RowLayout {
@@ -761,6 +764,46 @@ QQC2.ApplicationWindow {
                         }
                         Hint { text: "The keyboard icon in the top bar lists the rest." }
                         PlasmaPage { name: "Change any of them"; about: "KDE calls Super \"Meta\" there."; kcmName: "kcm_keys" }
+                    }
+                    // ---------------- Touchpad ----------------
+                    Page {
+                        title: "Touchpad"
+                        Heading { text: "HAPTIC TOUCHPAD" }
+                        Setting {
+                            visible: app.s.touchpad === "setup"
+                            name: "Needs a one-time setup"
+                            about: "Your password once, for a udev rule that lets you change the touchpad's feel without it."
+                            DotButton {
+                                label: app.xState === "installing" ? "Setting up…" : "Set up"; glyph: app.glyphs.down
+                                enabled: app.xState !== "installing"
+                                onClicked: app.installExtras(["touchpad"])
+                            }
+                        }
+                        Setting {
+                            name: "Click force"
+                            about: "How hard you press for a click."
+                            QQC2.ComboBox {
+                                model: ["Light", "Medium", "Firm"]; implicitWidth: 220
+                                currentIndex: Number(app.s["touchpad.click"] || 0) - 1
+                                displayText: currentIndex < 0 ? "Touchpad's own" : currentText
+                                enabled: app.loaded && app.busy === 0 && app.s.touchpad === "ok"
+                                onActivated: i => app.set("touchpad.click", i + 1)
+                            }
+                        }
+                        Setting {
+                            name: "Haptic strength"
+                            about: !app.s["touchpad.haptic"] ? "The click you feel. Touchpad's own until you move it."
+                                 : hap.value === 0 ? "Off: no click you can feel" : Math.round(hap.value) + "%"
+                            QQC2.Slider {
+                                id: hap; from: 0; to: 100; stepSize: 5; implicitWidth: 220
+                                value: Number(app.s["touchpad.haptic"] || 50)
+                                enabled: app.loaded && app.busy === 0 && app.s.touchpad === "ok"
+                                onPressedChanged: if (!pressed) app.set("touchpad.haptic", Math.round(value))
+                            }
+                        }
+                        Hint { text: "The touchpad forgets these when it loses power, so Dotware sets them again after you log in and after the laptop wakes." }
+                        Heading { text: "IN PLASMA'S SETTINGS" }
+                        PlasmaPage { name: "Pointer speed, tap to click and scrolling"; kcmName: "kcm_touchpad" }
                     }
                     // ---------------- Updates ----------------
                     Page {

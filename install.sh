@@ -142,11 +142,11 @@ if [ -z "$kitty" ]; then kitty=n; if command -v kitty >/dev/null && [ ! -e "$C/k
 [ -n "$floorp" ] || floorp=y; [ -n "$fprofiles" ] || floorp=n
 [ -n "$claude" ] || claude=y; [ "$claude_ok" = 1 ] || claude=n
 [ -n "$speakers" ] || speakers=y; [ "$fwpro" = 1 ] || speakers=n
-x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n
+x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n
 for x in $missing; do if [ "$extras" != n ]; then eval "x_$x=y"; fi; done
 # without EasyEffects, the speaker preset moves to the password list (it installs EasyEffects first)
 if [ "$speakers" = y ] && [ -z "$ee" ]; then speakers=n; [ "$extras" = n ] || x_speakers=y; fi
-if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n; fi
+if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n; fi
 
 # One page with every choice as a numbered line: type numbers to change them, Enter on its own to install
 if [ "$yes" = 0 ]; then
@@ -185,6 +185,7 @@ if [ "$yes" = 0 ]; then
           glass) line x_glass "Glass Dolphin: install Kvantum" "$x_glass" ;;
           titlebars) line x_titlebars "Dotted title bars: install KDE's Aurorae engine" "$x_titlebars" ;;
           charge) line x_charge "Battery charge limit: stop charging at 80% from the battery pop-up (a udev rule)" "$x_charge" ;;
+          touchpad) line x_touchpad "Haptic touchpad: set its click force and haptic strength in Dot Settings (a udev rule)" "$x_touchpad" ;;
         esac
       done
     fi
@@ -209,7 +210,7 @@ fi
 [ "$layout" = y ] || [ "$has_layout" = 1 ] || dsearch=n
 
 # ---- the extras that need a password: before the files, so the checks below find what they installed ----
-xtra=""; for x in dictation typing fan glass titlebars charge speakers; do v="x_$x"; [ "${!v}" != y ] || xtra="$xtra $x"; done
+xtra=""; for x in dictation typing fan glass titlebars charge speakers touchpad; do v="x_$x"; [ "${!v}" != y ] || xtra="$xtra $x"; done
 if [ -n "$xtra" ]; then
   echo "Setting up the extras you picked ($(echo $xtra | sed 's/ /, /g')). This asks for your password once."
   read -r -a sudo_cmd <<< "${FD_SUDO:-sudo}"
@@ -279,7 +280,7 @@ for f in "$here"/wallpapers/still/*; do
   if [ ! -e "$t" ]; then cp "$f" "$t"; fi
   ! cmp -s "$f" "$t" || (cd "$HOME" && sha256sum "Pictures/Wallpapers/$(basename "$f")")
 done > "$state/pictures.sha256"
-for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings framework-dots-beat; do put "$here/bin/$f" "$HOME/.local/bin"; done
+for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings framework-dots-beat framework-dots-touchpad; do put "$here/bin/$f" "$HOME/.local/bin"; done
 # Glass Dolphin: our Kvantum style, used by Dolphin only (needs the kvantum package; other apps keep their look)
 put "$here/kvantum/FrameworkDots" "$C/Kvantum"; put "$here/kvantum/FrameworkDotsLight" "$C/Kvantum"
 kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && kvp=1; done

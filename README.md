@@ -35,7 +35,8 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 - **Dictation** (Super+H): talk anywhere and the words are typed for you, on your own computer
 - **Terminal:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop and more; also Kate and Floorp
 - **Dot Settings:** one window for all of the theme's options
-- **Framework Laptop 13 Pro:** an optional EasyEffects preset for clearer speakers (offered only on that laptop)
+- **Framework Laptop 13 Pro:** an optional EasyEffects preset for clearer speakers (offered only on that laptop), and
+  the haptic touchpad's click force and haptic strength in Dot Settings
 
 <details>
 <summary><b>Screenshots</b></summary>
@@ -299,6 +300,8 @@ Things the installer can do with your password, if your computer is missing them
 - **Dotted title bars:** installs KDE's Aurorae engine
 - **Battery charge limit:** a rule that lets the battery pop-up stop charging at 80% (and on a Framework laptop, a
   kernel option that turns on the kernel's standard charge limit). If you also set a limit in the firmware setup, use one or the other.
+- **Haptic touchpad:** a rule that lets Dot Settings set the touchpad's click force and haptic strength without
+  `sudo` (Dotware sets them again after login and waking, since the touchpad forgets them)
 - **Framework 13 Pro speakers:** installs EasyEffects, for the speaker preset (see [audio](audio/README.md))
 
 Skipped them? **Dot Settings** → **Updates** → **Extras**.
