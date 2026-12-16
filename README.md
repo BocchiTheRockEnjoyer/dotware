@@ -51,7 +51,7 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 
 - **Look:** dotted icons, pointer, title bars, splash screen and fonts, in dark and light, in any accent colour
 - **Top bar:** workspaces, music with a visualiser and speaker presets, clock and weather, focus timer, battery with a
-  24-hour graph and a charge limit, Wi-Fi, notification center, dictation and Claude Code usage
+  24-hour graph and a charge limit, Wi-Fi, notification center, dictation, and Claude Code and Codex usage
 - **Dock and launcher:** a floating dotted dock and a full-screen app launcher
 - **Desktop boards:** clock, music player, weather, calendar, notes and a big visualiser
 - **Moving wallpaper:** a black hole, swirl or dunes that move with your music, with the song's lyrics floating in

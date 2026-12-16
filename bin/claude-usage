@@ -1,6 +1,14 @@
 #!/usr/bin/env -S python3 -I
-"""Claude Code usage. `--record` is a statusLine command (reads JSON on stdin);
-with no arguments, prints a JSON summary for the Plasma widget. Local files only."""
+"""Claude Code and Codex usage, from their own local files (nothing is sent anywhere).
+
+  claude-usage --record   a Claude Code statusLine command (reads JSON on stdin): keeps Claude's plan limits
+  claude-usage            prints a JSON summary for the Plasma widget, one entry per tool:
+                          {"claude": {...}, "codex": {...}}, each with output, input, cached (tokens today), limits
+                          ({five_hour, seven_day: {used_percentage, resets_at}}), age (seconds since the limits were
+                          read) and last (when the tool was last used, or null if it never was)
+
+Codex writes its limits into its session logs, so it needs no setup. Claude's come from the statusLine.
+"""
 import sys, os, json, glob, time, datetime
 cache = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "claude-usage")
 path = os.path.join(cache, "limits.json")
@@ -24,29 +32,94 @@ def record():
     if isinstance(ctx, (int, float)): out.append(f"context {ctx:.0f}%")
     print(" · ".join(out))
 
-def summary():
-    now = time.time()
-    day = datetime.datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+def stamp(s):
+    try: return datetime.datetime.fromisoformat(str(s).replace("Z", "+00:00")).timestamp()
+    except Exception: return None
+
+def newest(files):
+    t = None
+    for f in files:
+        try: m = os.path.getmtime(f)
+        except OSError: continue
+        t = m if t is None or m > t else t
+    return t
+
+def claude(now, day):
     msgs = {}
     root = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-    for f in glob.glob(os.path.join(root, "projects", "**", "*.jsonl"), recursive=True):
+    files = glob.glob(os.path.join(root, "projects", "**", "*.jsonl"), recursive=True)
+    for f in files:
         try:
             if os.path.getmtime(f) < day: continue
             for line in open(f, errors="ignore"):
                 if '"usage"' not in line: continue
                 try:
-                    d = json.loads(line); m = d["message"]; u = m["usage"]
-                    t = datetime.datetime.fromisoformat(d["timestamp"].replace("Z", "+00:00")).timestamp()
+                    d = json.loads(line); m = d["message"]; u = m["usage"]; t = stamp(d["timestamp"])
                 except Exception: continue
-                if t >= day: msgs[(m.get("id"), d.get("requestId"))] = u  # last entry per message wins
+                if t and t >= day: msgs[(m.get("id"), d.get("requestId"))] = u  # last entry per message wins
         except OSError: continue
     tot = lambda k: sum(int(u.get(k) or 0) for u in msgs.values())
     r = {"output": tot("output_tokens"), "input": tot("input_tokens") + tot("cache_creation_input_tokens"),
-         "cached": tot("cache_read_input_tokens"), "limits": {}, "age": None}
+         "cached": tot("cache_read_input_tokens"), "limits": {}, "age": None, "last": newest(files)}
     try:
         s = json.load(open(path)); r["age"] = int(now - s["at"])
         r["limits"] = {k: v for k, v in s["limits"].items() if v.get("resets_at", now + 1) > now}
     except Exception: pass
-    print(json.dumps(r))
+    return r
+
+def token_event(d):
+    """The token_count part of a Codex log line, wherever the line's wrapping puts it (or None)."""
+    for p in (d.get("payload"), d.get("msg"), d):
+        if isinstance(p, dict):
+            if p.get("type") == "token_count": return p
+            q = p.get("msg") or p.get("payload")
+            if isinstance(q, dict) and q.get("type") == "token_count": return q
+    return None
+
+def codex(now, day):
+    root = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+    files = glob.glob(os.path.join(root, "sessions", "**", "*.jsonl"), recursive=True)
+    out = inp = cached = 0; latest = None          # latest: (time, rate_limits)
+    for f in files:
+        try: mt = os.path.getmtime(f)
+        except OSError: continue
+        if mt < day: continue
+        before = after = None                      # a session's running totals: at the start of today, and now
+        try:
+            for line in open(f, errors="ignore"):
+                if "token_count" not in line: continue
+                try: d = json.loads(line)
+                except Exception: continue
+                e = token_event(d)
+                if not e: continue
+                t = stamp(d.get("timestamp")) or mt
+                tot = (e.get("info") or {}).get("total_token_usage")
+                if isinstance(tot, dict):
+                    if t < day: before = tot
+                    else: after = tot
+                rl = e.get("rate_limits")
+                if isinstance(rl, dict) and (latest is None or t >= latest[0]): latest = (t, rl)
+        except OSError: continue
+        if after:
+            g = lambda u, k: int((u or {}).get(k) or 0)
+            o = g(after, "output_tokens") - g(before, "output_tokens")
+            c = g(after, "cached_input_tokens") - g(before, "cached_input_tokens")
+            i = g(after, "input_tokens") - g(before, "input_tokens") - c     # input_tokens includes the cached ones
+            out += max(0, o); inp += max(0, i); cached += max(0, c)
+    r = {"output": out, "input": inp, "cached": cached, "limits": {}, "age": None, "last": newest(files)}
+    if latest:
+        t, rl = latest; r["age"] = int(now - t)
+        for w in (rl.get("primary"), rl.get("secondary")):
+            if not isinstance(w, dict) or not isinstance(w.get("used_percent"), (int, float)): continue
+            mins = w.get("window_minutes") or 0
+            at = w.get("resets_at") or (t + w["resets_in_seconds"] if isinstance(w.get("resets_in_seconds"), (int, float)) else None)
+            if at and at <= now: continue                         # that window has reset since
+            r["limits"]["seven_day" if mins > 24 * 60 else "five_hour"] = {"used_percentage": w["used_percent"], **({"resets_at": at} if at else {})}
+    return r
+
+def summary():
+    now = time.time()
+    day = datetime.datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    print(json.dumps({"claude": claude(now, day), "codex": codex(now, day)}))
 
 record() if "--record" in sys.argv else summary()

@@ -314,6 +314,7 @@ QQC2.ApplicationWindow {
                     width: scroll.availableWidth
                     height: open ? open.implicitHeight : 0
                     currentIndex: app.page
+                    onCurrentIndexChanged: scroll.contentItem.contentY = 0      // each page opens at its top
 
                     // ---------------- Power ----------------
                     Page {
