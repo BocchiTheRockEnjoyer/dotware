@@ -54,7 +54,7 @@ Item {
     property real ripple: 0
     property real flyStart: -100
     property real flyLen: flight
-    readonly property real flyP: Math.min(1, Math.max(0, (time - flyStart) / flyLen))
+    readonly property real flyP: swipeT >= 0 ? swipeT : Math.min(1, Math.max(0, (time - flyStart) / flyLen))
     readonly property bool flying: flyP < 1
     property vector4d rectA: Qt.vector4d(0, 0, 0, 0)      // leaving
     property vector4d rectB: Qt.vector4d(0, 0, 0, 0)      // arriving
@@ -286,6 +286,54 @@ Item {
         function onCurrentDesktopChanged() { root.queueRecover(); root.deskSwitch() }
     }
 
+    // ---- swiping between desktops ----
+    // KWin hands the same three-finger swipe that switches desktops to these too (it doesn't take it away from the switch).
+    // As the fingers move, the bees lift off the window's outline and fly out to the edges of the screen, as far as the
+    // swipe has gone; swiping back brings them back. When the switch happens they come in from where they are to the
+    // window on the new desktop (screenSwarm); a swipe that doesn't switch sends them home.
+    property real swipeT: -1                       // 0..1 while a swipe holds the bees, -1 otherwise
+    SwipeGestureHandler {
+        direction: SwipeGestureHandler.Left; fingerCount: 3; deviceType: SwipeGestureHandler.Touchpad
+        onProgressChanged: root.swipeTo(progress)
+        onActivated: swipeDone.restart()
+        onCancelled: swipeDone.restart()
+    }
+    SwipeGestureHandler {
+        direction: SwipeGestureHandler.Right; fingerCount: 3; deviceType: SwipeGestureHandler.Touchpad
+        onProgressChanged: root.swipeTo(progress)
+        onActivated: swipeDone.restart()
+        onCancelled: swipeDone.restart()
+    }
+    function swipeTo(pr) {
+        var t = Math.max(0, Math.min(1, pr * 1.5))
+        if (swipeT < 0) {
+            if (t <= 0 || !win || !shown || dragging) return
+            leave()
+        }
+        swipeT = t
+    }
+    function leave() {
+        resetSpread(); swipeDone.stop()
+        var a = rectB, W = area.width, H = area.height, n = maxBees, list = []
+        var edge = Qt.vector4d(6, 6, W - 12, H - 12), ring = Math.min(W, H) * 0.34
+        cloud = Qt.point(W / 2, H / 2)
+        rectA = a; rectB = Qt.vector4d(a.x + a.z / 2, a.y + a.w / 2, 0, 0)        // the band dissolves as they go
+        for (var i = 0; i < n; i++) {
+            var s = (i + Math.random()) / n, k = Math.random()
+            list.push({ p0: edgePoint(a, s, 2 + Math.random() * 5), p3: edgePoint(edge, (s + (Math.random() - 0.5) * 0.04 + 1) % 1, -Math.random() * 30),
+                        r: ring * (0.55 + 0.6 * k), w: (Math.random() < 0.8 ? 1 : -1) * (1.4 + 1.6 * Math.random()), ph: 6.2832 * s,
+                        delay: Math.random() * 0.18, len: 0.66 + Math.random() * 0.14, hold: true,
+                        buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 2 })
+        }
+        swipeT = 0; bees = list; beesOut = true
+        for (var j = 0; j < swarm.count; j++) { var it = swarm.itemAt(j); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
+    }
+    // the swipe ended: if no desktop switch has taken the bees within a moment, they go back round the window
+    Timer {
+        id: swipeDone; interval: 350
+        onTriggered: if (root.swipeT >= 0) { if (root.win && !root.big) { root.rectB = root.v(root.rel); root.screenSwarm() } else { root.swipeT = -1; root.beesOut = false } }
+    }
+
     // ---- switching desktops ----
     // The window the glow was on stays behind: let go of it at once (an empty desktop gets no glow), and the next
     // window comes in with the screen swarm below instead of just fading in.
@@ -302,11 +350,12 @@ Item {
         resetSpread()
         var b = rectB, W = area.width, H = area.height, n = maxBees, list = []
         var edge = Qt.vector4d(6, 6, W - 12, H - 12), ring = Math.min(W, H) * 0.34
+        var held = swipeT >= 0 ? bees : null; swipeT = -1; swipeDone.stop()   // bees a swipe took out start from where they are
         cloud = Qt.point(W / 2, H / 2)
         rectA = Qt.vector4d(b.x + b.z / 2, b.y + b.w / 2, 0, 0); flyLen = screenFlight * 0.5; flyStart = time + screenFlight * 0.4   // the band builds up as they land
         for (var i = 0; i < n; i++) {
-            var s = (i + Math.random()) / n, k = Math.random()
-            list.push({ p0: edgePoint(edge, s, -Math.random() * 30), p3: edgePoint(b, (s + (Math.random() - 0.5) * 0.04 + 1) % 1, 2 + Math.random() * 5),
+            var s = (i + Math.random()) / n, k = Math.random(), h = held && held[i] && held[i].x !== undefined ? held[i] : null
+            list.push({ p0: h ? Qt.point(h.x, h.y) : edgePoint(edge, s, -Math.random() * 30), p3: edgePoint(b, (s + (Math.random() - 0.5) * 0.04 + 1) % 1, 2 + Math.random() * 5),
                         r: ring * (0.55 + 0.6 * k), w: (Math.random() < 0.8 ? 1 : -1) * (1.4 + 1.6 * Math.random()), ph: 6.2832 * s,
                         delay: Math.random() * 0.18, len: 0.66 + Math.random() * 0.14,
                         buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 2 })
@@ -324,7 +373,7 @@ Item {
         if (!win || dragging) return                  // during a drag the band stays where the window was
         if (win !== lastWin && shown && lastWin !== null) {
             rectA = rectB; rectB = v(rel)
-            if (justSwitched()) screenSwarm(); else { flyLen = flight; flyStart = time; launch() }
+            if (justSwitched() || swipeT >= 0) screenSwarm(); else { flyLen = flight; flyStart = time; launch() }
         }
         else { rectB = v(rel); if (!flying) rectA = rectB }
         lastWin = win
@@ -435,12 +484,13 @@ Item {
     property real beeStart: -100
     property real beeFlight: 1
     function moveBees() {
-        var t = (time - beeStart) / beeFlight, any = false
+        var t = swipeT >= 0 ? swipeT : (time - beeStart) / beeFlight, any = false
         for (var i = 0; i < swarm.count; i++) {
             var it = swarm.itemAt(i), b = bees[i]; if (!it) continue
             if (!b) { it.visible = false; continue }
             var u = Math.min(1, Math.max(0, (t - b.delay) / b.len))
-            if (u <= 0 || u >= 1) { it.visible = false; if (u <= 0) any = true; continue }
+            if (b.hold) u = Math.min(u, 0.999)
+            if (u <= 0 || u >= 1) { it.visible = false; if (u <= 0) any = true; b.x = b.p0.x; b.y = b.p0.y; continue }
             any = true
             var e = u * u * (3 - 2 * u), q = 1 - e
             // the bee's spot in the ball: circling the middle
@@ -450,10 +500,10 @@ Item {
             var y = q*q*q*b.p0.y + mid*cy + e*e*e*b.p3.y
             var buzz = Math.sin(Math.PI * u) * b.buzzA          // calm at take-off and landing
             x += Math.sin(time * b.buzzF + b.buzzP) * buzz; y += Math.cos(time * b.buzzF * 1.3 + b.buzzP) * buzz
-            it.x = x - 1.5; it.y = y - 1.5; it.opacity = 1
+            it.x = x - 1.5; it.y = y - 1.5; it.opacity = 1; b.x = x; b.y = y
             it.visible = !covered(x, y)
         }
-        if (!any) beesOut = false
+        if (!any && swipeT < 0) beesOut = false
     }
     onBeesOutChanged: if (!beesOut) for (var i = 0; i < swarm.count; i++) { var it = swarm.itemAt(i); if (it) it.visible = false }
 

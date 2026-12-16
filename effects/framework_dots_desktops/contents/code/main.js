@@ -109,30 +109,9 @@ class DotWipe {
         w.heldArriving = arriving; w.heldAt = p; w.heldT = Date.now();
     }
     // ---- the window glow (the framework_dots_glow script's see-through layer over everything) ----
-    // KWin tells only effects about a swipe in progress, so the glow would keep outlining a window this sweep is taking
-    // away. Its outline fades with the sweep, at the same steady pace (back in if you swipe back); when the switch
-    // happens the glow script sends its bees round the screen to the window on the new desktop.
+    // It follows the swipe itself (its bees fly out to the screen's edges and in to the next window), so the sweep
+    // leaves it alone: it just isn't one of the windows that sweep.
     static isGlow(w) { return String(w.caption).indexOf("framework-dots-glow") === 0; }
-    glowTo(v) {
-        for (const g of effects.stackingOrder) {
-            if (!DotWipe.isGlow(g)) continue;
-            if (g.glowOff !== undefined) {
-                if (Date.now() - g.glowT < DotWipe.STEP || Math.abs(v - g.glowAt) < 0.01) continue;
-                if (retarget(g.glowOff, v, DotWipe.GLIDE)) { g.glowAt = v; g.glowT = Date.now(); continue; }
-                cancel(g.glowOff); delete g.glowOff;
-            }
-            if (g.glowOn !== undefined) { cancel(g.glowOn); delete g.glowOn; }
-            g.glowOff = set({ window: g, duration: 1, curve: QEasingCurve.Linear, keepAlive: false, animations: [{ type: Effect.Opacity, from: v, to: v }] });
-            g.glowAt = v; g.glowT = Date.now();
-        }
-    }
-    showGlow() {
-        for (const g of effects.stackingOrder) {
-            if (!DotWipe.isGlow(g) || g.glowOff === undefined) continue;
-            const from = g.glowAt; cancel(g.glowOff); delete g.glowOff;
-            g.glowOn = animate({ window: g, duration: Math.round(220 * (1 - from)) + 1, keepAlive: false, animations: [{ type: Effect.Opacity, from: from, to: 1 }] });
-        }
-    }
     dropSwipe() { if (this.swipe) for (const h of this.swipe.held) this.unhold(h[0]); this.swipe = null; this.lastStep = 0; }
     // offset: how far the swipe has gone, in desktops (x across, y down)
     changing(cur, offset, moving) {
@@ -142,7 +121,7 @@ class DotWipe {
         const across = Math.abs(offset.x) >= Math.abs(offset.y), d = across ? offset.x : offset.y;
         const way = across ? [d < 0 ? -1 : 1, 0] : [0, d < 0 ? -1 : 1];
         const to = d === 0 ? null : DotWipe.neighbour(cur, way), want = Math.min(1, Math.abs(d));
-        if (!to) { this.dropSwipe(); this.showGlow(); return; }  // at the edge, or back at the start
+        if (!to) { this.dropSwipe(); return; }  // at the edge, or back at the start
         if (this.swipe && (this.swipe.from !== cur || this.swipe.to !== to)) this.dropSwipe();   // changed direction
         // A touchscreen reaches the end of the swipe after a short drag, so following it exactly finished the sweep
         // before the fingers lifted and it looked instant. Follow at most one whole sweep per 0.4 of the switch time;
@@ -150,7 +129,6 @@ class DotWipe {
         const was = this.swipe ? this.swipe.p : 0, most = Math.min(gap, 100) / (this.time * 0.4);
         const p = Math.max(was - most, Math.min(was + most, want));
         this.lastStep = now;
-        this.glowTo(1 - p);
         const held = [];
         for (const w of effects.stackingOrder) {
             if (w == moving || w.minimized || !w.isOnActivity(effects.currentActivity) || DotWipe.isGlow(w)) continue;
@@ -162,7 +140,6 @@ class DotWipe {
     }
     // let go before switching: the sweep runs back
     cancelled() {
-        this.showGlow();
         const sw = this.swipe; if (!sw) return;
         this.swipe = null; this.lastStep = 0;
         for (const h of sw.held) {
@@ -180,7 +157,6 @@ class DotWipe {
         this.swipe = null; this.lastStep = 0;
         const held = sw ? sw.held.map(h => h[0]) : [], olds = held.map(w => { const a = w.held; delete w.held; return a; });
         const letGo = () => olds.forEach(a => { if (a !== undefined) cancel(a); });   // after the new sweep has started
-        this.showGlow();
         if (effects.hasActiveFullScreenEffect && !effect.isActiveFullScreenEffect) { letGo(); return; }
         const way = carry ? carry.way : DotWipe.way(from, to);
         for (const w of effects.stackingOrder) {
