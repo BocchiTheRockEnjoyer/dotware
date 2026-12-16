@@ -114,7 +114,7 @@ if [ -z "${FD_TEST:-}" ]; then
     desktops().forEach(clear)' >/dev/null
   sleep 2
   case "$(plasma 'print("FDN" + panels().length + ".")' || true)" in *FDN0.*) plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null; echo "Added KDE's standard panel, because there was no other one."; sleep 2 ;; esac
-  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-wallpaper-fix.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service >/dev/null 2>&1
+  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-wallpaper-fix.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service framework-dots-wallaccent.path framework-dots-wallaccent.service >/dev/null 2>&1
   busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-dictate dictate >/dev/null 2>&1 || true
 
   # ---- colours and icons ----
@@ -266,7 +266,7 @@ rm -f "$S/color-schemes/FrameworkGraphite.colors" "$S/color-schemes/FrameworkGra
 if [ -s "$state/pictures.sha256" ]; then
   while read -r h p; do case "$p" in Pictures/Wallpapers/*) if [ "$(sha256sum "$HOME/$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ]; then rm -f "$HOME/$p"; fi ;; esac; done < "$state/pictures.sha256"
 fi
-rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-wallpaper-fix.service" "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service"
+rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-wallpaper-fix.service" "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service" "$C/systemd/user/framework-dots-wallaccent.path" "$C/systemd/user/framework-dots-wallaccent.service"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
 for x in glow gaps; do
   [ -e "$S/kwin/scripts/framework_dots_$x" ] || continue
@@ -318,7 +318,7 @@ if [ -s "$state/terminal.sha256" ]; then
 fi
 rm -f "$HOME/.local/bin/framework-dots-wallpaper-fix" "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"
 rm -f "$HOME/.local/bin/framework-dots-settings" "$S/applications/framework-dots-settings.desktop"
-rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$HOME/.local/bin/framework-dots-search" "$HOME/.local/bin/framework-dots-bookmarks" "$HOME/.local/bin/framework-dots-recent" "$HOME/.local/bin/framework-dots-slack" "$HOME/.local/bin/framework-dots-contacts" "$HOME/.local/bin/framework-dots-dictate" "$HOME/.local/bin/framework-dots-fan-access" "$HOME/.local/bin/framework-dots-beat" "$HOME/.local/bin/framework-dots-touchpad" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/bookmarks.json"
+rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$HOME/.local/bin/framework-dots-search" "$HOME/.local/bin/framework-dots-bookmarks" "$HOME/.local/bin/framework-dots-recent" "$HOME/.local/bin/framework-dots-slack" "$HOME/.local/bin/framework-dots-contacts" "$HOME/.local/bin/framework-dots-dictate" "$HOME/.local/bin/framework-dots-fan-access" "$HOME/.local/bin/framework-dots-beat" "$HOME/.local/bin/framework-dots-touchpad" "$HOME/.local/bin/framework-dots-wallaccent" "$S/framework-dots/wallpaper-accent-last" "$C/framework-dots/wallpaper-accent" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/bookmarks.json"
 # Claude Code: the status line comes back out if the installer added it and it's still ours
 if [ -f "$state/claude-statusline" ] && command -v python3 >/dev/null; then
   python3 -I - <<'P'

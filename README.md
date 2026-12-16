@@ -98,7 +98,7 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
 
 - **Power:** Laptop (saves battery), PC (smoothest) or Auto (switches when you plug in)
 - **Windows:** the glow, gaps for tiled windows, each animation, Alt+Tab cards and title bars
-- **Colours:** light or dark mode, and the accent colour
+- **Colours:** light or dark mode, and the accent colour (or match it to your wallpaper picture)
 - **Desktop:** the wallpaper and its pattern, speed and brightness; focus-round quiet and dimming; Dot Search options
 - **Dictation:** mode, language, staying cool and the fan
 - **Terminal:** the fastfetch design

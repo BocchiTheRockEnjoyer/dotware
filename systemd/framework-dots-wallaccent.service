@@ -1,0 +1,8 @@
+[Unit]
+Description=Match the accent colour to the wallpaper (if switched on in Dot Settings)
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 1
+ExecStart=%h/.local/bin/framework-dots-wallaccent

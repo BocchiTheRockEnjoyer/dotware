@@ -1,0 +1,109 @@
+#!/usr/bin/env -S python3 -I
+"""Matches Dotware's accent colour to your wallpaper picture, when that's switched on in Dot Settings → Colours.
+
+  framework-dots-wallaccent          check the wallpaper, and recolour if it's a new picture (run by a watcher)
+  framework-dots-wallaccent now      recolour from the current picture even if it hasn't changed
+  framework-dots-wallaccent show     print the colour it would pick, and from which picture
+
+Only plain pictures count: Dotware's own moving and still wallpapers are left alone, as are slideshows.
+"""
+import colorsys, glob, math, os, re, shutil, subprocess, sys, time
+from urllib.parse import unquote, urlparse
+
+HOME = os.path.expanduser("~")
+CONF = os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config"
+SHARE = os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share"
+FLAG = CONF + "/framework-dots/wallpaper-accent"        # "on" when matching is switched on
+LAST = SHARE + "/framework-dots/wallpaper-accent-last"  # the picture last matched, so a watcher run with no change is quick
+PICKER = SHARE + "/framework-dots/settings/WallColors.qml"
+OURS = ("dot-matrix-blackhole", "dot-matrix-blackhole-light", "framework-logo-dots", "graphite-orange-dots")
+
+SCRIPT = """var d = desktopForScreen(0); if (d) { print("P=" + d.wallpaperPlugin + "\\n"); d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; print("I=" + d.readConfig("Image", "") + "\\n") }"""
+
+def ask_plasma():
+    """The main screen's wallpaper plugin and picture, from Plasma itself (its config file is saved a few seconds late)."""
+    for q in ("qdbus6", "qdbus-qt6", "/usr/lib/qt6/bin/qdbus"):
+        if shutil.which(q):
+            cmd = [q, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", SCRIPT]; break
+    else:
+        cmd = ["busctl", "--user", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", SCRIPT]
+    try: out = subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired): return None, None
+    out = out.replace("\\n", "\n")
+    p, i = re.search(r'P=([^\n"]*)', out), re.search(r'I=([^\n"]*)', out)
+    return (p.group(1) if p else None), (i.group(1) if i else "")
+
+def picture():
+    """The picture on the main screen's desktop, or None if it isn't a plain picture."""
+    plugin, img = ask_plasma()
+    if plugin != "org.kde.image" or not img: return None
+    if img.startswith("file:"): img = unquote(urlparse(img).path)
+    if os.path.isdir(img):                       # a wallpaper package: its biggest picture
+        files = [f for f in glob.glob(img.rstrip("/") + "/contents/images/*") if os.path.isfile(f)]
+        if not files: return None
+        img = max(files, key=os.path.getsize)
+    if not os.path.isfile(img) or os.path.splitext(os.path.basename(img))[0] in OURS: return None
+    return img
+
+def colours(img):
+    q = next((shutil.which(x) for x in ("qml6", "qml") if shutil.which(x)), None) or next((p for p in ("/usr/lib/qt6/bin/qml", "/usr/lib64/qt6/bin/qml") if os.path.exists(p)), None)
+    if not q or not os.path.exists(PICKER): return []
+    env = dict(os.environ, QT_FORCE_STDERR_LOGGING="1", QT_QPA_PLATFORM="offscreen")
+    try: r = subprocess.run([q, PICKER, "--", "file://" + img], env=env, capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired): return []
+    m = re.search(r"FDC ?(.*)", r.stderr + r.stdout)
+    return [(c, float(s)) for c, s in re.findall(r"#([0-9a-fA-F]{6})/([\d.]+)", m.group(1) if m else "")]
+
+# ---- OKLCH, to judge how colourful a colour is and to set its brightness evenly ----
+def lin(v): v /= 255; return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+def unlin(v): v = max(0.0, min(1.0, v)); return 12.92 * v if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055
+def oklch(h):
+    r, g, b = (lin(int(h[i:i + 2], 16)) for i in (0, 2, 4))
+    l = (.4122214708 * r + .5363325363 * g + .0514459929 * b) ** (1 / 3); m = (.2119034982 * r + .6806995451 * g + .1073969566 * b) ** (1 / 3)
+    s = (.0883024619 * r + .2817188376 * g + .6299787005 * b) ** (1 / 3)
+    L, A, B = .2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s
+    return L, math.hypot(A, B), math.atan2(B, A)
+def rgb_of(L, C, H):
+    A, B = C * math.cos(H), C * math.sin(H)
+    l, m, s = (L + .3963377774 * A + .2158037573 * B) ** 3, (L - .1055613458 * A - .0638541728 * B) ** 3, (L - .0894841775 * A - 1.291485548 * B) ** 3
+    r, g, b = 4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707619484 * s
+    return (r, g, b)
+def fits(c): return all(-1e-4 <= v <= 1 + 1e-4 for v in c)
+def hexof(c): return "#" + "".join("%02x" % round(unlin(v) * 255) for v in c)
+
+def pick(cols):
+    """The accent: the most colourful of the picture's main colours (weighted by how much of it there is), made bright
+    and vivid enough to read on black. A grey or black-and-white picture gets white."""
+    best, score = None, 0
+    for h, share in cols:
+        L, C, H = oklch(h)
+        sc = C * math.sqrt(share) * (0.4 if L < 0.12 else 1)       # near-black shades hardly count
+        if sc > score: best, score = (L, C, H), sc
+    if not best or best[1] < 0.035: return "#f2f2f2"
+    L, C, H = best
+    L, C = max(0.66, min(0.80, L + 0.25)), max(C, 0.15)
+    while C > 0.02 and not fits(rgb_of(L, C, H)): C -= 0.005          # pull it back inside what a screen can show
+    return hexof(rgb_of(L, C, H))
+
+def main():
+    arg = sys.argv[1] if len(sys.argv) > 1 else ""
+    if arg in ("-h", "--help", "help"): print(__doc__.strip()); return 0
+    if arg != "show" and (not os.path.exists(FLAG) or open(FLAG).read().strip() != "on"): return 0
+    img = picture()
+    if arg == "show":
+        if not img: print("The wallpaper isn't a plain picture, so there's nothing to match."); return 0
+        print(pick(colours(img)), img); return 0
+    if not img: return 0
+    stamp = "%s|%d" % (img, os.path.getmtime(img))
+    if arg != "now":
+        try:
+            if open(LAST).read().strip() == stamp: return 0
+        except OSError: pass
+    cols = colours(img)
+    if not cols: return 1
+    os.makedirs(os.path.dirname(LAST), exist_ok=True); open(LAST, "w").write(stamp + "\n")
+    colour = pick(cols)
+    return subprocess.call([HOME + "/.local/bin/framework-dots-settings", "set", "accent", colour])
+
+if __name__ == "__main__":
+    sys.exit(main())

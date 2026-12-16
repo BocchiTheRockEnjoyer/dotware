@@ -10,7 +10,7 @@
 #   framework-dots-settings charge-apply         puts your battery charge limit back (the battery widget runs it after login)
 #   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
 # Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
-#       accent (#rrggbb, a preset or reset)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
+#       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
 #       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
 #       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
 #       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather (on|off)  dense (on|off: every board)
@@ -123,6 +123,7 @@ get() {
   for x in dissolve minimize maximize desktops; do echo "fx.$x=$(onoff "$(kr Plugins framework_dots_${x}Enabled false)")"; done
   [ -e "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf" ] && echo search=on || echo search=off
   echo "accent=$("$HOME/.local/bin/framework-dots-accent" show 2>/dev/null | grep -o '#[0-9a-fA-F]\{6\}' | head -1)"
+  [ "$(cat "$C/framework-dots/wallpaper-accent" 2>/dev/null)" = on ] && echo accent.wallpaper=on || echo accent.wallpaper=off
   [ -x "$HOME/.local/bin/framework-dots-dictate" ] && echo dict=yes || echo dict=no
   command -v whisper-cli >/dev/null && echo dict.whisper=yes || echo dict.whisper=no
   echo "dict.mode=$(dict_get mode accurate)"; echo "dict.language=$(dict_get language auto)"
@@ -257,6 +258,12 @@ set_() {
     fx.dissolve|fx.minimize|fx.maximize|fx.desktops) case "$v" in on|off) effect "${k#fx.}" "$v" ;; *) return 2 ;; esac ;;
     search) case "$v" in on|off) search "$v" ;; *) return 2 ;; esac ;;
     accent) accent "$v" ;;
+    accent.wallpaper) case "$v" in   # match the accent to a wallpaper picture: a watcher recolours when the picture changes
+                        on) mkdir -p "$C/framework-dots"; echo on > "$C/framework-dots/wallpaper-accent"
+                            systemctl --user enable --now framework-dots-wallaccent.path >/dev/null 2>&1 || true
+                            "$HOME/.local/bin/framework-dots-wallaccent" now || true ;;
+                        off) rm -f "$C/framework-dots/wallpaper-accent" ;;
+                        *) return 2 ;; esac ;;
     dict.mode) case "$v" in accurate|live) dict_set mode "$v" ;; *) return 2 ;; esac ;;
     dict.language) case "$v" in auto|[a-z][a-z]|[a-z][a-z][a-z]) dict_set language "$v" ;; *) return 2 ;; esac ;;
     dict.fan) case "$v" in no) ;; ''|*[!0-9]*) return 2 ;; *) [ "$v" -ge 10 ] && [ "$v" -le 100 ] || return 2 ;; esac; dict_set fan "$v" ;;

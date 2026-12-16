@@ -504,6 +504,11 @@ QQC2.ApplicationWindow {
                                 QQC2.Button { text: "Reset"; enabled: app.busy === 0; onClicked: app.set("accent", "reset") }
                             }
                         }
+                        Setting {
+                            name: "Match my wallpaper"
+                            about: "When your wallpaper is a picture of your own, the accent takes its main colour, and changes again whenever you change the picture. Dotware's own wallpapers keep the colour you have."
+                            Toggle { key: "accent.wallpaper" }
+                        }
                         Heading { text: "LIGHT AND DARK" }
                         Setting {
                             name: "Mode"

@@ -280,7 +280,7 @@ for f in "$here"/wallpapers/still/*; do
   if [ ! -e "$t" ]; then cp "$f" "$t"; fi
   ! cmp -s "$f" "$t" || (cd "$HOME" && sha256sum "Pictures/Wallpapers/$(basename "$f")")
 done > "$state/pictures.sha256"
-for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings framework-dots-beat framework-dots-touchpad; do put "$here/bin/$f" "$HOME/.local/bin"; done
+for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings framework-dots-beat framework-dots-touchpad framework-dots-wallaccent; do put "$here/bin/$f" "$HOME/.local/bin"; done
 # Glass Dolphin: our Kvantum style, used by Dolphin only (needs the kvantum package; other apps keep their look)
 put "$here/kvantum/FrameworkDots" "$C/Kvantum"; put "$here/kvantum/FrameworkDotsLight" "$C/Kvantum"
 kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && kvp=1; done
@@ -514,6 +514,7 @@ busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting start >/dev/nu
 rm -f "$HOME"/.cache/plasma_theme_breeze-rounded-dock* "$HOME/.cache/ksvg-elements"
 systemctl --user daemon-reload 2>/dev/null || true
 systemctl --user enable --now framework-dots-mode.path framework-dots-mode.service >/dev/null 2>&1 || true
+systemctl --user enable --now framework-dots-wallaccent.path >/dev/null 2>&1 || true     # does nothing unless "Match my wallpaper" is on
 # dictation (Super+H); it tells you to install whisper-cpp the first time if it's missing
 systemctl --user enable framework-dots-dictate.service >/dev/null 2>&1 || true
 systemctl --user restart framework-dots-dictate.service >/dev/null 2>&1 || true
