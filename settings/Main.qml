@@ -305,8 +305,14 @@ QQC2.ApplicationWindow {
                 id: scroll
                 Layout.fillWidth: true; Layout.fillHeight: true
                 contentWidth: availableWidth
+                contentHeight: stack.height
+                // A StackLayout is as tall as its tallest page, so every page used to scroll as far as the longest one.
+                // It takes the open page's height instead.
                 StackLayout {
+                    id: stack
+                    readonly property Item open: currentIndex >= 0 && currentIndex < children.length ? children[currentIndex] : null
                     width: scroll.availableWidth
+                    height: open ? open.implicitHeight : 0
                     currentIndex: app.page
 
                     // ---------------- Power ----------------
