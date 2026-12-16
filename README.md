@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="preview/social-preview.png" alt="Dotware: a dot-matrix rice for KDE Plasma 6" width="100%">
+  <img src="preview/banner.png" alt="Dotware: a dot-matrix rice for KDE Plasma 6" width="100%">
 </p>
 
 <h3 align="center">A Nothing-inspired rice for KDE Plasma 6: dot-matrix everything, in black or white, with an accent colour of your choice.</h3>
@@ -13,6 +13,13 @@
 </p>
 
 ![Full desktop in dark mode](preview/desktop-dark.png)
+
+<p align="center">
+  <img src="preview/desktop-light.png" width="32%" alt="Full desktop in light mode">
+  <img src="preview/accents.png" width="32%" alt="Four desktops in green, blue, pink and purple">
+  <img src="preview/launcher.png" width="32%" alt="Full-screen app launcher with dotted search">
+</p>
+<p align="center"><sub>Light mode (beta) · any accent colour · the app launcher</sub></p>
 
 ## Install
 
@@ -42,7 +49,8 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 - **Windows:** they form from dots, dissolve, and pour into the dock; an optional glow follows the window you're using
 - **Dot Search** (Alt+Space): apps, files, settings, bookmarks, maths and more, written out as a sentence
 - **Dictation** (Super+H): talk anywhere and the words are typed for you, on your own computer
-- **Terminal:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop and more; also Kate and Floorp
+- **Terminal:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim and more; also Kate and
+  Floorp. It never replaces your own configs, and doesn't install the programs. `cava-dots` is a dotted visualiser
 - **Dot Settings:** one window for all of the theme's options
 - **Framework Laptop 13 Pro:** an optional EasyEffects preset for clearer speakers (offered only on that laptop), and
   the haptic touchpad's click force and haptic strength in Dot Settings
@@ -50,23 +58,14 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 <details>
 <summary><b>Screenshots</b></summary>
 
-Light mode (beta):
-
-![Full desktop in light mode](preview/desktop-light.png)
-
-Any accent colour:
-
-![Four desktops in green, blue, pink and purple](preview/accents.png)
-
 Wallpapers: swirl and dunes:
 
 ![The swirl pattern of the moving dot wallpaper](preview/swirl.png)
 <img src="preview/dunes.png" width="400" alt="Dunes pattern: drifting dotted haze at the foot of the screen">
 
-Windows, terminal and launcher:
+Windows and terminal:
 
 ![Dotted title bars, fastfetch, a music visualiser and btop](preview/windows.png)
-![Full-screen app launcher with dotted search](preview/launcher.png)
 
 Widgets, with Dense dots on (demo notifications and London weather):
 
@@ -113,6 +112,7 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
 - **Desktop:** the wallpaper and its pattern, speed and brightness; focus-round quiet and dimming; Dot Search options
 - **Dictation:** mode, language, staying cool and the fan
 - **Terminal:** the fastfetch design
+- **Touchpad:** click force and haptic strength (Framework Laptop 13 Pro's haptic touchpad)
 - **Updates:** install a newer version, or the extras you skipped
 
 Everything else (shortcuts, fonts, each widget's options) stays in Plasma's own settings; Dot Settings has buttons that
@@ -121,7 +121,8 @@ open the right page.
 ### The bar and desktop
 
 - **Weather:** right-click the clock, choose **Configure** and type your city. Do the same for the weather board.
-- **Battery:** click it for a 24-hour charge graph, power profiles and **Awake** (stops dimming and sleeping).
+- **Battery:** click it for a 24-hour charge graph, power profiles and a switch to stop charging at 80%.
+- **Cup** (next to the battery): click it to keep the computer awake (no dimming or sleeping); it lights up while it's on.
 - **Bell:** opens the notification center. Middle-click it for quiet mode.
 - **Focus timer:** during a round, Do Not Disturb is on and other windows dim a little. Both can be turned off in
   Dot Settings.
@@ -163,6 +164,8 @@ is. It runs on your computer with [whisper.cpp](https://github.com/ggml-org/whis
 Optional (tick it on the installer's page). A band of dots hugs the window you're using.
 
 - Switch windows and it flies over like a swarm of bees.
+- Drag a window and the bees break loose and chase it, then settle back round it when you let go.
+- Swipe to another desktop and they follow your fingers to the window waiting there.
 - During a focus round it fills up like a progress ring, and bursts when time's up.
 - Dots fly to new notifications, and to windows that need your attention.
 - It blinks red when the battery is low.
@@ -185,6 +188,9 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 It pauses when windows cover the desktop. Prefer a still picture? Pick `dot-matrix-blackhole.png` from
 **Pictures → Wallpapers** (there's a light one too).
 
+The older [Waywallen](https://github.com/waywallen/waywallen) version still installs with `--wallpaper waywallen`, but
+uses several times more power.
+
 ### Shortcuts
 
 | Keys | Does |
@@ -194,6 +200,7 @@ It pauses when windows cover the desktop. Prefer a still picture? Pick `dot-matr
 | Super+T | Terminal (Ghostty, kitty or Konsole) |
 | Alt+Tab | Window cards |
 | Super+Alt+arrows | Jump to the window in that direction |
+| Super+Shift+T | Edit Tiles |
 
 The keyboard icon in the top bar lists the rest. Change them in System Settings → **Keyboard** → **Shortcuts**.
 
@@ -217,7 +224,6 @@ yourself since installing stay. Packages the extras installed also stay (other a
 | Two bars or docks | Right-click one, **Show Panel Configuration**, and remove it |
 | Lost the icons after changing the Global Theme | System Settings → **Global Theme** → **Dotware** (leave the layout option unticked) |
 | Moving wallpaper is frozen | It pauses behind windows; move or minimise them. Check **Pause on battery** too |
-| Volume pop-up missing after an update | Run `rm ~/.config/systemd/user/plasma-plasmashell.service.d/dot-osd.conf`, then log out and in |
 
 Still stuck? Open an **Issue** with your distro, Plasma version and the error.
 
@@ -290,13 +296,9 @@ it's less polished than dark.
 
 `~/.local/bin/framework-dots-settings --help` lists every other setting you can change from a terminal.
 
-### What do the terminal looks include?
+### Can I make the terminals solid?
 
-Themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch (three designs), btop, cava, bat, delta, lazygit, fzf, eza,
-micro and Neovim. It never replaces your own configs: for git, Alacritty and Ghostty it adds one include line, which the
-uninstaller takes out. It doesn't install the programs themselves. Run `cava-dots` for a dotted music visualiser.
-
-The terminals are slightly see-through (85%). For a solid background, set the opacity to 1 in
+They're slightly see-through (85%). For a solid background, set the opacity to 1 in
 `~/.config/ghostty/framework-dots.ghostty`, `kitty.conf`, or Konsole's profile.
 
 ### What are the extras?
@@ -314,21 +316,6 @@ Things the installer can do with your password, if your computer is missing them
 - **Framework 13 Pro speakers:** installs EasyEffects, for the speaker preset (see [audio](audio/README.md))
 
 Skipped them? **Dot Settings** → **Updates** → **Extras**.
-
-<details>
-<summary><b>Older moving wallpaper (Waywallen)</b></summary>
-
-Before the built-in wallpaper, it ran in a free app called [Waywallen](https://github.com/waywallen/waywallen). That uses
-several times more power, so the built-in one is better for most people.
-
-1. Run the installer with `--wallpaper waywallen` (or `./wallpaper-setup.sh` from a git download). It downloads about 235 MB.
-2. Open **Waywallen**, click the **puzzle piece**, and install `web-wallpaper-plugin.zip` from your **Downloads** folder.
-3. Under **Wallpapers**, click the **drive icon**, add the **FrameworkDots-Wallpapers** folder from your home folder
-   (choose **Workshop** if asked), and refresh.
-4. Right-click the desktop, choose **Desktop and Wallpaper**, set **Wallpaper type** to **Waywallen**, then pick
-   **Dot Matrix Black Hole** in Waywallen.
-
-</details>
 
 ### For tinkerers
 
