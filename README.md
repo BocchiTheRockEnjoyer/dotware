@@ -1,7 +1,16 @@
-# Dotware
+<p align="center">
+  <img src="preview/social-preview.png" alt="Dotware: a dot-matrix rice for KDE Plasma 6" width="100%">
+</p>
 
-A **Nothing-inspired rice for KDE Plasma 6**: dot-matrix everything, in black or white, with grey and an accent colour of
-your choice.
+<h3 align="center">A Nothing-inspired rice for KDE Plasma 6: dot-matrix everything, in black or white, with an accent colour of your choice.</h3>
+
+<p align="center">
+  <a href="#will-it-work-on-my-computer"><img alt="KDE Plasma 6" src="https://img.shields.io/badge/KDE_Plasma-6-F3531A?style=for-the-badge&logo=kde&logoColor=white&labelColor=1a1a1a"></a>
+  <img alt="Wayland" src="https://img.shields.io/badge/Wayland-333333?style=for-the-badge&logo=wayland&logoColor=white">
+  <img alt="Dark and light" src="https://img.shields.io/badge/Dark_%2B_Light-e8e8e8?style=for-the-badge&labelColor=1a1a1a">
+  <a href="#install"><img alt="One-line install" src="https://img.shields.io/badge/Install-One_line-F3531A?style=for-the-badge&labelColor=1a1a1a"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-555555?style=for-the-badge&labelColor=1a1a1a"></a>
+</p>
 
 ![Full desktop in dark mode](preview/desktop-dark.png)
 
