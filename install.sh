@@ -531,6 +531,11 @@ if [ "$ready" = 1 ]; then
     ids="$(plasma "$(cat "$here/layout.js")" | sed -n 's/.*FDIDS \([0-9]* [0-9]*\).*/\1/p' || true)"
     case "$ids" in *[0-9]*) echo "$ids" >> "$state/panels"; echo "Added the bar, dock and widgets." ;; *) echo "The bar and dock may not have been added. Run this installer again to retry." ;; esac
   fi
+  # Once: the lyrics moved into the moving wallpaper, which takes no room on the desktop. The board the installer used
+  # to place is taken off (anyone can add it back from Add Widgets, and the wallpaper's own lyrics then step aside).
+  if [ ! -e "$state/lyrics-in-wallpaper" ]; then
+    plasma 'desktops().forEach(function(d) { d.widgets("local.dotlyrics").forEach(function(w) { w.remove() }) }); print("FDLY")' | grep -q FDLY && touch "$state/lyrics-in-wallpaper"
+  fi
   # Alt+Space opens Dot Search (the Dot Launcher's shortcut). KRunner keeps Alt+F2 and the Search key.
   if [ ! -e "$state/alt-space" ] && plasma 'var n = 0; panels().forEach(function(p) { n += p.widgets("local.dotlauncher").length }); print("FDL" + n)' | grep -q 'FDL[1-9]'; then
     kr="4 org.kde.krunner.desktop _launch KRunner KRunner"

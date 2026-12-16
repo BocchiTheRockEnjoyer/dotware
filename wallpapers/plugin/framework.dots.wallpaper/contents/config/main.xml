@@ -13,5 +13,11 @@
     <entry name="HearMusic" type="Bool"><default>true</default></entry>
     <entry name="AutoTall" type="Bool"><default>true</default></entry>
     <entry name="ShowWeather" type="Bool"><default>false</default></entry>
+    <entry name="Lyrics" type="Bool"><default>true</default></entry>
+    <entry name="LyricsPlace" type="String"><default>beside</default></entry>
+    <entry name="LyricsSize" type="Int"><default>100</default></entry>
+    <entry name="LyricsStyle" type="String"><default>dots</default></entry>
+    <entry name="LyricsBack" type="Int"><default>60</default></entry>
+    <entry name="LyricsOffset" type="Int"><default>0</default></entry>
   </group>
 </kcfg>

@@ -590,6 +590,7 @@ QQC2.ApplicationWindow {
                             }
                             Setting { name: "Pause on battery"; about: "It always pauses behind windows that cover the desktop."; Toggle { key: "wp.PauseBattery" } }
                             Setting { name: "Move with the beat"; about: "Dunes, the disc and the jet react to the music playing."; Toggle { key: "wp.HearMusic" } }
+                            Setting { name: "Lyrics"; about: "The playing song's words, drawn on the wallpaper beside the boards. More options are in the wallpaper's own settings (right-click the desktop)."; Toggle { key: "wp.Lyrics" } }
                             Setting { name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
                             Hint { text: "These go to every screen. For different settings on each screen, right-click that screen's desktop and choose <b>Desktop and Wallpaper</b>." }
                         }

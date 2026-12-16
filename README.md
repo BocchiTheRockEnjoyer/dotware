@@ -53,8 +53,9 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 - **Top bar:** workspaces, music with a visualiser and speaker presets, clock and weather, focus timer, battery with a
   24-hour graph and a charge limit, Wi-Fi, notification center, dictation and Claude Code usage
 - **Dock and launcher:** a floating dotted dock and a full-screen app launcher
-- **Desktop boards:** clock, music player, floating lyrics, weather, calendar, notes and a big visualiser
-- **Moving wallpaper:** a black hole, swirl or dunes that move with your music, and pause behind windows
+- **Desktop boards:** clock, music player, weather, calendar, notes and a big visualiser
+- **Moving wallpaper:** a black hole, swirl or dunes that move with your music, with the song's lyrics floating in
+  time, and pause behind windows
 - **Windows:** they form from dots, dissolve, and pour into the dock; an optional glow follows the window you're using
 - **Dot Search** (Alt+Space): apps, files, settings, bookmarks, maths and more, written out as a sentence
 - **Dictation** (Super+H): talk anywhere and the words are typed for you, on your own computer
@@ -117,7 +118,9 @@ open the right page.
 - **Focus timer:** during a round, Do Not Disturb is on and other windows dim a little. Both can be turned off in
   Dot Settings.
 - **App launcher:** the nine dots in the dock. Start typing to search; Esc closes.
-- **Lyrics board:** while a song plays, its words float on the wallpaper in time. Click a line to jump to it.
+- **Lyrics:** while a song plays, the moving wallpaper shows its words in time. Change their spot, size and lettering
+  in the wallpaper's settings. To place them anywhere, or on another wallpaper, add the **Dot Board Lyrics** widget
+  instead (click a line there to jump to it); the wallpaper's own lyrics step aside while it's there.
 - **More boards:** right-click the desktop, choose **Add Widgets** and search for **Dot** (calendar, notes, visualiser).
   Most boards have a **Dense dots** option in their settings.
 - **Move widgets:** right-click the desktop and choose **Enter Edit Mode**.

@@ -13,6 +13,6 @@ var desk = (typeof desktopForScreen === "function" && desktopForScreen(0)) || de
 if (desk) { desk.addWidget("local.dotboard", 64, 64, 416, 208); desk.addWidget("local.dotmedia", 64, 304, 464, 208);
   var g = screenGeometry(desk.screen), low = g && g.height < 840;   // beside the clock on short screens, so it stays clear of the dock
   desk.addWidget("local.dotweather", low ? 512 : 64, low ? 64 : 544, 416, 208);
-  // Lyrics float in the open space right of the boards, hidden until something plays
-  var lw = 760, lx = g ? Math.max(528, Math.round(528 + (g.width - 528 - lw) / 2)) : 560; desk.addWidget("local.dotlyrics", low ? 528 : lx, low ? 300 : (g ? Math.round(g.height * 0.2) : 200), lw, 380); }
+  // (the lyrics are drawn by the moving wallpaper now, so they take no room here; the Dot Board Lyrics widget is still there to add)
+}
 print("FDIDS " + t.id + " " + d.id);

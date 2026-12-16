@@ -13,7 +13,7 @@
 #       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
 #       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
 #       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
-#       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather (on|off)  dense (on|off: every board)
+#       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
 #       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  quiet focusdim (on|off: Do Not Disturb / dim the other windows during focus rounds)
 #       glow.fps (1-10: the settled glow's updates a second)  glow.beat (off|on|ac: the glow pulses to music; ac: only plugged in)
 #       charge (off|50-100: stop charging the battery at that percent)  speakers (an EasyEffects output preset's name)
@@ -139,7 +139,7 @@ get() {
   plasma 'var wp = "other", o = "", on = 0, off = 0, bell = "on";
     desktops().forEach(function(d) {
       if (d.wallpaperPlugin == "framework.dots.wallpaper") { if (wp != "dots") { wp = "dots"; d.currentConfigGroup = '"$WP"';
-        var def = { Pattern: "blackhole", Fps: 20, Speed: 100, Brightness: 100, PauseBattery: false, HearMusic: true, ShowWeather: false };
+        var def = { Pattern: "blackhole", Fps: 20, Speed: 100, Brightness: 100, PauseBattery: false, HearMusic: true, ShowWeather: false, Lyrics: true };
         Object.keys(def).forEach(function(k) { var v = d.readConfig(k); if (v === undefined || v === null || v === "") v = def[k]; o += "wp." + k + "=" + (v === true || v === "true" ? "on" : v === false || v === "false" ? "off" : v) + "\n" }) } }
       else if (wp == "other" && d.wallpaperPlugin == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; if (String(d.readConfig("Image")).indexOf("dot-matrix-blackhole") >= 0) wp = "picture" }
       '"$BOARDS"'.forEach(function(n) { d.widgets(n).forEach(function(w) { w.currentConfigGroup = ["General"]; var v = w.readConfig("dense"); if (v === true || v === "true") on++; else off++ }) })
@@ -277,7 +277,7 @@ set_() {
     wp.Fps) num "$v" 10 60 || return 2; wp_set Fps "$v" ;;
     wp.Speed) num "$v" 25 200 || return 2; wp_set Speed "$v" ;;
     wp.Brightness) num "$v" 40 250 || return 2; wp_set Brightness "$v" ;;
-    wp.PauseBattery|wp.HearMusic|wp.ShowWeather) case "$v" in on|off) wp_set "${k#wp.}" "$v" ;; *) return 2 ;; esac ;;
+    wp.PauseBattery|wp.HearMusic|wp.ShowWeather|wp.Lyrics) case "$v" in on|off) wp_set "${k#wp.}" "$v" ;; *) return 2 ;; esac ;;
     dense) case "$v" in on|off)
              plasma 'desktops().forEach(function(d) { '"$BOARDS"'.forEach(function(n) { d.widgets(n).forEach(function(w) { w.currentConfigGroup = ["General"]; w.writeConfig("dense", '"$([ "$v" = on ] && echo true || echo false)"'); w.reloadConfig() }) }) })' >/dev/null ;;
            *) return 2 ;; esac ;;

@@ -19,6 +19,9 @@ WallpaperItem {
     // isn't the Black hole → Disc pattern. They find it by looking for this name on the desktop.
     readonly property real fdDisc: dots.diving ? dots.sand : -1
     readonly property real fdHorizon: dots.diving ? dots.aim.y / dots.gh : 0.68     // the disc's horizon, 0 top .. 1 bottom
+    // How many Dot Board Lyrics widgets are on this desktop (they count themselves in). While there's one, the
+    // wallpaper leaves its own lyrics out, so they don't show twice.
+    property int fdLyricsBoards: 0
 
     Loader {
         id: cover
@@ -110,5 +113,21 @@ WallpaperItem {
         weather: sky.item ? sky.item.kind : 0
         wet: sky.item ? sky.item.wet : 0
         storm: !!(sky.item && sky.item.storm)
+    }
+    // The lyrics, drawn here so they take no room on the desktop
+    Loader {
+        anchors.fill: parent
+        active: root.cfg.Lyrics && root.fdLyricsBoards <= 0
+        source: "WallLyrics.qml"
+        onLoaded: {
+            item.place = Qt.binding(() => root.cfg.LyricsPlace)
+            item.size = Qt.binding(() => root.cfg.LyricsSize)
+            item.style = Qt.binding(() => root.cfg.LyricsStyle)
+            item.backOpacity = Qt.binding(() => root.cfg.LyricsBack)
+            item.offset = Qt.binding(() => root.cfg.LyricsOffset)
+            item.dark = Qt.binding(() => !root.light)
+            item.disc = Qt.binding(() => root.fdDisc)
+            item.horizon = Qt.binding(() => root.fdHorizon)
+        }
     }
 }
