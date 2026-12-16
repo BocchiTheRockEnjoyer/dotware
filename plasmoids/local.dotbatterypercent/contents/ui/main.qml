@@ -123,22 +123,27 @@ PlasmoidItem {
     property string charge: ""
     readonly property string tool: "\"$HOME/.local/bin/framework-dots-settings\""
     readonly property int chargeAt: { var n = Number(charge); return n > 0 && n < 100 ? n : 0 }
+    // After you flip something, a check that was already running can come back with the old state and flip the switch
+    // back until the next one. So for a few seconds a reading that disagrees with what you just chose is ignored.
+    property double awakeHold: 0
+    property double chargeHold: 0
+    property double profileHold: 0
     function setCharge(on) {
-        charge = on ? "80" : "100"
+        charge = on ? "80" : "100"; chargeHold = Date.now() + 8000
         sh.run(tool + " set charge " + (on ? 80 : "off") + " >/dev/null 2>&1; true"); later.restart()
     }
     readonly property string awakeCmd: "kde-inhibit --power --screenSaver sleep 99999998"   // how older versions ran it
     // Keep awake runs as its own little user service, so restarting the taskbar doesn't end it (as a child of plasmashell
     // it was stopped along with it). It ends at logout.
     readonly property string awakeUnit: "framework-dots-awake"
-    readonly property var cup: ["..#..#..#..", ".#..#..#...", "...........", "#########..", "#.......###", "#.......#.#", "#.......#.#", "#.......###", ".#.....#...", "..#####....", "..........."]
+    readonly property var cup: ["...........", "..#..#..#..", ".#..#..#...", "...........", "#########..", "#.......###", "#.......#.#", "#.......#.#", "#.......###", ".#.....#...", "..#####...."]
     function setAwake(on) {
-        awake = on
+        awake = on; awakeHold = Date.now() + 8000
         sh.run(on ? "systemd-run --user --quiet --collect --unit=" + awakeUnit + " kde-inhibit --power --screenSaver sleep infinity >/dev/null 2>&1 || setsid -f " + awakeCmd + " >/dev/null 2>&1"
                   : "systemctl --user stop " + awakeUnit + " 2>/dev/null; pkill -fx '" + awakeCmd + "'; pkill -fx 'sleep 99999998'")
         later.restart()
     }
-    function setProfile(p) { profile = p; sh.run("powerprofilesctl set " + p); later.restart() }
+    function setProfile(p) { profile = p; profileHold = Date.now() + 8000; sh.run("powerprofilesctl set " + p); later.restart() }
     // "13.8 minutes" -> "14 min", "1.2 hours" -> "1 h 12 min"
     function fmtTime(t) {
         var m = /([\d.]+)\s*(\w+)/.exec(t || ""); if (!m) return ""
@@ -158,14 +163,14 @@ PlasmoidItem {
         interval: root.expanded ? 5000 : 60000
         connectedSources: [cmd]
         onNewData: (src, d) => {
-            var i = {}
+            var i = {}, now = Date.now()
             d.stdout.split("\n").forEach(l => {
                 var f = l.split("|")
                 if (f[0] === "U") i[f[1]] = f[2]
-                else if (f[0] === "P") root.profile = f[1] || ""
+                else if (f[0] === "P") { var p = f[1] || ""; if (p === root.profile || now > root.profileHold) { root.profile = p; root.profileHold = 0 } }
                 else if (f[0] === "A") root.canAwake = f[1] === "1"
-                else if (f[0] === "K") root.awake = f[1] === "1"
-                else if (f[0] === "C") root.charge = f[1] || "none"
+                else if (f[0] === "K") { var k = f[1] === "1"; if (k === root.awake || now > root.awakeHold) { root.awake = k; root.awakeHold = 0 } }
+                else if (f[0] === "C") { var c = f[1] || "none"; if ((Number(c) > 0 && Number(c) < 100) === (root.chargeAt > 0) || now > root.chargeHold) { root.charge = c; root.chargeHold = 0 } }
             })
             root.info = i
         }
@@ -224,7 +229,7 @@ PlasmoidItem {
 
     compactRepresentation: MouseArea {
         onClicked: root.expanded = !root.expanded
-        Layout.minimumWidth: grid.width + (cupIcon.visible ? cupIcon.width + 14 : 0) + Kirigami.Units.smallSpacing * 2      // the cup sits as far from the battery as tray icons are from each other
+        Layout.minimumWidth: grid.width + (cupIcon.visible ? cupIcon.width + 9 : 0) + Kirigami.Units.smallSpacing * 2      // the cup sits a little closer to the battery than tray icons are to each other, as one pair
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
         Layout.fillHeight: true
@@ -233,7 +238,7 @@ PlasmoidItem {
             id: cupIcon
             visible: root.canAwake
             anchors { left: parent.left; leftMargin: Kirigami.Units.smallSpacing; verticalCenter: parent.verticalCenter }
-            rows: root.cup; pitch: 1.8
+            rows: root.cup; pitch: 2           // the battery's own dot spacing and height
             color: root.awake ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
             opacity: root.awake ? 1 : 0.45
             MouseArea { anchors.fill: parent; anchors.margins: -3; cursorShape: Qt.PointingHandCursor; onClicked: root.setAwake(!root.awake) }
@@ -260,8 +265,11 @@ PlasmoidItem {
         }
     }
     fullRepresentation: Item {
-        Layout.preferredWidth: col.implicitWidth + 28
-        Layout.preferredHeight: col.implicitHeight + 24
+        // In the tray the pop-up is the tray's size, wider than this asks for, so the column fills it, keeping the same
+        // margin all round, instead of sitting in the middle with wide sides.
+        readonly property real pad: 26
+        Layout.preferredWidth: 300 + 2 * pad
+        Layout.preferredHeight: col.implicitHeight + 2 * pad
         Layout.minimumWidth: Layout.preferredWidth
         Layout.minimumHeight: Layout.preferredHeight
         Layout.maximumWidth: Layout.preferredWidth
@@ -269,7 +277,7 @@ PlasmoidItem {
         ColumnLayout {
             id: col
             anchors.centerIn: parent
-            width: 300
+            width: Math.max(300, parent.width - 2 * parent.pad)
             spacing: 12
             RowLayout {
                 spacing: 12
@@ -287,11 +295,11 @@ PlasmoidItem {
                     }
                 }
             }
-            DotBar { cols: 37; rows: 2; pitch: 8; value: root.percent / 100; hot: root.low; hotColor: root.warn; Layout.alignment: Qt.AlignHCenter }
+            DotBar { cols: Math.floor((col.width + 2) / 8); rows: 2; pitch: 8; value: root.percent / 100; hot: root.low; hotColor: root.warn; Layout.alignment: Qt.AlignHCenter }
             History {
                 opacity: root.history.length > 0 ? 1 : 0       // keeps its space while loading, so the popup doesn't change size
                 Layout.alignment: Qt.AlignHCenter
-                columns: root.history; start: root.histStart; rows: 20; pitch: (300 - axisW) / root.histCols
+                columns: root.history; start: root.histStart; rows: 20; pitch: (col.width - axisW) / root.histCols
                 ink: root.ink; accent: Kirigami.Theme.highlightColor
             }
             RowLayout {
@@ -308,13 +316,13 @@ PlasmoidItem {
             // the charge limit: stop at 80% (or what Dot Settings set), so a laptop that's mostly plugged in lasts longer
             RowLayout {
                 visible: root.charge !== "" && root.charge !== "none"
-                spacing: 8; Layout.fillWidth: true
+                spacing: 12; Layout.fillWidth: true
                 ColumnLayout {
-                    spacing: 0; Layout.fillWidth: true
+                    spacing: 2; Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter
                     PC.Label { text: "Stop charging at " + (root.chargeAt || 80) + "%"; Layout.fillWidth: true }
                     PC.Label {
                         Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
-                        text: root.charge === "setup" ? "Needs your password once" : "Helps the battery last when you're mostly plugged in"
+                        text: root.charge === "setup" ? "Needs your password once" : "Keeps the battery healthier"
                     }
                 }
                 PC.Button {
@@ -323,6 +331,7 @@ PlasmoidItem {
                     onClicked: { sh.run(root.tool + " extras install charge >/dev/null 2>&1; true"); setupCheck.restart() }
                 }
                 PC.Switch {
+                    Layout.alignment: Qt.AlignVCenter | Qt.AlignRight; Layout.rightMargin: -4      // its knob lines up with the graph's edge
                     visible: root.charge !== "setup"
                     checked: root.chargeAt > 0
                     onToggled: root.setCharge(checked)
