@@ -152,8 +152,11 @@ PlasmoidItem {
             for (var i = 0; i < p.children.length; i++) if (p.children[i] && p.children[i].fdDisc !== undefined) return p.children[i]
         return null
     }
-    Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: Plasmoid.configuration.withDisc && !root.wallItem; onTriggered: root.wallItem = root.findWallpaper() }
+    // (when the wallpaper changes, the old one's item goes away and wallItem turns null, so this looks again)
+    Timer { interval: 3000; repeat: true; triggeredOnStart: true; running: !root.wallItem; onTriggered: root.wallItem = root.findWallpaper() }
     readonly property real disc: Plasmoid.configuration.withDisc && root.wallItem ? root.wallItem.fdDisc : -1
+    // The board belongs to Dotware's wallpaper: on any other (a picture of your own, say) it stays out of sight
+    readonly property bool onOurWall: !!root.wallItem
 
     fullRepresentation: Item {
         id: full
@@ -175,7 +178,7 @@ PlasmoidItem {
         property real lastSink: 0
         Behavior on spin { NumberAnimation { duration: 500; easing.type: Easing.InOutSine } }
         onSinkChanged: { if (sink > lastSink + 1e-4) spin = -1; else if (sink < lastSink - 1e-4) spin = 1; lastSink = sink }
-        opacity: editing ? 1 : following ? (sink < 0.999 ? 1 : 0) : hideNow ? 0 : 1
+        opacity: editing ? 1 : !root.onOurWall ? 0 : following ? (sink < 0.999 ? 1 : 0) : hideNow ? 0 : 1
         Behavior on opacity { enabled: !full.following; NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
         visible: opacity > 0.001
         // Text size follows the widget: resize it to make the words bigger or smaller
