@@ -109,21 +109,28 @@ class DotWipe {
         w.heldArriving = arriving; w.heldAt = p; w.heldT = Date.now();
     }
     // ---- the window glow (the framework_dots_glow script's see-through layer over everything) ----
-    // KWin tells only effects about a swipe in progress, so the glow would keep outlining a window this sweep has
-    // already taken away. Fade the glow out while the swipe is held; when it ends the glow flies to the new window.
+    // KWin tells only effects about a swipe in progress, so the glow would keep outlining a window this sweep is taking
+    // away. Its outline fades with the sweep, at the same steady pace (back in if you swipe back); when the switch
+    // happens the glow script sends its bees round the screen to the window on the new desktop.
     static isGlow(w) { return String(w.caption).indexOf("framework-dots-glow") === 0; }
-    hideGlow() {
+    glowTo(v) {
         for (const g of effects.stackingOrder) {
-            if (!DotWipe.isGlow(g) || g.glowOff !== undefined) continue;
+            if (!DotWipe.isGlow(g)) continue;
+            if (g.glowOff !== undefined) {
+                if (Date.now() - g.glowT < DotWipe.STEP || Math.abs(v - g.glowAt) < 0.01) continue;
+                if (retarget(g.glowOff, v, DotWipe.GLIDE)) { g.glowAt = v; g.glowT = Date.now(); continue; }
+                cancel(g.glowOff); delete g.glowOff;
+            }
             if (g.glowOn !== undefined) { cancel(g.glowOn); delete g.glowOn; }
-            g.glowOff = set({ window: g, duration: 120, keepAlive: false, animations: [{ type: Effect.Opacity, from: 1, to: 0 }] });
+            g.glowOff = set({ window: g, duration: 1, curve: QEasingCurve.Linear, keepAlive: false, animations: [{ type: Effect.Opacity, from: v, to: v }] });
+            g.glowAt = v; g.glowT = Date.now();
         }
     }
     showGlow() {
         for (const g of effects.stackingOrder) {
             if (!DotWipe.isGlow(g) || g.glowOff === undefined) continue;
-            cancel(g.glowOff); delete g.glowOff;
-            g.glowOn = animate({ window: g, duration: 220, keepAlive: false, animations: [{ type: Effect.Opacity, from: 0, to: 1 }] });
+            const from = g.glowAt; cancel(g.glowOff); delete g.glowOff;
+            g.glowOn = animate({ window: g, duration: Math.round(220 * (1 - from)) + 1, keepAlive: false, animations: [{ type: Effect.Opacity, from: from, to: 1 }] });
         }
     }
     dropSwipe() { if (this.swipe) for (const h of this.swipe.held) this.unhold(h[0]); this.swipe = null; this.lastStep = 0; }
@@ -136,7 +143,6 @@ class DotWipe {
         const way = across ? [d < 0 ? -1 : 1, 0] : [0, d < 0 ? -1 : 1];
         const to = d === 0 ? null : DotWipe.neighbour(cur, way), want = Math.min(1, Math.abs(d));
         if (!to) { this.dropSwipe(); this.showGlow(); return; }  // at the edge, or back at the start
-        this.hideGlow();
         if (this.swipe && (this.swipe.from !== cur || this.swipe.to !== to)) this.dropSwipe();   // changed direction
         // A touchscreen reaches the end of the swipe after a short drag, so following it exactly finished the sweep
         // before the fingers lifted and it looked instant. Follow at most one whole sweep per 0.4 of the switch time;
@@ -144,6 +150,7 @@ class DotWipe {
         const was = this.swipe ? this.swipe.p : 0, most = Math.min(gap, 100) / (this.time * 0.4);
         const p = Math.max(was - most, Math.min(was + most, want));
         this.lastStep = now;
+        this.glowTo(1 - p);
         const held = [];
         for (const w of effects.stackingOrder) {
             if (w == moving || w.minimized || !w.isOnActivity(effects.currentActivity) || DotWipe.isGlow(w)) continue;

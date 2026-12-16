@@ -53,7 +53,8 @@ Item {
     property real time: 0
     property real ripple: 0
     property real flyStart: -100
-    readonly property real flyP: Math.min(1, Math.max(0, (time - flyStart) / flight))
+    property real flyLen: flight
+    readonly property real flyP: Math.min(1, Math.max(0, (time - flyStart) / flyLen))
     readonly property bool flying: flyP < 1
     property vector4d rectA: Qt.vector4d(0, 0, 0, 0)      // leaving
     property vector4d rectB: Qt.vector4d(0, 0, 0, 0)      // arriving
@@ -282,15 +283,49 @@ Item {
         function onWindowAdded(w) { root.watchCover(w); root.watchAttention(w); if (w && (w.notification || w.criticalNotification)) { root.notifWin = w; notifSoon.restart() } }
         function onWindowRemoved() { root.queueRecover(); lateRecover.restart() }
         function onWindowActivated() { root.queueRecover() }
-        function onCurrentDesktopChanged() { root.queueRecover() }
+        function onCurrentDesktopChanged() { root.queueRecover(); root.deskSwitch() }
     }
+
+    // ---- switching desktops ----
+    // The window the glow was on stays behind: let go of it at once (an empty desktop gets no glow), and the next
+    // window comes in with the screen swarm below instead of just fading in.
+    property double deskAt: 0
+    function deskSwitch() {
+        deskAt = Date.now()
+        if (win && !win.deleted && !onDesk(win)) { letGo.stop(); win = null }
+        // KWin often picks the new desktop's window just before it says the desktop changed: turn that flight round
+        else if (win && shown && beesOut && deskAt - launchedAt < 250) screenSwarm()
+    }
+    readonly property real screenFlight: 1.35
+    // bees burst from all round the edge of the screen, swirl as one big ring, then close in on the window's outline
+    function screenSwarm() {
+        resetSpread()
+        var b = rectB, W = area.width, H = area.height, n = maxBees, list = []
+        var edge = Qt.vector4d(6, 6, W - 12, H - 12), ring = Math.min(W, H) * 0.34
+        cloud = Qt.point(W / 2, H / 2)
+        rectA = Qt.vector4d(b.x + b.z / 2, b.y + b.w / 2, 0, 0); flyLen = screenFlight * 0.5; flyStart = time + screenFlight * 0.4   // the band builds up as they land
+        for (var i = 0; i < n; i++) {
+            var s = (i + Math.random()) / n, k = Math.random()
+            list.push({ p0: edgePoint(edge, s, -Math.random() * 30), p3: edgePoint(b, (s + (Math.random() - 0.5) * 0.04 + 1) % 1, 2 + Math.random() * 5),
+                        r: ring * (0.55 + 0.6 * k), w: (Math.random() < 0.8 ? 1 : -1) * (1.4 + 1.6 * Math.random()), ph: 6.2832 * s,
+                        delay: Math.random() * 0.18, len: 0.66 + Math.random() * 0.14,
+                        buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 2 })
+        }
+        beeStart = time; beeFlight = screenFlight; bees = list; beesOut = true
+        for (var j = 0; j < swarm.count; j++) { var it = swarm.itemAt(j); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
+        moveBees()
+    }
+    function justSwitched() { return Date.now() - deskAt < 1500 }
 
     property var lastWin: null
     property bool shown: false
     function v(r) { return Qt.vector4d(r.x, r.y, r.width, r.height) }
     onRelChanged: {
         if (!win || dragging) return                  // during a drag the band stays where the window was
-        if (win !== lastWin && shown && lastWin !== null) { rectA = rectB; rectB = v(rel); flyStart = time; launch() }
+        if (win !== lastWin && shown && lastWin !== null) {
+            rectA = rectB; rectB = v(rel)
+            if (justSwitched()) screenSwarm(); else { flyLen = flight; flyStart = time; launch() }
+        }
         else { rectB = v(rel); if (!flying) rectA = rectB }
         lastWin = win
         place()
@@ -308,6 +343,7 @@ Item {
         if (!was) {
             if (win) { rectB = v(rel); rectA = rectB }
             if (spread > 0) { spreadTarget = 0; fadeIn.stop(); fx.opacity = 1; layer.show() }      // swarm back
+            else if (win && justSwitched()) { fadeIn.stop(); fx.opacity = 1; layer.show(); screenSwarm() }   // a new desktop
             else { fx.opacity = 0; layer.show(); fadeIn.restart() }
         }
     }
@@ -330,7 +366,9 @@ Item {
         d -= w; return Qt.point(r.x - out, r.y + h - d)
     }
     function nearest(r, p) { return Qt.point(Math.min(Math.max(p.x, r.x), r.x + r.z), Math.min(Math.max(p.y, r.y), r.y + r.w)) }
+    property double launchedAt: 0
     function launch() {
+        launchedAt = Date.now()
         resetSpread()
         var a = rectA, b = rectB, n = Math.min(maxBees, Math.round((a.z + a.w + b.z + b.w) / 8)), list = []
         var ca = Qt.point(a.x + a.z / 2, a.y + a.w / 2), cb = Qt.point(b.x + b.z / 2, b.y + b.w / 2)
