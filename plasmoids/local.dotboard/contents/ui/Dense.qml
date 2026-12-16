@@ -113,9 +113,15 @@ Item {
     Item {
         id: full
         anchors.fill: parent
-        readonly property real pitch: Math.min(width / root.cols, height / root.rows)
+        // While you resize, the board keeps the dot size it had and is stretched to fit, and it's laid out and redrawn once
+        // you stop (redrawing every dot on every step of a resize made it lag)
+        readonly property real live: Math.min(width / root.cols, height / root.rows)
+        property real pitch: 0
+        onLiveChanged: if (pitch <= 0) pitch = live; else settle.restart()
+        Timer { id: settle; interval: 150; onTriggered: full.pitch = full.live }
         Rectangle {
             id: board
+            scale: full.pitch > 0 ? full.live / full.pitch : 1
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
             radius: full.pitch * 4.4

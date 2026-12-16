@@ -115,7 +115,12 @@ PlasmoidItem {
         Layout.preferredHeight: 208
         Layout.minimumWidth: 240
         Layout.minimumHeight: 116
-        readonly property real p: Math.min(width / root.cols, height / root.rows)
+        // While you resize, the board keeps the dot size it had and is stretched to fit, and it's laid out and redrawn once
+        // you stop (redrawing every dot on every step of a resize made it lag)
+        readonly property real live: Math.min(width / root.cols, height / root.rows)
+        property real p: 0
+        onLiveChanged: if (p <= 0) p = live; else settle.restart()
+        Timer { id: settle; interval: 150; onTriggered: view.p = view.live }
 
         // Cover sampled at 3x3 pixels per dot, hidden behind the board
         Image { id: img; source: root.art; asynchronous: true; visible: false; sourceSize.width: 240 * root.k; onStatusChanged: if (status === Image.Ready) probe.fetch(); else if (root.art === "") { probe.px = []; probe.done = ""; cover.requestPaint() } }
@@ -163,6 +168,7 @@ PlasmoidItem {
 
         Rectangle {
             id: board
+            scale: view.p > 0 ? view.live / view.p : 1
             anchors.centerIn: parent
             width: view.p * root.cols; height: view.p * root.rows
             radius: view.p * 2.2
