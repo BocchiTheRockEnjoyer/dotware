@@ -1,0 +1,44 @@
+name: Something's broken
+description: Report a problem with Dotware
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Screenshots help a lot.
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distro
+      placeholder: e.g. CachyOS, Fedora KDE 42, Kubuntu 25.04
+    validations:
+      required: true
+  - type: input
+    id: plasma
+    attributes:
+      label: Plasma version
+      description: Search the app menu for **About this System** and look at **KDE Plasma Version**.
+      placeholder: e.g. 6.4.5
+    validations:
+      required: true
+  - type: dropdown
+    id: session
+    attributes:
+      label: Session
+      options: [Wayland, X11, Not sure]
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card
+      placeholder: e.g. Intel Arc, AMD Radeon 780M, NVIDIA RTX 4060
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message or installer output
+      description: Anything the installer or terminal printed. It's formatted as code for you.
+      render: text

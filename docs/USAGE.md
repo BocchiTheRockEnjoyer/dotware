@@ -1,0 +1,61 @@
+# Using Dotware
+
+The longer guides for Dotware's bigger features. For installing, see the [README](../README.md).
+
+## Dot Search
+
+**Alt+Space** opens it. What you type becomes a sentence, like *Open fir|efox, Web Browser.* **Tab** finishes the word,
+**↑ ↓** choose and **Enter** opens. It finds:
+
+- apps, windows, settings, files and maths (the same results as KRunner)
+- recent files and folders
+- bookmarks from Firefox-based browsers (Floorp, Firefox, LibreWolf, Zen), and open tabs with KDE's
+  [Plasma Integration](https://addons.mozilla.org/firefox/addon/plasma-integration/) add-on
+- site searches by keyword: `yt lofi`, `gh kitty`, `w`, `aw` and more (add your own in
+  `~/.config/framework-dots/search-sites`)
+- Slack channels and people you save in `~/.config/framework-dots/slack-links`
+- your phone's contacts through KDE Connect: **Call**, **Text**, or `text sam running late`
+
+KRunner stays on **Alt+F2**.
+
+## Dictation
+
+Press **Super+H** anywhere and talk. Tap to start and stop, or hold while you talk. The words are typed where your cursor
+is. It runs on your computer with [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing is sent online.
+
+- The first time, it downloads a speech model (about 550 MB).
+- For words as you speak, click the microphone in the tray and choose **Live** (English only, a bit less accurate).
+- On a Framework laptop it can start the fan while you talk: tick it on the installer's page, or press **Allow** in
+  **Dot Settings** → **Dictation**.
+
+## Window glow
+
+Optional (tick it on the installer's page). A band of dots hugs the window you're using.
+
+- Switch windows and it flies over like a swarm of bees.
+- Drag a window and the bees break loose and chase it, then settle back round it when you let go.
+- Swipe to another desktop and they follow your fingers to the window waiting there.
+- During a focus round it fills up like a progress ring, and bursts when time's up.
+- Dots fly to new notifications, and to windows that need your attention.
+- It blinks red when the battery is low.
+- **Pulse to music** (Dot Settings → Windows): while music plays, it swells with each beat. On, off, or only when
+  plugged in; it costs up to about 1 W more while music plays.
+
+It costs about half a watt.
+
+## Wallpaper
+
+Right-click the desktop and choose **Desktop and Wallpaper** to change the pattern, speed or brightness.
+
+- **Black hole:** a slowly turning disc of dots
+- **Swirl:** dots drifting out on a spiral
+- **Dunes:** dotted haze that rises and sparks with the beat
+- **Black hole → Disc:** when music plays you dive into the disc, and rise back out when it stops
+- **Jet:** for portrait screens (used automatically on any tall screen)
+- **Weather** (beta, off by default): rain and snow where you are
+
+It pauses when windows cover the desktop. Prefer a still picture? Pick `dot-matrix-blackhole.png` from
+**Pictures → Wallpapers** (there's a light one too).
+
+The older [Waywallen](https://github.com/waywallen/waywallen) version still installs with `--wallpaper waywallen`, but
+uses several times more power.

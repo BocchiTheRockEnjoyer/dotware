@@ -7,9 +7,18 @@
 <p align="center">
   <a href="#will-it-work-on-my-computer"><img alt="KDE Plasma 6" src="https://img.shields.io/badge/KDE_Plasma-6-F3531A?style=for-the-badge&logo=kde&logoColor=white&labelColor=1a1a1a"></a>
   <img alt="Wayland" src="https://img.shields.io/badge/Wayland-333333?style=for-the-badge&logo=wayland&logoColor=white">
-  <img alt="Dark and light" src="https://img.shields.io/badge/Dark_%2B_Light-e8e8e8?style=for-the-badge&labelColor=1a1a1a">
+  <a href="https://github.com/BocchiTheRockEnjoyer/dotware/releases"><img alt="Latest version" src="https://img.shields.io/github/v/release/BocchiTheRockEnjoyer/dotware?style=for-the-badge&label=Version&color=e8e8e8&labelColor=1a1a1a"></a>
   <a href="#install"><img alt="One-line install" src="https://img.shields.io/badge/Install-One_line-F3531A?style=for-the-badge&labelColor=1a1a1a"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-555555?style=for-the-badge&labelColor=1a1a1a"></a>
+</p>
+
+<p align="center">
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#features"><b>Features</b></a> ·
+  <a href="#screenshots"><b>Screenshots</b></a> ·
+  <a href="docs/USAGE.md"><b>Guide</b></a> ·
+  <a href="#faq"><b>FAQ</b></a> ·
+  <a href="#uninstall"><b>Uninstall</b></a>
 </p>
 
 ![Full desktop in dark mode](preview/desktop-dark.png)
@@ -38,7 +47,7 @@ Nothing changes until then, and only the extras marked **Needs your password onc
 There's no need to log out afterwards: everything reloads by itself. Your old settings are saved first, and
 [one command undoes it all](#uninstall). To update, run the same command again, or use **Dot Settings** → **Updates**.
 
-## What's included
+## Features
 
 - **Look:** dotted icons, pointer, title bars, splash screen and fonts, in dark and light, in any accent colour
 - **Top bar:** workspaces, music with a visualiser and speaker presets, clock and weather, focus timer, battery with a
@@ -55,48 +64,29 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 - **Framework Laptop 13 Pro:** an optional EasyEffects preset for clearer speakers (offered only on that laptop), and
   the haptic touchpad's click force and haptic strength in Dot Settings
 
+## Screenshots
+
 <details>
-<summary><b>Screenshots</b></summary>
+<summary><b>More screenshots</b> (widgets shown with Dense dots on, demo notifications and London weather)</summary>
 
-Wallpapers: swirl and dunes:
-
-![The swirl pattern of the moving dot wallpaper](preview/swirl.png)
-<img src="preview/dunes.png" width="400" alt="Dunes pattern: drifting dotted haze at the foot of the screen">
-
-Windows and terminal:
-
-![Dotted title bars, fastfetch, a music visualiser and btop](preview/windows.png)
-
-Widgets, with Dense dots on (demo notifications and London weather):
-
-<img src="preview/weather.png" width="760" alt="Weather and calendar popup">
-<img src="preview/music.png" width="330" alt="Music player popup"> <img src="preview/system.png" width="330" alt="System monitor popup">
-<img src="preview/boards.png" width="420" alt="Desktop clock and media player">
-<img src="preview/boards-more.png" width="640" alt="Dotted calendar, notes and visualiser boards">
-<img src="preview/battery.png" width="640" alt="Battery pop-up with a dotted 24-hour charge graph, in dark and light">
-<img src="preview/center.png" width="360" alt="Notification center"> <img src="preview/volume.png" width="320" alt="Volume pop-up">
-<img src="preview/popups.png" width="330" alt="Notification pop-ups"> <img src="preview/timer.png" width="310" alt="Timer popup">
-<img src="preview/weather-board.png" width="420" alt="Dotted weather board">
-<img src="preview/visualisers.png" width="600" alt="Five dotted visualiser styles">
-<img src="preview/shortcuts.png" width="640" alt="Keyboard shortcuts popup">
-<img src="preview/claude.png" width="310" alt="Claude Code usage popup">
-
-Lyrics, in dots or serif italic:
-
-<img src="preview/lyrics.png" width="400" alt="Lyrics in dotted capitals over the dunes"> <img src="preview/lyrics-serif.png" width="400" alt="Lyrics in serif italic over the dunes">
-
-Alt+Tab, KRunner and the pointer:
-
-![Alt+Tab window cards](preview/alttab.png)
-<img src="preview/krunner.png" width="560" alt="KRunner with a dotted search field">
-<img src="preview/pointer.png" width="640" alt="Black and white dotted pointers">
-
-Terminals, tools and icons:
-
-![Konsole and Alacritty in the Dotware colours](preview/terminals.png)
-![KWrite, delta, lazygit and eza](preview/tools.png)
-![Icons](preview/icons.png)
-![Folders and file types](preview/files.png)
+<table>
+<tr><td width="50%" align="center" valign="top"><img src="preview/swirl.png" width="100%" alt="Swirl wallpaper"><br><sub>Swirl wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/dunes.png" width="100%" alt="Dunes wallpaper"><br><sub>Dunes wallpaper</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/lyrics.png" width="100%" alt="Lyrics in dots"><br><sub>Lyrics in dots</sub></td><td width="50%" align="center" valign="top"><img src="preview/lyrics-serif.png" width="100%" alt="Lyrics in serif italic"><br><sub>Lyrics in serif italic</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/windows.png" width="100%" alt="Title bars, fastfetch, visualiser and btop"><br><sub>Title bars, fastfetch, visualiser and btop</sub></td><td width="50%" align="center" valign="top"><img src="preview/tools.png" width="100%" alt="KWrite, delta, lazygit and eza"><br><sub>KWrite, delta, lazygit and eza</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/weather.png" width="100%" alt="Weather and calendar"><br><sub>Weather and calendar</sub></td><td width="50%" align="center" valign="top"><img src="preview/krunner.png" width="100%" alt="KRunner"><br><sub>KRunner</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/music.png" width="100%" alt="Music player"><br><sub>Music player</sub></td><td width="50%" align="center" valign="top"><img src="preview/system.png" width="100%" alt="System monitor"><br><sub>System monitor</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/center.png" width="100%" alt="Notification center"><br><sub>Notification center</sub></td><td width="50%" align="center" valign="top"><img src="preview/claude.png" width="100%" alt="Claude Code usage"><br><sub>Claude Code usage</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/boards.png" width="100%" alt="Clock and music boards"><br><sub>Clock and music boards</sub></td><td width="50%" align="center" valign="top"><img src="preview/battery.png" width="100%" alt="Battery, dark and light"><br><sub>Battery, dark and light</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/timer.png" width="100%" alt="Focus timer"><br><sub>Focus timer</sub></td><td width="50%" align="center" valign="top"><img src="preview/popups.png" width="100%" alt="Notifications"><br><sub>Notifications</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/weather-board.png" width="100%" alt="Weather board"><br><sub>Weather board</sub></td><td width="50%" align="center" valign="top"><img src="preview/icons.png" width="100%" alt="Icons"><br><sub>Icons</sub></td></tr>
+<tr><td colspan="2" align="center" valign="top"><img src="preview/boards-more.png" width="100%" alt="Calendar, notes and visualiser boards"><br><sub>Calendar, notes and visualiser boards</sub></td></tr>
+<tr><td colspan="2" align="center" valign="top"><img src="preview/shortcuts.png" width="100%" alt="Keyboard shortcuts"><br><sub>Keyboard shortcuts</sub></td></tr>
+<tr><td colspan="2" align="center" valign="top"><img src="preview/alttab.png" width="100%" alt="Alt+Tab window cards"><br><sub>Alt+Tab window cards</sub></td></tr>
+<tr><td colspan="2" align="center" valign="top"><img src="preview/terminals.png" width="100%" alt="Konsole and Alacritty"><br><sub>Konsole and Alacritty</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/pointer.png" width="100%" alt="Pointers"><br><sub>Pointers</sub></td><td width="50%" align="center" valign="top"><img src="preview/files.png" width="100%" alt="Folders and file types"><br><sub>Folders and file types</sub></td></tr>
+<tr><td colspan="2" align="center" valign="top"><img src="preview/visualisers.png" width="100%" alt="Five visualiser styles"><br><sub>Five visualiser styles</sub></td></tr>
+<tr><td colspan="2" align="center" valign="top"><img src="preview/volume.png" width="50%" alt="Volume pop-up"><br><sub>Volume pop-up</sub></td></tr>
+</table>
 
 </details>
 
@@ -135,61 +125,28 @@ open the right page.
 
 ### Dot Search
 
-**Alt+Space** opens it. What you type becomes a sentence, like *Open fir|efox, Web Browser.* **Tab** finishes the word,
-**↑ ↓** choose and **Enter** opens. It finds:
-
-- apps, windows, settings, files and maths (the same results as KRunner)
-- recent files and folders
-- bookmarks from Firefox-based browsers (Floorp, Firefox, LibreWolf, Zen), and open tabs with KDE's
-  [Plasma Integration](https://addons.mozilla.org/firefox/addon/plasma-integration/) add-on
-- site searches by keyword: `yt lofi`, `gh kitty`, `w`, `aw` and more (add your own in
-  `~/.config/framework-dots/search-sites`)
-- Slack channels and people you save in `~/.config/framework-dots/slack-links`
-- your phone's contacts through KDE Connect: **Call**, **Text**, or `text sam running late`
-
-KRunner stays on **Alt+F2**.
+**Alt+Space** opens it. Apps, windows, settings, files, bookmarks, open tabs, maths, site searches and your
+phone's contacts, written out as a sentence you finish with **Tab**. KRunner stays on **Alt+F2**.
+[More about Dot Search](docs/USAGE.md#dot-search)
 
 ### Dictation
 
-Press **Super+H** anywhere and talk. Tap to start and stop, or hold while you talk. The words are typed where your cursor
-is. It runs on your computer with [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing is sent online.
-
-- The first time, it downloads a speech model (about 550 MB).
-- For words as you speak, click the microphone in the tray and choose **Live** (English only, a bit less accurate).
-- On a Framework laptop it can start the fan while you talk: tick it on the installer's page, or press **Allow** in
-  **Dot Settings** → **Dictation**.
+Press **Super+H** anywhere and talk; the words are typed where your cursor is. It runs on your computer with
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing is sent online.
+[More about dictation](docs/USAGE.md#dictation)
 
 ### Window glow
 
-Optional (tick it on the installer's page). A band of dots hugs the window you're using.
-
-- Switch windows and it flies over like a swarm of bees.
-- Drag a window and the bees break loose and chase it, then settle back round it when you let go.
-- Swipe to another desktop and they follow your fingers to the window waiting there.
-- During a focus round it fills up like a progress ring, and bursts when time's up.
-- Dots fly to new notifications, and to windows that need your attention.
-- It blinks red when the battery is low.
-- **Pulse to music** (Dot Settings → Windows): while music plays, it swells with each beat. On, off, or only when
-  plugged in; it costs up to about 1 W more while music plays.
-
-It costs about half a watt.
+Optional. A band of dots hugs the window you're using. It swarms across when you switch windows, chases windows you
+drag, follows your desktop swipes, fills up during focus rounds and can pulse to music. It costs about half a watt.
+[More about the glow](docs/USAGE.md#window-glow)
 
 ### Wallpaper
 
-Right-click the desktop and choose **Desktop and Wallpaper** to change the pattern, speed or brightness.
-
-- **Black hole:** a slowly turning disc of dots
-- **Swirl:** dots drifting out on a spiral
-- **Dunes:** dotted haze that rises and sparks with the beat
-- **Black hole → Disc:** when music plays you dive into the disc, and rise back out when it stops
-- **Jet:** for portrait screens (used automatically on any tall screen)
-- **Weather** (beta, off by default): rain and snow where you are
-
-It pauses when windows cover the desktop. Prefer a still picture? Pick `dot-matrix-blackhole.png` from
-**Pictures → Wallpapers** (there's a light one too).
-
-The older [Waywallen](https://github.com/waywallen/waywallen) version still installs with `--wallpaper waywallen`, but
-uses several times more power.
+Five moving dot patterns (black hole, swirl, dunes, jet and weather), most of them moving with your music. They pause
+behind windows.
+Right-click the desktop and choose **Desktop and Wallpaper** to change them.
+[More about the wallpaper](docs/USAGE.md#wallpaper)
 
 ### Shortcuts
 
@@ -225,9 +182,9 @@ yourself since installing stay. Packages the extras installed also stay (other a
 | Lost the icons after changing the Global Theme | System Settings → **Global Theme** → **Dotware** (leave the layout option unticked) |
 | Moving wallpaper is frozen | It pauses behind windows; move or minimise them. Check **Pause on battery** too |
 
-Still stuck? Open an **Issue** with your distro, Plasma version and the error.
+Still stuck? [Open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose): the form asks for what it needs.
 
-## Questions
+## FAQ
 
 ### Will it work on my computer?
 
@@ -322,7 +279,7 @@ Skipped them? **Dot Settings** → **Updates** → **Extras**.
 `sources` has the scripts that drew the icons and the wallpaper's shader code. The colours: orange `#F3531A`, boards
 `#0C0C0C`, outline `#4A4A4A`, graphite `#252525` and `#1A1A1A`.
 
-## Credits and licence
+## Credits and license
 
 - Design inspired by [Nothing](https://nothing.tech)'s dot-matrix style
 - The lyrics board and dunes wallpaper are inspired by [seg6](https://github.com/seg6)'s
