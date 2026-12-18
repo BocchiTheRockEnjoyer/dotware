@@ -115,7 +115,8 @@ open the right page.
 ### The bar and desktop
 
 - **Weather:** right-click the clock, choose **Configure** and type your city. Do the same for the weather board.
-- **Battery:** click it for a 24-hour charge graph, power profiles and a switch to stop charging at 80%.
+- **Battery:** click it for a 24-hour charge graph, your average draw on battery this week (and how long a charge
+  lasts at it), what's busiest right now, power profiles and a switch to stop charging at 80%.
 - **Cup** (next to the battery): click it to keep the computer awake (no dimming or sleeping); it lights up while it's on.
 - **Bell:** opens the notification center. Middle-click it for quiet mode.
 - **Focus timer:** during a round, Do Not Disturb is on and other windows dim a little. Both can be turned off in
@@ -132,8 +133,8 @@ open the right page.
 ### Dot Search
 
 **Alt+Space** opens it. Apps, windows, settings, files, bookmarks, open tabs, maths, site searches, your
-phone's contacts, your clipboard history (`clip`) and emoji (`:fire`), written out as a sentence you finish with **Tab**.
-KRunner stays on **Alt+F2**.
+phone's contacts, your clipboard history (`clip`), money (`10 usd in eur`) and Do Not Disturb (`quiet 1h`), written
+out as a sentence you finish with **Tab**. KRunner stays on **Alt+F2**.
 [More about Dot Search](docs/USAGE.md#dot-search)
 
 ### Dictation
@@ -230,8 +231,10 @@ The lock and login screens are left alone.
 - The song's title, artist and length, to [LRCLIB](https://lrclib.net), for lyrics
 - A version check to GitHub, when you open **Updates** in Dot Settings
 - The dictation models are downloaded once from Hugging Face
+- A request for the day's exchange rates to the [European Central Bank](https://www.ecb.europa.eu), when you type an
+  amount of money in Dot Search (at most twice a day; what you typed isn't sent)
 
-Dictation, Dot Search and the music-reactive wallpaper work entirely on your computer.
+Dictation, the rest of Dot Search and the music-reactive wallpaper work entirely on your computer.
 
 ### Can I look at the code before running it?
 

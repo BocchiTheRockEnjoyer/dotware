@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+# Dotware: the battery pop-up's report. Prints JSON:
+#   {"watts": the average draw on battery over the last week, "hours": how long a full charge lasts at that draw
+#    (both null until there's an hour on battery to go by), "busiest": [[name, percent of one core], ...] right now}
+# The week comes from UPower's own history (it keeps about a week); the busiest list from two looks at top a second apart.
+# Nothing is stored.
+import json
+import os
+import re
+import subprocess
+
+WEEK = 7 * 86400
+# friendlier names for what top calls things; browser tabs run under several names
+NAMES = {"plasmashell": "Plasma desktop", "kwin_wayland": "KWin (windows)", "Xwayland": "Xwayland", "Isolated Web Co": "Browser tabs",
+         "Web Content": "Browser tabs", "WebExtensions": "Browser add-ons", "RDD Process": "Browser video", "Socket Process": "Browser",
+         "pipewire": "Sound (PipeWire)", "pipewire-pulse": "Sound (PipeWire)", "wireplumber": "Sound (PipeWire)", "kded6": "KDE services",
+         "baloo_file_extr": "File indexing", "baloo_file": "File indexing", "systemd-journal": "System log"}
+SKIP = {"top", "framework-dots-b", "python3", "sh", "bash"}
+
+
+def run(cmd, timeout=10):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=dict(os.environ, LC_ALL="C")).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def history(dev, kind):
+    out = run(["gdbus", "call", "--system", "--dest", "org.freedesktop.UPower", "--object-path", dev,
+               "--method", "org.freedesktop.UPower.Device.GetHistory", kind, str(WEEK), "5000"])
+    pts = [(int(t), float(v), int(s)) for t, v, s in re.findall(r"\((?:uint32 )?(\d+), ([\d.]+), (?:uint32 )?(\d+)\)", out)]
+    return sorted(pts)
+
+
+def week():
+    dev = next((l.strip() for l in run(["upower", "-e"]).splitlines() if "BAT" in l), "")
+    if not dev:
+        return None, None
+    # the draw on battery, each reading counted for as long as it held (up to 10 minutes)
+    wsum = wtime = 0.0
+    rate = history(dev, "rate")
+    for (t0, v0, s0), (t1, _, _) in zip(rate, rate[1:]):
+        d = min(t1 - t0, 600)
+        if s0 == 2 and v0 > 0 and d > 0:
+            wsum += v0 * d
+            wtime += d
+    if wtime < 3600:
+        return None, None
+    watts = wsum / wtime
+    full = re.search(r"energy-full:\s*([\d.]+)", run(["upower", "-i", dev]))
+    hours = round(float(full.group(1)) / watts, 1) if full and watts > 0.5 else None
+    return hours, round(watts, 1)
+
+
+def busiest():
+    out = run(["top", "-b", "-n", "2", "-d", "1", "-w", "512"], timeout=8)
+    block = out.split("\ntop - ")[-1].splitlines()     # the second look: CPU use over the second between them
+    head = next((i for i, l in enumerate(block) if l.lstrip().startswith("PID")), None)
+    if head is None:
+        return []
+    cols = block[head].split()
+    cpu_i, cmd_i = cols.index("%CPU"), cols.index("COMMAND")
+    use = {}
+    for line in block[head + 1:]:
+        f = line.split(None, cmd_i)
+        if len(f) <= cmd_i:
+            continue
+        try:
+            cpu = float(f[cpu_i].replace(",", "."))
+        except ValueError:
+            continue
+        comm = f[cmd_i].strip()
+        if comm in SKIP or cpu <= 0:
+            continue
+        name = NAMES.get(comm, comm[:1].upper() + comm[1:])
+        use[name] = use.get(name, 0) + cpu
+    top3 = sorted(use.items(), key=lambda x: -x[1])[:3]
+    return [[n, round(c)] for n, c in top3 if c >= 1]
+
+
+def main():
+    hours, watts = week()
+    print(json.dumps({"hours": hours, "watts": watts, "busiest": busiest()}))
+
+
+if __name__ == "__main__":
+    main()

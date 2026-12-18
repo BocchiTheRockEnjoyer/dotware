@@ -209,6 +209,17 @@ PlasmoidItem {
         }
         return cols
     }
+    // the report under the graph: the week's average draw on battery, and what's busiest now (framework-dots-battery-report)
+    property var report: ({})
+    P5Support.DataSource {
+        id: reportSource
+        engine: "executable"
+        readonly property string cmd: "python3 \"$HOME/.local/bin/framework-dots-battery-report\" 2>/dev/null"
+        interval: 30000
+        connectedSources: root.expanded ? [cmd] : []
+        onNewData: (src, d) => { try { root.report = JSON.parse(d.stdout || "{}") } catch (e) {} }
+    }
+    function hoursText(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") }
     Timer { id: later; interval: 1500; onTriggered: { probe.disconnectSource(probe.cmd); probe.connectSource(probe.cmd) } }
     onExpandedChanged: if (root.expanded) later.restart()
     Plasmoid.status: present ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
@@ -301,6 +312,20 @@ PlasmoidItem {
                 Layout.alignment: Qt.AlignHCenter
                 columns: root.history; start: root.histStart; rows: 20; pitch: (col.width - axisW) / root.histCols
                 ink: root.ink; accent: Kirigami.Theme.highlightColor
+            }
+            // two lines that are always there, so the pop-up keeps its size while they load
+            ColumnLayout {
+                spacing: 2; Layout.fillWidth: true
+                PC.Label {
+                    Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont; opacity: 0.7
+                    text: root.report.watts ? "This week on battery: " + root.report.watts + " W" + (root.report.hours ? ", about " + root.hoursText(root.report.hours) + " a charge" : "")
+                        : root.report.busiest ? "This week on battery: not enough yet" : "This week on battery: …"
+                }
+                PC.Label {
+                    Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont; opacity: 0.55
+                    text: "Busiest now: " + (!root.report.busiest ? "…" : root.report.busiest.length
+                          ? root.report.busiest.map(b => b[0] + " " + b[1] + "%").join(" · ") : "nothing much")
+                }
             }
             RowLayout {
                 visible: root.profile !== ""

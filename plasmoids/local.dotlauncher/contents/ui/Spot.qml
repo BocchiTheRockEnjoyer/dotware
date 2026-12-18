@@ -2,6 +2,7 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.kicker as Kicker
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.notificationmanager as NM
 
 // Dot Search: a search that reads as a sentence, floating over the dimmed desktop. It uses the same search engines as
 // KRunner (apps, windows, settings, the calculator, files...). What you type becomes part of a sentence: "Open fir|efox,
@@ -15,8 +16,10 @@ import org.kde.plasma.plasma5support as P5Support
 // Slack: workspaces, plus the channels and people listed in ~/.config/framework-dots/slack-links (framework-dots-slack)
 // open straight in the Slack app.
 // Clipboard: "clip" lists what you've copied lately (Plasma's own clipboard history, read only when asked), "clip"
-// and a few words finds one; Enter copies it again. Emoji and symbols: ":fire" or ":arrow" lists them, and Enter copies
-// one; plain words like "degree" also show the closest one or two at the end (framework-dots-symbols, all offline).
+// and a few words finds one; Enter copies it again.
+// Money: "10 usd in eur", "€25 to gbp" or "50 chf" converts with the European Central Bank's daily rates
+// (framework-dots-rates fetches them only when money is typed, and keeps them for the day); unit conversions are KRunner's,
+// rounded to read well. Quiet: "quiet 1h", "quiet until 3pm", "quiet tomorrow" or "quiet off" for Do Not Disturb.
 // It learns: what you open after typing something moves up the next time you type the same start (framework-dots-picks
 // keeps the list on this computer; picks fade over a few weeks, and Dot Settings can forget them all).
 // Contacts come from a phone paired with KDE Connect (framework-dots-contacts): "Call Sam" opens the phone's dialer with
@@ -45,9 +48,10 @@ Kicker.DashboardWindow {
     property var slack: []              // Slack shortcuts: [[name, slack:// link, where]]
     property var contacts: []           // the phone's contacts: [[name, [[number, kind]], device, reachable]]
     property var picks: []              // what was opened before: [[typed, id, score]] (framework-dots-picks)
-    property var symbols: []            // emoji and symbols: [[character, "name · other words"]], read once
     property var clips: []              // the clipboard history, newest first (only after "clip" is typed)
     property bool clipAsked: false
+    property var rates: null            // exchange rates against the euro: { date, rates: { USD: 1.07, ... } }
+    property bool ratesAsked: false
     property int pick: 0
     // The mouse picks a row only once it really moves: not when the popup opens under it, or the list changes beneath it
     property point lastMouse: Qt.point(-1, -1)
@@ -164,9 +168,8 @@ Kicker.DashboardWindow {
         for (var i = 0; i < sites.length; i++) if (sites[i][0].toLowerCase() === m[1].toLowerCase()) return siteRow(sites[i], m[2].trim(), true)
         return null
     }
-    // "clip", "clipboard" or "paste", then words to look for: the clipboard; ":" then words: emoji and symbols
+    // "clip", "clipboard" or "paste", then words to look for: the clipboard
     function clipMode(q) { var m = /^\s*(clip|clipboard|paste)(\s+(.*))?$/i.exec(q); return m ? (m[3] || "").trim() : null }
-    function symMode(q) { var m = /^\s*:(.*)$/.exec(q); return m ? m[1].trim() : null }
     function short(t, n) { t = String(t).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "\u2026" : t }
     function findClips(q) {
         var words = q.toLowerCase().split(/\s+/).filter(function (w) { return w !== "" }), out = []
@@ -179,34 +182,92 @@ Kicker.DashboardWindow {
         }
         return out
     }
-    // emoji and symbols whose name (or another word for them) has every word typed; strict: whole words only
-    function findSymbols(q, strict, limit) {
-        var words = q.toLowerCase().split(/[\s-]+/).filter(function (w) { return w !== "" }), lead = q.trim().toLowerCase(), found = []
-        if (!words.length) return []
-        for (var i = 0; i < symbols.length; i++) {
-            var n = String(symbols[i][1]), cut = n.indexOf(" \u00b7 "), name = cut < 0 ? n : n.slice(0, cut), also = cut < 0 ? [] : n.slice(cut + 3).split(" ")
-            var ws = name.split(/[\s-]+/).concat(also), score = 0, ok = true
-            for (var k = 0; k < words.length && ok; k++) {
-                var best = 0
-                for (var x = 0; x < ws.length; x++) { if (ws[x] === words[k]) { best = 3; break } if (!strict && ws[x].indexOf(words[k]) === 0) best = 1 }
-                if (best) score += best; else ok = false
-            }
-            if (!ok) continue
-            if (also.some(function (a) { return a === words[0] || (!strict && a.indexOf(words[0]) === 0) })) score += 3     // the everyday words
-            if (name.indexOf(lead) === 0) score += 2
-            found.push({ score: score, len: name.length, i: i })
-        }
-        found.sort(function (a, b) { return b.score - a.score || a.len - b.len || a.i - b.i })
-        return found.slice(0, limit).map(function (f) {
-            var e = symbols[f.i], n = String(e[1]), cut = n.indexOf(" \u00b7 ")
-            return { sym: true, ch: e[0], title: e[0] + "\u2003" + (cut < 0 ? n : n.slice(0, cut)), sub: "", verb: "Copy", label: "SYMBOL", say: " \u2192 " + e[0] }
+    // ---- numbers that read well: 3.10686 → 3.107, 1234.5678 → 1,234.57 ----
+    function nice(x) {
+        var a = Math.abs(x), v = a >= 1000 ? Math.round(x * 100) / 100 : a >= 1 ? Number(x.toPrecision(4)) : a > 0 ? Number(x.toPrecision(3)) : 0
+        var dec = (String(v).split(".")[1] || "").length
+        return v.toLocaleString(Qt.locale(), "f", Math.min(dec, 6))
+    }
+    // KRunner's "3.10686 miles (mi)": rounded, with the unit's symbol kept for the list
+    function tidyUnit(row) {
+        var t = String(row.title), sym = /\s+\(([^)]*)\)$/.exec(t)
+        if (sym) t = t.slice(0, sym.index)
+        var m = /-?\d[\d.,\u00a0\u202f]*/.exec(t); if (!m) return row             // the number: first ("3.1 miles") or after the name ("Mach 0.13")
+        var n = Number.fromLocaleString(Qt.locale(), m[0].replace(/[\u00a0\u202f]/g, Qt.locale().groupSeparator || ",")); if (isNaN(n)) return row
+        row.copyText = nice(n); row.title = t.slice(0, m.index) + nice(n) + t.slice(m.index + m[0].length); row.sub = sym ? sym[1] : ""
+        row.say = " = " + row.title                                       // the sentence keeps to the answer
+        return row
+    }
+    // ---- money ----
+    readonly property var ecb: ["EUR", "USD", "JPY", "BGN", "CZK", "DKK", "GBP", "HUF", "PLN", "RON", "SEK", "CHF", "ISK", "NOK", "TRY", "AUD", "BRL",
+                                "CAD", "CNY", "HKD", "IDR", "ILS", "INR", "KRW", "MXN", "MYR", "NZD", "PHP", "SGD", "THB", "ZAR"]
+    readonly property var signs: ({ "$": "USD", "\u20ac": "EUR", "\u00a3": "GBP", "\u00a5": "JPY", "\u20b9": "INR" })
+    function code(c) { if (!c) return ""; return signs[c] || c.toUpperCase() }
+    // "10 usd in eur", "$10", "€25 to gbp", "50 chf": { amount, from, to } or null
+    function money(q) {
+        var m = /^\s*([$\u20ac\u00a3\u00a5\u20b9])?\s*(\d[\d,]*(?:\.\d+)?)\s*([a-z]{3}|[$\u20ac\u00a3\u00a5\u20b9])?\s*(?:(?:in|to|as|into|=)\s*([a-z]{3}|[$\u20ac\u00a3\u00a5\u20b9]))?\s*$/i.exec(q)
+        if (!m || (m[1] && m[3])) return null
+        var from = code(m[1] || m[3]), to = code(m[4])
+        if (ecb.indexOf(from) < 0 || (to && ecb.indexOf(to) < 0)) return null
+        return { amount: parseFloat(m[2].replace(/,/g, "")), from: from, to: to }
+    }
+    function findMoney(q) {
+        var mo = money(q); if (!mo) return []
+        if (!ratesAsked) { ratesAsked = true; rateList.connectSource(rateList.cmd()) }
+        var r = rates && rates.rates; if (!r || !r[mo.from]) return []
+        var home = Qt.locale().currencySymbol(Locale.CurrencyIsoCode)
+        var to = mo.to ? [mo.to] : [home, "EUR", "USD", "GBP"].filter(function (c, k, a) { return c && c !== mo.from && a.indexOf(c) === k && r[c] }).slice(0, 3)
+        var day = new Date(rates.date + "T12:00:00")
+        return to.filter(function (c) { return r[c] }).map(function (c) {
+            var v = mo.amount / r[mo.from] * r[c], txt = v >= 0.01 ? v.toLocaleString(Qt.locale(), "f", 2) : nice(v)
+            return { conv: true, copyText: txt, title: txt + " " + c, say: " = " + txt + " " + c, sub: "ECB rate of " + Qt.formatDate(day, "d MMM"), verb: "Copy", label: "MONEY", eq: true }
         })
+    }
+    // ---- quiet: Do Not Disturb for a while ----
+    function timeText(d) {
+        var t = Qt.formatTime(d, Qt.locale().timeFormat(Locale.ShortFormat)), now = new Date()
+        return d.toDateString() === now.toDateString() ? t : d.getTime() - now.getTime() < 2 * 86400000 ? "tomorrow " + t : Qt.formatDate(d, "ddd") + " " + t
+    }
+    readonly property bool quietNow: { var t = nm.notificationsInhibitedUntil; return !!t && !isNaN(t.getTime()) && t.getTime() > Date.now() }
+    function findQuiet(q) {
+        var m = /^\s*(quiet|dnd|do not disturb)\b\s*(.*)$/i.exec(q); if (!m) return []
+        var rest = m[2].trim().toLowerCase(), now = new Date(), out = []
+        function row(until, title) { return { quiet: true, until: until, title: title, sub: "", verb: until ? "Turn on" : "Turn", label: "QUIET", lead: "", say: " \u2192 " + (until ? "until " + timeText(until) : "off") } }
+        function morning() { var d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return d }
+        var dur = /^(?:for\s+)?(\d+(?:\.\d+)?)\s*(m|mins?|minutes?|h|hrs?|hours?)$/.exec(rest)
+        var at = /^(?:until|till|til|to)?\s*(\d{1,2})(?::(\d\d))?\s*(am|pm)?$/.exec(rest)
+        if (rest === "") {
+            out.push(row(new Date(now.getTime() + 3600000), "Do Not Disturb for an hour, until " + timeText(new Date(now.getTime() + 3600000))))
+            out.push(row(morning(), "Do Not Disturb until " + timeText(morning())))
+        } else if (/^(off|stop|end|no)$/.test(rest)) {
+        } else if (/^(tomorrow|morning|tonight|night)$/.test(rest)) {
+            out.push(row(morning(), "Do Not Disturb until " + timeText(morning())))
+        } else if (dur) {
+            var mins = parseFloat(dur[1]) * (dur[2][0] === "h" ? 60 : 1)
+            if (mins > 0 && mins <= 7 * 1440) { var d = new Date(now.getTime() + mins * 60000); out.push(row(d, "Do Not Disturb for " + (mins >= 60 ? nice(mins / 60) + (mins === 60 ? " hour" : " hours") : Math.round(mins) + " min") + ", until " + timeText(d))) }
+        } else if (at && rest !== "") {
+            var h = Number(at[1]), mi = Number(at[2] || 0), ap = at[3]
+            if (h <= 23 && mi <= 59 && (!ap || (h >= 1 && h <= 12))) {
+                if (ap === "pm" && h < 12) h += 12
+                if (ap === "am" && h === 12) h = 0
+                var t = new Date(now); t.setHours(h, mi, 0, 0)
+                if (!ap && h <= 12) { var t2 = new Date(now); t2.setHours(h === 12 ? 12 : h + 12, mi, 0, 0); if (t <= now && t2 > now) t = t2 }    // "3" after 3 am means 3 pm
+                if (t <= now) t.setDate(t.getDate() + 1)
+                out.push(row(t, "Do Not Disturb until " + timeText(t)))
+            }
+        }
+        if (quietNow || /^(off|stop|end|no)$/.test(rest)) out.push(row(0, "Do Not Disturb off" + (quietNow ? " (on until " + timeText(nm.notificationsInhibitedUntil) + ")" : "")))
+        return out
+    }
+    function setQuiet(until) {
+        nm.notificationsInhibitedUntil = until ? new Date(until) : undefined
+        nm.save()
+        osd.connectSource("busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService showText ss " + (until ? "notifications-disabled " + qq("Quiet until " + timeText(new Date(until))) : "notifications " + qq("Notifications back on")) + " >/dev/null 2>&1 # " + Date.now())
     }
     function qq(t) { return "'" + String(t).replace(/'/g, "'\\''") + "'" }
     // what a row opens, the same each time it shows up; nothing for rows that change (maths, windows, a text to send)
     function ident(r) {
         if (!r) return ""
-        if (r.sym) return "SYM:" + r.ch
         if (r.file) return "FILE:" + r.path
         if (r.mark) return "MARK:" + r.url
         if (r.slackLink) return "SLACK:" + r.slackLink
@@ -240,14 +301,17 @@ Kicker.DashboardWindow {
             pick = Math.min(pick, Math.max(0, out.length - 1))
             return
         }
-        var cm = clipMode(q), sm = symMode(q)
-        if (cm !== null || sm !== null) {                             // only the clipboard, or only symbols
-            if (cm !== null && !clipAsked) { clipAsked = true; clipList.connectSource(clipList.cmd()) }
-            out = cm !== null ? findClips(cm) : favour(findSymbols(sm, false, spot.most), q)
+        var cm = clipMode(q)
+        if (cm !== null) {                                            // only the clipboard
+            if (!clipAsked) { clipAsked = true; clipList.connectSource(clipList.cmd()) }
+            out = findClips(cm)
             rows = labelled(out)
             pick = Math.min(pick, Math.max(0, out.length - 1))
             return
         }
+        var quiet = findQuiet(q)
+        if (quiet.length) { rows = labelled(quiet); pick = Math.min(pick, quiet.length - 1); return }
+        var cash = findMoney(q)
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
         var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q), slk = findSlack(q), ppl = findContacts(q)
         var most = spot.most - (web ? 1 : 0) - found.length - files.length - slk.length - ppl.length - (keyedNow ? 1 : Math.min(2, sites.length))   // room for site rows
@@ -259,6 +323,7 @@ Kicker.DashboardWindow {
                 var r = g.objectAt(j); if (!r || !r.title) continue
                 if (w[1] === "OPEN NOW" && r.title === "plasmashell") continue     // the desktop and panels themselves
                 var row = { m: g.m, i: j, title: r.title, sub: r.sub, verb: w[0], label: w[1], eq: !!w[2], first: shown === 0 }
+                if (w[1] === "CONVERT") { if (cash.length) continue; row = tidyUnit(row) }      // our money rows replace KRunner's
                 if (shown >= cap && learned(row, q) < 0.5) continue                // past a few per engine, only ones opened before
                 out.push(row)
                 shown++
@@ -273,10 +338,9 @@ Kicker.DashboardWindow {
         out = slk.length && slk[0].score === 3 && !topStarts ? slk.concat(out) : out.concat(slk)
         out = ppl.length && (ppl[0].score === 4 || (ppl[0].score === 3 && !topStarts)) ? ppl.concat(out) : out.concat(ppl)
         out = favour(out, q)
+        out = cash.concat(out)
         var keyed = keyedSite(q)
         if (keyed) out = [keyed].concat(out)
-        // a symbol or two whose name is a word typed ("degree" → °), if there's room
-        if (q.trim().length >= 3 && out.length < spot.most - (web ? 2 : 1)) out = out.concat(findSymbols(q, true, Math.min(2, spot.most - out.length - (web ? 2 : 1))))
         out = labelled(out)
         if (web) out.push({ web: true, title: q.trim() + " in " + browser.name, sub: "", verb: "Search", label: "WEB", first: true, say: " in " + browser.name })
         // the space that's left: search a few sites for the same words
@@ -290,9 +354,14 @@ Kicker.DashboardWindow {
         var r = rows[k]; if (!r) return
         var id = ident(r)
         if (id && input.text.trim()) learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" add " + qq(input.text) + " " + qq(id) + " >/dev/null 2>&1 # " + Date.now())
-        if (r.clip || r.sym) {
+        if (r.quiet) { setQuiet(r.until); done(); return }
+        if (r.copyText !== undefined) {
+            browser.connectSource("python3 \"$HOME/.local/bin/framework-dots-clipboard\" copy " + qq(r.copyText) + " >/dev/null 2>&1 # " + Date.now())
+            done(); return
+        }
+        if (r.clip) {
             // a clipboard item goes by its fingerprint, so its text never shows in a command line
-            browser.connectSource("python3 \"$HOME/.local/bin/framework-dots-clipboard\" " + (r.clip ? "again " + Qt.md5(r.text) : "copy " + qq(r.ch)) + " >/dev/null 2>&1 # " + Date.now())
+            browser.connectSource("python3 \"$HOME/.local/bin/framework-dots-clipboard\" " + "again " + Qt.md5(r.text) + " >/dev/null 2>&1 # " + Date.now())
             done(); return
         }
         if (r.contact) {
@@ -320,7 +389,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; if (!symbols.length) symbolList.connectSource(symbolList.cmd()) } else runner.query = ""
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -429,6 +498,19 @@ Kicker.DashboardWindow {
                 Qt.callLater(spot.rebuild)
             }
         }
+        NM.Settings { id: nm; live: true }
+        P5Support.DataSource { id: osd; engine: "executable"; onNewData: function (c) { disconnectSource(c) } }
+        // exchange rates, asked for when money is typed
+        P5Support.DataSource {
+            id: rateList
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-rates\" 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                try { var d = JSON.parse(data["stdout"] || "{}"); if (d && d.rates) spot.rates = d } catch (e) {}
+                Qt.callLater(spot.rebuild)
+            }
+        }
         // the clipboard history, read when "clip" is typed
         P5Support.DataSource {
             id: clipList
@@ -437,17 +519,6 @@ Kicker.DashboardWindow {
             onNewData: function (c, data) {
                 disconnectSource(c)
                 try { var l = JSON.parse(data["stdout"] || "[]"); spot.clips = Array.isArray(l) ? l : [] } catch (e) { spot.clips = [] }
-                Qt.callLater(spot.rebuild)
-            }
-        }
-        // emoji and symbols, read the first time Dot Search opens
-        P5Support.DataSource {
-            id: symbolList
-            engine: "executable"
-            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-symbols\" 2>/dev/null # " + Date.now() }
-            onNewData: function (c, data) {
-                disconnectSource(c)
-                try { var l = JSON.parse(data["stdout"] || "[]"); if (Array.isArray(l)) spot.symbols = l } catch (e) {}
                 Qt.callLater(spot.rebuild)
             }
         }

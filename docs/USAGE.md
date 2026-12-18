@@ -16,7 +16,9 @@ The longer guides for Dotware's bigger features. For installing, see the [README
 - Slack channels and people you save in `~/.config/framework-dots/slack-links`
 - your phone's contacts through KDE Connect: **Call**, **Text**, or `text sam running late`
 - your clipboard history: `clip` lists what you copied lately, `clip` and a word finds one, and **Enter** copies it again
-- emoji and symbols: `:fire` → 🔥, `:arrow` → →, and **Enter** copies it; plain words like `degree` show ° at the end too
+- money: `10 usd in eur`, `€25 to gbp` or `50 chf`, with the European Central Bank's daily rates (fetched only when
+  you type money, and kept for the day). Unit conversions like `5 km in miles` work too, rounded to read well
+- Do Not Disturb: `quiet 1h`, `quiet 30m`, `quiet until 3pm`, `quiet tomorrow` or `quiet off`
 
 It learns: whatever you open after typing something comes first the next time you type the same start. The list stays
 on your computer and fades over a few weeks; **Dot Settings** → **Desktop** → **Forget it all** clears it.

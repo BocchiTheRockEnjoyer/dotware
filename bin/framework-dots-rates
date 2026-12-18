@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+# Dotware: exchange rates for Dot Search ("10 usd in eur"). Prints JSON: {"date": "2026-12-17", "rates": {"EUR": 1, "USD": 1.05, ...}}
+# The rates are the European Central Bank's daily reference rates (about 30 currencies, against the euro), fetched with
+# curl only when Dot Search sees money typed, and kept in ~/.cache/framework-dots/rates.json for 12 hours. Offline, the
+# last ones fetched are used; with none at all it prints {}.
+import json
+import os
+import re
+import subprocess
+import time
+
+URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "framework-dots", "rates.json")
+FRESH = 12 * 3600
+
+
+def cached():
+    try:
+        with open(CACHE) as f:
+            d = json.load(f)
+        return d if isinstance(d.get("rates"), dict) and d["rates"] else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def fetch():
+    try:
+        xml = subprocess.run(["curl", "-fsSL", "--max-time", "6", URL], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    rates = {c: float(r) for c, r in re.findall(r"currency=['\"]([A-Z]{3})['\"]\s+rate=['\"]([\d.]+)['\"]", xml)}
+    day = re.search(r"time=['\"](\d{4}-\d\d-\d\d)['\"]", xml)
+    if len(rates) < 10 or not day:
+        return None
+    rates["EUR"] = 1.0
+    d = {"date": day.group(1), "fetched": time.time(), "rates": rates}
+    try:
+        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+        with open(CACHE + ".new", "w") as f:
+            json.dump(d, f)
+        os.replace(CACHE + ".new", CACHE)
+    except OSError:
+        pass
+    return d
+
+
+def main():
+    d = cached()
+    if not d or time.time() - d.get("fetched", 0) > FRESH:
+        d = fetch() or d
+    print(json.dumps({"date": d["date"], "rates": d["rates"]} if d else {}))
+
+
+if __name__ == "__main__":
+    main()
