@@ -352,7 +352,9 @@ if [ "$term" = y ]; then
   [ -z "$skipped" ] || echo "Kept your own:$skipped"
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1 || true; fi
   # Only a pointer to our colours is added to your git settings
-  if command -v delta >/dev/null && command -v git >/dev/null && ! git config --global --get-all include.path 2>/dev/null | grep -qx '~/.config/delta/framework-dots.gitconfig'; then
+  # shellcheck disable=SC2088  # git expands the ~ itself
+  if command -v delta >/dev/null && command -v git >/dev/null && ! grep -qx '~/.config/delta/framework-dots.gitconfig' <<< "$(git config --global --get-all include.path 2>/dev/null)"; then
+    # shellcheck disable=SC2088  # git expands the ~ itself
     git config --global --add include.path '~/.config/delta/framework-dots.gitconfig' || true
   fi
   # Alacritty: one import line in your own alacritty.toml points to our colours, which follow light/dark mode
@@ -430,7 +432,7 @@ fi
 if [ "$chromium" = y ] && [ -n "$cprofiles" ]; then
   r="$(printf '%s\n' "$cprofiles" | { mapfile -t a; chromium_frame on "${a[@]}"; })"
   { printf '%s\n' "$r" | sed -n 's/^done\t//p'; cat "$state/chromium" 2>/dev/null || true; } | sort -u | sed '/^$/d' > "$state/chromium.new"; mv "$state/chromium.new" "$state/chromium"
-  if printf '%s\n' "$r" | grep -q '^open'; then echo "$cbrowsers: one is open, so it keeps its own title bar. Close it and run this again, or turn on Settings > Appearance > Use system title bar and borders."
+  if grep -q '^open' <<< "$r"; then echo "$cbrowsers: one is open, so it keeps its own title bar. Close it and run this again, or turn on Settings > Appearance > Use system title bar and borders."
   else echo "$cbrowsers now use the dotted title bar."; fi
 fi
 # Claude Code: its status line records the plan limits for the usage widget (only if it had none)
@@ -514,7 +516,7 @@ k kwinrc Plugins framework_dots_focusdimEnabled true
 if [ "$glow" = y ]; then k kwinrc Plugins framework_dots_glowEnabled true; k kwinrc Plugins framework_dots_gapsEnabled true
 else k kwinrc Plugins framework_dots_glowEnabled false; k kwinrc Plugins framework_dots_gapsEnabled false; fi
 # GTK 4 apps that draw their own title bar (libadwaita ones) get the same dotted buttons; KDE only does this for GTK 3
-mkdir -p "$C/gtk-4.0"; cp -r "$here/gtk4/." "$C/gtk-4.0/"
+mkdir -p "$C/gtk-4.0"; cp -R "$here/gtk4/." "$C/gtk-4.0/"
 gtk4buttons() { local f="$C/gtk-4.0/gtk.css"; mkdir -p "$C/gtk-4.0"; touch "$f"; sed -i "/@import .dotware-buttons\.css.;/d" "$f"; [ "$1" = off ] || { awk -v i="@import 'dotware-buttons.css';" 'BEGIN{d=0} !d && !/^[[:space:]]*(@import|\/\*|$)/ {print i; d=1} {print} END{if(!d) print i}' "$f" > "$f.fdtmp" && mv "$f.fdtmp" "$f"; }; }
 if [ "$deco" = y ] && ! off titlebars; then gtk4buttons on; else gtk4buttons off; fi
 if [ "$deco" = y ] && ! off titlebars; then g=org.kde.kdecoration2; k kwinrc $g library org.kde.kwin.aurorae; k kwinrc $g theme __aurorae__svg__framework-dots; k kwinrc $g BorderSize Tiny; k kwinrc $g BorderSizeAuto false; fi
@@ -573,10 +575,10 @@ if [ "$ready" = 1 ]; then
   # Once: the lyrics moved into the moving wallpaper, which takes no room on the desktop. The board the installer used
   # to place is taken off (anyone can add it back from Add Widgets, and the wallpaper's own lyrics then step aside).
   if [ ! -e "$state/lyrics-in-wallpaper" ]; then
-    plasma 'desktops().forEach(function(d) { d.widgets("local.dotlyrics").forEach(function(w) { w.remove() }) }); print("FDLY")' | grep -q FDLY && touch "$state/lyrics-in-wallpaper"
+    grep -q FDLY <<< "$(plasma 'desktops().forEach(function(d) { d.widgets("local.dotlyrics").forEach(function(w) { w.remove() }) }); print("FDLY")')" && touch "$state/lyrics-in-wallpaper"
   fi
   # Alt+Space opens Dot Search (the Dot Launcher's shortcut). KRunner keeps Alt+F2 and the Search key.
-  if [ ! -e "$state/alt-space" ] && plasma 'var n = 0; panels().forEach(function(p) { n += p.widgets("local.dotlauncher").length }); print("FDL" + n)' | grep -q 'FDL[1-9]'; then
+  if [ ! -e "$state/alt-space" ] && grep -q 'FDL[1-9]' <<< "$(plasma 'var n = 0; panels().forEach(function(p) { n += p.widgets("local.dotlauncher").length }); print("FDL" + n)')"; then
     kr="4 org.kde.krunner.desktop _launch KRunner KRunner"
     k0="$(eval ga shortcutKeys as $kr || true)"
     case "$k0" in *" 4 134217760 0 0 0"*)

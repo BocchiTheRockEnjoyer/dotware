@@ -164,12 +164,12 @@ fi
 # ---- settings (install.sh has the same list) ----
 # file, group, key, then the value or values the theme uses
 back() {
-  local f="$1" g="$2" key="$3" cur old x; shift 3
+  local f="$1" g="$2" key="$3" cur old x y; shift 3
   cur="$(now "$f" "$g" "$key")" || return 0
   for x in "$@"; do
     [ "$cur" = "$x" ] || continue
     if old="$(ini "$orig/$f" "$g" "$key")"; then
-      for x in "$@"; do if [ "$old" = "$x" ]; then case "$x" in *framework.dots*|*framework-dots*|breeze-rounded-dock*|nothing-dots*|FrameworkGraphite*) old="" ;; esac; fi; done
+      for y in "$@"; do if [ "$old" = "$y" ]; then case "$y" in *framework.dots*|*framework-dots*|breeze-rounded-dock*|nothing-dots*|FrameworkGraphite*) old="" ;; esac; fi; done
     else old=""; fi
     if [ -n "$old" ]; then kwriteconfig6 --file "$f" --group "$g" --key "$key" "$old"
     else
@@ -283,6 +283,7 @@ kwriteconfig6 --file "$C/kwinrc" --group Effect-framework_dots_focusdim --key Ac
 rm -rf "$S/kwin/effects/framework_dots_focusdim"
 rm -rf "$S/kwin/effects/framework_dots_dissolve" "$S/kwin/effects/framework_dots_minimize" "$S/kwin/effects/framework_dots_desktops" "$S/kwin/effects/framework_dots_maximize" "$S/kwin/tabbox/framework_dots"
 rm -f "$S/org.kde.syntax-highlighting/themes/framework-dots.theme" "$S/org.kde.syntax-highlighting/themes/framework-dots-light.theme"
+# shellcheck disable=SC2088  # git expands the ~ itself
 if command -v git >/dev/null; then git config --global --fixed-value --unset-all include.path '~/.config/delta/framework-dots.gitconfig' 2>/dev/null; fi
 # Alacritty: take our import line back out (or the file, if we made it), and Konsole's default if we set it
 if [ -f "$state/alacritty" ]; then
@@ -352,7 +353,7 @@ PYEOF
 }
 if [ -s "$state/chromium" ]; then
   mapfile -t a < "$state/chromium"; r="$(chromium_frame off "${a[@]}")"
-  if printf '%s\n' "$r" | grep -q '^open'; then echo "A Chromium-based browser is open, so it keeps the system title bar. Turn it off in its Settings > Appearance."; else echo "Chrome-type browsers draw their own title bar again."; fi
+  if grep -q '^open' <<< "$r"; then echo "A Chromium-based browser is open, so it keeps the system title bar. Turn it off in its Settings > Appearance."; else echo "Chrome-type browsers draw their own title bar again."; fi
 fi
 # Firefox-based browsers (Floorp, Firefox…): the theme's files go, your own come back, and our two user.js lines come out. (The setting they turned on
 # stays in the browser's own prefs; without the theme's files it does nothing.)

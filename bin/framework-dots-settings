@@ -199,6 +199,7 @@ effect() {   # $1 dissolve|minimize|maximize|desktops, $2 on|off
   else
     kw Plugins "framework_dots_$1Enabled" false; bus /Effects org.kde.kwin.Effects unloadEffect s "framework_dots_$1"
     for x in $(kde_fx "$1"); do kd Plugins "${x}Enabled"; done
+    # shellcheck disable=SC2046  # kde_fx prints a list of effect names, one word each
     set -- $(kde_fx "$1"); bus /Effects org.kde.kwin.Effects loadEffect s "$1"      # KDE's default for it (the first one) comes back
   fi
 }
