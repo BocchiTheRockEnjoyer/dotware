@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Dotware settings. With no arguments it opens the Dot Settings window; the window (and you) can also use it
 # from a terminal:
-#   framework-dots-settings open [Power|Windows|Colours|Desktop|Dictation|Terminal|Shortcuts|Touchpad|Updates]
+#   framework-dots-settings open [Power|Windows|Colours|Desktop|Dictation|Terminal|Shortcuts|Touchpad|Updates|Doctor]
 #   framework-dots-settings get                  every setting, one key=value per line
 #   framework-dots-settings set KEY VALUE        change one, e.g.  set glow off   set gap 14   set fx.desktops on
 #   framework-dots-settings update check|now     look for a newer version on GitHub, or install it
 #   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
+#   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
 #   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
 #   framework-dots-settings charge-apply         puts your battery charge limit back (the battery widget runs it after login)
 #   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
@@ -405,6 +406,7 @@ case "${1:-}" in
   charge-apply) charge_apply ;;
   touchpad-apply) touchpad_apply ;;
   charge) charge_state ;;
+  doctor) shift; exec "$HOME/.local/bin/framework-dots-doctor" "$@" ;;
   speakers) speakers ;;
   update) case "${2:-}" in check) update_check ;; now) update_run ;; *) echo "Use: update check | update now" >&2; exit 2 ;; esac; exit $? ;;
   extras) case "${2:-}" in check) extras_check ;; install) shift 2; extras_install "$@" ;; *) echo "Use: extras check | extras install ITEM..." >&2; exit 2 ;; esac; exit $? ;;
@@ -418,6 +420,6 @@ case "${1:-}" in
     [ -n "$q" ] || { echo "Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu)." >&2
                      notify-send -a "Dot Settings" "Dot Settings can't open" "It needs Qt's qml program (qt6-declarative)." 2>/dev/null; exit 1; }
     QT_QUICK_CONTROLS_STYLE=org.kde.desktop exec "$q" "$state/settings/Main.qml" -- "$@" ;;
-  -h|--help|help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "Unknown: $1 (try --help)" >&2; exit 2 ;;
 esac

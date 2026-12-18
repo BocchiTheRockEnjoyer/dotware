@@ -45,7 +45,27 @@ QQC2.ApplicationWindow {
             run("setsid " + tool + " open Updates >/dev/null 2>&1 &", () => reopened.start())
         })
     }
-    onPageChanged: if (pages[page] === "Updates" && !upd.latest && updState === "") checkUpdates()
+    onPageChanged: {
+        if (pages[page] === "Updates" && !upd.latest && updState === "") checkUpdates()
+        if (pages[page] === "Doctor") checkHealth()
+    }
+
+    // the Doctor page: framework-dots-doctor's checks, one per line: status, what, found, fix
+    property var health: []
+    property bool checking: false
+    function checkHealth() {
+        checking = true
+        run(tool + " doctor", (code, out) => {
+            health = out.split("\n").filter(l => l.indexOf("\t") > 0).map(l => l.split("\t"))
+            checking = false
+        })
+    }
+    function healthFix(fix) {
+        if (fix === "reinstall") { page = pages.indexOf("Updates"); updateNow() }
+        else if (fix === "plasma") run("systemctl --user restart plasma-plasmashell", () => checkHealth())
+        else if (fix.indexOf("unit:") === 0) run("systemctl --user restart '" + fix.slice(5).replace(/'/g, "") + "'", () => checkHealth())
+    }
+    readonly property var healthColour: ({ ok: "#7fb069", warn: "#f6aa3c", bad: "#ed4646" })      // the title bar buttons' colours
 
     // extras that need the password once (system-extras.sh): what's missing here, and which ones are ticked
     property var xMissing: []
@@ -240,7 +260,7 @@ QQC2.ApplicationWindow {
     }
 
     // ---- layout: sections on the left, the open one on the right ----
-    readonly property var pages: ["Power", "Windows", "Colours", "Desktop", "Dictation", "Terminal", "Shortcuts", "Touchpad", "Updates"]
+    readonly property var pages: ["Power", "Windows", "Colours", "Desktop", "Dictation", "Terminal", "Shortcuts", "Touchpad", "Updates", "Doctor"]
     readonly property var icons: [
         ["........", "#######.", "#.....##", "#.###.##", "#.###.##", "#.....##", "#######.", "........"],   // a battery
         ["#########", "#########", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#########"],   // a window
@@ -250,7 +270,8 @@ QQC2.ApplicationWindow {
         ["#########", "#.......#", "#.#.....#", "#..#....#", "#.#..##.#", "#.......#", "#########"],                // a terminal
         ["#########", "#.#.#.#.#", "#########", "##.#.#.##", "#########", "#.#####.#", "#########"],                // a keyboard
         ["#########", "#.......#", "#.......#", "#.......#", "#.......#", "#########", "#...#...#", "#########"],   // a touchpad
-        ["....#....", "....#....", "#...#...#", ".#..#..#.", "..#.#.#..", "...###...", "....#....", "#########"]    // an arrow down
+        ["....#....", "....#....", "#...#...#", ".#..#..#.", "..#.#.#..", "...###...", "....#....", "#########"],   // an arrow down
+        ["...###...", "...###...", "#########", "#########", "#########", "...###...", "...###...", "........."]    // a first-aid cross
     ]
 
     RowLayout {
@@ -617,6 +638,14 @@ QQC2.ApplicationWindow {
                             Toggle { key: "search" }
                         }
                         Setting {
+                            name: "Learns what you open"
+                            about: "What you open after typing something comes first the next time you type the same start. It stays on this computer and fades over a few weeks."
+                            QQC2.Button {
+                                text: "Forget it all"
+                                onClicked: app.run('python3 "$HOME/.local/bin/framework-dots-picks" forget', code => app.message = code === 0 ? "Dot Search forgot what you've opened." : "That didn't work.")
+                            }
+                        }
+                        Setting {
                             name: "Slack channels and people"
                             about: "One per line: a name, then the link from Slack's <b>Copy link</b>."
                             DotButton {
@@ -878,6 +907,51 @@ QQC2.ApplicationWindow {
                                     onClicked: app.installExtras()
                                 }
                             }
+                        }
+                    }
+                    // ---------------- Doctor ----------------
+                    Page {
+                        title: "Doctor"
+                        Hint { text: "Checks that every part of Dotware is installed and running. It only looks; nothing changes unless you press a fix." }
+                        RowLayout {
+                            spacing: 8
+                            QQC2.Button { text: app.checking ? "Checking…" : "Check again"; enabled: !app.checking; onClicked: app.checkHealth() }
+                            DotButton {
+                                label: "Copy report"; glyph: app.glyphs.copy
+                                enabled: !app.checking
+                                onClicked: app.run(app.tool + " doctor --report", (code, out) => { clip.text = out; clip.selectAll(); clip.copy(); app.message = "Copied the report. Paste it into a bug report on GitHub." })
+                            }
+                            QQC2.BusyIndicator { running: app.checking; visible: app.checking; implicitWidth: 28; implicitHeight: 28 }
+                        }
+                        Repeater {
+                            model: app.health
+                            delegate: RowLayout {
+                                required property var modelData
+                                readonly property string status: modelData[0]
+                                Layout.fillWidth: true; spacing: 12
+                                Layout.leftMargin: modelData[1] === "" ? 22 : 0          // a detail under the check before it
+                                Rectangle {
+                                    width: 9; height: 9; radius: 4.5; Layout.alignment: Qt.AlignTop; Layout.topMargin: 5
+                                    color: app.healthColour[status] || Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.3)
+                                    visible: modelData[1] !== ""
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 1
+                                    QQC2.Label { visible: modelData[1] !== ""; text: modelData[1]; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                    QQC2.Label { text: modelData[2]; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 12; textFormat: Text.PlainText }
+                                }
+                                QQC2.Button {
+                                    readonly property string fix: modelData[3] || ""
+                                    visible: fix !== "" && status !== "ok"
+                                    text: fix === "reinstall" ? "Reinstall" : fix === "plasma" ? "Start Plasma" : "Restart"
+                                    onClicked: app.healthFix(fix)
+                                }
+                            }
+                        }
+                        Hint {
+                            visible: !app.checking && app.health.length > 0
+                            text: app.health.some(h => h[0] === "bad" || h[0] === "warn") ? "Stuck? Press <b>Copy report</b> and paste it into an issue on the project's GitHub page."
+                                : "Everything looks right."
                         }
                     }
                 }

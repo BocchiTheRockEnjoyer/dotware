@@ -14,6 +14,8 @@ import org.kde.plasma.plasma5support as P5Support
 // keyword  Name  https://address-with-%s-where-the-words-go
 // Slack: workspaces, plus the channels and people listed in ~/.config/framework-dots/slack-links (framework-dots-slack)
 // open straight in the Slack app.
+// It learns: what you open after typing something moves up the next time you type the same start (framework-dots-picks
+// keeps the list on this computer; picks fade over a few weeks, and Dot Settings can forget them all).
 // Contacts come from a phone paired with KDE Connect (framework-dots-contacts): "Call Sam" opens the phone's dialer with
 // the number, "text sam running late" sends that text through the phone (only on Enter, and the sentence shows it). Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
 // typing on the desktop: whatever was typed is waiting in ~/.cache/framework-dots/search when it opens.
@@ -39,6 +41,7 @@ Kicker.DashboardWindow {
     property var sites: siteDefaults
     property var slack: []              // Slack shortcuts: [[name, slack:// link, where]]
     property var contacts: []           // the phone's contacts: [[name, [[number, kind]], device, reachable]]
+    property var picks: []              // what was opened before: [[typed, id, score]] (framework-dots-picks)
     property int pick: 0
     // The mouse picks a row only once it really moves: not when the popup opens under it, or the list changes beneath it
     property point lastMouse: Qt.point(-1, -1)
@@ -155,6 +158,35 @@ Kicker.DashboardWindow {
         for (var i = 0; i < sites.length; i++) if (sites[i][0].toLowerCase() === m[1].toLowerCase()) return siteRow(sites[i], m[2].trim(), true)
         return null
     }
+    function qq(t) { return "'" + String(t).replace(/'/g, "'\\''") + "'" }
+    // what a row opens, the same each time it shows up; nothing for rows that change (maths, windows, a text to send)
+    function ident(r) {
+        if (!r) return ""
+        if (r.file) return "FILE:" + r.path
+        if (r.mark) return "MARK:" + r.url
+        if (r.slackLink) return "SLACK:" + r.slackLink
+        if (r.contact) return r.act === "send" ? "" : "CONTACT:" + r.act + ":" + r.title
+        if (r.m && !r.eq && r.label !== "OPEN NOW") return r.label + ":" + r.title
+        return ""
+    }
+    // how often this was opened after typing the same start (either one starting the other); the exact words count double
+    function learned(r, q) {
+        var id = ident(r), t = q.trim().toLowerCase(), n = 0
+        if (!id || !t) return 0
+        for (var i = 0; i < picks.length; i++) {
+            var p = picks[i]; if (p[1] !== id) continue
+            if (p[0] === t) n += 2 * p[2]
+            else if (p[0].indexOf(t) === 0 || t.indexOf(p[0]) === 0) n += p[2]
+        }
+        return n
+    }
+    // the rows opened before go first, most opened first; the rest keep their order
+    function favour(list, q) {
+        if (!picks.length || (list.length && list[0].score === 4)) return list     // "call sam": the contact stays first
+        var keyed = list.map(function (r, k) { return { r: r, k: k, n: learned(r, q) } })
+        keyed.sort(function (a, b) { return (b.n >= 0.5 ? b.n : 0) - (a.n >= 0.5 ? a.n : 0) || a.k - b.k })
+        return keyed.map(function (x) { return x.r })
+    }
     function rebuild() {
         var out = [], q = input.text
         if (q.trim() === "") {                                         // nothing typed yet: the latest files and folders
@@ -170,10 +202,12 @@ Kicker.DashboardWindow {
             var g = groups.objectAt(i); if (!g || !g.m) continue
             var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3, shown = 0
             if (web && w[1] === "WEB") continue                          // KDE's web search: the browser's own replaces it
-            for (var j = 0; j < g.count && shown < cap && out.length < most; j++) {
+            for (var j = 0; j < g.count && out.length < most; j++) {
                 var r = g.objectAt(j); if (!r || !r.title) continue
                 if (w[1] === "OPEN NOW" && r.title === "plasmashell") continue     // the desktop and panels themselves
-                out.push({ m: g.m, i: j, title: r.title, sub: r.sub, verb: w[0], label: w[1], eq: !!w[2], first: shown === 0 })
+                var row = { m: g.m, i: j, title: r.title, sub: r.sub, verb: w[0], label: w[1], eq: !!w[2], first: shown === 0 }
+                if (shown >= cap && learned(row, q) < 0.5) continue                // past a few per engine, only ones opened before
+                out.push(row)
                 shown++
             }
         }
@@ -185,6 +219,7 @@ Kicker.DashboardWindow {
         out = files.length && files[0].score === 3 && !topStarts && !(found.length && found[0].score === 3) ? fr.concat(out) : out.concat(fr)
         out = slk.length && slk[0].score === 3 && !topStarts ? slk.concat(out) : out.concat(slk)
         out = ppl.length && (ppl[0].score === 4 || (ppl[0].score === 3 && !topStarts)) ? ppl.concat(out) : out.concat(ppl)
+        out = favour(out, q)
         var keyed = keyedSite(q)
         if (keyed) out = [keyed].concat(out)
         out = labelled(out)
@@ -198,8 +233,9 @@ Kicker.DashboardWindow {
     }
     function run(k) {
         var r = rows[k]; if (!r) return
+        var id = ident(r)
+        if (id && input.text.trim()) learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" add " + qq(input.text) + " " + qq(id) + " >/dev/null 2>&1 # " + Date.now())
         if (r.contact) {
-            var qq = function (t) { return "'" + String(t).replace(/'/g, "'\\''") + "'" }
             var cmd = r.act === "call" ? "kdeconnect-cli -d " + qq(r.dev) + " --share " + qq("tel:" + String(r.num).replace(/[^0-9+*#]/g, ""))
                     : r.act === "send" ? "kdeconnect-cli -d " + qq(r.dev) + " --send-sms " + qq(r.message) + " --destination " + qq(r.num)
                     : "setsid -f kdeconnect-sms --device " + qq(r.dev)
@@ -224,7 +260,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()) } else runner.query = ""
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()) } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -318,6 +354,18 @@ Kicker.DashboardWindow {
             onNewData: function (c, data) {
                 disconnectSource(c)
                 try { var l = JSON.parse(data["stdout"] || "[]"); spot.contacts = Array.isArray(l) ? l : [] } catch (e) { spot.contacts = [] }
+                Qt.callLater(spot.rebuild)
+            }
+        }
+        // what was opened before (read each time Dot Search opens), and remembering a new pick
+        P5Support.DataSource {
+            id: learn
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-picks\" 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                if (c.indexOf(" add ") >= 0) return
+                try { var l = JSON.parse(data["stdout"] || "[]"); spot.picks = Array.isArray(l) ? l : [] } catch (e) { spot.picks = [] }
                 Qt.callLater(spot.rebuild)
             }
         }

@@ -37,6 +37,12 @@ body:
       label: Graphics card
       placeholder: e.g. Intel Arc, AMD Radeon 780M, NVIDIA RTX 4060
   - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor report
+      description: Open **Dot Settings** → **Doctor**, press **Copy report** and paste it here.
+      render: text
+  - type: textarea
     id: error
     attributes:
       label: Error message or installer output

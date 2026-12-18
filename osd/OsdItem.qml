@@ -81,6 +81,18 @@ RowLayout {
                 readonly property int rows: 4
                 readonly property real pitch: 8
                 readonly property int lit: value <= 0 ? 0 : Math.max(1, Math.round(Math.min(1, value / root.osdMaxValue) * cols))
+                // Each step sends a small pulse out from the meter's end: the end dot swells, its neighbours a little less.
+                // Going down, the dot that just went out fades from the accent instead of switching off at once.
+                readonly property int edge: Math.max(0, lit - 1)    // where the pulse starts
+                property int was: 0                 // how many were lit before this step
+                property real pulse: 0
+                onValueChanged: beat.restart()      // every step, even one too small to light another column
+                onLitChanged: { if (was > lit) { goneFrom = lit; goneTo = was - 1; gone.restart() } was = lit }
+                NumberAnimation { id: beat; target: progressBar; property: "pulse"; from: 1; to: 0; duration: 380; easing.type: Easing.OutCubic }
+                property real fade: 0
+                property int goneFrom: -1           // the columns that just went out
+                property int goneTo: -1
+                NumberAnimation { id: gone; target: progressBar; property: "fade"; from: 1; to: 0; duration: 420; easing.type: Easing.OutQuad }
                 Layout.leftMargin: iconItem.valid ? 0 : Kirigami.Units.smallSpacing
                 Layout.rightMargin: Kirigami.Units.largeSpacing
                 Layout.alignment: Qt.AlignVCenter
@@ -91,12 +103,15 @@ RowLayout {
                     Rectangle {
                         required property int index
                         readonly property int col: Math.floor(index / progressBar.rows)
+                        readonly property real near: Math.max(0, 1 - Math.abs(col - progressBar.edge) / 3)
+                        readonly property bool out: col >= progressBar.goneFrom && col <= progressBar.goneTo && progressBar.fade > 0
                         x: col * progressBar.pitch + 1
                         y: (index % progressBar.rows) * progressBar.pitch + 1
                         width: 6; height: 6; radius: 3
+                        scale: 1 + 0.55 * progressBar.pulse * near * near
                         antialiasing: true
-                        color: col < progressBar.lit && (col === progressBar.lit - 1 || progressBar.value > 100) ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                        opacity: col < progressBar.lit ? 1 : 0.18
+                        color: out || (col < progressBar.lit && (col === progressBar.lit - 1 || progressBar.value > 100)) ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                        opacity: col < progressBar.lit ? 1 : out ? 0.18 + 0.82 * progressBar.fade : 0.18
                     }
                 }
             }

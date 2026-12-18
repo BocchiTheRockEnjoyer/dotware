@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Dotware Doctor: checks that Dotware is installed and working, for Dot Settings' Doctor page and for bug reports.
+# It only looks; it changes nothing. One line per check, tab-separated:
+#   ok|warn|bad|info   what was checked   what was found   a fix: "" | reinstall | plasma | unit:NAME
+#   framework-dots-doctor            the checks
+#   framework-dots-doctor --report   the same as plain text, to paste into a bug report
+S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}"; state="$HOME/.local/share/framework-dots"
+
+say() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}"; }
+kr() { kreadconfig6 --file kwinrc --group "$1" --key "$2" ${3:+--default "$3"} 2>/dev/null; }
+qtp() { local q; for q in qtpaths6 /usr/lib/qt6/bin/qtpaths6 /usr/lib64/qt6/bin/qtpaths6 /usr/libexec/qt6/qtpaths6 qtpaths; do command -v "$q" >/dev/null 2>&1 && { "$q" "$@" 2>/dev/null; return; }; done; }
+kwin() { busctl --user call org.kde.KWin "$@" 2>/dev/null | awk '{print $2}'; }
+
+checks() {
+  # ---- what this is ----
+  local v os plasma
+  v="$(cat "$state/commit" 2>/dev/null)"; v="${v:0:7}"
+  say info "Dotware" "${v:-version unknown}"
+  os="$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")"
+  plasma="$(plasmashell --version 2>/dev/null | awk '{print $2}')"
+  say info "System" "$os, Plasma ${plasma:-unknown}, Qt $(qtp --qt-version || echo unknown), ${XDG_SESSION_TYPE:-unknown session}"
+
+  # ---- Plasma and KWin running ----
+  if pgrep -u "$(id -u)" -x plasmashell >/dev/null; then say ok "Plasma desktop" "Running"
+  else say bad "Plasma desktop" "Not running" plasma; fi
+
+  # ---- the widgets on the desktop and panels are installed ----
+  local rc="$C/plasma-org.kde.plasma.desktop-appletsrc" id missing="" n=0
+  for id in $(grep -o '^plugin=\(local\.[a-z]*\|framework\.dots\.[a-z]*\)' "$rc" 2>/dev/null | cut -d= -f2 | sort -u); do
+    n=$((n + 1))
+    case "$id" in
+      framework.dots.*) [ -f "$S/plasma/wallpapers/$id/metadata.json" ] || missing="$missing $id" ;;
+      *) [ -f "$S/plasma/plasmoids/$id/metadata.json" ] || missing="$missing $id" ;;
+    esac
+  done
+  if [ -n "$missing" ]; then say bad "Widgets" "In use but not installed:$missing" reinstall
+  elif [ "$n" -eq 0 ]; then say warn "Widgets" "No Dotware widgets are on the desktop or panels"
+  else say ok "Widgets" "All $n in use are installed"; fi
+
+  # ---- KWin effects and scripts that are switched on are running ----
+  local x off="" on=0
+  for x in "$S"/kwin/effects/framework_dots_*/; do
+    [ -d "$x" ] || continue; x="$(basename "$x")"
+    [ "$(kr Plugins "${x}Enabled" false)" = true ] || continue
+    on=$((on + 1))
+    [ "$(kwin /Effects org.kde.kwin.Effects isEffectLoaded s "$x")" = true ] || off="$off ${x#framework_dots_}"
+  done
+  if [ -n "$off" ]; then say warn "Window effects" "Switched on but not running:$off. Logging out and in usually fixes it."
+  else say ok "Window effects" "$on switched on, all running"; fi
+  off=""; on=0
+  for x in "$S"/kwin/scripts/framework_dots_*/; do
+    [ -d "$x" ] || continue; x="$(basename "$x")"
+    [ "$(kr Plugins "${x}Enabled" false)" = true ] || continue
+    on=$((on + 1))
+    [ "$(kwin /Scripting org.kde.kwin.Scripting isScriptLoaded s "$x")" = true ] || off="$off ${x#framework_dots_}"
+  done
+  if [ -n "$off" ]; then say warn "Window scripts" "Switched on but not running:$off. Log out and in to start them."
+  else say ok "Window scripts" "$on switched on, all running"; fi
+
+  # ---- the dotted volume pop-up still matches this Plasma (a Plasma update can leave it behind) ----
+  local o="$S/plasma-qml/org/kde/plasma/workspace/osd" sys="" q f stale=""
+  if [ -f "$o/OsdItem.qml" ]; then
+    for q in "$(qtp --query QT_INSTALL_QML)" /usr/lib/qt6/qml /usr/lib64/qt6/qml /usr/lib/*-linux-gnu/qt6/qml; do
+      if [ -n "$q" ] && [ -f "$q/org/kde/plasma/workspace/osd/Osd.qml" ]; then sys="$q/org/kde/plasma/workspace/osd"; break; fi
+    done
+    if [ -z "$sys" ]; then say warn "Volume pop-up" "Can't find Plasma's own copy to compare with"
+    else
+      for f in Osd.qml plasmashell_osd.qmltypes; do cmp -s "$sys/$f" "$o/$f" || stale="$stale $f"; done
+      cmp -s <(grep -v '^\(prefer\|export\)' "$sys/qmldir") <(grep -v '^export' "$o/qmldir") || stale="$stale qmldir"   # export: a version note
+      [ -e "$o/libplasmashell_osd.so" ] || stale="$stale libplasmashell_osd.so"
+      if [ -n "$stale" ]; then say warn "Volume pop-up" "Plasma was updated since Dotware installed it. Reinstalling brings it up to date." reinstall
+      else say ok "Volume pop-up" "Matches this Plasma"; fi
+    fi
+  fi
+
+  # ---- background services ----
+  local failed
+  failed="$(systemctl --user list-units --failed --plain --no-legend 'framework-dots*' 'plasma-krunner*' 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
+  if [ -n "${failed// /}" ]; then
+    for x in $failed; do say bad "Service ${x%.service}" "Failed. Its log: journalctl --user -u $x" "unit:$x"; done
+  else say ok "Services" "None failed"; fi
+  if [ -e "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf" ]; then
+    if systemctl --user show plasma-krunner -p ExecStart 2>/dev/null | grep -q 'framework-dots-search'; then say ok "Typing on the desktop" "Opens Dot Search"
+    else say warn "Typing on the desktop" "Should open Dot Search, but KRunner still answers. Log out and in once."; fi
+  fi
+
+  # ---- fonts ----
+  local fam miss=""
+  for fam in "FD Dots" "Space Mono"; do fc-list ":family=$fam" family 2>/dev/null | grep -q . || miss="$miss, $fam"; done
+  if [ -n "$miss" ]; then say bad "Fonts" "Missing: ${miss#, }" reinstall; else say ok "Fonts" "FD Dots and Space Mono"; fi
+
+  # ---- errors from Dotware's own parts since this login ----
+  local errs count pid since
+  pid="$(pgrep -u "$(id -u)" -xo plasmashell)"; since="$(stat -c %Y "/proc/$pid" 2>/dev/null)"
+  errs="$(journalctl --user --since "@${since:-0}" -b --no-pager -o cat 2>/dev/null \
+    | grep -E "$S/(plasma/(plasmoids|wallpapers)|kwin/(effects|scripts))/(local\.|framework)[^/]*/.*(Error|error)" \
+    | sed -E "s#^.*$S/(plasma/(plasmoids|wallpapers)|kwin/(effects|scripts))/##" | sort | uniq -c | sort -rn)"
+  count="$(awk '{n += $1} END {print n + 0}' <<< "$errs")"
+  if [ "$count" -eq 0 ]; then say ok "Errors" "None from Dotware since Plasma started"
+  else
+    say warn "Errors" "$count from Dotware since Plasma started; the most frequent:"
+    head -3 <<< "$errs" | while read -r c line; do say info "" "${c}x ${line:0:200}"; done
+  fi
+
+  # ---- extras that need a password ----
+  local m
+  m="$(bash "$state/system-extras.sh" --check 2>/dev/null)"
+  if [ -n "$m" ]; then say info "Extras not installed" "$m (optional: Dot Settings → Updates)"; fi
+}
+
+case "${1:-}" in
+  --report)
+    echo "Dotware Doctor, $(date '+%Y-%m-%d %H:%M')"
+    checks | while IFS=$'\t' read -r s what found _; do
+      case "$s" in ok) s="OK  " ;; warn) s="WARN" ;; bad) s="BAD " ;; *) s="    " ;; esac
+      if [ -n "$what" ]; then echo "$s $what: $found"; else echo "$s   $found"; fi
+    done ;;
+  "") checks ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

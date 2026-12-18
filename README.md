@@ -106,6 +106,7 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
 - **Terminal:** the fastfetch design
 - **Touchpad:** click force and haptic strength (Framework Laptop 13 Pro's haptic touchpad)
 - **Updates:** install a newer version, or the extras you skipped
+- **Doctor:** checks every part is installed and running, with a fix button where there is one and a report to copy
 
 Everything else (shortcuts, fonts, each widget's options) stays in Plasma's own settings; Dot Settings has buttons that
 open the right page.
@@ -186,7 +187,7 @@ yourself since installing stay. Packages the extras installed also stay (other a
 | Lost the icons after changing the Global Theme | System Settings → **Global Theme** → **Dotware** (leave the layout option unticked) |
 | Moving wallpaper is frozen | It pauses behind windows; move or minimise them. Check **Pause on battery** too |
 
-Still stuck? [Open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose): the form asks for what it needs.
+Still stuck? In **Dot Settings** → **Doctor**, press **Copy report**, then [open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose): the form asks for what it needs.
 
 ## FAQ
 
