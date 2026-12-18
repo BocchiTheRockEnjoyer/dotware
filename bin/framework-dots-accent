@@ -30,7 +30,8 @@ BASE_FILES = [
     CONF + "/micro/colorschemes/framework-dots.micro", CONF + "/nvim/colors/framework-dots.lua", CONF + "/fish/conf.d/framework-dots.fish",
     CONF + "/kitty/kitty.conf", CONF + "/kitty/*-theme.auto.conf", CONF + "/alacritty/framework-dots*.toml", CONF + "/ghostty/themes/framework-dots-*", CONF + "/Kvantum/FrameworkDots*/*.svg", CONF + "/Kvantum/FrameworkDots*/*.kvconfig", SHARE + "/konsole/FrameworkDots*.colorscheme", SHARE + "/konsole/Framework Dots.profile", CONF + "/fastfetch/config.jsonc", CONF + "/fastfetch/framework-dots.png",
     CONF + "/fish/functions/fish_prompt.fish", CONF + "/btop/themes/framework-dots*.theme", CONF + "/cava/framework-dots", HOME + "/.local/bin/cava-dots",
-    CONF + "/floorp/*/chrome/user*.css", HOME + "/.floorp/*/chrome/user*.css",
+    CONF + "/floorp/*/chrome/user*.css", HOME + "/.floorp/*/chrome/user*.css", CONF + "/mozilla/firefox/*/chrome/user*.css", HOME + "/.mozilla/firefox/*/chrome/user*.css",
+    CONF + "/librewolf/librewolf/*/chrome/user*.css", HOME + "/.librewolf/*/chrome/user*.css", CONF + "/waterfox/*/chrome/user*.css", HOME + "/.waterfox/*/chrome/user*.css",
 ] + [HOME + f"/Pictures/Wallpapers/{n}.png" for n in ("dot-matrix-blackhole", "dot-matrix-blackhole-light", "framework-logo-dots", "graphite-orange-dots")]
 
 # ---- colour maths (OKLCH: even lightness steps for every hue) ----

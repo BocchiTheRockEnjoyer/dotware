@@ -49,7 +49,8 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 
 ## Features
 
-- **Look:** dotted icons, pointer, title bars, splash screen and fonts, in dark and light, in any accent colour
+- **Look:** dotted icons, pointer, title bars, splash screen and fonts, in dark and light, in any accent colour. The
+  dotted window buttons reach GTK 4 apps, Firefox-based browsers and Chrome-based ones too
 - **Top bar:** workspaces, music with a visualiser and speaker presets, clock and weather, focus timer, battery with a
   24-hour graph and a charge limit, Wi-Fi, notification center, dictation, and Claude Code and Codex usage
 - **Dock and launcher:** a floating dotted dock and a full-screen app launcher
@@ -59,8 +60,8 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 - **Windows:** they form from dots, dissolve, and pour into the dock; an optional glow follows the window you're using
 - **Dot Search** (Alt+Space): apps, files, settings, bookmarks, maths and more, written out as a sentence
 - **Dictation** (Super+H): talk anywhere and the words are typed for you, on your own computer
-- **Terminal:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim and more; also Kate and
-  Floorp. It never replaces your own configs, and doesn't install the programs. `cava-dots` is a dotted visualiser
+- **Terminal:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim and more; also Kate,
+  Floorp, Firefox, LibreWolf and Waterfox. It never replaces your own configs, and doesn't install the programs. `cava-dots` is a dotted visualiser
 - **Dot Settings:** one window for all of the theme's options
 - **Framework Laptop 13 Pro:** an optional EasyEffects preset for clearer speakers (offered only on that laptop), and
   the haptic touchpad's click force and haptic strength in Dot Settings

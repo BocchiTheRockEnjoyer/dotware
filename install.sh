@@ -9,7 +9,8 @@
 #   --fastfetch dots|compact|minimal   the fastfetch design (dots: big dotted logo and the full list)
 #   --desktop-search / --no-desktop-search   typing on the desktop opens Dot Search instead of KRunner
 #   --glow / --no-glow           a dotted glow around the window you're using
-#   --floorp / --no-floorp       the Floorp browser theme (if Floorp is installed)
+#   --chromium / --no-chromium   Chrome, Chromium, Brave and Edge use the dotted title bar instead of their own
+#   --floorp / --no-floorp       the theme for Firefox-based browsers: Floorp, Firefox, LibreWolf, Waterfox (if installed)
 #   --claude-usage / --no-claude-usage   plan limits in the Claude Code usage widget (sets Claude Code's statusLine)
 #   --speakers / --no-speakers   an EasyEffects sound preset for the Framework Laptop 13 Pro's speakers (only on that laptop)
 #   --extras / --no-extras       the extras that need your password once: dictation's packages, letting it type and start
@@ -17,7 +18,7 @@
 #                                for the speaker preset (only what's missing)
 set -euo pipefail
 
-yes=0 layout="" wall="" kitty="" term="" ff="" dsearch="" glow="" floorp="" claude="" speakers="" extras=""
+yes=0 layout="" wall="" kitty="" term="" ff="" dsearch="" glow="" floorp="" chromium="" claude="" speakers="" extras=""
 usage() { sed -n '2,18s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -29,6 +30,7 @@ while [ $# -gt 0 ]; do
     --desktop-search) dsearch=y ;; --no-desktop-search) dsearch=n ;;
     --glow) glow=y ;; --no-glow) glow=n ;;
     --floorp) floorp=y ;; --no-floorp) floorp=n ;;
+    --chromium) chromium=y ;; --no-chromium) chromium=n ;;
     --claude-usage) claude=y ;; --no-claude-usage) claude=n ;;
     --speakers) speakers=y ;; --no-speakers) speakers=n ;;
     --extras) extras=y ;; --no-extras) extras=n ;;
@@ -91,10 +93,11 @@ if [ "$has_layout" = 1 ]; then
   [ "$layout" != y ] || echo "The bar and dock are already there, so they won't be added again."
   layout=n
 fi
-# Floorp: the profile each Floorp install starts with (profiles.ini's Install sections, or the one marked Default)
+# Firefox-based browsers (Floorp, Firefox, LibreWolf, Waterfox): the profile each install starts with (profiles.ini's
+# Install sections, or the one marked Default). Zen is left out: it draws most of its own look, and the theme fights it.
 floorp_profiles() {
   local b
-  for b in "$C/floorp" "$HOME/.floorp"; do
+  for b in "$C/floorp" "$HOME/.floorp" "$C/mozilla/firefox" "$HOME/.mozilla/firefox" "$C/librewolf/librewolf" "$HOME/.librewolf" "$C/waterfox" "$HOME/.waterfox"; do
     [ -f "$b/profiles.ini" ] || continue
     awk -F= -v b="$b" '
       /^\[/ { sec = $0; next }
@@ -105,6 +108,27 @@ floorp_profiles() {
   done | while read -r d; do [ -d "$d" ] && echo "$d"; done | sort -u
 }
 fprofiles="$(floorp_profiles)"
+browsers="$(printf '%s\n' "$fprofiles" | while read -r d; do [ -n "$d" ] || continue; case "$d" in *floorp*) echo Floorp ;; *librewolf*) echo LibreWolf ;; *waterfox*) echo Waterfox ;; *) echo Firefox ;; esac; done | sort -u | paste -sd, - | sed 's/,/, /g')"
+# Chromium-based browsers (Chrome, Chromium, Brave, Edge): each profile's settings file. Vivaldi is left out: it has its own.
+chromium_profiles() { local b p; for b in chromium google-chrome google-chrome-beta google-chrome-unstable BraveSoftware/Brave-Browser microsoft-edge microsoft-edge-beta; do
+  for p in "$C/$b/Default/Preferences" "$C/$b/Profile "*/Preferences; do [ ! -f "$p" ] || echo "$p"; done; done; }
+cprofiles="$(chromium_profiles)"
+cbrowsers="$(printf '%s\n' "$cprofiles" | while read -r d; do case "$d" in */chromium/*) echo Chromium ;; */google-chrome*) echo Chrome ;; */Brave-Browser/*) echo Brave ;; */microsoft-edge*) echo Edge ;; esac; done | sort -u | paste -sd, - | sed 's/,/, /g')"
+# Chromium-based browsers: on = use the system title bar (KWin's dotted one), off = their own again. Skips a browser that's open.
+chromium_frame() { local mode="$1"; shift; [ $# -gt 0 ] && command -v python3 >/dev/null || return 0; python3 -I - "$mode" "$@" <<'PYEOF'
+import json, os, sys
+mode, files = sys.argv[1], sys.argv[2:]
+for p in files:
+    try:
+        if os.path.lexists(os.path.join(os.path.dirname(os.path.dirname(p)), "SingletonLock")): print("open\t" + p); continue
+        j = json.load(open(p, encoding="utf-8")); b = j.setdefault("browser", {})
+        if mode == "on": b["custom_chrome_frame"] = False
+        elif b.get("custom_chrome_frame") is False: del b["custom_chrome_frame"]
+        else: continue
+        t = p + ".fdtmp"; json.dump(j, open(t, "w", encoding="utf-8"), separators=(",", ":")); os.replace(t, p); print("done\t" + p)
+    except (OSError, ValueError) as e: print("skip\t" + p)
+PYEOF
+}
 # Claude Code: only if it's here and has no status line of its own yet
 claude_ok=0
 if [ -d "$HOME/.claude" ] && command -v python3 >/dev/null && python3 -I -c '
@@ -126,11 +150,12 @@ ee_dir() {  # where EasyEffects keeps its presets: its own folder (version 8, or
 }
 ee="$(ee_dir)"
 
-# defaults; an option on the command line wins. An update keeps the Floorp theme up to date if you had it.
+# defaults; an option on the command line wins. An update keeps the browser theme up to date if you had it.
 [ -n "$floorp" ] || [ ! -s "$state/floorp" ] || floorp=y
+[ -n "$chromium" ] || [ ! -s "$state/chromium" ] || chromium=y
 if [ "$yes" = 1 ]; then    # no questions: the theme only, plus what the options ask for
   [ -n "$layout" ] || layout=n; [ -n "$term" ] || term=n; [ -n "$wall" ] || wall=none; [ -n "$kitty" ] || kitty=n
-  [ -n "$floorp" ] || floorp=n; [ -n "$claude" ] || claude=n; [ -n "$speakers" ] || speakers=n
+  [ -n "$floorp" ] || floorp=n; [ -n "$chromium" ] || chromium=n; [ -n "$claude" ] || claude=n; [ -n "$speakers" ] || speakers=n
 fi
 [ -n "$layout" ] || layout=y
 [ -n "$term" ] || term=y
@@ -140,6 +165,7 @@ fi
 if [ -z "$glow" ]; then glow=n; [ "$(kreadconfig6 --file kwinrc --group Plugins --key framework_dots_glowEnabled 2>/dev/null)" != true ] || glow=y; fi   # an update keeps what you had
 if [ -z "$kitty" ]; then kitty=n; if command -v kitty >/dev/null && [ ! -e "$C/kitty/kitty.conf" ]; then kitty=y; fi; fi
 [ -n "$floorp" ] || floorp=y; [ -n "$fprofiles" ] || floorp=n
+[ -n "$chromium" ] || chromium=y; [ -n "$cprofiles" ] || chromium=n
 [ -n "$claude" ] || claude=y; [ "$claude_ok" = 1 ] || claude=n
 [ -n "$speakers" ] || speakers=y; [ "$fwpro" = 1 ] || speakers=n
 x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n
@@ -170,8 +196,9 @@ if [ "$yes" = 0 ]; then
     line term "Terminal looks: fastfetch, fish, btop and 8 more (yours are never replaced)" "$term"
     [ "$term" = n ] || line ff "  Fastfetch design" "$ff"
     ! command -v kitty >/dev/null || line kitty "kitty colours (replaces kitty.conf)" "$kitty"
-    if [ -n "$fprofiles" ] || [ "$claude_ok" = 1 ] || { [ "$fwpro" = 1 ] && [ -n "$ee" ]; }; then echo; echo "  APPS"; fi
-    [ -z "$fprofiles" ] || line floorp "Floorp browser theme" "$floorp"
+    if [ -n "$fprofiles" ] || [ -n "$cprofiles" ] || [ "$claude_ok" = 1 ] || { [ "$fwpro" = 1 ] && [ -n "$ee" ]; }; then echo; echo "  APPS"; fi
+    [ -z "$fprofiles" ] || line floorp "Browser theme and dotted window buttons: $browsers" "$floorp"
+    [ -z "$cprofiles" ] || line chromium "Dotted title bar in $cbrowsers (instead of their own)" "$chromium"
     [ "$claude_ok" = 0 ] || line claude "Claude Code widget: show plan limits too (sets its status line)" "$claude"
     if [ "$fwpro" = 1 ] && [ -n "$ee" ]; then line speakers "Framework 13 Pro speakers: an EasyEffects preset with clearer voices" "$speakers"; fi
     if [ -n "$missing" ] || { [ "$fwpro" = 1 ] && [ -z "$ee" ]; }; then
@@ -380,7 +407,8 @@ else
 fi
 fc-cache -f "$S/fonts" 2>/dev/null || true
 
-# Floorp: the theme's two files in each profile's chrome folder, and the setting that lets Floorp read them (user.js)
+# Firefox-based browsers: the theme's two files in each profile's chrome folder, and the setting that lets the browser
+# read them (user.js)
 if [ "$floorp" = y ] && [ -n "$fprofiles" ]; then
   { while read -r d; do
     mkdir -p "$d/chrome"
@@ -396,7 +424,14 @@ if [ "$floorp" = y ] && [ -n "$fprofiles" ]; then
     echo "$d"
   done <<< "$fprofiles"; cat "$state/floorp" 2>/dev/null || true; } | sort -u > "$state/floorp.new"
   mv "$state/floorp.new" "$state/floorp"
-  echo "Added the Floorp theme (restart Floorp to see it)."
+  echo "Added the browser theme to $browsers (restart the browser to see it)."
+fi
+# Chromium-based browsers: their "Use system title bar and borders" setting, so KWin draws the dotted title bar
+if [ "$chromium" = y ] && [ -n "$cprofiles" ]; then
+  r="$(printf '%s\n' "$cprofiles" | { mapfile -t a; chromium_frame on "${a[@]}"; })"
+  { printf '%s\n' "$r" | sed -n 's/^done\t//p'; cat "$state/chromium" 2>/dev/null || true; } | sort -u | sed '/^$/d' > "$state/chromium.new"; mv "$state/chromium.new" "$state/chromium"
+  if printf '%s\n' "$r" | grep -q '^open'; then echo "$cbrowsers: one is open, so it keeps its own title bar. Close it and run this again, or turn on Settings > Appearance > Use system title bar and borders."
+  else echo "$cbrowsers now use the dotted title bar."; fi
 fi
 # Claude Code: its status line records the plan limits for the usage widget (only if it had none)
 if [ "$claude" = y ]; then
@@ -478,6 +513,10 @@ k kwinrc Plugins framework_dots_focusdimEnabled true
 # the window glow, and small gaps for windows tiled with Super+arrows so it has room
 if [ "$glow" = y ]; then k kwinrc Plugins framework_dots_glowEnabled true; k kwinrc Plugins framework_dots_gapsEnabled true
 else k kwinrc Plugins framework_dots_glowEnabled false; k kwinrc Plugins framework_dots_gapsEnabled false; fi
+# GTK 4 apps that draw their own title bar (libadwaita ones) get the same dotted buttons; KDE only does this for GTK 3
+mkdir -p "$C/gtk-4.0"; cp -r "$here/gtk4/." "$C/gtk-4.0/"
+gtk4buttons() { local f="$C/gtk-4.0/gtk.css"; mkdir -p "$C/gtk-4.0"; touch "$f"; sed -i "/@import .dotware-buttons\.css.;/d" "$f"; [ "$1" = off ] || { awk -v i="@import 'dotware-buttons.css';" 'BEGIN{d=0} !d && !/^[[:space:]]*(@import|\/\*|$)/ {print i; d=1} {print} END{if(!d) print i}' "$f" > "$f.fdtmp" && mv "$f.fdtmp" "$f"; }; }
+if [ "$deco" = y ] && ! off titlebars; then gtk4buttons on; else gtk4buttons off; fi
 if [ "$deco" = y ] && ! off titlebars; then g=org.kde.kdecoration2; k kwinrc $g library org.kde.kwin.aurorae; k kwinrc $g theme __aurorae__svg__framework-dots; k kwinrc $g BorderSize Tiny; k kwinrc $g BorderSizeAuto false; fi
 if [ -n "${FD_TEST:-}" ]; then k kdeglobals General ColorScheme FrameworkGraphite; k kdeglobals Icons Theme nothing-dots; k kcminputrc Mouse cursorTheme framework-dots; echo "Done (test mode)."; exit 0; fi
 

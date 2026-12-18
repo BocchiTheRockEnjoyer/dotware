@@ -306,6 +306,8 @@ if [ -f "$state/ghostty" ]; then
 fi
 if [ -f "$state/konsole-default" ] && [ "$(kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile)" = "Framework Dots.profile" ]; then kwriteconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile --delete; fi
 rm -rf "$S/aurorae/themes/framework-dots" "$S/aurorae/themes/framework-dots-light"
+# the dotted window buttons for GTK 4 apps
+rm -rf "$C/gtk-4.0/dotware-buttons.css" "$C/gtk-4.0/dotware"; [ ! -f "$C/gtk-4.0/gtk.css" ] || sed -i "/@import .dotware-buttons\.css.;/d" "$C/gtk-4.0/gtk.css"
 if [ -s "$state/terminal.sha256" ]; then
   while read -r h p; do
     case "$p" in .config/*|.local/bin/*|.local/share/konsole/*) ;; *) continue ;; esac
@@ -333,8 +335,27 @@ if d.get("statusLine") == {"type": "command", "command": "~/.local/bin/claude-us
 P
 fi
 if grep -qs 'claude-usage' "$HOME/.claude/settings.json"; then echo "Note: ~/.claude/settings.json still mentions claude-usage. Remove that statusLine yourself."; fi
-# Floorp: the theme's files go, your own come back, and our two user.js lines come out. (The setting they turned on
-# stays in Floorp's own prefs; without the theme's files it does nothing.)
+# Chromium-based browsers: on = use the system title bar (KWin's dotted one), off = their own again. Skips a browser that's open.
+chromium_frame() { local mode="$1"; shift; [ $# -gt 0 ] && command -v python3 >/dev/null || return 0; python3 -I - "$mode" "$@" <<'PYEOF'
+import json, os, sys
+mode, files = sys.argv[1], sys.argv[2:]
+for p in files:
+    try:
+        if os.path.lexists(os.path.join(os.path.dirname(os.path.dirname(p)), "SingletonLock")): print("open\t" + p); continue
+        j = json.load(open(p, encoding="utf-8")); b = j.setdefault("browser", {})
+        if mode == "on": b["custom_chrome_frame"] = False
+        elif b.get("custom_chrome_frame") is False: del b["custom_chrome_frame"]
+        else: continue
+        t = p + ".fdtmp"; json.dump(j, open(t, "w", encoding="utf-8"), separators=(",", ":")); os.replace(t, p); print("done\t" + p)
+    except (OSError, ValueError) as e: print("skip\t" + p)
+PYEOF
+}
+if [ -s "$state/chromium" ]; then
+  mapfile -t a < "$state/chromium"; r="$(chromium_frame off "${a[@]}")"
+  if printf '%s\n' "$r" | grep -q '^open'; then echo "A Chromium-based browser is open, so it keeps the system title bar. Turn it off in its Settings > Appearance."; else echo "Chrome-type browsers draw their own title bar again."; fi
+fi
+# Firefox-based browsers (Floorp, Firefox…): the theme's files go, your own come back, and our two user.js lines come out. (The setting they turned on
+# stays in the browser's own prefs; without the theme's files it does nothing.)
 if [ -s "$state/floorp" ]; then
   while read -r d; do
     for f in userChrome.css userContent.css; do
@@ -344,7 +365,7 @@ if [ -s "$state/floorp" ]; then
     rmdir "$d/chrome" 2>/dev/null
     if [ -f "$d/user.js" ]; then sed -i '/^\/\/ Dotware: lets Floorp read the theme in chrome\//{N;d}' "$d/user.js"; [ -s "$d/user.js" ] || rm -f "$d/user.js"; fi
   done < "$state/floorp"
-  echo "Took the Floorp theme out (restart Floorp to see it gone)."
+  echo "Took the browser theme out (restart the browser to see it gone)."
 fi
 # Framework 13 Pro speakers: the preset, and the autoload and autostart files only if they're still ours. EasyEffects stays.
 if [ -s "$state/speakers" ]; then

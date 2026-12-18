@@ -444,7 +444,7 @@ QQC2.ApplicationWindow {
                         Setting { name: "Dot Wipe between desktops"; about: "The old windows sweep away as dots and the new ones form behind."; Toggle { key: "fx.desktops" } }
                         Heading { text: "LOOK" }
                         Setting { name: "Dotted Alt+Tab cards"; about: "Off: KDE's own switcher."; Toggle { key: "alttab" } }
-                        Setting { name: "Dotted title bars"; about: "Close, maximise and minimise fill red, green and yellow on hover. Off: KDE's Breeze."; Toggle { key: "titlebars" } }
+                        Setting { name: "Dotted title bars"; about: "Grey dot buttons that turn your accent colour on hover, in GTK 4 apps too. Off: KDE's Breeze."; Toggle { key: "titlebars" } }
                         Heading { text: "IN PLASMA'S SETTINGS" }
                         PlasmaPage { name: "Alt+Tab"; about: "Other switchers and their options."; kcmName: "kcm_kwintabbox" }
                         PlasmaPage { name: "Title bars"; about: "Other window decorations, border size, and which buttons."; kcmName: "kcm_kwindecoration" }

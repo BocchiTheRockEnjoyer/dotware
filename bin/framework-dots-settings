@@ -27,6 +27,8 @@ DICT="$C/framework-dots/dictate"
 kr() { kreadconfig6 --file kwinrc --group "$1" --key "$2" ${3:+--default "$3"}; }
 kw() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" "$3"; }
 kd() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" --delete; }
+# the dotted window buttons for GTK 4 apps, on or off with the title bars (the files are put there by the installer)
+gtk4buttons() { local f="$C/gtk-4.0/gtk.css"; mkdir -p "$C/gtk-4.0"; touch "$f"; sed -i "/@import .dotware-buttons\.css.;/d" "$f"; [ "$1" = off ] || { awk -v i="@import 'dotware-buttons.css';" 'BEGIN{d=0} !d && !/^[[:space:]]*(@import|\/\*|$)/ {print i; d=1} {print} END{if(!d) print i}' "$f" > "$f.fdtmp" && mv "$f.fdtmp" "$f"; }; }
 bus() { busctl --user call org.kde.KWin "$@" >/dev/null 2>&1 || true; }
 onoff() { [ "$1" = true ] && echo on || echo off; }
 # KDE's own animations that each of ours stands in for (KDE's default first): switching ours off hands the job back to it
@@ -286,8 +288,8 @@ set_() {
       case "$v" in
         on) local t=__aurorae__svg__framework-dots; ! is_light || t=__aurorae__svg__framework-dots-light
             [ -e "$S/aurorae/themes/${t#__aurorae__svg__}" ] || { echo "The dotted title bars aren't installed." >&2; return 1; }
-            kw $g library org.kde.kwin.aurorae; kw $g theme "$t"; kw $g BorderSize Tiny; kw $g BorderSizeAuto false ;;
-        off) kw $g library org.kde.breeze; kw $g theme Breeze; kd $g BorderSize; kd $g BorderSizeAuto ;;
+            kw $g library org.kde.kwin.aurorae; kw $g theme "$t"; kw $g BorderSize Tiny; kw $g BorderSizeAuto false; gtk4buttons on ;;
+        off) kw $g library org.kde.breeze; kw $g theme Breeze; kd $g BorderSize; kd $g BorderSizeAuto; gtk4buttons off ;;
         *) return 2 ;;
       esac; bus /KWin org.kde.KWin reconfigure ;;
     bell) case "$v" in on|off)
