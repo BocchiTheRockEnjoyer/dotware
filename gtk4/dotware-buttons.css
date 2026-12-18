@@ -1,12 +1,20 @@
-/* Dotware: dotted window buttons for GTK 4 apps, the same glyphs as the KWin title bars (KDE only does this for GTK 3).
-   Grey, and your accent colour on hover. Delete this file, or its @import line in gtk.css, to undo. */
+/* Dotware: dotted window buttons for GTK 4 apps, the same as the KWin title bars (KDE only does this for GTK 3): grey
+   dot glyphs, and on hover a coloured rounded square (close red, maximise green, minimise yellow) with dark dots.
+   Delete this file, or its @import line in gtk.css, to undo. */
 windowcontrols { border-spacing: 4px; }
-windowcontrols > button { min-width: 24px; min-height: 24px; padding: 0; margin: 0; border: none; box-shadow: none; background-color: transparent;
-  background-repeat: no-repeat; background-position: center; background-size: 14px 14px; color: alpha(currentColor, 0.9); }
+windowcontrols > button { min-width: 20px; min-height: 20px; padding: 0; margin: 0; border: none; box-shadow: none; background-color: transparent;
+  background-repeat: no-repeat; background-position: center; background-size: 14px 14px, 20px 20px; color: alpha(currentColor, 0.9); }
 windowcontrols > button > image { opacity: 0; background: none; box-shadow: none; }
-windowcontrols > button:hover { color: @theme_selected_bg_color_breeze; }
-windowcontrols > button:active { color: shade(@theme_selected_bg_color_breeze, 0.75); }
+windowcontrols > button:hover, windowcontrols > button:active { color: #141414; }
 windowcontrols > button.minimize { background-image: -gtk-recolor(url("dotware/minimize-symbolic.svg")); }
+windowcontrols > button.minimize:hover { background-image: -gtk-recolor(url("dotware/minimize-symbolic.svg")), url("dotware/square-yellow.svg"); }
+windowcontrols > button.minimize:active { background-image: -gtk-recolor(url("dotware/minimize-symbolic.svg")), url("dotware/square-yellow-pressed.svg"); }
 windowcontrols > button.maximize { background-image: -gtk-recolor(url("dotware/maximize-symbolic.svg")); }
+windowcontrols > button.maximize:hover { background-image: -gtk-recolor(url("dotware/maximize-symbolic.svg")), url("dotware/square-green.svg"); }
+windowcontrols > button.maximize:active { background-image: -gtk-recolor(url("dotware/maximize-symbolic.svg")), url("dotware/square-green-pressed.svg"); }
 window.maximized windowcontrols > button.maximize, window.tiled windowcontrols > button.maximize { background-image: -gtk-recolor(url("dotware/restore-symbolic.svg")); }
+window.maximized windowcontrols > button.maximize:hover, window.tiled windowcontrols > button.maximize:hover { background-image: -gtk-recolor(url("dotware/restore-symbolic.svg")), url("dotware/square-green.svg"); }
+window.maximized windowcontrols > button.maximize:active, window.tiled windowcontrols > button.maximize:active { background-image: -gtk-recolor(url("dotware/restore-symbolic.svg")), url("dotware/square-green-pressed.svg"); }
 windowcontrols > button.close { background-image: -gtk-recolor(url("dotware/close-symbolic.svg")); }
+windowcontrols > button.close:hover { background-image: -gtk-recolor(url("dotware/close-symbolic.svg")), url("dotware/square-red.svg"); }
+windowcontrols > button.close:active { background-image: -gtk-recolor(url("dotware/close-symbolic.svg")), url("dotware/square-red-pressed.svg"); }
