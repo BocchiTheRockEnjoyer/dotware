@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+# Dotware: emoji and symbols for Dot Search (":fire" → 🔥, ":arrow" → →, "degree" → °). Prints JSON once:
+# [[character, "its name · other words for it"], ...], built from Python's own Unicode tables, so it works offline and
+# needs nothing installed. Kept in ~/.cache/framework-dots/symbols.json until Python's Unicode version changes.
+import json
+import os
+import sys
+import unicodedata
+
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "framework-dots", "symbols.json")
+# the blocks worth searching: emoji, arrows, maths, currency, shapes, Greek letters and the handy Latin-1 signs
+RANGES = [(0x1F300, 0x1FAFF), (0x2600, 0x27BF), (0x2190, 0x21FF), (0x2200, 0x22FF), (0x2300, 0x23FF), (0x2100, 0x214F),
+          (0x20A0, 0x20C0), (0x2010, 0x205E), (0x25A0, 0x25FF), (0x2B00, 0x2BFF), (0x2460, 0x24FF), (0x0391, 0x03C9),
+          (0x00A1, 0x00BF), (0x00D7, 0x00D7), (0x00F7, 0x00F7)]
+RARE = [(0x1F650, 0x1F67F), (0x1F700, 0x1F77F)]                # ornamental dingbats and alchemy: few fonts have them
+SKIP = ("VARIATION", "COMBINING", "MODIFIER", "REGIONAL INDICATOR", "TAG ", "ZERO WIDTH")
+# the words people actually type, where Unicode's name says something else
+ALSO = {
+    "😂": "laugh lol crying laughing", "🤣": "rofl laugh", "😊": "smile happy blush", "🙂": "smile", "😀": "smile grin happy",
+    "😍": "love heart eyes", "😘": "kiss", "😭": "cry sob sad", "😢": "cry sad tear", "😅": "sweat nervous", "😉": "wink",
+    "🙃": "upside down", "😎": "cool sunglasses", "🤔": "think hmm", "😴": "sleep tired", "😡": "angry mad", "🥲": "smile tear",
+    "🥺": "pleading puppy eyes", "😬": "grimace awkward", "🫠": "melt", "💀": "dead skull", "👍": "thumbs up yes like ok",
+    "👎": "thumbs down no", "👏": "clap applause", "🙏": "please thanks pray", "🙌": "hooray celebrate", "👋": "wave hi hello bye",
+    "💪": "strong muscle flex", "🔥": "fire lit hot", "✨": "sparkles magic", "🎉": "party tada celebrate", "💯": "hundred perfect",
+    "❤": "heart love red", "💔": "broken heart", "⭐": "star", "✅": "check done yes tick", "❌": "cross no wrong x",
+    "✓": "check tick", "✔": "check tick", "✗": "cross x", "⚠": "warning", "👀": "eyes look", "🤷": "shrug", "🤦": "facepalm",
+    "🚀": "rocket launch ship", "💡": "idea bulb", "📌": "pin", "🐛": "bug", "☕": "coffee", "🍕": "pizza", "🎵": "music note",
+    "°": "degree", "×": "times multiply", "÷": "divide", "±": "plus minus", "≈": "approximately about", "≠": "not equal",
+    "≤": "less equal", "≥": "greater equal", "∞": "infinity", "√": "square root", "π": "pi", "µ": "micro mu",
+    "→": "arrow right", "←": "arrow left", "↑": "arrow up", "↓": "arrow down", "↔": "arrow left right", "⇒": "implies arrow",
+    "€": "euro", "£": "pound", "¥": "yen", "₹": "rupee", "©": "copyright", "®": "registered", "™": "trademark",
+    "—": "em dash", "–": "en dash", "…": "ellipsis dots", "•": "bullet dot", "§": "section", "¶": "pilcrow paragraph",
+    "⌘": "command key", "⌥": "option key", "⇧": "shift key", "⌫": "backspace", "⏎": "return enter",
+}
+
+
+def build():
+    out = []
+    for lo, hi in RANGES:
+        for cp in range(lo, hi + 1):
+            if any(lo2 <= cp <= hi2 for lo2, hi2 in RARE):
+                continue
+            ch = chr(cp)
+            name = unicodedata.name(ch, "")
+            if not name or name.startswith(SKIP) or unicodedata.category(ch) in ("Cn", "Mn", "Cf", "Zs"):
+                continue
+            words = name.lower()
+            if ch in ALSO:
+                words += " · " + ALSO[ch]
+            out.append([ch, words])
+    return out
+
+
+def main():
+    want = unicodedata.unidata_version
+    try:
+        with open(CACHE) as f:
+            d = json.load(f)
+        if d.get("unicode") == want and d.get("v") == 1:
+            sys.stdout.write(json.dumps(d["list"], ensure_ascii=False))
+            return
+    except (OSError, ValueError, AttributeError):
+        pass
+    lst = build()
+    try:
+        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+        with open(CACHE + ".new", "w") as f:
+            json.dump({"unicode": want, "v": 1, "list": lst}, f, ensure_ascii=False)
+        os.replace(CACHE + ".new", CACHE)
+    except OSError:
+        pass
+    sys.stdout.write(json.dumps(lst, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

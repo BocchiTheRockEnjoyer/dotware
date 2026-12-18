@@ -15,6 +15,8 @@ The longer guides for Dotware's bigger features. For installing, see the [README
   `~/.config/framework-dots/search-sites`)
 - Slack channels and people you save in `~/.config/framework-dots/slack-links`
 - your phone's contacts through KDE Connect: **Call**, **Text**, or `text sam running late`
+- your clipboard history: `clip` lists what you copied lately, `clip` and a word finds one, and **Enter** copies it again
+- emoji and symbols: `:fire` → 🔥, `:arrow` → →, and **Enter** copies it; plain words like `degree` show ° at the end too
 
 It learns: whatever you open after typing something comes first the next time you type the same start. The list stays
 on your computer and fades over a few weeks; **Dot Settings** → **Desktop** → **Forget it all** clears it.

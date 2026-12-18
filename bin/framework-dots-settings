@@ -355,6 +355,8 @@ update_run() {   # downloads that exact version and runs its installer, which ke
   FD_COMMIT="$sha" bash "$tmp/theme/install.sh" --yes > "$state/update.log" 2>&1 </dev/null; r=$?
   rm -rf "${tmp:?}"
   [ $r -eq 0 ] || { echo "The update stopped partway: see ~/.local/share/framework-dots/update.log" >&2; return 1; }
+  # once Plasma has settled, the Doctor looks everything over and speaks up only if something's wrong
+  setsid -f bash -c 'sleep 30; exec "$HOME/.local/bin/framework-dots-doctor" --notify' >/dev/null 2>&1 </dev/null || true
   echo "update.installed=$sha"
 }
 

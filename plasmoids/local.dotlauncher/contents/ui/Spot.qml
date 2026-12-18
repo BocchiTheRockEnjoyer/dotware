@@ -14,6 +14,9 @@ import org.kde.plasma.plasma5support as P5Support
 // keyword  Name  https://address-with-%s-where-the-words-go
 // Slack: workspaces, plus the channels and people listed in ~/.config/framework-dots/slack-links (framework-dots-slack)
 // open straight in the Slack app.
+// Clipboard: "clip" lists what you've copied lately (Plasma's own clipboard history, read only when asked), "clip"
+// and a few words finds one; Enter copies it again. Emoji and symbols: ":fire" or ":arrow" lists them, and Enter copies
+// one; plain words like "degree" also show the closest one or two at the end (framework-dots-symbols, all offline).
 // It learns: what you open after typing something moves up the next time you type the same start (framework-dots-picks
 // keeps the list on this computer; picks fade over a few weeks, and Dot Settings can forget them all).
 // Contacts come from a phone paired with KDE Connect (framework-dots-contacts): "Call Sam" opens the phone's dialer with
@@ -42,6 +45,9 @@ Kicker.DashboardWindow {
     property var slack: []              // Slack shortcuts: [[name, slack:// link, where]]
     property var contacts: []           // the phone's contacts: [[name, [[number, kind]], device, reachable]]
     property var picks: []              // what was opened before: [[typed, id, score]] (framework-dots-picks)
+    property var symbols: []            // emoji and symbols: [[character, "name · other words"]], read once
+    property var clips: []              // the clipboard history, newest first (only after "clip" is typed)
+    property bool clipAsked: false
     property int pick: 0
     // The mouse picks a row only once it really moves: not when the popup opens under it, or the list changes beneath it
     property point lastMouse: Qt.point(-1, -1)
@@ -158,10 +164,49 @@ Kicker.DashboardWindow {
         for (var i = 0; i < sites.length; i++) if (sites[i][0].toLowerCase() === m[1].toLowerCase()) return siteRow(sites[i], m[2].trim(), true)
         return null
     }
+    // "clip", "clipboard" or "paste", then words to look for: the clipboard; ":" then words: emoji and symbols
+    function clipMode(q) { var m = /^\s*(clip|clipboard|paste)(\s+(.*))?$/i.exec(q); return m ? (m[3] || "").trim() : null }
+    function symMode(q) { var m = /^\s*:(.*)$/.exec(q); return m ? m[1].trim() : null }
+    function short(t, n) { t = String(t).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "\u2026" : t }
+    function findClips(q) {
+        var words = q.toLowerCase().split(/\s+/).filter(function (w) { return w !== "" }), out = []
+        for (var i = 0; i < clips.length && out.length < spot.most; i++) {
+            var t = String(clips[i]), low = t.toLowerCase()
+            if (!words.every(function (w) { return low.indexOf(w) >= 0 })) continue
+            var lines = t.split("\n").filter(function (l) { return l.trim() !== "" }).length
+            out.push({ clip: true, text: t, title: short(t, 90), sub: lines > 1 ? lines + " lines" : "", verb: "Copy", label: "CLIPBOARD",
+                       lead: "", say: " \u2192 \u201c" + short(t, 30) + "\u201d" })
+        }
+        return out
+    }
+    // emoji and symbols whose name (or another word for them) has every word typed; strict: whole words only
+    function findSymbols(q, strict, limit) {
+        var words = q.toLowerCase().split(/[\s-]+/).filter(function (w) { return w !== "" }), lead = q.trim().toLowerCase(), found = []
+        if (!words.length) return []
+        for (var i = 0; i < symbols.length; i++) {
+            var n = String(symbols[i][1]), cut = n.indexOf(" \u00b7 "), name = cut < 0 ? n : n.slice(0, cut), also = cut < 0 ? [] : n.slice(cut + 3).split(" ")
+            var ws = name.split(/[\s-]+/).concat(also), score = 0, ok = true
+            for (var k = 0; k < words.length && ok; k++) {
+                var best = 0
+                for (var x = 0; x < ws.length; x++) { if (ws[x] === words[k]) { best = 3; break } if (!strict && ws[x].indexOf(words[k]) === 0) best = 1 }
+                if (best) score += best; else ok = false
+            }
+            if (!ok) continue
+            if (also.some(function (a) { return a === words[0] || (!strict && a.indexOf(words[0]) === 0) })) score += 3     // the everyday words
+            if (name.indexOf(lead) === 0) score += 2
+            found.push({ score: score, len: name.length, i: i })
+        }
+        found.sort(function (a, b) { return b.score - a.score || a.len - b.len || a.i - b.i })
+        return found.slice(0, limit).map(function (f) {
+            var e = symbols[f.i], n = String(e[1]), cut = n.indexOf(" \u00b7 ")
+            return { sym: true, ch: e[0], title: e[0] + "\u2003" + (cut < 0 ? n : n.slice(0, cut)), sub: "", verb: "Copy", label: "SYMBOL", say: " \u2192 " + e[0] }
+        })
+    }
     function qq(t) { return "'" + String(t).replace(/'/g, "'\\''") + "'" }
     // what a row opens, the same each time it shows up; nothing for rows that change (maths, windows, a text to send)
     function ident(r) {
         if (!r) return ""
+        if (r.sym) return "SYM:" + r.ch
         if (r.file) return "FILE:" + r.path
         if (r.mark) return "MARK:" + r.url
         if (r.slackLink) return "SLACK:" + r.slackLink
@@ -195,6 +240,14 @@ Kicker.DashboardWindow {
             pick = Math.min(pick, Math.max(0, out.length - 1))
             return
         }
+        var cm = clipMode(q), sm = symMode(q)
+        if (cm !== null || sm !== null) {                             // only the clipboard, or only symbols
+            if (cm !== null && !clipAsked) { clipAsked = true; clipList.connectSource(clipList.cmd()) }
+            out = cm !== null ? findClips(cm) : favour(findSymbols(sm, false, spot.most), q)
+            rows = labelled(out)
+            pick = Math.min(pick, Math.max(0, out.length - 1))
+            return
+        }
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
         var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q), slk = findSlack(q), ppl = findContacts(q)
         var most = spot.most - (web ? 1 : 0) - found.length - files.length - slk.length - ppl.length - (keyedNow ? 1 : Math.min(2, sites.length))   // room for site rows
@@ -222,6 +275,8 @@ Kicker.DashboardWindow {
         out = favour(out, q)
         var keyed = keyedSite(q)
         if (keyed) out = [keyed].concat(out)
+        // a symbol or two whose name is a word typed ("degree" → °), if there's room
+        if (q.trim().length >= 3 && out.length < spot.most - (web ? 2 : 1)) out = out.concat(findSymbols(q, true, Math.min(2, spot.most - out.length - (web ? 2 : 1))))
         out = labelled(out)
         if (web) out.push({ web: true, title: q.trim() + " in " + browser.name, sub: "", verb: "Search", label: "WEB", first: true, say: " in " + browser.name })
         // the space that's left: search a few sites for the same words
@@ -235,6 +290,11 @@ Kicker.DashboardWindow {
         var r = rows[k]; if (!r) return
         var id = ident(r)
         if (id && input.text.trim()) learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" add " + qq(input.text) + " " + qq(id) + " >/dev/null 2>&1 # " + Date.now())
+        if (r.clip || r.sym) {
+            // a clipboard item goes by its fingerprint, so its text never shows in a command line
+            browser.connectSource("python3 \"$HOME/.local/bin/framework-dots-clipboard\" " + (r.clip ? "again " + Qt.md5(r.text) : "copy " + qq(r.ch)) + " >/dev/null 2>&1 # " + Date.now())
+            done(); return
+        }
         if (r.contact) {
             var cmd = r.act === "call" ? "kdeconnect-cli -d " + qq(r.dev) + " --share " + qq("tel:" + String(r.num).replace(/[^0-9+*#]/g, ""))
                     : r.act === "send" ? "kdeconnect-cli -d " + qq(r.dev) + " --send-sms " + qq(r.message) + " --destination " + qq(r.num)
@@ -260,7 +320,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()) } else runner.query = ""
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; if (!symbols.length) symbolList.connectSource(symbolList.cmd()) } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -366,6 +426,28 @@ Kicker.DashboardWindow {
                 disconnectSource(c)
                 if (c.indexOf(" add ") >= 0) return
                 try { var l = JSON.parse(data["stdout"] || "[]"); spot.picks = Array.isArray(l) ? l : [] } catch (e) { spot.picks = [] }
+                Qt.callLater(spot.rebuild)
+            }
+        }
+        // the clipboard history, read when "clip" is typed
+        P5Support.DataSource {
+            id: clipList
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-clipboard\" 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                try { var l = JSON.parse(data["stdout"] || "[]"); spot.clips = Array.isArray(l) ? l : [] } catch (e) { spot.clips = [] }
+                Qt.callLater(spot.rebuild)
+            }
+        }
+        // emoji and symbols, read the first time Dot Search opens
+        P5Support.DataSource {
+            id: symbolList
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-symbols\" 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                try { var l = JSON.parse(data["stdout"] || "[]"); if (Array.isArray(l)) spot.symbols = l } catch (e) {}
                 Qt.callLater(spot.rebuild)
             }
         }

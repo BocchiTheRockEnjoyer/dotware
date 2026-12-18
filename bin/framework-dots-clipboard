@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+# Dotware: KDE's clipboard history for Dot Search ("clip", or "clip" and a few words to look for).
+#   framework-dots-clipboard              prints the history as JSON, newest first: ["text", ...]
+#   framework-dots-clipboard copy TEXT    puts TEXT on the clipboard (it moves to the top of the history) and says so
+#   framework-dots-clipboard again MD5    copies the history item with that MD5 again (Dot Search: no text on a command line)
+# The history is Plasma's own (the clipboard in the tray, Klipper); nothing is kept here. Dot Search only asks for it
+# when you type "clip", so what you've copied isn't read or shown otherwise.
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+
+from gi.repository import Gio, GLib
+
+KEEP = 40               # the most it lists
+LONGEST = 100000        # longer copies (whole files) are left out
+
+
+def klipper(bus, method, args=None, reply=None):
+    return bus.call_sync("org.kde.klipper", "/klipper", "org.kde.klipper.klipper", method, args,
+                         GLib.VariantType(reply) if reply else None, Gio.DBusCallFlags.NONE, 2000, None)
+
+
+def history(bus):
+    try:
+        items = klipper(bus, "getClipboardHistoryMenu", reply="(as)").unpack()[0]
+    except GLib.Error:
+        return []
+    out = []
+    for t in items:
+        if t.strip() and len(t) <= LONGEST and t not in out:
+            out.append(t)
+        if len(out) >= KEEP:
+            break
+    return out
+
+
+def copy(bus, text):
+    try:
+        klipper(bus, "setClipboardContents", GLib.Variant("(s)", (text,)))
+    except GLib.Error:
+        if not shutil.which("wl-copy"):
+            return 1
+        subprocess.run(["wl-copy"], input=text.encode("utf-8"), check=False)
+    shown = " ".join(text.split())
+    shown = shown if len(shown) <= 40 else shown[:39] + "…"
+    try:   # Plasma's on-screen message (the dotted one, with Dotware)
+        bus.call_sync("org.kde.plasmashell", "/org/kde/osdService", "org.kde.osdService", "showText",
+                      GLib.Variant("(ss)", ("edit-copy", "Copied " + shown)), None, Gio.DBusCallFlags.NONE, 2000, None)
+    except GLib.Error:
+        pass
+    return 0
+
+
+def main(args):
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    if not args:
+        print(json.dumps(history(bus), ensure_ascii=False))
+        return 0
+    if args[0] == "copy" and len(args) == 2:
+        return copy(bus, args[1])
+    if args[0] == "again" and len(args) == 2:
+        for t in history(bus):
+            if hashlib.md5(t.encode("utf-8")).hexdigest() == args[1].lower():
+                return copy(bus, t)
+        return 1
+    print("Use: framework-dots-clipboard [copy TEXT | again MD5]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

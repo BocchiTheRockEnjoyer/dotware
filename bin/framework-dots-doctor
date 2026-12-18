@@ -4,6 +4,7 @@
 #   ok|warn|bad|info   what was checked   what was found   a fix: "" | reinstall | plasma | unit:NAME
 #   framework-dots-doctor            the checks
 #   framework-dots-doctor --report   the same as plain text, to paste into a bug report
+#   framework-dots-doctor --notify   a notification, only if something needs a look (Dot Settings runs it after updating)
 S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}"; state="$HOME/.local/share/framework-dots"
 
 say() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}"; }
@@ -115,6 +116,12 @@ case "${1:-}" in
       case "$s" in ok) s="OK  " ;; warn) s="WARN" ;; bad) s="BAD " ;; *) s="    " ;; esac
       if [ -n "$what" ]; then echo "$s $what: $found"; else echo "$s   $found"; fi
     done ;;
+  --notify)
+    bad="$(checks | awk -F'\t' '($1 == "warn" || $1 == "bad") && $2 != "" {print $2}')"
+    [ -n "$bad" ] || exit 0
+    n="$(wc -l <<< "$bad")"; [ "$n" -eq 1 ] && t="Dotware updated, but one thing needs a look" || t="Dotware updated, but $n things need a look"
+    a="$(notify-send -a "Dot Settings" -i dialog-warning -A open="Open Doctor" "$t" "$(paste -sd, <<< "$bad" | sed 's/,/, /g')." 2>/dev/null)"
+    [ "$a" != open ] || exec "$HOME/.local/bin/framework-dots-settings" open Doctor ;;
   "") checks ;;
-  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

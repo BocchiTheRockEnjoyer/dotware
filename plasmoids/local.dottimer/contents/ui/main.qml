@@ -25,6 +25,38 @@ PlasmoidItem {
     readonly property real fLeft: fRunning ? (fEnd - now) / 1000 : fPaused
     readonly property bool fActive: fRunning || fPaused < fTotal
 
+    // The tally: finished focus rounds per day (kept for a month), shown under the focus timer as a week of dot columns
+    readonly property var log: { try { var l = JSON.parse(Plasmoid.configuration.focusLog || "{}"); return l && typeof l === "object" ? l : {} } catch (e) { return {} } }
+    property string today: day(new Date())
+    function day(d) { return Qt.formatDate(d, "yyyy-MM-dd") }
+    function logRound(minutes) {
+        var l = {}, cut = day(new Date(Date.now() - 31 * 86400000)), k = day(new Date())
+        for (var x in log) if (x >= cut) l[x] = log[x]
+        var e = l[k] || [0, 0]; l[k] = [e[0] + 1, e[1] + minutes]
+        Plasmoid.configuration.focusLog = JSON.stringify(l); today = k
+    }
+    // the last seven days, oldest first: { n rounds, m minutes, letter, today }
+    readonly property var week: {
+        var out = [], t = new Date(today + "T12:00:00")
+        for (var i = 6; i >= 0; i--) {
+            var d = new Date(t.getTime() - i * 86400000), e = log[day(d)] || [0, 0]
+            out.push({ n: e[0], m: e[1], letter: Qt.formatDate(d, "ddd").charAt(0), today: i === 0 })
+        }
+        return out
+    }
+    // days in a row with at least one round, up to today (or yesterday, if today has none yet)
+    readonly property int streak: {
+        var n = 0, t = new Date(today + "T12:00:00"), i = (log[today] || [0])[0] > 0 ? 0 : 1
+        while ((log[day(new Date(t.getTime() - i * 86400000))] || [0])[0] > 0) { n++; i++ }
+        return n
+    }
+    function minutesText(m) { return m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min" }
+    readonly property string tally: {
+        var e = log[today] || [0, 0]
+        var s = e[0] ? e[0] + (e[0] === 1 ? " round" : " rounds") + " today \u00b7 " + minutesText(e[1]) : "No rounds yet today"
+        return s + (streak > 1 ? " \u00b7 " + streak + "-day streak" : "")
+    }
+
     // Timer
     property int tMinutes: 10
     property bool tRunning: false
@@ -141,7 +173,10 @@ PlasmoidItem {
             root.schedule()
             if (root.fRunning && root.fLeft <= 0) {
                 var was = root.fBreak
-                root.notify(was ? "Break over" : "Focus done", was ? "Ready for another round?" : "Time for a break.")
+                if (!was) root.logRound(root.fMinutes)
+                var e = root.log[root.today] || [1, root.fMinutes]
+                root.notify(was ? "Break over" : "Focus done", was ? "Ready for another round?"
+                            : "Round " + e[0] + " today, " + root.minutesText(e[1]) + (root.streak > 1 ? ", day " + root.streak + " in a row" : "") + ". Time for a break.")
                 root.fSet(was ? 25 : 5, !was)
             }
             if (root.tRunning && root.tLeft <= 0) {
@@ -151,7 +186,7 @@ PlasmoidItem {
         }
     }
     Notification { id: note; componentName: "plasma_workspace"; eventId: "notification"; iconName: "clock" }
-    onExpandedChanged: if (root.expanded && !active(tab) && shown !== tab) tab = shown
+    onExpandedChanged: { if (root.expanded) today = day(new Date()); if (root.expanded && !active(tab) && shown !== tab) tab = shown }
 
     compactRepresentation: MouseArea {
         Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
@@ -236,6 +271,35 @@ PlasmoidItem {
                         }
                         PC.ToolButton { text: "Break 5"; checked: root.fBreak && root.fMinutes === 5; onClicked: root.fSet(5, true) }
                     }
+                    // the week's rounds: a column of dots a day (one per round, up to six), today in the accent colour
+                    Row {
+                        Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 4
+                        spacing: 12
+                        Repeater {
+                            model: root.week
+                            Column {
+                                required property var modelData
+                                spacing: 3
+                                Repeater {
+                                    model: 6
+                                    Rectangle {
+                                        required property int index
+                                        readonly property bool lit: 5 - index < modelData.n
+                                        width: 5; height: 5; radius: 2.5
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        color: lit && modelData.today ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                        opacity: lit ? 1 : 0.15
+                                    }
+                                }
+                                PC.Label {
+                                    text: modelData.letter; font: Kirigami.Theme.smallFont
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    opacity: modelData.today ? 0.9 : 0.45
+                                }
+                            }
+                        }
+                    }
+                    Caption { text: root.tally; font: Kirigami.Theme.smallFont }
                 }
 
                 // Timer
