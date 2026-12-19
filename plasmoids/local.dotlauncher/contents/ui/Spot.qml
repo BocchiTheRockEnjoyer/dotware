@@ -22,6 +22,8 @@ import org.kde.taskmanager as TaskManager
 // (framework-dots-rates fetches them only when money is typed, and keeps them for the day); unit conversions are KRunner's,
 // rounded to read well. Quiet: "quiet 1h", "quiet until 3pm", "quiet tomorrow" or "quiet off" for Do Not Disturb.
 // Timers: "timer 10m tea", "focus 50", "focus break", "stopwatch" (and "... stop") run the Dot Focus Timer widget.
+// Quick answers, read from this computer by framework-dots-answer when one of these is typed (Enter copies it): "ip", "uptime",
+// "disk", "battery", "memory", "cpu" (or "temp"), "version", "wifi". "quit firefox" (or kill, close) asks a program to close.
 // Windows: "win" lists every open window on every desktop, most recent first; "win" and words finds one; Enter goes there.
 // It learns: what you open after typing something moves up the next time you type the same start (framework-dots-picks
 // keeps the list on this computer; picks fade over a few weeks, and Dot Settings can forget them all).
@@ -313,6 +315,57 @@ Kicker.DashboardWindow {
         if (quietNow || /^(off|stop|end|no)$/.test(rest)) out.push(row(0, "Do Not Disturb off" + (quietNow ? " (on until " + timeText(nm.notificationsInhibitedUntil) + ")" : "")))
         return out
     }
+    // ---- quick answers ----
+    property var answers: ({})          // what framework-dots-answer said since Dot Search opened: { ip: {...}, apps: {...} }
+    property var answerAsked: ({})
+    readonly property var askWords: [
+        [/^(my\s+)?ip(\s+address)?$|^ip\s*addr$/, "ip"], [/^(uptime|up\s*time)$/, "uptime"],
+        [/^(disks?|disk\s+space|storage|free\s+space|df)$/, "disk"], [/^(battery|battery\s+health)$/, "battery"],
+        [/^(memory|mem|ram)$/, "memory"], [/^(cpu|load|temps?|temperature|cpu\s+temp)$/, "cpu"],
+        [/^(version|kernel|uname|plasma\s+version)$/, "version"], [/^(wifi|wi-fi|ssid)$/, "wifi"]]
+    function ask(key) {
+        if (answerAsked[key]) return
+        answerAsked[key] = true
+        answerSrc.connectSource("python3 \"$HOME/.local/bin/framework-dots-answer\" " + key + " 2>/dev/null # " + key + " " + Date.now())
+    }
+    function gb(b) { var g = b / 1073741824; return g >= 1000 ? (g / 1024).toFixed(1) + " TB" : g >= 10 ? Math.round(g) + " GB" : g >= 1 ? g.toFixed(1) + " GB" : Math.round(b / 1048576) + " MB" }
+    function span(sec) {
+        var m = Math.floor(sec / 60), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60)
+        return d ? d + (d === 1 ? " day " : " days ") + h + " h" : h ? h + " h " + m % 60 + " min" : m + " min"
+    }
+    function findAnswers(q) {
+        var t = q.trim().toLowerCase(), key = ""
+        for (var i = 0; i < askWords.length; i++) if (askWords[i][0].test(t)) { key = askWords[i][1]; break }
+        if (!key) return []
+        ask(key)
+        var a = answers[key]; if (!a) return []
+        function row(title, sub, say, copy) { return { answer: true, title: title, sub: sub || "", say: " \u2192 " + say, copyText: copy === undefined ? title : copy, verb: "Copy", label: "SYSTEM", lead: "", eq: true } }
+        if (key === "ip") return (a.addrs || []).length ? a.addrs.map(x => row(x[1], (x[2] ? x[2] + " \u00b7 " : "") + x[0], x[1])) : [row("Not connected", "", "not connected", "")]
+        if (key === "uptime") { var since = new Date(Date.now() - a.up * 1000); return [row("Up " + span(a.up), "since " + since.toLocaleString(Qt.locale(), Locale.ShortFormat), "up " + span(a.up))] }
+        if (key === "disk") return (a.disks || []).map(x => row(gb(x[2] - x[1]) + " free of " + gb(x[2]), x[0] + " \u00b7 " + Math.round(x[1] / x[2] * 100) + "% used", gb(x[2] - x[1]) + " free" + (a.disks.length > 1 ? " on " + x[0] : "")))
+        if (key === "battery") {
+            if (a.pct === undefined) return [row("No battery", "", "no battery", "")]
+            var ch = a.state === "charging" || a.state === "fully-charged", lm = /([\d.]+)\s*(\w+)/.exec(a.left || ""), mins = lm ? parseFloat(lm[1]) * (/^h/.test(lm[2]) ? 60 : /^d/.test(lm[2]) ? 1440 : /^s/.test(lm[2]) ? 1 / 60 : 1) : 0
+            var left = mins >= 1 ? span(mins * 60) : ""
+            return [row(a.pct + "%" + (ch ? ", charging" : ""), (left ? left + (ch ? " to full" : " left") + " \u00b7 " : "") + (a.watts ? parseFloat(a.watts).toFixed(1) + " W" : "") + (a.health ? " \u00b7 health " + a.health + "%" : ""),
+                        a.pct + "%" + (left ? ", " + left + (ch ? " to full" : " left") : ""), a.pct + "%")]
+        }
+        if (key === "memory") return [row(gb(a.used) + " of " + gb(a.total) + " used", a.swaptotal ? "swap " + gb(a.swap) + " of " + gb(a.swaptotal) : "", gb(a.used) + " of " + gb(a.total) + " used")]
+        if (key === "cpu") { var c = a.use + "% busy" + (a.temp !== null ? ", " + a.temp + "\u00b0C" : ""); return [row(c, a.ghz ? a.ghz + " GHz" : "", c)] }
+        if (key === "version") { var v = a.os + ", Plasma " + a.plasma; return [row(v, "Linux " + a.kernel + (a.dotware ? " \u00b7 Dotware " + a.dotware : ""), v, v + ", Linux " + a.kernel + (a.dotware ? ", Dotware " + a.dotware : ""))] }
+        if (key === "wifi") return a.name ? [row(a.name + ", signal " + a.signal + "%", a.rate, a.name + ", " + a.signal + "%", a.name)] : [row("Not on Wi-Fi", "", "not on Wi-Fi", "")]
+        return []
+    }
+    // "quit firefox", "kill steam", "close spectacle": your programs with that name, each asked to close
+    function findQuit(q) {
+        var m = /^\s*(quit|kill|close|force\s+quit)\s+(.+)$/i.exec(q); if (!m) return []
+        ask("apps")
+        var list = answers.apps && answers.apps.apps; if (!list) return []
+        var words = m[2].toLowerCase().split(/\s+/).filter(w => w !== "")
+        return list.filter(x => words.every(w => (x[0] + " " + x[3]).toLowerCase().indexOf(w) >= 0)).slice(0, 5).map(x => ({
+            quitApp: true, name: x[3], pids: x[1], title: "Quit " + x[0], sub: x[1].length + (x[1].length === 1 ? " process" : " processes") + " \u00b7 " + gb(x[2]),
+            verb: "", label: "QUIT", lead: "", say: " \u2192 quit " + x[0] }))
+    }
     function setQuiet(until) {
         nm.notificationsInhibitedUntil = until ? new Date(until) : undefined
         nm.save()
@@ -365,7 +418,7 @@ Kicker.DashboardWindow {
         }
         // "win ...", "quiet ...", "timer ...": only those (and when they find nothing, the usual search, e.g. Window settings)
         var only = findWindows(q) || []
-        if (!only.length) only = findQuiet(q).concat(findTimer(q))
+        if (!only.length) only = findQuiet(q).concat(findTimer(q)).concat(findQuit(q))
         if (only.length) { rows = labelled(only); pick = Math.min(pick, only.length - 1); return }
         var cash = findMoney(q)
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
@@ -394,7 +447,7 @@ Kicker.DashboardWindow {
         out = slk.length && slk[0].score === 3 && !topStarts ? slk.concat(out) : out.concat(slk)
         out = ppl.length && (ppl[0].score === 4 || (ppl[0].score === 3 && !topStarts)) ? ppl.concat(out) : out.concat(ppl)
         out = favour(out, q)
-        out = cash.concat(out)
+        out = findAnswers(q).concat(cash.concat(out))
         var keyed = keyedSite(q)
         if (keyed) out = [keyed].concat(out)
         out = labelled(out)
@@ -413,7 +466,13 @@ Kicker.DashboardWindow {
         if (r.quiet) { setQuiet(r.until); done(); return }
         if (r.timer) { sendTimer(r.timer); done(); return }
         if (r.win) { wins.requestActivate(wins.makeModelIndex(r.at)); done(); return }
+        if (r.quitApp) {
+            answerSrc.connectSource("python3 \"$HOME/.local/bin/framework-dots-answer\" quit " + qq(r.name) + " " + r.pids.join(" ") + " >/dev/null 2>&1 # quitting " + Date.now())
+            osd.connectSource("busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService showText ss application-exit " + qq("Closing " + r.title.slice(5)) + " >/dev/null 2>&1 # " + Date.now())
+            done(); return
+        }
         if (r.copyText !== undefined) {
+            if (r.copyText === "") { done(); return }
             browser.connectSource("python3 \"$HOME/.local/bin/framework-dots-clipboard\" copy " + qq(r.copyText) + " >/dev/null 2>&1 # " + Date.now())
             done(); return
         }
@@ -447,7 +506,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false } else runner.query = ""
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -565,6 +624,18 @@ Kicker.DashboardWindow {
         }
         TaskManager.VirtualDesktopInfo { id: desktops }
         P5Support.DataSource { id: osd; engine: "executable"; onNewData: function (c) { disconnectSource(c) } }
+        // quick answers (framework-dots-answer), asked for when one of their words is typed
+        P5Support.DataSource {
+            id: answerSrc
+            engine: "executable"
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                var key = String(c).split("# ").pop().split(" ")[0]
+                if (key === "quitting") return
+                try { var a = spot.answers; a[key] = JSON.parse(data["stdout"] || "{}"); spot.answers = a; spot.answersChanged() } catch (e) {}
+                Qt.callLater(spot.rebuild)
+            }
+        }
         // exchange rates, asked for when money is typed
         P5Support.DataSource {
             id: rateList

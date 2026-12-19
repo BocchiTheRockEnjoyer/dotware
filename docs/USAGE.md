@@ -21,6 +21,9 @@ The longer guides for Dotware's bigger features. For installing, see the [README
 - Do Not Disturb: `quiet 1h`, `quiet 30m`, `quiet until 3pm`, `quiet tomorrow` or `quiet off`
 - timers on the Dot Focus Timer widget: `timer 10m tea`, `focus 50`, `focus break`, `stopwatch`, and `timer stop`
 - open windows on every desktop: `win` lists them, most recent first; `win` and a word finds one, and **Enter** goes there
+- quick answers from this computer (**Enter** copies them): `ip`, `uptime`, `disk`, `battery`, `memory`, `cpu` (or
+  `temp`), `version` and `wifi`
+- `quit firefox` (or `kill`, `close`) asks a program to close, every window and process of it
 
 It learns: whatever you open after typing something comes first the next time you type the same start. The list stays
 on your computer and fades over a few weeks; **Dot Settings** → **Desktop** → **Forget it all** clears it.

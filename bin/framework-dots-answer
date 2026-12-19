@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+# Dotware: quick answers for Dot Search, read from this computer (nothing goes online). Prints JSON.
+#   framework-dots-answer ip        {"addrs": [[device, address, network name], ...]}
+#   framework-dots-answer uptime    {"up": seconds since it started}
+#   framework-dots-answer disk      {"disks": [[where, used bytes, size bytes], ...]}
+#   framework-dots-answer battery   {"pct", "state", "left" (e.g. "2.1 hours"), "watts", "health"}
+#   framework-dots-answer memory    {"used", "total", "swap", "swaptotal"} in bytes
+#   framework-dots-answer cpu       {"use": percent of all cores, "temp": degrees C or null, "ghz"}
+#   framework-dots-answer version   {"os", "kernel", "plasma", "dotware"}
+#   framework-dots-answer wifi      {"name", "signal", "rate"} or {}
+#   framework-dots-answer apps      {"apps": [[name, [pids], bytes of memory], ...]} your own programs, biggest first
+#   framework-dots-answer quit NAME PID...   asks those programs to close (only the ones still called NAME)
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+# friendlier names for what the system calls things
+NAMES = {"plasmashell": "Plasma desktop", "kwin_wayland": "KWin", "Isolated Web Co": "Browser tabs", "Web Content": "Browser tabs",
+         "WebExtensions": "Browser add-ons", "RDD Process": "Browser video", "Socket Process": "Browser", "Privileged Cont": "Browser",
+         "Utility Process": "Browser", "baloo_file": "File indexing", "baloo_file_extr": "File indexing"}
+# what keeps the desktop itself running: never offered
+KEEP = {"plasmashell", "kwin_wayland", "kwin_wayland_wr", "Xwayland", "ksmserver", "kded6", "startplasma-way", "startplasma-wayland",
+        "plasma_session", "systemd", "(sd-pam)", "dbus-daemon", "dbus-broker", "dbus-broker-lau", "pipewire", "pipewire-pulse",
+        "wireplumber", "xdg-desktop-por", "xdg-document-po", "xdg-permission-", "polkit-kde-auth", "kwalletd6", "gnome-keyring-d",
+        "at-spi-bus-laun", "at-spi2-registr", "kglobalacceld", "kactivitymanage", "powerdevil", "org_kde_powerdev", "sddm", "login",
+        "agetty", "gpg-agent", "ssh-agent", "python3", "framework-dots-a"}
+
+
+def run(cmd, timeout=6):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=dict(os.environ, LC_ALL="C")).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def ip():
+    names = {}
+    for line in run(["nmcli", "-t", "-f", "DEVICE,CONNECTION", "device"]).splitlines():
+        dev, _, conn = line.partition(":")
+        if conn and conn != "--":
+            names[dev] = conn.replace("\\:", ":")
+    out = []
+    try:
+        for d in json.loads(run(["ip", "-j", "-4", "addr"]) or "[]"):
+            if d.get("ifname") == "lo" or "UP" not in d.get("flags", []):
+                continue
+            for a in d.get("addr_info", []):
+                out.append([d["ifname"], a.get("local", ""), names.get(d["ifname"], "")])
+    except ValueError:
+        pass
+    # Wi-Fi and wired first, then VPNs and the rest
+    out.sort(key=lambda x: 0 if re.match(r"^(wl|en|eth)", x[0]) else 1)
+    return {"addrs": out}
+
+
+def uptime():
+    with open("/proc/uptime") as f:
+        return {"up": float(f.read().split()[0])}
+
+
+def disk():
+    seen, out = set(), []
+    with open("/proc/mounts") as f:
+        for line in f:
+            dev, where, kind = line.split()[:3]
+            where = where.replace("\\040", " ")
+            if not dev.startswith("/dev/") or kind in ("squashfs", "iso9660") or dev in seen:
+                continue
+            if not (where in ("/", "/home") or where.startswith(("/run/media/", "/media/", "/mnt/"))):
+                continue
+            seen.add(dev)
+            try:
+                u = shutil.disk_usage(where)
+            except OSError:
+                continue
+            out.append([where, u.used, u.total])
+    return {"disks": out}
+
+
+def battery():
+    dev = next((l.strip() for l in run(["upower", "-e"]).splitlines() if "BAT" in l), "")
+    if not dev:
+        return {}
+    info = {}
+    for line in run(["upower", "-i", dev]).splitlines():
+        k, _, v = line.partition(":")
+        info[k.strip()] = v.strip()
+    full, design = info.get("energy-full", ""), info.get("energy-full-design", "")
+    try:
+        health = round(float(full.split()[0]) / float(design.split()[0]) * 100)
+    except (ValueError, IndexError, ZeroDivisionError):
+        health = None
+    health = min(100, health) if health is not None else None
+    return {"pct": round(float(info.get("percentage", "0%").rstrip("%") or 0)), "state": info.get("state", ""),
+            "left": info.get("time to empty") or info.get("time to full") or "", "watts": info.get("energy-rate", ""), "health": health}
+
+
+def memory():
+    m = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            k, v = line.split(":")
+            m[k] = int(v.split()[0]) * 1024
+    return {"used": m["MemTotal"] - m["MemAvailable"], "total": m["MemTotal"], "swap": m["SwapTotal"] - m["SwapFree"], "swaptotal": m["SwapTotal"]}
+
+
+def cpu():
+    def times():
+        with open("/proc/stat") as f:
+            v = [int(x) for x in f.readline().split()[1:]]
+        return sum(v), v[3] + v[4]
+    t1, i1 = times(); time.sleep(0.4); t2, i2 = times()
+    use = round(100 * (1 - (i2 - i1) / max(1, t2 - t1)))
+    temp = None
+    for h in sorted(os.listdir("/sys/class/hwmon")):
+        try:
+            with open("/sys/class/hwmon/%s/name" % h) as f:
+                name = f.read().strip()
+            if name in ("coretemp", "k10temp", "zenpower", "cpu_thermal"):
+                with open("/sys/class/hwmon/%s/temp1_input" % h) as f:
+                    temp = round(int(f.read()) / 1000)
+                break
+        except OSError:
+            continue
+    ghz = None
+    try:
+        fs = []
+        for c in os.listdir("/sys/devices/system/cpu/cpufreq"):
+            with open("/sys/devices/system/cpu/cpufreq/%s/scaling_cur_freq" % c) as f:
+                fs.append(int(f.read()))
+        ghz = round(max(fs) / 1e6, 1) if fs else None
+    except OSError:
+        pass
+    return {"use": use, "temp": temp, "ghz": ghz}
+
+
+def version():
+    osname = "Linux"
+    try:
+        with open("/etc/os-release") as f:
+            osname = dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l).get("PRETTY_NAME", "Linux").strip('"')
+    except OSError:
+        pass
+    plasma = (run(["plasmashell", "--version"]).split() or ["", ""])[-1]
+    try:
+        with open(os.path.expanduser("~/.local/share/framework-dots/commit")) as f:
+            dot = f.read().strip()[:7]
+    except OSError:
+        dot = ""
+    return {"os": osname, "kernel": os.uname().release, "plasma": plasma, "dotware": dot}
+
+
+def wifi():
+    for line in run(["nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL,RATE", "device", "wifi", "list", "--rescan", "no"]).splitlines():
+        f = re.split(r"(?<!\\):", line)
+        if len(f) >= 4 and f[0] == "yes":
+            return {"name": f[1].replace("\\:", ":"), "signal": int(f[2] or 0), "rate": f[3]}
+    return {}
+
+
+def comm(pid):
+    try:
+        with open("/proc/%d/comm" % pid) as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def apps():
+    me, page, groups = os.getuid(), os.sysconf("SC_PAGE_SIZE"), {}
+    for p in os.listdir("/proc"):
+        if not p.isdigit():
+            continue
+        pid = int(p)
+        try:
+            if os.stat("/proc/" + p).st_uid != me:
+                continue
+            with open("/proc/%s/statm" % p) as f:
+                rss = int(f.read().split()[1]) * page
+        except (OSError, ValueError, IndexError):
+            continue
+        c = comm(pid)
+        if not c or c in KEEP or pid == os.getpid():
+            continue
+        g = groups.setdefault(c, [NAMES.get(c, c), [], 0, c])
+        g[1].append(pid); g[2] += rss
+    out = sorted(groups.values(), key=lambda g: -g[2])
+    return {"apps": [[g[0], g[1], g[2], g[3]] for g in out]}
+
+
+def quit(name, pids):
+    n = 0
+    for pid in pids:
+        if comm(pid) == name and name not in KEEP:          # the same program still has that number
+            try:
+                os.kill(pid, signal.SIGTERM); n += 1
+            except OSError:
+                pass
+    return {"closed": n}
+
+
+def main():
+    a = sys.argv[1:]
+    if not a:
+        print(__doc__ or "", end=""); sys.exit(2)
+    if a[0] == "quit" and len(a) >= 3:
+        res = quit(a[1], [int(x) for x in a[2:] if x.isdigit()])
+    else:
+        fn = {"ip": ip, "uptime": uptime, "disk": disk, "battery": battery, "memory": memory, "cpu": cpu,
+              "version": version, "wifi": wifi, "apps": apps}.get(a[0])
+        if not fn:
+            sys.exit(2)
+        res = fn()
+    print(json.dumps(res))
+
+
+if __name__ == "__main__":
+    main()

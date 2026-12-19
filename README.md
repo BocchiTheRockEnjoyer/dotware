@@ -144,8 +144,9 @@ open the right page.
 ### Dot Search
 
 **Alt+Space** opens it. Apps, windows, settings, files, bookmarks, open tabs, maths, site searches, your
-phone's contacts, your clipboard history (`clip`), money (`10 usd in eur`), Do Not Disturb (`quiet 1h`), timers (`timer 10m tea`) and your open windows (`win`), written
-out as a sentence you finish with **Tab**. KRunner stays on **Alt+F2**.
+phone's contacts, your clipboard history (`clip`), money (`10 usd in eur`), Do Not Disturb (`quiet 1h`), timers
+(`timer 10m tea`), your open windows (`win`), quick answers (`ip`, `disk`, `uptime`...) and `quit <app>`, written out
+as a sentence you finish with **Tab**. KRunner stays on **Alt+F2**.
 [More about Dot Search](docs/USAGE.md#dot-search)
 
 ### Dictation
