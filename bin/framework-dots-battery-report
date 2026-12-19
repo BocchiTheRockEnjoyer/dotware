@@ -2,7 +2,7 @@
 # Dotware: the battery pop-up's report. Prints JSON:
 #   {"watts": the average draw on battery over the last week, "hours": how long a full charge lasts at that draw
 #    (both null until there's an hour on battery to go by), "busiest": [[name, percent of one core], ...] right now}
-# The week comes from UPower's own history (it keeps about a week); the busiest list from two looks at top a second apart.
+# The week comes from UPower's own history (it keeps about a week); the busiest five from two looks at top a second apart.
 # Nothing is stored.
 import json
 import os
@@ -74,7 +74,7 @@ def busiest():
             continue
         name = NAMES.get(comm, comm[:1].upper() + comm[1:])
         use[name] = use.get(name, 0) + cpu
-    top3 = sorted(use.items(), key=lambda x: -x[1])[:3]
+    top3 = sorted(use.items(), key=lambda x: -x[1])[:5]
     return [[n, round(c)] for n, c in top3 if c >= 1]
 
 

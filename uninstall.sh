@@ -61,6 +61,10 @@ ways=0; if [ -e "$state/waywallen" ] && ask "Also remove the Waywallen app and i
 rules=""; for r in /etc/udev/rules.d/70-framework-dots-fan.rules /etc/udev/rules.d/70-framework-dots-uinput.rules /etc/udev/rules.d/70-framework-dots-charge.rules /etc/modprobe.d/70-framework-dots-charge.conf /etc/udev/rules.d/70-framework-dots-touchpad.rules; do [ ! -e "$r" ] || rules="$rules $r"; done
 rmrules=0; if [ -n "$rules" ] && [ "$yes" = 0 ] && ask "Also take out the system rules that let dictation type and start the fan, set the charge limit and the touchpad? (asks for your password)" y; then rmrules=1; fi
 
+# Put the screen back to its fastest if "60 Hz on battery" had lowered it
+if [ -e "$state/power-hz" ] && [ -x "$HOME/.local/bin/framework-dots-settings" ]; then
+  "$HOME/.local/bin/framework-dots-settings" set hz60 off >/dev/null 2>&1 || true
+fi
 # A charge limit you set stays in the battery after the rest is gone, so take it off first
 if [ -s "$C/framework-dots/charge" ] && [ -x "$HOME/.local/bin/framework-dots-settings" ]; then
   "$HOME/.local/bin/framework-dots-settings" set charge off >/dev/null 2>&1 && echo "Took off the battery charge limit." || true

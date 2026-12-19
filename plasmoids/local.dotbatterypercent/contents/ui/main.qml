@@ -313,18 +313,48 @@ PlasmoidItem {
                 columns: root.history; start: root.histStart; rows: 20; pitch: (col.width - axisW) / root.histCols
                 ink: root.ink; accent: Kirigami.Theme.highlightColor
             }
-            // two lines that are always there, so the pop-up keeps its size while they load
+            // the week in one short line, and what's busiest now: the top one, click for the top five as dot bars
             ColumnLayout {
                 spacing: 2; Layout.fillWidth: true
                 PC.Label {
                     Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont; opacity: 0.7
-                    text: root.report.watts ? "This week on battery: " + root.report.watts + " W" + (root.report.hours ? ", about " + root.hoursText(root.report.hours) + " a charge" : "")
-                        : root.report.busiest ? "This week on battery: not enough yet" : "This week on battery: …"
+                    text: "This week: " + (root.report.watts ? root.report.watts + " W" + (root.report.hours ? " \u00b7 ~" + Math.round(root.report.hours) + " h a charge" : "")
+                                                            : root.report.busiest ? "not enough yet" : "\u2026")
                 }
-                PC.Label {
-                    Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont; opacity: 0.55
-                    text: "Busiest now: " + (!root.report.busiest ? "…" : root.report.busiest.length
-                          ? root.report.busiest.map(b => b[0] + " " + b[1] + "%").join(" · ") : "nothing much")
+                MouseArea {
+                    id: busy
+                    property bool open: false
+                    readonly property var list: root.report.busiest || []
+                    Layout.fillWidth: true; implicitHeight: busyRow.implicitHeight
+                    enabled: list.length > 1; hoverEnabled: true; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: open = !open
+                    Connections { target: root; function onExpandedChanged() { busy.open = false } }
+                    Accessible.role: Accessible.Button; Accessible.name: "Busiest now"
+                    RowLayout {
+                        id: busyRow; anchors { left: parent.left; right: parent.right }
+                        spacing: 6
+                        PC.Label {
+                            Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont
+                            opacity: busy.containsMouse ? 0.9 : 0.55
+                            text: busy.open ? "Busiest now" : "Busiest now: " + (!root.report.busiest ? "\u2026" : busy.list.length ? busy.list[0][0] + " " + busy.list[0][1] + "%" : "nothing much")
+                        }
+                        Kirigami.Icon {
+                            visible: busy.enabled; source: "go-down-symbolic"; opacity: busy.containsMouse ? 0.9 : 0.55
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.small; Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                            rotation: busy.open ? 180 : 0
+                            Behavior on rotation { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                        }
+                    }
+                }
+                Repeater {
+                    model: busy.open ? busy.list : []
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true; Layout.topMargin: 3; spacing: 10
+                        PC.Label { text: modelData[0]; elide: Text.ElideRight; Layout.fillWidth: true; font: Kirigami.Theme.smallFont; opacity: 0.75 }
+                        DotBar { cols: 14; rows: 1; pitch: 8; value: modelData[1] / Math.max(1, busy.list[0][1]); Layout.alignment: Qt.AlignVCenter }
+                        PC.Label { text: modelData[1] + "%"; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight; font: Kirigami.Theme.smallFont; opacity: 0.6 }
+                    }
                 }
             }
             RowLayout {

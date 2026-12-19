@@ -98,7 +98,8 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 
 Open **Dot Settings** from the app menu. Changes apply straight away, and the uninstaller still undoes them.
 
-- **Power:** Laptop (saves battery), PC (smoothest) or Auto (switches when you plug in)
+- **Power:** Laptop (saves battery), PC (smoothest) or Auto (switches when you plug in), and 60 Hz on battery (about half
+  a watt, half an hour a charge)
 - **Windows:** the glow, gaps for tiled windows, each animation, Alt+Tab cards and title bars
 - **Colours:** light or dark mode, and the accent colour (or match it to your wallpaper picture)
 - **Desktop:** the wallpaper and its pattern, speed and brightness; focus-round quiet and dimming; Dot Search options

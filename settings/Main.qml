@@ -383,6 +383,12 @@ QQC2.ApplicationWindow {
                             visible: app.loaded && app.s.battery === "no" && app.s.power !== "pc"
                             text: "This computer has no battery, so PC mode suits it."
                         }
+                        Setting {
+                            visible: app.loaded && app.s.battery !== "no"
+                            name: "60 Hz on battery"
+                            about: "The built-in screen drops to 60 Hz when you unplug and goes back to its fastest when you plug in. Saves about half a watt (half an hour a charge on a Framework 13)."
+                            Toggle { key: "hz60" }
+                        }
                         Heading { text: "BATTERY"; visible: app.loaded && (app.s.charge || "none") !== "none" }
                         Setting {
                             visible: app.loaded && (app.s.charge || "none") !== "none"
