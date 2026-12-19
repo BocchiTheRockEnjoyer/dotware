@@ -7,12 +7,15 @@ import org.kde.kirigami as Kirigami
 import org.kde.notification
 import org.kde.notificationmanager as NM
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.taskmanager as TaskManager
 
 // Three tools in one widget, each on its own tab: Focus (work/break rounds), Timer (count down any
 // length) and Stopwatch (with laps). They run independently; the bar shows whichever one is going.
+// A fourth tab, Today, is screen time: which apps had your attention today, counted while the screen is unlocked.
+// Dot Search can start and stop them ("timer 10m tea", "focus 50", "stopwatch") through the "remote" setting.
 PlasmoidItem {
     id: root
-    property int tab: 0                       // 0 focus, 1 timer, 2 stopwatch
+    property int tab: 0                       // 0 focus, 1 timer, 2 stopwatch, 3 today
     property real now: Date.now()
 
     // Focus
@@ -57,7 +60,65 @@ PlasmoidItem {
         return s + (streak > 1 ? " \u00b7 " + streak + "-day streak" : "")
     }
 
+    // Screen time: once a minute, a minute for the app whose window is active, unless the screen is locked (or the gap
+    // since the last count says the laptop was asleep). Kept in memory and saved every five minutes; a week is kept.
+    TaskManager.TasksModel { id: tasks; groupMode: TaskManager.TasksModel.GroupDisabled }
+    readonly property string activeApp: {
+        var i = tasks.activeTask; if (!i || !i.valid) return ""
+        return tasks.data(i, TaskManager.AbstractTasksModel.AppName) || tasks.data(i, TaskManager.AbstractTasksModel.AppId) || ""
+    }
+    property var usage: { try { var l = JSON.parse(Plasmoid.configuration.screenLog || "{}"); return l && typeof l === "object" ? l : {} } catch (e) { return {} } }
+    property double lastCount: Date.now()
+    property int unsaved: 0
+    function countScreen(locked) {
+        var t = Date.now(), gap = t - lastCount; lastCount = t
+        if (!Plasmoid.configuration.screenTime || locked || !activeApp || gap > 150000) return
+        var k = day(new Date()), l = usage, d = l[k] || {}
+        d[activeApp] = (d[activeApp] || 0) + Math.round(gap / 1000); l[k] = d
+        usage = l; usageChanged(); today = k
+        if (++unsaved >= 5) saveScreen()
+    }
+    function saveScreen() {
+        var l = {}, cut = day(new Date(Date.now() - 7 * 86400000))
+        for (var x in usage) if (x >= cut) l[x] = usage[x]
+        Plasmoid.configuration.screenLog = JSON.stringify(l); unsaved = 0
+    }
+    Component.onDestruction: if (unsaved) saveScreen()
+    P5Support.DataSource {
+        id: lockCheck
+        engine: "executable"
+        readonly property string cmd: "busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver GetActive 2>/dev/null"
+        interval: 60000
+        connectedSources: Plasmoid.configuration.screenTime ? [cmd] : []
+        onNewData: (src, d) => root.countScreen(/true/.test(d.stdout || ""))
+    }
+    // today's apps, most used first: [{ name, s }]
+    readonly property var todayApps: { var d = usage[today] || {}, out = []; for (var a in d) out.push({ name: a, s: d[a] }); return out.sort((x, y) => y.s - x.s) }
+    readonly property int todayTotal: todayApps.reduce((n, a) => n + a.s, 0)
+    function hm(s) { var m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min" }
+
+    // Dot Search's commands: only ones less than half a minute old (an old one is still saved after a restart)
+    property double remoteDone: 0
+    Connections {
+        target: Plasmoid.configuration
+        function onRemoteChanged() { root.remote(Plasmoid.configuration.remote) }
+    }
+    function remote(text) {
+        var c; try { c = JSON.parse(text || "{}") } catch (e) { return }
+        if (!c.at || c.at <= remoteDone || Date.now() - c.at > 30000) return
+        remoteDone = c.at
+        if (c.do === "timer") { tSet(c.min); tLabel = c.label || ""; tToggle(); tab = 1 }
+        else if (c.do === "focus") { fSet(c.min, !!c.brk); fToggle(); tab = 0 }
+        else if (c.do === "stopwatch") { if (!sRunning) sToggle(); tab = 2 }
+        else if (c.do === "stop") {
+            if (c.what === "timer") tSet(tMinutes)
+            else if (c.what === "focus") fSet(25, false)
+            else if (c.what === "stopwatch" && sRunning) sToggle()
+        }
+    }
+
     // Timer
+    property string tLabel: ""                // what it's for ("tea"), from Dot Search
     property int tMinutes: 10
     property bool tRunning: false
     property real tEnd: 0
@@ -74,16 +135,16 @@ PlasmoidItem {
     readonly property real sElapsed: sBanked + (sRunning ? now - sStart : 0)
     readonly property bool sActive: sRunning || sElapsed > 0
 
-    readonly property var names: ["Focus", "Timer", "Stopwatch"]
+    readonly property var names: ["Focus", "Timer", "Stopwatch", "Today"]
     readonly property var glyphs: [
         ["###########", ".#.......#.", ".#.......#.", "..#.....#..", "...#...#...", "....#.#....", "...#...#...", "..#.....#..", ".#.......#.", ".#.......#.", "###########"],
         ["...#####...", "..#.....#..", ".#...#...#.", "#....#....#", "#....#....#", "#....###..#", "#.........#", "#.........#", ".#.......#.", "..#.....#..", "...#####..."],
         ["....###....", ".....#.....", "...#####...", "..#.....#..", ".#...#...#.", ".#...#...#.", ".#...##..#.", ".#.......#.", ".#.......#.", "..#.....#..", "...#####..."]
     ]
-    function running(m) { return [fRunning, tRunning, sRunning][m] }
-    function active(m) { return [fActive, tActive, sActive][m] }
+    function running(m) { return !![fRunning, tRunning, sRunning][m] }
+    function active(m) { return !![fActive, tActive, sActive][m] }
     // the one the bar shows: the open tab if it's in use, otherwise the first one that is
-    readonly property int shown: active(tab) ? tab : fActive ? 0 : tActive ? 1 : sActive ? 2 : tab
+    readonly property int shown: active(tab) ? tab : fActive ? 0 : tActive ? 1 : sActive ? 2 : tab < 3 ? tab : 0
     function shownText(m) { return m === 0 ? fmt(fLeft) : m === 1 ? fmt(tLeft) : fmtWatch(sElapsed, false) }
 
     function fmt(s) {
@@ -100,7 +161,7 @@ PlasmoidItem {
 
     function fSet(m, brk) { fRunning = false; fMinutes = m; fBreak = brk; fPaused = m * 60 }
     function fToggle() { tick(); if (fRunning) { fPaused = fLeft; fRunning = false } else { if (fPaused <= 0) fPaused = fTotal; fEnd = now + fPaused * 1000; fRunning = true } }
-    function tSet(m) { tRunning = false; tMinutes = Math.max(1, Math.min(600, m)); tPaused = tMinutes * 60 }
+    function tSet(m) { tRunning = false; tMinutes = Math.max(1, Math.min(600, m)); tPaused = tMinutes * 60; tLabel = "" }
     function tToggle() { tick(); if (tRunning) { tPaused = tLeft; tRunning = false } else { if (tPaused <= 0) tPaused = tTotal; tEnd = now + tPaused * 1000; tRunning = true } }
     function sToggle() { tick(); if (sRunning) { sBanked = sElapsed; sRunning = false } else { sStart = now; sRunning = true } }
     function sLap() { tick(); var t = sElapsed, prev = laps.length ? laps[0].total : 0; laps = [{ n: laps.length + 1, split: t - prev, total: t }].concat(laps) }
@@ -180,13 +241,13 @@ PlasmoidItem {
                 root.fSet(was ? 25 : 5, !was)
             }
             if (root.tRunning && root.tLeft <= 0) {
-                root.notify("Timer done", root.fmt(root.tTotal) + " is up.")
+                root.notify(root.tLabel ? "Time for " + root.tLabel : "Timer done", root.fmt(root.tTotal) + " is up.")
                 root.tSet(root.tMinutes)
             }
         }
     }
     Notification { id: note; componentName: "plasma_workspace"; eventId: "notification"; iconName: "clock" }
-    onExpandedChanged: { if (root.expanded) today = day(new Date()); if (root.expanded && !active(tab) && shown !== tab) tab = shown }
+    onExpandedChanged: { if (root.expanded) today = day(new Date()); if (root.expanded && tab < 3 && !active(tab) && shown !== tab) tab = shown }
 
     compactRepresentation: MouseArea {
         Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
@@ -248,8 +309,8 @@ PlasmoidItem {
             // the pages, each centred; the box is as big as the biggest so switching tabs doesn't resize the popup
             Item {
                 Layout.alignment: Qt.AlignHCenter
-                implicitWidth: Math.max(p0.implicitWidth, p1.implicitWidth, p2.implicitWidth)
-                implicitHeight: Math.max(p0.implicitHeight, p1.implicitHeight, p2.implicitHeight)
+                implicitWidth: Math.max(p0.implicitWidth, p1.implicitWidth, p2.implicitWidth, p3.implicitWidth)
+                implicitHeight: Math.max(p0.implicitHeight, p1.implicitHeight, p2.implicitHeight, p3.implicitHeight)
 
                 // Focus
                 ColumnLayout {
@@ -306,7 +367,7 @@ PlasmoidItem {
                 ColumnLayout {
                     id: p1; visible: root.tab === 1; anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top
                     spacing: 8
-                    Caption { text: root.tRunning ? "Ends at " + Qt.formatTime(new Date(root.tEnd), Qt.locale().timeFormat(Locale.ShortFormat)) : root.tActive ? "Paused" : "Set a time" }
+                    Caption { text: (root.tLabel ? root.tLabel + " \u00b7 " : "") + (root.tRunning ? "Ends at " + Qt.formatTime(new Date(root.tEnd), Qt.locale().timeFormat(Locale.ShortFormat)) : root.tActive ? "Paused" : "Set a time") }
                     BigTime { text: root.fmt(root.tLeft) }
                     DotBar { cols: 26; rows: 4; pitch: 8; value: 1 - root.tLeft / root.tTotal; Layout.alignment: Qt.AlignHCenter }
                     RowLayout {
@@ -365,6 +426,32 @@ PlasmoidItem {
                                 Layout.alignment: index % 3 === 0 ? Qt.AlignLeft : Qt.AlignRight
                             }
                         }
+                    }
+                }
+
+                // Today: screen time, the apps that had your attention, most first, as dot bars
+                ColumnLayout {
+                    id: p3; visible: root.tab === 3; anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top
+                    spacing: 6
+                    Caption { text: Plasmoid.configuration.screenTime ? "Screen time today" : "Screen time is off" }
+                    BigTime { text: { var m = Math.round(root.todayTotal / 60); return m < 60 ? m + " min" : Math.floor(m / 60) + "h " + (m % 60) + "m" } opacity: Plasmoid.configuration.screenTime ? 1 : 0.4 }
+                    Repeater {
+                        model: root.todayApps.slice(0, 5)
+                        RowLayout {
+                            required property var modelData
+                            spacing: 10; Layout.alignment: Qt.AlignHCenter
+                            PC.Label { text: modelData.name; elide: Text.ElideRight; Layout.preferredWidth: 96; font: Kirigami.Theme.smallFont }
+                            DotBar { cols: 16; rows: 1; pitch: 8; value: modelData.s / Math.max(1, root.todayApps[0].s); Layout.alignment: Qt.AlignVCenter }
+                            PC.Label { text: root.hm(modelData.s); Layout.preferredWidth: 72; horizontalAlignment: Text.AlignRight; font: Kirigami.Theme.smallFont; opacity: 0.7 }
+                        }
+                    }
+                    Caption { visible: Plasmoid.configuration.screenTime && root.todayApps.length === 0; text: "Nothing counted yet" }
+                    Caption { text: "While the screen's unlocked. Stays on this computer."; font: Kirigami.Theme.smallFont }
+                    PC.CheckBox {
+                        Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 4
+                        text: "Count screen time"; font: Kirigami.Theme.smallFont
+                        checked: Plasmoid.configuration.screenTime
+                        onToggled: Plasmoid.configuration.screenTime = checked
                     }
                 }
             }

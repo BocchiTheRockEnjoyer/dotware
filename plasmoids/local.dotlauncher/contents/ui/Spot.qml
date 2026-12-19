@@ -3,6 +3,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.kicker as Kicker
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.notificationmanager as NM
+import org.kde.taskmanager as TaskManager
 
 // Dot Search: a search that reads as a sentence, floating over the dimmed desktop. It uses the same search engines as
 // KRunner (apps, windows, settings, the calculator, files...). What you type becomes part of a sentence: "Open fir|efox,
@@ -20,6 +21,8 @@ import org.kde.notificationmanager as NM
 // Money: "10 usd in eur", "€25 to gbp" or "50 chf" converts with the European Central Bank's daily rates
 // (framework-dots-rates fetches them only when money is typed, and keeps them for the day); unit conversions are KRunner's,
 // rounded to read well. Quiet: "quiet 1h", "quiet until 3pm", "quiet tomorrow" or "quiet off" for Do Not Disturb.
+// Timers: "timer 10m tea", "focus 50", "focus break", "stopwatch" (and "... stop") run the Dot Focus Timer widget.
+// Windows: "win" lists every open window on every desktop, most recent first; "win" and words finds one; Enter goes there.
 // It learns: what you open after typing something moves up the next time you type the same start (framework-dots-picks
 // keeps the list on this computer; picks fade over a few weeks, and Dot Settings can forget them all).
 // Contacts come from a phone paired with KDE Connect (framework-dots-contacts): "Call Sam" opens the phone's dialer with
@@ -223,6 +226,57 @@ Kicker.DashboardWindow {
             return { conv: true, copyText: txt, title: txt + " " + c, say: " = " + txt + " " + c, sub: "ECB rate of " + Qt.formatDate(day, "d MMM"), verb: "Copy", label: "MONEY", eq: true }
         })
     }
+    // ---- timers, run by the Dot Focus Timer widget ----
+    // "1h30", "1.5h", "90", "25m" at the start: { min, rest } (rest: what's left, "tea"); null if there's no length
+    function duration(t) {
+        var m = /^(?:(\d+(?:\.\d+)?)\s*h(?:rs?|ours?)?)?\s*(?:(\d+(?:\.\d+)?)\s*(?:m(?:ins?|inutes?)?\b)?)?\s*(.*)$/i.exec(t)
+        if (!m || (!m[1] && !m[2])) return null
+        var min = Math.round((parseFloat(m[1] || 0) * 60) + parseFloat(m[2] || 0))
+        return min >= 1 && min <= 600 ? { min: min, rest: m[3].trim() } : null
+    }
+    function findTimer(q) {
+        var m = /^\s*(timer|focus|pomodoro|stopwatch)\b\s*(.*)$/i.exec(q); if (!m) return []
+        var kind = m[1].toLowerCase() === "pomodoro" ? "focus" : m[1].toLowerCase(), rest = m[2].trim(), stop = /^(stop|off|cancel|reset|end)$/i.test(rest)
+        function row(cmd, title) {
+            var say = stop ? "stop" : cmd.min ? minText(cmd.min) + (cmd.label ? " for " + cmd.label : cmd.brk ? " break" : "") : "start"
+            return { timer: cmd, title: title, sub: "", verb: stop ? "" : "Start", label: "TIMER", lead: "", say: " \u2192 " + say }
+        }
+        if (stop) return [row({ do: "stop", what: kind }, kind === "focus" ? "Stop the focus round" : kind === "timer" ? "Stop the timer" : "Stop the stopwatch")]
+        if (kind === "stopwatch") return [row({ do: "stopwatch" }, "the stopwatch")]
+        var d = duration(rest)
+        if (kind === "focus") {
+            if (/^break$/i.test(rest)) return [row({ do: "focus", min: 5, brk: true }, "a 5 min break")]
+            if (d) return [row({ do: "focus", min: d.min }, "a " + minText(d.min) + " focus round")]
+            return [25, 50, 15].map(function (n) { return row({ do: "focus", min: n }, "a " + n + " min focus round") })
+        }
+        var label = d ? d.rest : rest
+        var lens = d ? [d.min] : [5, 10, 25]
+        return lens.map(function (n) { return row({ do: "timer", min: n, label: label }, "a " + minText(n) + " timer" + (label ? " for " + label : "")) })
+    }
+    function minText(n) { return n >= 60 ? Math.floor(n / 60) + " h" + (n % 60 ? " " + n % 60 + " min" : "") : n + " min" }
+    function sendTimer(cmd) {
+        var c = {}; for (var k in cmd) c[k] = cmd[k]; c.at = Date.now()
+        var js = 'var n = 0; panels().concat(desktops()).forEach(function (c) { c.widgets("local.dottimer").forEach(function (w) { w.currentConfigGroup = ["General"]; w.writeConfig("remote", ' + JSON.stringify(JSON.stringify(c)) + '); n++ }) }); print(n)'
+        osd.connectSource("r=$(busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s " + qq(js) + " 2>/dev/null); case \"$r\" in *'\"0\"'*|'') busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService showText ss clock 'Add the Dot Focus Timer widget for timers' ;; esac >/dev/null 2>&1 # " + Date.now())
+    }
+    // ---- open windows, on every desktop ----
+    function findWindows(q) {
+        var m = /^\s*(win|window|windows)\b\s*(.*)$/i.exec(q); if (!m) return null
+        var words = m[2].toLowerCase().split(/\s+/).filter(function (w) { return w !== "" }), out = [], cur = desktops.currentDesktop
+        for (var i = 0; i < wins.count && out.length < spot.most; i++) {
+            var ix = wins.makeModelIndex(i)
+            if (!wins.data(ix, TaskManager.AbstractTasksModel.IsWindow)) continue
+            var title = String(wins.data(ix, Qt.DisplayRole) || ""), app = String(wins.data(ix, TaskManager.AbstractTasksModel.AppName) || "")
+            if (!title || /plasmashell/i.test(String(wins.data(ix, TaskManager.AbstractTasksModel.AppId) || ""))) continue
+            var hay = (title + " " + app).toLowerCase()
+            if (!words.every(function (w) { return hay.indexOf(w) >= 0 })) continue
+            var on = wins.data(ix, TaskManager.AbstractTasksModel.VirtualDesktops) || [], where = ""
+            if (on.length === 1 && on[0] !== cur) { var k = desktops.desktopIds.indexOf(on[0]); if (k >= 0) where = desktops.desktopNames[k] }
+            if (wins.data(ix, TaskManager.AbstractTasksModel.IsMinimized)) where = where ? where + ", minimised" : "minimised"
+            out.push({ win: true, at: i, title: title, sub: (app && app !== title ? app : "") + (app && app !== title && where ? " \u00b7 " : "") + where, verb: "Go to", label: "WINDOW", lead: "", say: " \u2192 " + short(title, 30) })
+        }
+        return out
+    }
     // ---- quiet: Do Not Disturb for a while ----
     function timeText(d) {
         var t = Qt.formatTime(d, Qt.locale().timeFormat(Locale.ShortFormat)), now = new Date()
@@ -309,8 +363,10 @@ Kicker.DashboardWindow {
             pick = Math.min(pick, Math.max(0, out.length - 1))
             return
         }
-        var quiet = findQuiet(q)
-        if (quiet.length) { rows = labelled(quiet); pick = Math.min(pick, quiet.length - 1); return }
+        // "win ...", "quiet ...", "timer ...": only those (and when they find nothing, the usual search, e.g. Window settings)
+        var only = findWindows(q) || []
+        if (!only.length) only = findQuiet(q).concat(findTimer(q))
+        if (only.length) { rows = labelled(only); pick = Math.min(pick, only.length - 1); return }
         var cash = findMoney(q)
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
         var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q), slk = findSlack(q), ppl = findContacts(q)
@@ -355,6 +411,8 @@ Kicker.DashboardWindow {
         var id = ident(r)
         if (id && input.text.trim()) learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" add " + qq(input.text) + " " + qq(id) + " >/dev/null 2>&1 # " + Date.now())
         if (r.quiet) { setQuiet(r.until); done(); return }
+        if (r.timer) { sendTimer(r.timer); done(); return }
+        if (r.win) { wins.requestActivate(wins.makeModelIndex(r.at)); done(); return }
         if (r.copyText !== undefined) {
             browser.connectSource("python3 \"$HOME/.local/bin/framework-dots-clipboard\" copy " + qq(r.copyText) + " >/dev/null 2>&1 # " + Date.now())
             done(); return
@@ -499,6 +557,13 @@ Kicker.DashboardWindow {
             }
         }
         NM.Settings { id: nm; live: true }
+        TaskManager.TasksModel {
+            id: wins
+            groupMode: TaskManager.TasksModel.GroupDisabled
+            sortMode: TaskManager.TasksModel.SortLastActivated
+            filterByVirtualDesktop: false; filterByScreen: false; filterByActivity: false
+        }
+        TaskManager.VirtualDesktopInfo { id: desktops }
         P5Support.DataSource { id: osd; engine: "executable"; onNewData: function (c) { disconnectSource(c) } }
         // exchange rates, asked for when money is typed
         P5Support.DataSource {

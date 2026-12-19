@@ -117,10 +117,14 @@ open the right page.
 - **Weather:** right-click the clock, choose **Configure** and type your city. Do the same for the weather board.
 - **Battery:** click it for a 24-hour charge graph, your average draw on battery this week (and how long a charge
   lasts at it), what's busiest right now, power profiles and a switch to stop charging at 80%.
+- **Wi-Fi:** the bottom of its pop-up shows the last hour in dots: signal a minute a column (red where it dropped)
+  and how busy the connection was.
 - **Cup** (next to the battery): click it to keep the computer awake (no dimming or sleeping); it lights up while it's on.
 - **Bell:** opens the notification center. Middle-click it for quiet mode.
 - **Focus timer:** during a round, Do Not Disturb is on and other windows dim a little. Both can be turned off in
-  Dot Settings. Under the timer, a column of dots a day tallies your rounds for the week, with your streak.
+  Dot Settings. Under the timer, a column of dots a day tallies your rounds for the week, with your streak. Its
+  **Today** tab is screen time: the apps you used most today, counted while the screen is unlocked and kept on your
+  computer (untick it there to stop counting).
 - **App launcher:** the nine dots in the dock. Start typing to search; Esc closes.
 - **Lyrics:** while a song plays, the moving wallpaper shows its words in time. Change their spot, size and lettering
   in the wallpaper's settings. To place them anywhere, or on another wallpaper, add the **Dot Board Lyrics** widget
@@ -133,7 +137,7 @@ open the right page.
 ### Dot Search
 
 **Alt+Space** opens it. Apps, windows, settings, files, bookmarks, open tabs, maths, site searches, your
-phone's contacts, your clipboard history (`clip`), money (`10 usd in eur`) and Do Not Disturb (`quiet 1h`), written
+phone's contacts, your clipboard history (`clip`), money (`10 usd in eur`), Do Not Disturb (`quiet 1h`), timers (`timer 10m tea`) and your open windows (`win`), written
 out as a sentence you finish with **Tab**. KRunner stays on **Alt+F2**.
 [More about Dot Search](docs/USAGE.md#dot-search)
 

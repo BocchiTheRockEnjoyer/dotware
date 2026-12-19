@@ -12,6 +12,11 @@
     <entry name="focusDim" type="Bool"><default>true</default></entry>
     <!-- finished focus rounds per day, for the tally under the focus timer: {"2026-12-18": [rounds, minutes], ...} -->
     <entry name="focusLog" type="String"><default>{}</default></entry>
+    <!-- a command from Dot Search ("timer 10m tea"), written through Plasma's scripting: {"at": ms, "do": ..., ...} -->
+    <entry name="remote" type="String"><default></default></entry>
+    <!-- screen time: seconds per app per day, {"2026-12-18": {"Floorp": 5400, ...}}, kept a week; and whether to count it -->
+    <entry name="screenLog" type="String"><default>{}</default></entry>
+    <entry name="screenTime" type="Bool"><default>true</default></entry>
     <entry name="timerEnd" type="String"><default>0</default></entry>
     <entry name="timerTotal" type="Int"><default>600</default></entry>
     <entry name="timerLeft" type="Int"><default>600</default></entry>

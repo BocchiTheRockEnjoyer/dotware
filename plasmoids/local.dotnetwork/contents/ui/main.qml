@@ -13,6 +13,8 @@ import org.kde.kitemmodels as KItemModels
 // KDE's network icon follows NetworkManager's "primary" connection. A VPN kill switch (Proton's adds a dummy adapter
 // with the best route) becomes that primary connection, and KDE then shows "no network" while you're online.
 // This icon looks at the real Wi-Fi or wired connection instead, and uses the theme's locked icons while a VPN is up.
+// The pop-up ends with the last hour as dots: Wi-Fi signal a minute a column (red where it dropped), and how much moved
+// through it. Kept in memory only, so it starts afresh when Plasma does.
 PlasmoidItem {
     id: root
 
@@ -64,8 +66,8 @@ PlasmoidItem {
             var r = rows.objectAt(i); if (!r) continue
             if (r.connState === PlasmaNM.Enums.Activating) s.busy = true
             if (r.connState !== PlasmaNM.Enums.Activated) continue
-            if (r.type === tWifi && !s.wifi) s.wifi = { name: r.name, signal: r.signal }
-            else if (r.type === tWired && /^(en|eth)/.test(r.device) && !s.wired) s.wired = { name: r.name }
+            if (r.type === tWifi && !s.wifi) s.wifi = { name: r.name, signal: r.signal, device: r.device }
+            else if (r.type === tWired && /^(en|eth)/.test(r.device) && !s.wired) s.wired = { name: r.name, device: r.device }
             else if ((r.type === tVpn || r.type === tWireGuard) && !s.vpn) s.vpn = r.name
         }
         return s
@@ -77,6 +79,32 @@ PlasmoidItem {
         if (s.wifi) return "network-wireless-" + Math.min(100, Math.max(0, Math.round(s.wifi.signal / 20) * 20)) + end
         return stock.connectionIcon || "network-wireless-disconnected"
     }
+
+    // ---- the last hour, a minute a column ----
+    readonly property int cols: 60
+    property var hour: []                       // [{ sig: 0-100 or -1 (not on Wi-Fi), down, up: bytes a second, drop }] oldest first
+    property bool dropped: false                // the connection went away during this minute
+    property var last: null                     // the previous byte counts: { t, rx, tx, dev }
+    onNetChanged: if (radios.wirelessEnabled && !net.wifi && !net.wired && hour.length) dropped = true
+    readonly property string device: net.wired ? net.wired.device : net.wifi ? net.wifi.device : ""
+    function sample(rx, tx) {
+        var t = Date.now(), down = 0, up = 0
+        if (last && last.dev === device && rx >= last.rx && t > last.t) { down = (rx - last.rx) / (t - last.t) * 1000; up = (tx - last.tx) / (t - last.t) * 1000 }
+        last = device ? { t: t, rx: rx, tx: tx, dev: device } : null
+        var h = hour.slice(-(cols - 1))
+        h.push({ sig: net.wifi ? net.wifi.signal : -1, down: down, up: up, drop: dropped || (radios.wirelessEnabled && !net.wifi && !net.wired) })
+        hour = h; dropped = false
+    }
+    P5Support.DataSource {
+        id: bytes
+        engine: "executable"
+        interval: 60000
+        readonly property string cmd: root.device ? "cat /sys/class/net/" + root.device.replace(/[^A-Za-z0-9_.-]/g, "") + "/statistics/rx_bytes /sys/class/net/" + root.device.replace(/[^A-Za-z0-9_.-]/g, "") + "/statistics/tx_bytes 2>/dev/null" : "true"
+        connectedSources: [cmd]
+        onNewData: (src, d) => { var n = String(d.stdout || "").trim().split(/\s+/).map(Number); root.sample(n[0] || 0, n[1] || 0) }
+    }
+    function rate(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB/s" : b >= 1024 ? Math.round(b / 1024) + " KB/s" : Math.round(b) + " B/s" }
+    readonly property int drops: hour.filter(c => c.drop).length
 
     Plasmoid.icon: iconName
     Plasmoid.status: PlasmaCore.Types.ActiveStatus
@@ -111,6 +139,51 @@ PlasmoidItem {
                     PC.ToolTip.text: text; PC.ToolTip.visible: hovered; PC.ToolTip.delay: Kirigami.Units.toolTipDelay
                     onClicked: { root.expanded = false; sh.run("kcmshell6 kcm_networkmanagement") }
                 }
+            }
+        }
+
+        footer: Item {
+            visible: root.hour.length > 1
+            implicitHeight: visible ? graph.height + info.implicitHeight + Kirigami.Units.smallSpacing * 5 : 0
+            readonly property real pitch: (width - Kirigami.Units.smallSpacing * 4) / root.cols
+            // signal: dots lit up to the strength (red if it dropped); traffic: the accent row underneath, scaled to the hour's busiest minute
+            Canvas {
+                id: graph
+                x: Kirigami.Units.smallSpacing * 2; y: Kirigami.Units.smallSpacing * 2
+                width: parent.pitch * root.cols; height: parent.pitch * 11
+                readonly property color ink: Kirigami.Theme.textColor
+                readonly property color accent: Kirigami.Theme.highlightColor
+                onWidthChanged: requestPaint()
+                Connections { target: root; function onHourChanged() { graph.requestPaint() } }
+                onPaint: {
+                    var c = getContext("2d"); c.reset()
+                    var p = parent.pitch, r = p * 0.36, h = root.hour, off = root.cols - h.length
+                    var most = Math.max(1, Math.max.apply(null, h.map(x => x.down + x.up)))
+                    for (var x = 0; x < root.cols; x++) {
+                        var col = x >= off ? h[x - off] : null
+                        var lit = col && col.sig >= 0 ? Math.max(1, Math.round(col.sig / 100 * 8)) : 0
+                        for (var y = 0; y < 8; y++) {
+                            c.globalAlpha = col && 8 - y <= lit ? 1 : col && col.drop ? 0.9 : 0.12
+                            c.fillStyle = col && col.drop && !(8 - y <= lit) ? "#ff3d2e" : ink
+                            c.beginPath(); c.arc(x * p + p / 2, y * p + p / 2, r, 0, 2 * Math.PI); c.fill()
+                        }
+                        var busy = col ? (col.down + col.up) / most : 0
+                        for (var z = 0; z < 2; z++) {
+                            c.globalAlpha = col && busy > 0.02 && (z === 1 || busy > 0.5) ? 0.35 + 0.65 * busy : 0.12
+                            c.fillStyle = col && busy > 0.02 ? accent : ink
+                            c.beginPath(); c.arc(x * p + p / 2, (9 + z) * p + p / 2, r, 0, 2 * Math.PI); c.fill()
+                        }
+                    }
+                }
+            }
+            PC.Label {
+                id: info
+                anchors { left: graph.left; right: graph.right; top: graph.bottom; topMargin: Kirigami.Units.smallSpacing }
+                font: Kirigami.Theme.smallFont; opacity: 0.65; elide: Text.ElideRight
+                readonly property var now: root.hour.length ? root.hour[root.hour.length - 1] : null
+                text: "Last hour" + (root.net.wifi ? " \u00b7 signal " + root.net.wifi.signal + "%" : "")
+                      + (now ? " \u00b7 \u2193 " + root.rate(now.down) + " \u2191 " + root.rate(now.up) : "")
+                      + (root.drops ? " \u00b7 " + (root.drops === 1 ? "dropped once" : "dropped in " + root.drops + " minutes") : "")
             }
         }
 
