@@ -19,7 +19,10 @@ PlasmoidItem {
     property real now: Date.now()
 
     // Focus
-    property int fMinutes: 25
+    // the focus lengths and the break, from Dot Settings (kept to sensible bounds)
+    readonly property var lengths: [Plasmoid.configuration.focusShort, Plasmoid.configuration.focusMid, Plasmoid.configuration.focusLong].map(m => Math.max(1, Math.min(240, m || 25)))
+    readonly property int breakLen: Math.max(1, Math.min(60, Plasmoid.configuration.breakMin || 5))
+    property int fMinutes: lengths[1]
     property bool fBreak: false
     property bool fRunning: false
     property real fEnd: 0
@@ -112,7 +115,7 @@ PlasmoidItem {
         else if (c.do === "stopwatch") { if (!sRunning) sToggle(); tab = 2 }
         else if (c.do === "stop") {
             if (c.what === "timer") tSet(tMinutes)
-            else if (c.what === "focus") fSet(25, false)
+            else if (c.what === "focus") fSet(lengths[1], false)
             else if (c.what === "stopwatch" && sRunning) sToggle()
         }
     }
@@ -238,7 +241,7 @@ PlasmoidItem {
                 var e = root.log[root.today] || [1, root.fMinutes]
                 root.notify(was ? "Break over" : "Focus done", was ? "Ready for another round?"
                             : "Round " + e[0] + " today, " + root.minutesText(e[1]) + (root.streak > 1 ? ", day " + root.streak + " in a row" : "") + ". Time for a break.")
-                root.fSet(was ? 25 : 5, !was)
+                root.fSet(was ? root.lengths[1] : root.breakLen, !was)
             }
             if (root.tRunning && root.tLeft <= 0) {
                 root.notify(root.tLabel ? "Time for " + root.tLabel : "Timer done", root.fmt(root.tTotal) + " is up.")
@@ -327,13 +330,14 @@ PlasmoidItem {
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
                         Repeater {
-                            model: [15, 25, 50]
+                            model: root.lengths
                             PC.ToolButton { required property int modelData; text: modelData + " min"; checked: !root.fBreak && root.fMinutes === modelData; onClicked: root.fSet(modelData, false) }
                         }
-                        PC.ToolButton { text: "Break 5"; checked: root.fBreak && root.fMinutes === 5; onClicked: root.fSet(5, true) }
+                        PC.ToolButton { text: "Break " + root.breakLen; checked: root.fBreak && root.fMinutes === root.breakLen; onClicked: root.fSet(root.breakLen, true) }
                     }
                     // the week's rounds: a column of dots a day (one per round, up to six), today in the accent colour
                     Row {
+                        visible: Plasmoid.configuration.showWeek
                         Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 4
                         spacing: 12
                         Repeater {
@@ -360,7 +364,7 @@ PlasmoidItem {
                             }
                         }
                     }
-                    Caption { text: root.tally; font: Kirigami.Theme.smallFont }
+                    Caption { visible: Plasmoid.configuration.showWeek; text: root.tally; font: Kirigami.Theme.smallFont }
                 }
 
                 // Timer

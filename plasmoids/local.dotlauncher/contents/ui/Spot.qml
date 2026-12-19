@@ -62,6 +62,7 @@ Kicker.DashboardWindow {
     property point lastMouse: Qt.point(-1, -1)
     readonly property var top: rows.length ? rows[pick] : null
     property int most: 8                // as many rows as fit above the key hints
+    readonly property int siteRows: Math.max(0, Math.min(3, owner.cfg.siteRows))      // site searches under the results (Dot Settings)
 
     function word(name) {
         var n = (name || "").toLowerCase()
@@ -402,13 +403,14 @@ Kicker.DashboardWindow {
     }
     function rebuild() {
         var out = [], q = input.text
+        var cfg = owner.cfg
         if (q.trim() === "") {                                         // nothing typed yet: the latest files and folders
-            for (var n = 0; n < recent.length && n < 5; n++) { var fr0 = fileRow(n, 0); fr0.label = "RECENT"; out.push(fr0) }
+            for (var n = 0; n < recent.length && n < 5 && cfg.recentEmpty; n++) { var fr0 = fileRow(n, 0); fr0.label = "RECENT"; out.push(fr0) }
             rows = labelled(out)
             pick = Math.min(pick, Math.max(0, out.length - 1))
             return
         }
-        var cm = clipMode(q)
+        var cm = cfg.searchClip ? clipMode(q) : null
         if (cm !== null) {                                            // only the clipboard
             if (!clipAsked) { clipAsked = true; clipList.connectSource(clipList.cmd()) }
             out = findClips(cm)
@@ -417,13 +419,13 @@ Kicker.DashboardWindow {
             return
         }
         // "win ...", "quiet ...", "timer ...": only those (and when they find nothing, the usual search, e.g. Window settings)
-        var only = findWindows(q) || []
-        if (!only.length) only = findQuiet(q).concat(findTimer(q)).concat(findQuit(q))
+        var only = cfg.searchWindows ? findWindows(q) || [] : []
+        if (!only.length) only = (cfg.searchQuiet ? findQuiet(q) : []).concat(cfg.searchTimers ? findTimer(q) : []).concat(cfg.searchQuit ? findQuit(q) : [])
         if (only.length) { rows = labelled(only); pick = Math.min(pick, only.length - 1); return }
-        var cash = findMoney(q)
+        var cash = cfg.searchMoney ? findMoney(q) : []
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
-        var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q), slk = findSlack(q), ppl = findContacts(q)
-        var most = spot.most - (web ? 1 : 0) - found.length - files.length - slk.length - ppl.length - (keyedNow ? 1 : Math.min(2, sites.length))   // room for site rows
+        var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q), slk = findSlack(q), ppl = cfg.searchContacts ? findContacts(q) : []
+        var most = spot.most - (web ? 1 : 0) - found.length - files.length - slk.length - ppl.length - (keyedNow ? 1 : Math.min(2, sites.length, siteRows))   // room for site rows
         for (var i = 0; i < groups.count && out.length < most; i++) {
             var g = groups.objectAt(i); if (!g || !g.m) continue
             var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3, shown = 0
@@ -447,13 +449,13 @@ Kicker.DashboardWindow {
         out = slk.length && slk[0].score === 3 && !topStarts ? slk.concat(out) : out.concat(slk)
         out = ppl.length && (ppl[0].score === 4 || (ppl[0].score === 3 && !topStarts)) ? ppl.concat(out) : out.concat(ppl)
         out = favour(out, q)
-        out = findAnswers(q).concat(cash.concat(out))
+        out = (cfg.searchAnswers ? findAnswers(q) : []).concat(cash.concat(out))
         var keyed = keyedSite(q)
         if (keyed) out = [keyed].concat(out)
         out = labelled(out)
         if (web) out.push({ web: true, title: q.trim() + " in " + browser.name, sub: "", verb: "Search", label: "WEB", first: true, say: " in " + browser.name })
         // the space that's left: search a few sites for the same words
-        if (!keyed && q.trim() !== "") for (var k = 0; k < sites.length && k < 3 && out.length < spot.most; k++) {
+        if (!keyed && q.trim() !== "") for (var k = 0; k < sites.length && k < siteRows && out.length < spot.most; k++) {
             var sr = siteRow(sites[k], q.trim(), false); sr.first = k === 0; out.push(sr)
         }
         rows = out

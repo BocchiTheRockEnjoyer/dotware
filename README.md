@@ -102,18 +102,24 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
   a watt, half an hour a charge)
 - **Windows:** the glow, gaps for tiled windows, each animation, Alt+Tab cards and title bars
 - **Colours:** light or dark mode, and the accent colour (or match it to your wallpaper picture)
-- **Desktop:** the wallpaper and its pattern, speed and brightness; focus-round quiet and dimming; Dot Search options
+- **Desktop:** the wallpaper and its pattern, speed and brightness; focus-round quiet and dimming; Dot Search options,
+  each of its extras on or off (clipboard, money, quick answers, quit, windows, timers, quiet, contacts, recent files)
+  and how many site searches it lists
+- **Bar:** what each pop-up shows. Battery: the graph, this week, last sleep, busiest now (and how many), health, the
+  low-battery glow and its level, and measuring sleep. Clock: the date in the bar, the hourly and five-day forecast.
+  Focus Timer: the three round lengths, the break and the week's tally. Wi-Fi: the band switch and VPN name.
+  Notification center: each quick button. System monitor: each part. Only widgets you have are listed
 - **Dictation:** mode, language, staying cool and the fan
 - **Terminal:** the fastfetch design
 - **Touchpad:** click force and haptic strength (Framework Laptop 13 Pro's haptic touchpad)
 - **Updates:** install a newer version, or the extras you skipped. After updating, the Doctor checks everything and
-  only tells you if something needs a look
+  only tells you if something needs a look (that can be turned off)
 - **Doctor:** checks every part is installed and running, with a fix button where there is one and a report to copy.
   It also checks that your charge limit is in force, and what sleeping costs: if the laptop never reaches real
   hardware sleep (an HDMI or DisplayPort card often stops it), it says so
 
-Everything else (shortcuts, fonts, each widget's options) stays in Plasma's own settings; Dot Settings has buttons that
-open the right page.
+Anything Plasma, a pop-up or a widget's own **Configure** already changes (shortcuts, fonts, 12 or 24 hours, your city,
+hiding things from the bar) stays there; Dot Settings has buttons that open the right page.
 
 ### The bar and desktop
 

@@ -4,4 +4,8 @@
 <entry name="fahrenheit" type="Bool"><default>true</default></entry>
 <entry name="rainAlert" type="Bool"><default>true</default></entry>
 <entry name="rainTold" type="String"><default>0</default></entry>
+    <!-- what the bar and pop-up show (set from Dot Settings) -->
+    <entry name="showDate" type="Bool"><default>true</default></entry>
+    <entry name="showHours" type="Bool"><default>true</default></entry>
+    <entry name="showDays" type="Bool"><default>true</default></entry>
 </group></kcfg>

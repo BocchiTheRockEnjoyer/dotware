@@ -21,6 +21,8 @@
 #       charge (off|50-100: stop charging the battery at that percent)  speakers (an EasyEffects output preset's name)
 #       touchpad.click (light|medium|firm or 1-3)  touchpad.haptic (0-100 or off: the haptic touchpad's feel)
 #       alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
+#       doctor.notify (on|off: a notification after updating if something needs a look)
+#       w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
 # Everything it changes is a setting the installer already makes, so the uninstaller still undoes it.
 set -u
 S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}"; state="$S/framework-dots"
@@ -127,6 +129,62 @@ plasma() {   # runs a Plasma script and prints what it prints
   busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$1" 2>/dev/null | sed 's/^s "//; s/"$//; s/\\n/\n/g'
 }
 WP='["Wallpaper", "framework.dots.wallpaper", "General"]'
+# Widget options Dot Settings can change ("w.WIDGET.KEY"): the widget, its setting, bool or the lowest-highest number, and
+# the default. They're the widget's own settings, so they go with it and the uninstaller needs to do nothing.
+WOPTS="dotbatterypercent showGraph bool true
+dotbatterypercent showWeek bool true
+dotbatterypercent showSleep bool true
+dotbatterypercent showBusiest bool true
+dotbatterypercent busiestCount 1-10 5
+dotbatterypercent showHealth bool true
+dotbatterypercent warnGlow bool true
+dotbatterypercent warnLevel 1-50 10
+dotbatterypercent trackSleep bool true
+dotnetwork showBand bool true
+dotnetwork showVpn bool true
+dotclock showDate bool true
+dotclock showHours bool true
+dotclock showDays bool true
+dottimer focusShort 1-240 15
+dottimer focusMid 1-240 25
+dottimer focusLong 1-240 50
+dottimer breakMin 1-60 5
+dottimer showWeek bool true
+dotcenter tileWifi bool true
+dotcenter tileBluetooth bool true
+dotcenter tileQuiet bool true
+dotcenter tileNight bool true
+dotcenter tileDark bool true
+dotsysmon showCpu bool true
+dotsysmon showCores bool true
+dotsysmon showMemory bool true
+dotsysmon showGpu bool true
+dotsysmon showDisk bool true
+dotsysmon showStats bool true
+dotsysmon showBusiest bool true
+dotlauncher searchClip bool true
+dotlauncher searchMoney bool true
+dotlauncher searchAnswers bool true
+dotlauncher searchQuit bool true
+dotlauncher searchWindows bool true
+dotlauncher searchTimers bool true
+dotlauncher searchQuiet bool true
+dotlauncher searchContacts bool true
+dotlauncher recentEmpty bool true
+dotlauncher siteRows 0-3 3"
+wopts_js() { awk 'BEGIN { printf "[" } { printf "%s[\"%s\",\"%s\",\"%s\",\"%s\"]", (NR > 1 ? "," : ""), $1, $2, $3, $4 } END { printf "]" }' <<< "$WOPTS"; }
+wget_() {   # every widget option, from the first of each widget on a bar or the desktop
+  plasma 'var opts = '"$(wopts_js)"', seen = {};
+    panels().concat(desktops()).forEach(function (c) { c.widgets().forEach(function (w) {
+      var t = String(w.type).replace(/^local\./, ""); if (seen[t]) return
+      var mine = opts.filter(function (o) { return o[0] == t }); if (!mine.length) return
+      seen[t] = 1; w.currentConfigGroup = ["General"]
+      mine.forEach(function (o) {
+        var v = w.readConfig(o[1]); if (v === undefined || v === null || v === "") v = o[3]
+        if (o[2] == "bool") v = v === true || v === "true" ? "on" : "off"
+        print("w." + t + "." + o[1] + "=" + v + "\n")
+      }) }) })' | grep '^w\.'
+}
 BOARDS='["local.dotboard", "local.dotcalendar", "local.dotmedia", "local.dotnotes", "local.dotvisual", "local.dotweather"]'
 is_light() { [ "$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage)" = "$(kreadconfig6 --file kdeglobals --group KDE --key DefaultLightLookAndFeel --default org.kde.breeze.desktop)" ]; }
 ff_now() {   # which fastfetch design is in place: one of ours, "edited" (your own changes; left alone) or "none"
@@ -180,6 +238,8 @@ get() {
   else echo power=custom; fi
   [ -e "$state/power-auto" ] && echo power.auto=on || echo power.auto=off
   [ -e "$state/power-hz" ] && echo hz60=on || echo hz60=off
+  [ -e "$state/off.doctor-notify" ] && echo doctor.notify=off || echo doctor.notify=on
+  wget_
   ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && echo battery=yes || echo battery=no
   rm -f "$tmp"
 }
@@ -282,6 +342,15 @@ set_() {
     glow|gaps) case "$v" in on|off) script "$k" "$v" ;; *) return 2 ;; esac ;;
     gap) case "$v" in ''|*[!0-9]*) return 2 ;; esac; [ "$v" -le 40 ] || return 2
          kw Script-framework_dots_gaps Gap "$v"; script gaps reload ;;
+    w.*) local t="${k#w.}" key line kind
+         key="${t#*.}"; t="${t%%.*}"
+         line="$(awk -v t="$t" -v k="$key" '$1 == t && $2 == k' <<< "$WOPTS")"; [ -n "$line" ] || return 2
+         kind="$(awk '{print $3}' <<< "$line")"
+         if [ "$kind" = bool ]; then case "$v" in on) v=true ;; off) v=false ;; *) return 2 ;; esac
+         else num "$v" "${kind%-*}" "${kind#*-}" || return 2; fi
+         plasma 'var n = 0; panels().concat(desktops()).forEach(function (c) { c.widgets("local.'"$t"'").forEach(function (w) { w.currentConfigGroup = ["General"]; w.writeConfig("'"$key"'", '"$v"'); w.reloadConfig(); n++ }) }); print("n=" + n)' | grep -q 'n=[1-9]' \
+           || { echo "That widget isn't on a bar or the desktop." >&2; return 1; } ;;
+    doctor.notify) case "$v" in on) rm -f "$state/off.doctor-notify" ;; off) mkdir -p "$state"; touch "$state/off.doctor-notify" ;; *) return 2 ;; esac ;;
     hz60) case "$v" in
             on) mkdir -p "$state"; touch "$state/power-hz"; hz_tick ;;
             off) [ ! -e "$state/power-hz" ] || { rm -f "$state/power-hz"; hz_apply high; } ;;
@@ -408,7 +477,7 @@ update_run() {   # downloads that exact version and runs its installer, which ke
   rm -rf "${tmp:?}"
   [ $r -eq 0 ] || { echo "The update stopped partway: see ~/.local/share/framework-dots/update.log" >&2; return 1; }
   # once Plasma has settled, the Doctor looks everything over and speaks up only if something's wrong
-  setsid -f bash -c 'sleep 30; exec "$HOME/.local/bin/framework-dots-doctor" --notify' >/dev/null 2>&1 </dev/null || true
+  [ -e "$state/off.doctor-notify" ] || setsid -f bash -c 'sleep 30; exec "$HOME/.local/bin/framework-dots-doctor" --notify' >/dev/null 2>&1 </dev/null || true
   echo "update.installed=$sha"
 }
 

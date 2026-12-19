@@ -90,7 +90,7 @@ PlasmoidItem {
         readonly property string cmd: "c=$(nmcli -t -f UUID,TYPE con show --active 2>/dev/null | grep -m1 ':802-11-wireless$' | cut -d: -f1); [ -n \"$c\" ] || exit 0; "
             + "echo \"U|$c\"; echo \"B|$(nmcli -g 802-11-wireless.band con show \"$c\")\"; echo \"S|$(nmcli -g 802-11-wireless.ssid con show \"$c\")\"; "
             + "nmcli -t -f ACTIVE,FREQ,SSID dev wifi list --rescan no 2>/dev/null | sed 's/^/W|/'"
-        connectedSources: root.expanded && root.net.wifi ? [cmd] : []
+        connectedSources: root.expanded && root.net.wifi && Plasmoid.configuration.showBand ? [cmd] : []
         onNewData: (src, d) => {
             var b = { uuid: "", pinned: "", now: "", have: [] }, ssid = "", seen = []
             String(d.stdout || "").split("\n").forEach(l => {
@@ -145,7 +145,7 @@ PlasmoidItem {
                 PC.Label {
                     Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
                     opacity: 0.7                        // always there (empty without a VPN), so the settings button stays at the right edge
-                    text: root.net.vpn !== "" ? "VPN · " + root.net.vpn : ""
+                    text: root.net.vpn !== "" && Plasmoid.configuration.showVpn ? "VPN · " + root.net.vpn : ""
                 }
                 PC.ToolButton {
                     icon.name: "configure"
@@ -157,7 +157,7 @@ PlasmoidItem {
         }
 
         footer: Item {
-            visible: !!root.net.wifi && root.band.have.length > 1
+            visible: Plasmoid.configuration.showBand && !!root.net.wifi && root.band.have.length > 1
             implicitHeight: visible ? bandRow.implicitHeight + Kirigami.Units.smallSpacing * 3 : 0
             Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
             RowLayout {

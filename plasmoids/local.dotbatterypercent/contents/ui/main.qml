@@ -48,8 +48,8 @@ PlasmoidItem {
     readonly property bool charging: batState === "Charging" || batState === "FullyCharged" || (batState === "NoCharge" && acPlugged) || (batState === "" && acPlugged)
     readonly property bool low: percent <= 20 && !charging
     // 10%: tell the window glow once per discharge (it pulses red)
-    readonly property bool veryLow: present && percent <= 10 && !charging
-    onVeryLowChanged: if (veryLow) Plasmoid.configuration.warnAt = String(Date.now())
+    readonly property bool veryLow: present && percent <= Math.max(1, Plasmoid.configuration.warnLevel) && !charging
+    onVeryLowChanged: if (veryLow && Plasmoid.configuration.warnGlow) Plasmoid.configuration.warnAt = String(Date.now())
     // Dot Settings' Auto power mode: Laptop on battery, PC plugged in. A short wait rides out a wobbly plug.
     onChargingChanged: if (present) powerTick.restart()
     Timer { id: powerTick; interval: 3000; onTriggered: sh.run("\"$HOME/.local/bin/framework-dots-settings\" tick-power >/dev/null 2>&1; true") }
@@ -193,7 +193,7 @@ PlasmoidItem {
         engine: "executable"
         interval: 30000
         readonly property string cmd: "b=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1); [ -n \"$b\" ] || exit 0; if [ -r \"$b/energy_now\" ]; then echo \"E|$(cat \"$b/energy_now\")|$(cat \"$b/energy_full\")\"; else v=$(cat \"$b/voltage_min_design\"); echo \"E|$(( $(cat \"$b/charge_now\") * v / 1000000 ))|$(( $(cat \"$b/charge_full\") * v / 1000000 ))\"; fi; echo \"S|$(cat /sys/power/suspend_stats/success 2>/dev/null)|$(cat /sys/power/suspend_stats/last_hw_sleep 2>/dev/null || echo -1)\""
-        connectedSources: root.present ? [cmd] : []
+        connectedSources: root.present && Plasmoid.configuration.trackSleep ? [cmd] : []
         onNewData: (src, d) => {
             var e = 0, full = 0, n = -1, hw = -1
             String(d.stdout || "").split("\n").forEach(l => {
@@ -254,7 +254,7 @@ PlasmoidItem {
     P5Support.DataSource {
         id: reportSource
         engine: "executable"
-        readonly property string cmd: "python3 \"$HOME/.local/bin/framework-dots-battery-report\" 2>/dev/null"
+        readonly property string cmd: "python3 \"$HOME/.local/bin/framework-dots-battery-report\" --top " + Math.max(1, Math.min(10, Plasmoid.configuration.busiestCount)) + " 2>/dev/null"
         interval: 30000
         connectedSources: root.expanded ? [cmd] : []
         onNewData: (src, d) => { try { root.report = JSON.parse(d.stdout || "{}") } catch (e) {} }
@@ -348,6 +348,7 @@ PlasmoidItem {
             }
             DotBar { cols: Math.floor((col.width + 2) / 8); rows: 2; pitch: 8; value: root.percent / 100; hot: root.low; hotColor: root.warn; Layout.alignment: Qt.AlignHCenter }
             History {
+                visible: Plasmoid.configuration.showGraph
                 opacity: root.history.length > 0 ? 1 : 0       // keeps its space while loading, so the popup doesn't change size
                 Layout.alignment: Qt.AlignHCenter
                 columns: root.history; start: root.histStart; rows: 20; pitch: (col.width - axisW) / root.histCols
@@ -355,20 +356,23 @@ PlasmoidItem {
             }
             // the week in one short line, and what's busiest now: the top one, click for the top five as dot bars
             ColumnLayout {
+                visible: Plasmoid.configuration.showWeek || (Plasmoid.configuration.showSleep && !!root.lastSleep) || Plasmoid.configuration.showBusiest
                 spacing: 2; Layout.fillWidth: true
                 PC.Label {
+                    visible: Plasmoid.configuration.showWeek
                     Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont; opacity: 0.7
                     text: "This week: " + (root.report.watts ? root.report.watts + " W" + (root.report.hours ? " \u00b7 ~" + Math.round(root.report.hours) + " h a charge" : "")
                                                             : root.report.busiest ? "not enough yet" : "\u2026")
                 }
                 PC.Label {
-                    visible: !!root.lastSleep
+                    visible: !!root.lastSleep && Plasmoid.configuration.showSleep
                     Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont; opacity: 0.7
                     text: !root.lastSleep ? "" : "Last sleep: " + root.fmtTime(root.lastSleep[1] + " hours") + " \u00b7 \u2212" + root.lastSleep[3] + "% \u00b7 " + root.lastSleep[2] + " W"
                           + (root.lastSleep[4] >= 0 && root.lastSleep[4] < 0.5 ? " \u00b7 light" : "")
                 }
                 MouseArea {
                     id: busy
+                    visible: Plasmoid.configuration.showBusiest
                     property bool open: false
                     readonly property var list: root.report.busiest || []
                     Layout.fillWidth: true; implicitHeight: busyRow.implicitHeight
@@ -393,7 +397,7 @@ PlasmoidItem {
                     }
                 }
                 Repeater {
-                    model: busy.open ? busy.list : []
+                    model: busy.open && busy.visible ? busy.list : []
                     RowLayout {
                         required property var modelData
                         Layout.fillWidth: true; Layout.topMargin: 3; spacing: 10
@@ -449,6 +453,7 @@ PlasmoidItem {
             // after the password prompt: look again a few times
             Timer { id: setupCheck; interval: 4000; repeat: true; property int n: 0; onTriggered: { if (++n > 8 || root.charge !== "setup") { stop(); n = 0 } later.restart() } }
             PC.Label {
+                visible: Plasmoid.configuration.showHealth
                 Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
                 text: [root.info["capacity"] ? "health " + Math.round(parseFloat(root.info["capacity"])) + "%" : "",
                        root.info["charge-cycles"] && root.info["charge-cycles"] !== "N/A" ? root.info["charge-cycles"] + " cycles" : ""].filter(x => x).join(" · ")

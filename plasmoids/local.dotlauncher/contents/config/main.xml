@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- Dot Search's extras, each on or off, and how many site rows (set from Dot Settings) -->
+    <entry name="searchClip" type="Bool"><default>true</default></entry>
+    <entry name="searchMoney" type="Bool"><default>true</default></entry>
+    <entry name="searchAnswers" type="Bool"><default>true</default></entry>
+    <entry name="searchQuit" type="Bool"><default>true</default></entry>
+    <entry name="searchWindows" type="Bool"><default>true</default></entry>
+    <entry name="searchTimers" type="Bool"><default>true</default></entry>
+    <entry name="searchQuiet" type="Bool"><default>true</default></entry>
+    <entry name="searchContacts" type="Bool"><default>true</default></entry>
+    <entry name="recentEmpty" type="Bool"><default>true</default></entry>
+    <entry name="siteRows" type="Int"><default>3</default></entry>
+  </group>
+</kcfg>

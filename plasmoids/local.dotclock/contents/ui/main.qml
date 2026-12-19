@@ -124,7 +124,7 @@ PlasmoidItem {
         Text {
             id: row
             anchors.centerIn: parent
-            text: root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + "  " + root.now.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
+            text: (Plasmoid.configuration.showDate ? root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + "  " : "") + root.now.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
             font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor
             anchors.horizontalCenterOffset: drops.visible ? -(drops.width + 6) / 2 : 0
         }
@@ -205,6 +205,7 @@ PlasmoidItem {
                 }
                 Item { Layout.fillHeight: true }
                 Row {
+                    visible: Plasmoid.configuration.showHours
                     Layout.preferredWidth: 340
                     Repeater {
                         model: root.hours
@@ -219,8 +220,9 @@ PlasmoidItem {
                         }
                     }
                 }
-                Rectangle { visible: root.days.length > 0; Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
+                Rectangle { visible: root.days.length > 0 && Plasmoid.configuration.showDays && Plasmoid.configuration.showHours; Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
                 Row {
+                    visible: Plasmoid.configuration.showDays
                     Layout.preferredWidth: 340
                     Repeater {
                         model: root.days

@@ -4,5 +4,12 @@
   <group name="General">
     <!-- the bell's middle inside its bar ("x,y"); the window glow's notification bees fly out from here -->
     <entry name="bellAt" type="String"><default></default></entry>
-  </group>
+  
+    <!-- which quick toggles show (set from Dot Settings) -->
+    <entry name="tileWifi" type="Bool"><default>true</default></entry>
+    <entry name="tileBluetooth" type="Bool"><default>true</default></entry>
+    <entry name="tileQuiet" type="Bool"><default>true</default></entry>
+    <entry name="tileNight" type="Bool"><default>true</default></entry>
+    <entry name="tileDark" type="Bool"><default>true</default></entry>
+</group>
 </kcfg>

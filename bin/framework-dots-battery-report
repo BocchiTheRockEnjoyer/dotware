@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 
 WEEK = 7 * 86400
 # friendlier names for what top calls things; browser tabs run under several names
@@ -52,7 +53,7 @@ def week():
     return hours, round(watts, 1)
 
 
-def busiest():
+def busiest(n=5):
     out = run(["top", "-b", "-n", "2", "-d", "1", "-w", "512"], timeout=8)
     block = out.split("\ntop - ")[-1].splitlines()     # the second look: CPU use over the second between them
     head = next((i for i, l in enumerate(block) if l.lstrip().startswith("PID")), None)
@@ -74,13 +75,16 @@ def busiest():
             continue
         name = NAMES.get(comm, comm[:1].upper() + comm[1:])
         use[name] = use.get(name, 0) + cpu
-    top3 = sorted(use.items(), key=lambda x: -x[1])[:5]
+    top3 = sorted(use.items(), key=lambda x: -x[1])[:n]
     return [[n, round(c)] for n, c in top3 if c >= 1]
 
 
 def main():
     hours, watts = week()
-    print(json.dumps({"hours": hours, "watts": watts, "busiest": busiest()}))
+    n = 5    # --top N: how many of the busiest to list (Dot Settings: 3, 5 or 8)
+    if len(sys.argv) > 2 and sys.argv[1] == "--top" and sys.argv[2].isdigit():
+        n = max(1, min(10, int(sys.argv[2])))
+    print(json.dumps({"hours": hours, "watts": watts, "busiest": busiest(n)}))
 
 
 if __name__ == "__main__":

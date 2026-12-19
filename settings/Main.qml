@@ -237,6 +237,45 @@ QQC2.ApplicationWindow {
         }
         Item { id: holder; implicitWidth: childrenRect.width; implicitHeight: childrenRect.height; Layout.alignment: Qt.AlignVCenter }
     }
+    // a widget's own option (framework-dots-settings "w.WIDGET.KEY"); the row shows only when that widget is on a bar or the desktop
+    component WSetting: Setting {
+        id: ws
+        property string wkey
+        visible: app.loaded && app.s[wkey] !== undefined
+        Toggle { key: ws.wkey }
+    }
+    component WChoice: Setting {
+        id: wc
+        property string wkey
+        property var values: []
+        property string unit: ""
+        visible: app.loaded && app.s[wkey] !== undefined
+        QQC2.ComboBox {
+            model: wc.values.map(v => v + wc.unit)
+            currentIndex: wc.values.indexOf(Number(app.s[wc.wkey]))
+            displayText: currentIndex < 0 ? (app.s[wc.wkey] || "") + wc.unit : currentText
+            enabled: app.busy === 0
+            onActivated: i => app.set(wc.wkey, wc.values[i])
+        }
+    }
+    component WNumber: Setting {
+        id: wn
+        property string wkey
+        property int from: 1
+        property int to: 240
+        visible: app.loaded && app.s[wkey] !== undefined
+        RowLayout {
+            spacing: 6
+            QQC2.SpinBox {
+                id: sb
+                from: wn.from; to: wn.to; editable: true
+                value: Number(app.s[wn.wkey]) || wn.from
+                onValueModified: wait.restart()
+                Timer { id: wait; interval: 700; onTriggered: app.set(wn.wkey, sb.value) }    // once you stop clicking
+            }
+            QQC2.Label { text: "min"; opacity: 0.65 }
+        }
+    }
     component Toggle: QQC2.Switch {
         property string key
         checked: app.on(key)
@@ -266,12 +305,13 @@ QQC2.ApplicationWindow {
     }
 
     // ---- layout: sections on the left, the open one on the right ----
-    readonly property var pages: ["Power", "Windows", "Colours", "Desktop", "Dictation", "Terminal", "Shortcuts", "Touchpad", "Updates", "Doctor"]
+    readonly property var pages: ["Power", "Windows", "Colours", "Desktop", "Bar", "Dictation", "Terminal", "Shortcuts", "Touchpad", "Updates", "Doctor"]
     readonly property var icons: [
         ["........", "#######.", "#.....##", "#.###.##", "#.###.##", "#.....##", "#######.", "........"],   // a battery
         ["#########", "#########", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#########"],   // a window
         ["....#....", "...###...", "..#####..", ".#######.", "#########", "#########", ".#######.", "..#####.."],   // a drop of colour
         ["#########", "#.......#", "#.......#", "#.......#", "#########", "....#....", "..#####.."],                // a screen
+        ["#########", "#########", ".........", "...######", "...#....#", "...#....#", "...######", "........."],   // the bar and a pop-up
         ["...###...", "..#####..", "..#####..", "#.#####.#", "#..###..#", ".#.....#.", "..#####..", "....#...."],   // a microphone
         ["#########", "#.......#", "#.#.....#", "#..#....#", "#.#..##.#", "#.......#", "#########"],                // a terminal
         ["#########", "#.#.#.#.#", "#########", "##.#.#.##", "#########", "#.#####.#", "#########"],                // a keyboard
@@ -673,6 +713,60 @@ QQC2.ApplicationWindow {
                                 onClicked: app.run('d="$HOME/.local/share/framework-dots/contacts"; mkdir -p "$d"; xdg-open "$d" >/dev/null 2>&1 &')
                             }
                         }
+                        Heading { text: "WHAT DOT SEARCH DOES"; visible: app.loaded && app.s["w.dotlauncher.searchClip"] !== undefined }
+                        WSetting { wkey: "w.dotlauncher.searchClip"; name: "Clipboard"; about: "<tt>clip</tt> lists what you've copied lately." }
+                        WSetting { wkey: "w.dotlauncher.searchMoney"; name: "Money"; about: "<tt>10 usd in eur</tt>. The only one that goes online: it fetches the European Central Bank's daily rates when you type money." }
+                        WSetting { wkey: "w.dotlauncher.searchAnswers"; name: "Quick answers"; about: "<tt>ip</tt>, <tt>disk</tt>, <tt>uptime</tt>, <tt>battery</tt>, <tt>memory</tt>, <tt>cpu</tt>, <tt>version</tt>, <tt>wifi</tt>." }
+                        WSetting { wkey: "w.dotlauncher.searchQuit"; name: "Quit programs"; about: "<tt>quit firefox</tt> asks it to close." }
+                        WSetting { wkey: "w.dotlauncher.searchWindows"; name: "Open windows"; about: "<tt>win</tt> lists the windows on every desktop." }
+                        WSetting { wkey: "w.dotlauncher.searchTimers"; name: "Timers"; about: "<tt>timer 10m tea</tt>, <tt>focus</tt>, <tt>stopwatch</tt> on the Focus Timer." }
+                        WSetting { wkey: "w.dotlauncher.searchQuiet"; name: "Do Not Disturb"; about: "<tt>quiet 1h</tt>, <tt>quiet until 3pm</tt>." }
+                        WSetting { wkey: "w.dotlauncher.searchContacts"; name: "Phone contacts"; about: "<tt>call</tt> and <tt>text</tt>, through KDE Connect." }
+                        WSetting { wkey: "w.dotlauncher.recentEmpty"; name: "Recent files before you type"; about: "The latest files and folders, when Dot Search opens." }
+                        WChoice { wkey: "w.dotlauncher.siteRows"; values: [0, 1, 2, 3]; name: "Site searches under the results"; about: "YouTube, Amazon, GitHub… Their keywords (<tt>yt lofi</tt>) work either way." }
+                    }
+
+                    // ---------------- Bar ----------------
+                    Page {
+                        title: "Bar"
+                        Hint { text: "What the pop-ups in the bar show. Anything a pop-up or a widget's own <b>Configure</b> already changes stays there. A section shows only when its widget is on a bar or the desktop." }
+                        Heading { text: "BATTERY"; visible: app.loaded && app.s["w.dotbatterypercent.showGraph"] !== undefined }
+                        WSetting { wkey: "w.dotbatterypercent.showGraph"; name: "Charge graph"; about: "The last 24 hours." }
+                        WSetting { wkey: "w.dotbatterypercent.showWeek"; name: "This week"; about: "Your average draw on battery, and how long a charge lasts at it." }
+                        WSetting { wkey: "w.dotbatterypercent.showSleep"; name: "Last sleep"; about: "What the last sleep cost." }
+                        WSetting { wkey: "w.dotbatterypercent.showBusiest"; name: "Busiest now"; about: "What's using the processor; click it for more." }
+                        WChoice { wkey: "w.dotbatterypercent.busiestCount"; values: [3, 5, 8]; name: "How many busiest"; about: "When you open the list."; enabled: app.on("w.dotbatterypercent.showBusiest") }
+                        WSetting { wkey: "w.dotbatterypercent.showHealth"; name: "Health and cycles"; about: "At the bottom." }
+                        WSetting { wkey: "w.dotbatterypercent.warnGlow"; name: "Low battery glow"; about: "The window glow pulses red once when the battery runs low." }
+                        WChoice { wkey: "w.dotbatterypercent.warnLevel"; values: [5, 10, 15, 20]; unit: "%"; name: "Low battery at"; about: "For the glow." ; enabled: app.on("w.dotbatterypercent.warnGlow") }
+                        WSetting { wkey: "w.dotbatterypercent.trackSleep"; name: "Measure what sleeping costs"; about: "Notes the battery every 30 seconds to work out each sleep's cost, for <b>Last sleep</b> and the Doctor." }
+                        Heading { text: "CLOCK"; visible: app.loaded && app.s["w.dotclock.showDate"] !== undefined }
+                        WSetting { wkey: "w.dotclock.showDate"; name: "Date in the bar"; about: "Next to the time. 12 or 24 hours and the date's look come from Plasma's <b>Region &amp; Language</b>." }
+                        WSetting { wkey: "w.dotclock.showHours"; name: "Hourly forecast"; about: "In the pop-up." }
+                        WSetting { wkey: "w.dotclock.showDays"; name: "Five-day forecast"; about: "In the pop-up." }
+                        Heading { text: "FOCUS TIMER"; visible: app.loaded && app.s["w.dottimer.focusMid"] !== undefined }
+                        WNumber { wkey: "w.dottimer.focusShort"; name: "Short round" }
+                        WNumber { wkey: "w.dottimer.focusMid"; name: "Usual round"; about: "The one it starts with." }
+                        WNumber { wkey: "w.dottimer.focusLong"; name: "Long round" }
+                        WNumber { wkey: "w.dottimer.breakMin"; to: 60; name: "Break" }
+                        WSetting { wkey: "w.dottimer.showWeek"; name: "The week's rounds"; about: "A column of dots a day, and your streak." }
+                        Heading { text: "WI-FI"; visible: app.loaded && app.s["w.dotnetwork.showBand"] !== undefined }
+                        WSetting { wkey: "w.dotnetwork.showBand"; name: "Band switch"; about: "2.4, 5 or 6 GHz, when your network has more than one." }
+                        WSetting { wkey: "w.dotnetwork.showVpn"; name: "VPN name"; about: "At the top while one is connected." }
+                        Heading { text: "NOTIFICATION CENTER"; visible: app.loaded && app.s["w.dotcenter.tileWifi"] !== undefined }
+                        WSetting { wkey: "w.dotcenter.tileWifi"; name: "Wi-Fi button" }
+                        WSetting { wkey: "w.dotcenter.tileBluetooth"; name: "Bluetooth button" }
+                        WSetting { wkey: "w.dotcenter.tileQuiet"; name: "Quiet button"; about: "Do Not Disturb." }
+                        WSetting { wkey: "w.dotcenter.tileNight"; name: "Night button"; about: "Night Light." }
+                        WSetting { wkey: "w.dotcenter.tileDark"; name: "Dark button"; about: "Light and dark mode." }
+                        Heading { text: "SYSTEM MONITOR"; visible: app.loaded && app.s["w.dotsysmon.showCpu"] !== undefined }
+                        WSetting { wkey: "w.dotsysmon.showCpu"; name: "Processor" }
+                        WSetting { wkey: "w.dotsysmon.showCores"; name: "Each core"; about: "A column of dots per core." }
+                        WSetting { wkey: "w.dotsysmon.showMemory"; name: "Memory" }
+                        WSetting { wkey: "w.dotsysmon.showGpu"; name: "Graphics" }
+                        WSetting { wkey: "w.dotsysmon.showDisk"; name: "Disk" }
+                        WSetting { wkey: "w.dotsysmon.showStats"; name: "Network, power, fan and uptime" }
+                        WSetting { wkey: "w.dotsysmon.showBusiest"; name: "Busiest" }
                     }
 
                     // ---------------- Dictation ----------------
@@ -888,6 +982,7 @@ QQC2.ApplicationWindow {
                             }
                         }
                         Hint { text: "Or from a terminal: <tt>framework-dots-settings update now</tt>. What changed is on the project's GitHub page."; textFormat: Text.StyledText }
+                        Setting { name: "Check everything after updating"; about: "The Doctor looks once the update is done, and tells you only if something needs a look."; Toggle { key: "doctor.notify" } }
                         Heading { text: "EXTRAS" }
                         Hint {
                             text: app.xMissing.length ? "These need your password once. Tick the ones you want, then Install."

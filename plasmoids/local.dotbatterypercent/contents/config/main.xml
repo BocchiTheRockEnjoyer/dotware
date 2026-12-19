@@ -6,5 +6,15 @@
     <entry name="warnAt" type="String"><default>0</default></entry>
     <!-- the last sleeps, newest last: [ended (ms), hours, watts, percent lost, share of it in hardware sleep (0-1, or -1)] -->
     <entry name="sleepLog" type="String"><default>[]</default></entry>
+    <!-- what the pop-up shows, the low-battery warning and sleep tracking (set from Dot Settings) -->
+    <entry name="showGraph" type="Bool"><default>true</default></entry>
+    <entry name="showWeek" type="Bool"><default>true</default></entry>
+    <entry name="showSleep" type="Bool"><default>true</default></entry>
+    <entry name="showBusiest" type="Bool"><default>true</default></entry>
+    <entry name="busiestCount" type="Int"><default>5</default></entry>
+    <entry name="showHealth" type="Bool"><default>true</default></entry>
+    <entry name="warnGlow" type="Bool"><default>true</default></entry>
+    <entry name="warnLevel" type="Int"><default>10</default></entry>
+    <entry name="trackSleep" type="Bool"><default>true</default></entry>
   </group>
 </kcfg>

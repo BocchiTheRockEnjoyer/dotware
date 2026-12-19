@@ -110,9 +110,9 @@ PlasmoidItem {
             id: col
             anchors.centerIn: parent
             spacing: 10
-            Row1 { t: "CPU"; v: root.n(cpu); sub: (view.has(freq) ? (root.n(freq) / 1000).toFixed(1) + " GHz  " : "") + Math.round(root.n(temp)) + "°C" }
+            Row1 { visible: Plasmoid.configuration.showCpu; t: "CPU"; v: root.n(cpu); sub: (view.has(freq) ? (root.n(freq) / 1000).toFixed(1) + " GHz  " : "") + Math.round(root.n(temp)) + "°C" }
             Row {    // one column of dots per core
-                visible: view.cores > 0
+                visible: view.cores > 0 && Plasmoid.configuration.showCores
                 Layout.alignment: Qt.AlignHCenter
                 Repeater {
                     model: view.cores
@@ -136,11 +136,16 @@ PlasmoidItem {
                     }
                 }
             }
-            Row1 { t: "Memory"; v: root.n(mem); sub: view.has(memTotal) ? view.gb(root.n(memUsed)) + " / " + view.gb(root.n(memTotal)) + " GB" : "" }
-            Row1 { t: "GPU"; v: root.n(gpu); visible: !view.gpuGone || view.has(gpu) }
-            Row1 { t: "Disk"; v: root.n(diskPct); sub: view.has(diskTotal) ? view.gb(root.n(diskUsed)) + " / " + view.gb(root.n(diskTotal)) + " GB" : ""; visible: view.has(diskPct) }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
+            Row1 { visible: Plasmoid.configuration.showMemory; t: "Memory"; v: root.n(mem); sub: view.has(memTotal) ? view.gb(root.n(memUsed)) + " / " + view.gb(root.n(memTotal)) + " GB" : "" }
+            Row1 { t: "GPU"; v: root.n(gpu); visible: Plasmoid.configuration.showGpu && (!view.gpuGone || view.has(gpu)) }
+            Row1 { t: "Disk"; v: root.n(diskPct); sub: view.has(diskTotal) ? view.gb(root.n(diskUsed)) + " / " + view.gb(root.n(diskTotal)) + " GB" : ""; visible: Plasmoid.configuration.showDisk && view.has(diskPct) }
+            Rectangle {
+                readonly property bool above: Plasmoid.configuration.showCpu || Plasmoid.configuration.showCores || Plasmoid.configuration.showMemory || Plasmoid.configuration.showGpu || Plasmoid.configuration.showDisk
+                visible: above && (Plasmoid.configuration.showStats || Plasmoid.configuration.showBusiest)
+                Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12
+            }
             Grid {
+                visible: Plasmoid.configuration.showStats
                 columns: 2; rowSpacing: 5
                 Repeater {
                     model: ["Download", "Upload", "Power", "Fan", "Uptime"]    // fixed, so readings update the text in place
@@ -156,8 +161,9 @@ PlasmoidItem {
                     }
                 }
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
+            Rectangle { visible: Plasmoid.configuration.showStats && Plasmoid.configuration.showBusiest; Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
             ColumnLayout {
+                visible: Plasmoid.configuration.showBusiest
                 spacing: 1
                 PC.Label { text: "Busiest (% of one core)"; opacity: 0.55; font: Kirigami.Theme.smallFont }
                 Repeater {

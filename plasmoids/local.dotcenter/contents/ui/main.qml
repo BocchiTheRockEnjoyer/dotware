@@ -52,18 +52,19 @@ PlasmoidItem {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
             spacing: 12
             RowLayout {
+                visible: Plasmoid.configuration.tileWifi || Plasmoid.configuration.tileBluetooth || Plasmoid.configuration.tileQuiet || Plasmoid.configuration.tileNight || Plasmoid.configuration.tileDark
                 spacing: 8
                 Loader { id: wifi; source: "Wifi.qml"; visible: false }
                 Loader { id: bt; source: "Bluetooth.qml"; visible: false }
                 Loader { id: night; source: "NightLight.qml"; visible: false; onLoaded: item.setup.connect(() => { root.expanded = false; sh.run("kcmshell6 kcm_nightlight") }) }
-                Tile { visible: !!wifi.item && wifi.item.available; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Wi-Fi"; active: !!wifi.item && wifi.item.active; onClicked: wifi.item.toggle()
+                Tile { visible: Plasmoid.configuration.tileWifi && !!wifi.item && wifi.item.available; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Wi-Fi"; active: !!wifi.item && wifi.item.active; onClicked: wifi.item.toggle()
                     glyph: ["...........", "...#####...", ".##.....##.", "#.........#", "...#####...", "..#.....#..", "...........", "....###....", "...........", ".....#.....", "..........."] }
-                Tile { visible: !!bt.item && bt.item.available; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Bluetooth"; active: !!bt.item && bt.item.active; onClicked: bt.item.toggle()
+                Tile { visible: Plasmoid.configuration.tileBluetooth && !!bt.item && bt.item.available; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Bluetooth"; active: !!bt.item && bt.item.active; onClicked: bt.item.toggle()
                     glyph: [".....#.....", ".....##....", "..#..#.#...", "...#.#..#..", "....##.#...", ".....##....", "....##.#...", "...#.#..#..", "..#..#.#...", ".....##....", ".....#....."] }
-                Tile { visible: !!root.notifs; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Quiet"; active: root.dnd; onClicked: root.notifs.setDnd(!root.dnd); glyph: root.bellOff }
-                Tile { visible: !!night.item && night.item.available; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Night"; active: !!night.item && night.item.active; onClicked: night.item.toggle()
+                Tile { visible: Plasmoid.configuration.tileQuiet && !!root.notifs; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Quiet"; active: root.dnd; onClicked: root.notifs.setDnd(!root.dnd); glyph: root.bellOff }
+                Tile { visible: Plasmoid.configuration.tileNight && !!night.item && night.item.available; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Night"; active: !!night.item && night.item.active; onClicked: night.item.toggle()
                     glyph: ["....###....", "..##.......", ".##........", ".##........", "##.........", "##.........", "##........#", ".##......#.", ".###...##..", "..#######..", "....###...."] }
-                Tile { Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: root.dark ? "Dark" : "Light"; active: false; onClicked: root.toggleMode()
+                Tile { visible: Plasmoid.configuration.tileDark; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: root.dark ? "Dark" : "Light"; active: false; onClicked: root.toggleMode()
                     glyph: ["...#####...", ".##..####..", ".#...#####.", "#....######", "#....######", "#....######", "#....######", "#....######", ".#...#####.", ".##..####..", "...#####..."] }
             }
             ColumnLayout {
