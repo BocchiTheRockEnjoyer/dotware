@@ -64,6 +64,12 @@ QQC2.ApplicationWindow {
         if (fix === "reinstall") { page = pages.indexOf("Updates"); updateNow() }
         else if (fix === "plasma") run("systemctl --user restart plasma-plasmashell", () => checkHealth())
         else if (fix.indexOf("unit:") === 0) run("systemctl --user restart '" + fix.slice(5).replace(/'/g, "") + "'", () => checkHealth())
+        else if (fix.indexOf("fx:") === 0) run(fix.slice(3).split(",").filter(x => /^[a-z]+$/.test(x)).map(x => tool + " set fx." + x + " on").join("; ") || "true", () => checkHealth())
+        else if (fix === "script:gaps") run(tool + " set gaps on", () => checkHealth())
+        else if (fix === "krunner") run("systemctl --user daemon-reload; systemctl --user try-restart plasma-krunner; true", () => checkHealth())
+        else if (fix === "fonts") run("fc-cache -f \"$HOME/.local/share/fonts\"", () => checkHealth())
+        else if (fix === "charge") run(tool + " charge-apply", () => checkHealth())
+        else if (fix === "extras") page = pages.indexOf("Updates")
     }
     readonly property var healthColour: ({ ok: "#7fb069", warn: "#f6aa3c", bad: "#ed4646" })      // the title bar buttons' colours
 
@@ -949,7 +955,7 @@ QQC2.ApplicationWindow {
                                 QQC2.Button {
                                     readonly property string fix: modelData[3] || ""
                                     visible: fix !== "" && status !== "ok"
-                                    text: fix === "reinstall" ? "Reinstall" : fix === "plasma" ? "Start Plasma" : "Restart"
+                                    text: fix === "reinstall" ? "Reinstall" : fix === "plasma" ? "Start Plasma" : fix === "extras" ? "Open" : fix.indexOf("unit:") === 0 ? "Restart" : "Fix"
                                     onClicked: app.healthFix(fix)
                                 }
                             }

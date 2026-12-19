@@ -128,6 +128,10 @@ PlasmoidItem {
     property double awakeHold: 0
     property double chargeHold: 0
     property double profileHold: 0
+    // charging to full this time (the limit comes back once it's full; framework-dots-settings charge-once)
+    property bool once: false
+    property double onceHold: 0
+    function setOnce(on) { once = on; onceHold = Date.now() + 8000; sh.run(tool + " charge-once " + (on ? "on" : "off") + " >/dev/null 2>&1; true"); later.restart() }
     function setCharge(on) {
         charge = on ? "80" : "100"; chargeHold = Date.now() + 8000
         sh.run(tool + " set charge " + (on ? 80 : "off") + " >/dev/null 2>&1; true"); later.restart()
@@ -159,7 +163,7 @@ PlasmoidItem {
     P5Support.DataSource {
         id: probe
         engine: "executable"
-        readonly property string cmd: "LC_ALL=C; b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && upower -i \"$b\" | sed -n 's/^ *\\(time to empty\\|time to full\\|energy-rate\\|capacity\\|charge-cycles\\|state\\): *\\(.*\\)$/U|\\1|\\2/p'; echo \"P|$(powerprofilesctl get 2>/dev/null)\"; command -v kde-inhibit >/dev/null && echo 'A|1' || echo 'A|0'; { systemctl --user is-active --quiet " + root.awakeUnit + " || pgrep -fx '" + root.awakeCmd + "' >/dev/null; } && echo 'K|1' || echo 'K|0'; echo \"C|$(" + root.tool + " charge 2>/dev/null)\""
+        readonly property string cmd: "LC_ALL=C; b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && upower -i \"$b\" | sed -n 's/^ *\\(time to empty\\|time to full\\|energy-rate\\|capacity\\|charge-cycles\\|state\\): *\\(.*\\)$/U|\\1|\\2/p'; echo \"P|$(powerprofilesctl get 2>/dev/null)\"; command -v kde-inhibit >/dev/null && echo 'A|1' || echo 'A|0'; { systemctl --user is-active --quiet " + root.awakeUnit + " || pgrep -fx '" + root.awakeCmd + "' >/dev/null; } && echo 'K|1' || echo 'K|0'; echo \"C|$(" + root.tool + " charge 2>/dev/null)\"; echo \"O|$(" + root.tool + " charge-once status 2>/dev/null)\""
         interval: root.expanded ? 5000 : 60000
         connectedSources: [cmd]
         onNewData: (src, d) => {
@@ -170,11 +174,47 @@ PlasmoidItem {
                 else if (f[0] === "P") { var p = f[1] || ""; if (p === root.profile || now > root.profileHold) { root.profile = p; root.profileHold = 0 } }
                 else if (f[0] === "A") root.canAwake = f[1] === "1"
                 else if (f[0] === "K") { var k = f[1] === "1"; if (k === root.awake || now > root.awakeHold) { root.awake = k; root.awakeHold = 0 } }
+                else if (f[0] === "O") { var o = f[1] === "on"; if (o === root.once || now > root.onceHold) { root.once = o; root.onceHold = 0 } }
                 else if (f[0] === "C") { var c = f[1] || "none"; if ((Number(c) > 0 && Number(c) < 100) === (root.chargeAt > 0) || now > root.chargeHold) { root.charge = c; root.chargeHold = 0 } }
             })
             root.info = i
+            if (root.once && root.percent >= 99) sh.run(root.tool + " charge-once tick >/dev/null 2>&1; true")      // full: the limit comes back
         }
     }
+
+    // ---- sleep: how much charge each sleep cost, and how much of it was real hardware sleep ----
+    // Every 30 s it notes the battery's energy and the kernel's count of sleeps; when the count has gone up, the drop since
+    // the last note is what that sleep cost. /sys/power/suspend_stats/last_hw_sleep says how long the chip was in its
+    // deepest state, which is what keeps the drain low. Both on battery only.
+    property var sleeps: { try { var l = JSON.parse(Plasmoid.configuration.sleepLog || "[]"); return Array.isArray(l) ? l : [] } catch (e) { return [] } }
+    property var napLast: null
+    P5Support.DataSource {
+        id: nap
+        engine: "executable"
+        interval: 30000
+        readonly property string cmd: "b=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1); [ -n \"$b\" ] || exit 0; if [ -r \"$b/energy_now\" ]; then echo \"E|$(cat \"$b/energy_now\")|$(cat \"$b/energy_full\")\"; else v=$(cat \"$b/voltage_min_design\"); echo \"E|$(( $(cat \"$b/charge_now\") * v / 1000000 ))|$(( $(cat \"$b/charge_full\") * v / 1000000 ))\"; fi; echo \"S|$(cat /sys/power/suspend_stats/success 2>/dev/null)|$(cat /sys/power/suspend_stats/last_hw_sleep 2>/dev/null || echo -1)\""
+        connectedSources: root.present ? [cmd] : []
+        onNewData: (src, d) => {
+            var e = 0, full = 0, n = -1, hw = -1
+            String(d.stdout || "").split("\n").forEach(l => {
+                var f = l.split("|")
+                if (f[0] === "E") { e = Number(f[1]) || 0; full = Number(f[2]) || 0 }
+                else if (f[0] === "S") { n = f[1] === "" ? -1 : Number(f[1]); hw = f[2] === "" ? -1 : Number(f[2]) }
+            })
+            if (!e || n < 0) return
+            var now = Date.now(), was = root.napLast
+            root.napLast = { t: now, e: e, full: full, n: n, plugged: root.charging }
+            if (!was || n <= was.n || was.plugged || root.charging || e > was.e) return
+            var hours = (now - was.t) / 3600000
+            if (hours < 0.25) return                                   // a short nap says little
+            var lost = was.e - e
+            var row = [now, Math.round(hours * 100) / 100, Math.round(lost / 1e6 / hours * 100) / 100, Math.round(lost / Math.max(1, full) * 1000) / 10,
+                       hw >= 0 ? Math.round(Math.min(1, hw / 1e6 / (hours * 3600)) * 100) / 100 : -1]
+            var l = root.sleeps.concat([row]).slice(-20)
+            root.sleeps = l; Plasmoid.configuration.sleepLog = JSON.stringify(l)
+        }
+    }
+    readonly property var lastSleep: sleeps.length && Date.now() - sleeps[sleeps.length - 1][0] < 3 * 86400000 ? sleeps[sleeps.length - 1] : null
     // charge history from UPower, read only while the pop-up is open
     property var history: []
     readonly property int histCols: 72      // 20 minutes each
@@ -321,6 +361,12 @@ PlasmoidItem {
                     text: "This week: " + (root.report.watts ? root.report.watts + " W" + (root.report.hours ? " \u00b7 ~" + Math.round(root.report.hours) + " h a charge" : "")
                                                             : root.report.busiest ? "not enough yet" : "\u2026")
                 }
+                PC.Label {
+                    visible: !!root.lastSleep
+                    Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont; opacity: 0.7
+                    text: !root.lastSleep ? "" : "Last sleep: " + root.fmtTime(root.lastSleep[1] + " hours") + " \u00b7 \u2212" + root.lastSleep[3] + "% \u00b7 " + root.lastSleep[2] + " W"
+                          + (root.lastSleep[4] >= 0 && root.lastSleep[4] < 0.5 ? " \u00b7 light" : "")
+                }
                 MouseArea {
                     id: busy
                     property bool open: false
@@ -377,7 +423,15 @@ PlasmoidItem {
                     PC.Label { text: "Stop charging at " + (root.chargeAt || 80) + "%"; Layout.fillWidth: true }
                     PC.Label {
                         Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
-                        text: root.charge === "setup" ? "Needs your password once" : "Keeps the battery healthier"
+                        text: root.charge === "setup" ? "Needs your password once" : root.once ? "Charging to full this time, then back to " + root.chargeAt + "%" : "Keeps the battery healthier"
+                    }
+                    PC.Label {
+                        visible: root.chargeAt > 0 && root.charge !== "setup"
+                        text: root.once ? "Cancel" : "Charge to full this time"
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize; color: Kirigami.Theme.highlightColor; opacity: fullTap.containsMouse ? 1 : 0.85
+                        font.underline: fullTap.containsMouse
+                        MouseArea { id: fullTap; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.setOnce(!root.once) }
+                        Accessible.role: Accessible.Button; Accessible.name: text
                     }
                 }
                 PC.Button {

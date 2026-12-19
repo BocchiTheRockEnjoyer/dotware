@@ -65,8 +65,9 @@ PlasmoidItem {
         get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(city), g => {
             if (!g.results || !g.results.length) { root.err = "City not found"; root.cur = null; return }
             var p = g.results[0]; root.place = p.name
-            get("https://api.open-meteo.com/v1/forecast?latitude=" + p.latitude + "&longitude=" + p.longitude + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,surface_pressure&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=13&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&forecast_days=5&timezone=auto&temperature_unit=" + (root.f ? "fahrenheit" : "celsius") + "&wind_speed_unit=" + (root.f ? "mph" : "kmh"), w => {
+            get("https://api.open-meteo.com/v1/forecast?latitude=" + p.latitude + "&longitude=" + p.longitude + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,surface_pressure&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=13&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&minutely_15=precipitation&forecast_minutely_15=12&forecast_days=5&timezone=auto&temperature_unit=" + (root.f ? "fahrenheit" : "celsius") + "&wind_speed_unit=" + (root.f ? "mph" : "kmh"), w => {
                 root.cur = w.current
+                root.rain = root.rainAhead(w, Date.now()); root.tellRain()
                 root.today = { rise: w.daily.sunrise[0], set: w.daily.sunset[0], uv: w.daily.uv_index_max[0], hi: w.daily.temperature_2m_max[0], lo: w.daily.temperature_2m_min[0], rain: w.daily.precipitation_probability_max[0] }
                 root.hours = w.hourly.time.map((t, i) => ({ t: t, c: w.hourly.weather_code[i], d: w.hourly.is_day[i], v: w.hourly.temperature_2m[i], p: w.hourly.precipitation_probability[i] })).filter((x, i) => i % 2 === 0 && i > 0)
                 root.days = w.daily.time.map((t, i) => ({ d: t, c: w.daily.weather_code[i], hi: w.daily.temperature_2m_max[i], lo: w.daily.temperature_2m_min[i], p: w.daily.precipitation_probability_max[i] }))
@@ -76,12 +77,47 @@ PlasmoidItem {
     onCityChanged: refresh()
     onFChanged: refresh()
     Component.onCompleted: refresh()
-    Timer { interval: 1800000; repeat: true; running: root.city !== ""; onTriggered: root.refresh() }
+    Timer { interval: 900000; repeat: true; running: root.city !== ""; onTriggered: root.refresh() }
+
+    // ---- rain in the next hour, from the 15-minute forecast: a notification once per shower, and a drop in the bar ----
+    // { start, end (ms), now: raining already, heavy, snow } or null when it stays dry for the next hour
+    property var rain: null
+    function rainAhead(w, now) {
+        var m = w.minutely_15; if (!m || !m.time || !m.precipitation) return null
+        var off = (w.utc_offset_seconds || 0) * 1000, wet = 0.2, at = m.time.map(t => Date.parse(t + ":00Z") - off)
+        var first = -1
+        for (var i = 0; i < at.length; i++) {
+            if (at[i] + 900000 <= now) continue                       // a slot that's already over
+            if (at[i] > now + 3600000) break                           // only the next hour
+            if ((m.precipitation[i] || 0) >= wet) { first = i; break }
+        }
+        if (first < 0) return null
+        var last = first, most = 0
+        while (last + 1 < at.length && (m.precipitation[last + 1] || 0) >= wet / 2) last++
+        for (var k = first; k <= last; k++) most = Math.max(most, m.precipitation[k] || 0)
+        var cold = w.current && w.current.temperature_2m <= (root.f ? 33 : 0.5)
+        return { start: Math.max(now, at[first]), end: at[last] + 900000, now: at[first] <= now, heavy: most >= 1.5, snow: cold, open: last === at.length - 1 }
+    }
+    function tellRain() {
+        var r = rain
+        if (!r || r.now || !Plasmoid.configuration.rainAlert) return
+        var told = Number(Plasmoid.configuration.rainTold) || 0
+        if (Math.abs(r.start - told) < 5400000) return                // already told about this one
+        Plasmoid.configuration.rainTold = String(r.start)
+        var mins = Math.max(5, Math.round((r.start - Date.now()) / 300000) * 5), long = Math.round((r.end - r.start) / 900000) * 15
+        var what = r.snow ? "Snow" : r.heavy ? "Heavy rain" : "Rain"
+        var title = what + " in about " + mins + " min"
+        var body = (r.snow ? "snow" : r.heavy ? "heavy rain" : "light rain") + " from " + Qt.formatTime(new Date(r.start), Qt.locale().timeFormat(Locale.ShortFormat))
+                 + (r.open ? ", for over an hour." : long >= 15 ? ", for about " + (long >= 60 ? Math.floor(long / 60) + " h" + (long % 60 ? " " + long % 60 + " min" : "") : long + " min") + "." : ".")
+        body = body.charAt(0).toUpperCase() + body.slice(1)
+        fetcher.connectSource("notify-send -a Weather -i " + (r.snow ? "weather-snow" : "weather-showers") + " '" + title + "' '" + body.replace(/'/g, "") + "' # rain" + Date.now())
+    }
+    readonly property bool rainSoon: !!rain && rain.end > now.getTime() && Plasmoid.configuration.rainAlert
     toolTipMainText: Qt.formatDate(now, Qt.locale(), Locale.LongFormat)
     toolTipSubText: cur ? place + "  " + Math.round(cur.temperature_2m) + "°" : ""
 
     compactRepresentation: MouseArea {
-        Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
+        Layout.minimumWidth: row.implicitWidth + (drops.visible ? drops.width + 6 : 0) + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
         onClicked: root.expanded = !root.expanded
@@ -90,6 +126,24 @@ PlasmoidItem {
             anchors.centerIn: parent
             text: root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + "  " + root.now.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
             font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor
+            anchors.horizontalCenterOffset: drops.visible ? -(drops.width + 6) / 2 : 0
+        }
+        // rain coming: a few falling dots in the accent after the time
+        Item {
+            id: drops
+            visible: root.rainSoon
+            width: 9; height: 14
+            anchors { left: row.right; leftMargin: 6; verticalCenter: row.verticalCenter }
+            property int step: 0
+            Timer { interval: 220; repeat: true; running: drops.visible; onTriggered: drops.step = (drops.step + 1) % 4 }
+            Repeater {
+                model: [[6, 0], [3, 5], [0, 10], [7, 7]]
+                Rectangle {
+                    required property var modelData; required property int index
+                    x: modelData[0]; y: (modelData[1] + drops.step * 1.5) % 14; width: 2.4; height: 2.4; radius: 1.2
+                    color: Kirigami.Theme.highlightColor; opacity: index === 3 ? 0.5 : 1
+                }
+            }
         }
     }
     fullRepresentation: Item {
@@ -108,6 +162,11 @@ PlasmoidItem {
                 Layout.fillHeight: true
                 spacing: 12
                 PC.Label { text: !root.city ? "Right-click the clock and\nconfigure it to set your city." : root.err || root.place; horizontalAlignment: Text.AlignHCenter; Layout.alignment: Qt.AlignHCenter }
+                PC.Label {
+                    visible: root.rainSoon; Layout.alignment: Qt.AlignHCenter; color: Kirigami.Theme.highlightColor; font: Kirigami.Theme.smallFont
+                    text: !root.rain ? "" : (root.rain.snow ? "Snow" : "Rain") + (root.rain.now ? " now" : " from " + Qt.formatTime(new Date(root.rain.start), Qt.locale().timeFormat(Locale.ShortFormat)))
+                          + (root.rain.open ? "" : " until " + Qt.formatTime(new Date(root.rain.end), Qt.locale().timeFormat(Locale.ShortFormat)))
+                }
                 RowLayout {
                     visible: root.cur !== null
                     Layout.alignment: Qt.AlignHCenter

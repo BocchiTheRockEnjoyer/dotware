@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Dotware Doctor: checks that Dotware is installed and working, for Dot Settings' Doctor page and for bug reports.
 # It only looks; it changes nothing. One line per check, tab-separated:
-#   ok|warn|bad|info   what was checked   what was found   a fix: "" | reinstall | plasma | unit:NAME
+#   ok|warn|bad|info   what was checked   what was found   a fix Dot Settings can run: "" | reinstall | plasma | unit:NAME
+#                      | fx:NAME,NAME (load window effects) | script:NAME | krunner | fonts | charge | extras
 #   framework-dots-doctor            the checks
 #   framework-dots-doctor --report   the same as plain text, to paste into a bug report
 #   framework-dots-doctor --notify   a notification, only if something needs a look (Dot Settings runs it after updating)
@@ -46,7 +47,7 @@ checks() {
     on=$((on + 1))
     [ "$(kwin /Effects org.kde.kwin.Effects isEffectLoaded s "$x")" = true ] || off="$off ${x#framework_dots_}"
   done
-  if [ -n "$off" ]; then say warn "Window effects" "Switched on but not running:$off. Logging out and in usually fixes it."
+  if [ -n "$off" ]; then off="${off# }"; say warn "Window effects" "Switched on but not running: $off." "fx:${off// /,}"
   else say ok "Window effects" "$on switched on, all running"; fi
   off=""; on=0
   for x in "$S"/kwin/scripts/framework_dots_*/; do
@@ -55,7 +56,8 @@ checks() {
     on=$((on + 1))
     [ "$(kwin /Scripting org.kde.kwin.Scripting isScriptLoaded s "$x")" = true ] || off="$off ${x#framework_dots_}"
   done
-  if [ -n "$off" ]; then say warn "Window scripts" "Switched on but not running:$off. Log out and in to start them."
+  if [ "${off# }" = gaps ]; then say warn "Window scripts" "Switched on but not running: gaps." "script:gaps"
+  elif [ -n "$off" ]; then say warn "Window scripts" "Switched on but not running:$off. Log out and in to start them (the glow can't start in a running session)."
   else say ok "Window scripts" "$on switched on, all running"; fi
 
   # ---- the dotted volume pop-up still matches this Plasma (a Plasma update can leave it behind) ----
@@ -82,13 +84,45 @@ checks() {
   else say ok "Services" "None failed"; fi
   if [ -e "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf" ]; then
     if systemctl --user show plasma-krunner -p ExecStart 2>/dev/null | grep -q 'framework-dots-search'; then say ok "Typing on the desktop" "Opens Dot Search"
-    else say warn "Typing on the desktop" "Should open Dot Search, but KRunner still answers. Log out and in once."; fi
+    else say warn "Typing on the desktop" "Should open Dot Search, but KRunner still answers." krunner; fi
   fi
 
   # ---- fonts ----
   local fam miss=""
   for fam in "FD Dots" "Space Mono"; do fc-list ":family=$fam" family 2>/dev/null | grep -q . || miss="$miss, $fam"; done
-  if [ -n "$miss" ]; then say bad "Fonts" "Missing: ${miss#, }" reinstall; else say ok "Fonts" "FD Dots and Space Mono"; fi
+  if [ -n "$miss" ] && [ -e "$S/fonts/fd-dots/FDDots.ttf" ]; then say bad "Fonts" "Installed but not picked up yet: ${miss#, }" fonts
+  elif [ -n "$miss" ]; then say bad "Fonts" "Missing: ${miss#, }" reinstall; else say ok "Fonts" "FD Dots and Space Mono"; fi
+
+  # ---- the battery: the charge limit you chose is the one in force, and what sleeping costs ----
+  local want have bat
+  want="$(cat "$C/framework-dots/charge" 2>/dev/null)"
+  for bat in /sys/class/power_supply/BAT*; do [ -r "$bat/charge_control_end_threshold" ] && break; done
+  if [ -n "$want" ] && [ ! -e "$C/framework-dots/charge-once" ] && [ -r "$bat/charge_control_end_threshold" ]; then
+    have="$(cat "$bat/charge_control_end_threshold")"
+    if [ "$have" = "$want" ]; then say ok "Charge limit" "Stops at $want%"
+    else say warn "Charge limit" "Set to $want%, but the battery is at $have% (it forgets after running flat)" charge; fi
+  fi
+  local log
+  log="$(grep -m1 '^sleepLog=' "$rc" 2>/dev/null | cut -d= -f2-)"
+  if [ -n "$log" ] && [ "$log" != "[]" ]; then
+    python3 - "$log" <<'PY' 2>/dev/null
+import json, sys
+rows = [r for r in json.loads(sys.argv[1]) if len(r) >= 5][-5:]
+if rows:
+    w = sum(r[2] for r in rows) / len(rows)
+    deep = [r[4] for r in rows if r[4] >= 0]
+    d = sum(deep) / len(deep) if deep else -1
+    n = "the last sleep" if len(rows) == 1 else "the last %d sleeps" % len(rows)
+    night = sum(r[3] / max(r[1], 0.01) for r in rows) / len(rows) * 8          # percent of a charge over 8 hours
+    found = "%.2g W asleep over %s (about %d%% of a charge a night)" % (w, n, round(night)) if w > 0.05 else "Almost nothing lost over " + n
+    if d >= 0 and d < 0.7:
+        print("warn\tSleep\t%s, but in real hardware sleep only %d%% of the time. Something kept it half awake: often an HDMI or DisplayPort card, or a USB device. Try a night without them.\t" % (found, round(d * 100)))
+    elif w > 1.0:
+        print("warn\tSleep\t%s, more than the usual under 1 W.\t" % found)
+    else:
+        print("ok\tSleep\t%s%s\t" % (found, ", in hardware sleep %d%% of the time" % round(d * 100) if d >= 0 else ""))
+PY
+  fi
 
   # ---- errors from Dotware's own parts since this login ----
   local errs count pid since
@@ -106,7 +140,7 @@ checks() {
   # ---- extras that need a password ----
   local m
   m="$(bash "$state/system-extras.sh" --check 2>/dev/null)"
-  if [ -n "$m" ]; then say info "Extras not installed" "$m (optional: Dot Settings → Updates)"; fi
+  if [ -n "$m" ]; then say info "Extras not installed" "$m (optional)" extras; fi
 }
 
 case "${1:-}" in

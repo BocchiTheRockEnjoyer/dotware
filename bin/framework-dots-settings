@@ -9,6 +9,7 @@
 #   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
 #   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
 #   framework-dots-settings charge-apply         puts your battery charge limit back (the battery widget runs it after login)
+#   framework-dots-settings charge-once on|off|tick|status   charge to full this time, then the limit comes back by itself
 #   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
 # Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
 #       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
@@ -48,8 +49,9 @@ charge_dir() {
   done
 }
 charge_state() {   # the limit now (a percent; 100 = none), "setup" (needs the password extra once) or "none" (can't here)
-  local d; d="$(charge_dir)"
-  if [ -n "$d" ]; then if [ -w "$d/charge_control_end_threshold" ]; then cat "$d/charge_control_end_threshold"; else echo setup; fi
+  local d; d="$(charge_dir)"                         # (while charging to full once, the limit it goes back to)
+  if [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] && [ -e "$C/framework-dots/charge-once" ] && [ -s "$C/framework-dots/charge" ]; then cat "$C/framework-dots/charge"
+  elif [ -n "$d" ]; then if [ -w "$d/charge_control_end_threshold" ]; then cat "$d/charge_control_end_threshold"; else echo setup; fi
   elif [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ] && modinfo cros_charge_control >/dev/null 2>&1; then echo setup
   else echo none; fi
 }
@@ -67,7 +69,27 @@ charge_write() {   # $1 = percent (100 = no limit). Charging starts again 5 belo
 charge_apply() {   # after login: the battery forgets the limit when it loses all power, so put the one you chose back
   local want d; want="$(cat "$C/framework-dots/charge" 2>/dev/null)"; d="$(charge_dir)"
   [ -n "$want" ] && [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] || return 0
+  once_tick; [ ! -e "$C/framework-dots/charge-once" ] || return 0      # charging to full this time
   [ "$(cat "$d/charge_control_end_threshold")" = "$want" ] || charge_write "$want"
+}
+# Charge to full this time: the limit is lifted until the battery is full (or a day has passed), then put back.
+# The battery widget runs "charge-once tick" as the charge changes.
+once_on() {
+  local want; want="$(cat "$C/framework-dots/charge" 2>/dev/null)"
+  [ -n "$want" ] || { echo "There's no charge limit to lift." >&2; return 1; }
+  charge_write 100 || { echo "Couldn't lift the charge limit." >&2; return 1; }
+  date +%s > "$C/framework-dots/charge-once"
+}
+once_off() {
+  [ -e "$C/framework-dots/charge-once" ] || return 0
+  rm -f "$C/framework-dots/charge-once"
+  local want; want="$(cat "$C/framework-dots/charge" 2>/dev/null)"; [ -z "$want" ] || charge_write "$want"
+}
+once_tick() {
+  [ -e "$C/framework-dots/charge-once" ] || return 0
+  local d since cap st; d="$(charge_dir)"; since="$(cat "$C/framework-dots/charge-once" 2>/dev/null)"
+  cap="$(cat "$d/capacity" 2>/dev/null)"; st="$(cat "$d/status" 2>/dev/null)"
+  if [ "${cap:-0}" -ge 100 ] || [ "$st" = Full ] || [ $(( $(date +%s) - ${since:-0} )) -gt 86400 ]; then once_off; fi
 }
 # ---- touchpad: click force and haptic strength (framework-dots-touchpad). It can't report them back and forgets them
 #      without power, so your choice is kept here and set again after login and after waking ----
@@ -280,6 +302,7 @@ set_() {
     charge) case "$v" in off) v=100 ;; esac; num "$v" 50 100 || return 2
             case "$(charge_state)" in none) echo "This computer doesn't let programs set a charge limit." >&2; return 1 ;;
                                       setup) echo "The charge limit needs a one-time setup: framework-dots-settings extras install charge" >&2; return 1 ;; esac
+            rm -f "$C/framework-dots/charge-once"
             charge_write "$v" || { echo "Couldn't set the charge limit." >&2; return 1; }
             mkdir -p "$C/framework-dots"; if [ "$v" -ge 100 ]; then rm -f "$C/framework-dots/charge"; else echo "$v" > "$C/framework-dots/charge"; fi ;;
     touchpad.click) case "$v" in light) v=1 ;; medium) v=2 ;; firm) v=3 ;; esac; num "$v" 1 3 || return 2
@@ -437,6 +460,8 @@ case "${1:-}" in
   charge-apply) charge_apply ;;
   touchpad-apply) touchpad_apply ;;
   charge) charge_state ;;
+  charge-once) case "${2:-}" in on) once_on ;; off) once_off ;; tick) once_tick ;; status) [ -e "$C/framework-dots/charge-once" ] && echo on || echo off ;;
+                 *) echo "Use: charge-once on | off | tick | status" >&2; exit 2 ;; esac; exit $? ;;
   doctor) shift; exec "$HOME/.local/bin/framework-dots-doctor" "$@" ;;
   speakers) speakers ;;
   update) case "${2:-}" in check) update_check ;; now) update_run ;; *) echo "Use: update check | update now" >&2; exit 2 ;; esac; exit $? ;;

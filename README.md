@@ -108,7 +108,9 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
 - **Touchpad:** click force and haptic strength (Framework Laptop 13 Pro's haptic touchpad)
 - **Updates:** install a newer version, or the extras you skipped. After updating, the Doctor checks everything and
   only tells you if something needs a look
-- **Doctor:** checks every part is installed and running, with a fix button where there is one and a report to copy
+- **Doctor:** checks every part is installed and running, with a fix button where there is one and a report to copy.
+  It also checks that your charge limit is in force, and what sleeping costs: if the laptop never reaches real
+  hardware sleep (an HDMI or DisplayPort card often stops it), it says so
 
 Everything else (shortcuts, fonts, each widget's options) stays in Plasma's own settings; Dot Settings has buttons that
 open the right page.
@@ -116,8 +118,12 @@ open the right page.
 ### The bar and desktop
 
 - **Weather:** right-click the clock, choose **Configure** and type your city. Do the same for the weather board.
+  When rain is coming in the next hour, the clock tells you once ("Rain in about 20 min") and shows falling dots
+  next to the time until it's over (untick it in the same place).
 - **Battery:** click it for a 24-hour charge graph, your average draw on battery this week (and how long a charge
-  lasts at it), what's busiest right now, power profiles and a switch to stop charging at 80%.
+  lasts at it), what the last sleep cost, what's busiest right now (click for the top five), power profiles and a
+  switch to stop charging at 80%. **Charge to full this time** lifts the limit until the battery is full, for a
+  long day out, then puts it back by itself.
 - **Wi-Fi:** the bottom of its pop-up shows the last hour in dots: signal a minute a column (red where it dropped)
   and how busy the connection was.
 - **Cup** (next to the battery): click it to keep the computer awake (no dimming or sleeping); it lights up while it's on.
