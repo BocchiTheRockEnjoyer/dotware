@@ -95,7 +95,7 @@ PlasmoidItem {
     // today's apps, most used first: [{ name, s }]
     readonly property var todayApps: { var d = usage[today] || {}, out = []; for (var a in d) out.push({ name: a, s: d[a] }); return out.sort((x, y) => y.s - x.s) }
     readonly property int todayTotal: todayApps.reduce((n, a) => n + a.s, 0)
-    function hm(s) { var m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min" }
+    function hm(s) { var m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + " min" }
 
     // Dot Search's commands: only ones less than half a minute old (an old one is still saved after a restart)
     property double remoteDone: 0
@@ -440,13 +440,13 @@ PlasmoidItem {
                         RowLayout {
                             required property var modelData
                             spacing: 10; Layout.alignment: Qt.AlignHCenter
-                            PC.Label { text: modelData.name; elide: Text.ElideRight; Layout.preferredWidth: 96; font: Kirigami.Theme.smallFont }
-                            DotBar { cols: 16; rows: 1; pitch: 8; value: modelData.s / Math.max(1, root.todayApps[0].s); Layout.alignment: Qt.AlignVCenter }
-                            PC.Label { text: root.hm(modelData.s); Layout.preferredWidth: 72; horizontalAlignment: Text.AlignRight; font: Kirigami.Theme.smallFont; opacity: 0.7 }
+                            PC.Label { text: modelData.name; elide: Text.ElideRight; Layout.preferredWidth: 80; font: Kirigami.Theme.smallFont }
+                            DotBar { cols: 12; rows: 1; pitch: 8; value: modelData.s / Math.max(1, root.todayApps[0].s); Layout.alignment: Qt.AlignVCenter }
+                            PC.Label { text: root.hm(modelData.s); Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight; font: Kirigami.Theme.smallFont; opacity: 0.7 }
                         }
                     }
                     Caption { visible: Plasmoid.configuration.screenTime && root.todayApps.length === 0; text: "Nothing counted yet" }
-                    Caption { text: "While the screen's unlocked. Stays on this computer."; font: Kirigami.Theme.smallFont }
+                    Caption { text: "Counted while unlocked.\nStays on this computer."; font: Kirigami.Theme.smallFont; horizontalAlignment: Text.AlignHCenter }
                     PC.CheckBox {
                         Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 4
                         text: "Count screen time"; font: Kirigami.Theme.smallFont

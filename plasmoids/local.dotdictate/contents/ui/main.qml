@@ -66,7 +66,7 @@ PlasmoidItem {
     function setMode(m) { if (root.phase !== "idle") return; root.mode = m; root.call("SetMode", null, [new DBus.string(m)]) }
 
     fullRepresentation: Item {
-        Layout.preferredWidth: col.implicitWidth + 28
+        Layout.preferredWidth: col.width + 28           // the column is a fixed 300; its implicit width counts wrapped lines unwrapped
         Layout.preferredHeight: col.implicitHeight + 24
         Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth
         Layout.minimumHeight: Layout.preferredHeight; Layout.maximumHeight: Layout.preferredHeight
