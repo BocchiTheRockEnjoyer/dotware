@@ -13,8 +13,7 @@ import org.kde.kitemmodels as KItemModels
 // KDE's network icon follows NetworkManager's "primary" connection. A VPN kill switch (Proton's adds a dummy adapter
 // with the best route) becomes that primary connection, and KDE then shows "no network" while you're online.
 // This icon looks at the real Wi-Fi or wired connection instead, and uses the theme's locked icons while a VPN is up.
-// The pop-up ends with the last hour as dots: Wi-Fi signal a minute a column (red where it dropped), and how much moved
-// through it. Kept in memory only, so it starts afresh when Plasma does.
+// On Wi-Fi, the pop-up ends with the band: Auto, 2.4, 5 or 6 GHz (the ones this network is on), to pin it to one.
 PlasmoidItem {
     id: root
 
@@ -80,31 +79,46 @@ PlasmoidItem {
         return stock.connectionIcon || "network-wireless-disconnected"
     }
 
-    // ---- the last hour, a minute a column ----
-    readonly property int cols: 60
-    property var hour: []                       // [{ sig: 0-100 or -1 (not on Wi-Fi), down, up: bytes a second, drop }] oldest first
-    property bool dropped: false                // the connection went away during this minute
-    property var last: null                     // the previous byte counts: { t, rx, tx, dev }
-    onNetChanged: if (radios.wirelessEnabled && !net.wifi && !net.wired && hour.length) dropped = true
-    readonly property string device: net.wired ? net.wired.device : net.wifi ? net.wifi.device : ""
-    function sample(rx, tx) {
-        var t = Date.now(), down = 0, up = 0
-        if (last && last.dev === device && rx >= last.rx && t > last.t) { down = (rx - last.rx) / (t - last.t) * 1000; up = (tx - last.tx) / (t - last.t) * 1000 }
-        last = device ? { t: t, rx: rx, tx: tx, dev: device } : null
-        var h = hour.slice(-(cols - 1))
-        h.push({ sig: net.wifi ? net.wifi.signal : -1, down: down, up: up, drop: dropped || (radios.wirelessEnabled && !net.wifi && !net.wired) })
-        hour = h; dropped = false
-    }
+    // ---- the Wi-Fi band: NetworkManager's "band" setting on the connection in use (a, bg, 6GHz; empty = any) ----
+    property var band: ({ uuid: "", pinned: "", now: "", have: [] })     // pinned/now/have: "2.4", "5", "6"
+    property string bandBusy: ""                                            // the band being switched to
+    function bandOf(mhz) { return mhz < 3000 ? "2.4" : mhz < 5925 ? "5" : "6" }
     P5Support.DataSource {
-        id: bytes
+        id: bandProbe
         engine: "executable"
-        interval: 60000
-        readonly property string cmd: root.device ? "cat /sys/class/net/" + root.device.replace(/[^A-Za-z0-9_.-]/g, "") + "/statistics/rx_bytes /sys/class/net/" + root.device.replace(/[^A-Za-z0-9_.-]/g, "") + "/statistics/tx_bytes 2>/dev/null" : "true"
-        connectedSources: [cmd]
-        onNewData: (src, d) => { var n = String(d.stdout || "").trim().split(/\s+/).map(Number); root.sample(n[0] || 0, n[1] || 0) }
+        interval: root.expanded ? 5000 : 0
+        readonly property string cmd: "c=$(nmcli -t -f UUID,TYPE con show --active 2>/dev/null | grep -m1 ':802-11-wireless$' | cut -d: -f1); [ -n \"$c\" ] || exit 0; "
+            + "echo \"U|$c\"; echo \"B|$(nmcli -g 802-11-wireless.band con show \"$c\")\"; echo \"S|$(nmcli -g 802-11-wireless.ssid con show \"$c\")\"; "
+            + "nmcli -t -f ACTIVE,FREQ,SSID dev wifi list --rescan no 2>/dev/null | sed 's/^/W|/'"
+        connectedSources: root.expanded && root.net.wifi ? [cmd] : []
+        onNewData: (src, d) => {
+            var b = { uuid: "", pinned: "", now: "", have: [] }, ssid = "", seen = []
+            String(d.stdout || "").split("\n").forEach(l => {
+                var k = l.slice(0, 2), v = l.slice(2)
+                if (k === "U|") b.uuid = v
+                else if (k === "B|") b.pinned = v === "a" ? "5" : v === "bg" ? "2.4" : v === "6GHz" ? "6" : ""
+                else if (k === "S|") ssid = v.replace(/\\:/g, ":")
+                else if (k === "W|") { var m = /^(yes|no):(\d+) MHz:(.*)$/.exec(v); if (m) seen.push([m[1] === "yes", Number(m[2]), m[3].replace(/\\:/g, ":")]) }
+            })
+            seen.forEach(x => {
+                if (x[2] !== ssid) return
+                var bb = root.bandOf(x[1]); if (b.have.indexOf(bb) < 0) b.have.push(bb)
+                if (x[0]) b.now = bb
+            })
+            b.have.sort((x, y) => Number(x) - Number(y))
+            root.band = b
+            if (root.bandBusy && b.now === root.bandBusy) root.bandBusy = ""
+        }
     }
-    function rate(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB/s" : b >= 1024 ? Math.round(b / 1024) + " KB/s" : Math.round(b) + " B/s" }
-    readonly property int drops: hour.filter(c => c.drop).length
+    // pin the band (or "" for any) and reconnect; if that band won't connect, it goes back to any band
+    function setBand(want) {
+        if (!band.uuid) return
+        var v = want === "5" ? "a" : want === "2.4" ? "bg" : want === "6" ? "6GHz" : "", u = band.uuid.replace(/[^A-Za-z0-9-]/g, "")
+        bandBusy = want || "any"; bandClear.restart()
+        var b = band; b.pinned = want; band = b
+        sh.run("nmcli connection modify " + u + " 802-11-wireless.band '" + v + "' && { nmcli -w 25 connection up " + u + " || { nmcli connection modify " + u + " 802-11-wireless.band ''; nmcli connection up " + u + "; }; } >/dev/null 2>&1; true")
+    }
+    Timer { id: bandClear; interval: 30000; onTriggered: root.bandBusy = "" }
 
     Plasmoid.icon: iconName
     Plasmoid.status: PlasmaCore.Types.ActiveStatus
@@ -130,8 +144,8 @@ PlasmoidItem {
                 }
                 PC.Label {
                     Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
-                    visible: root.net.vpn !== ""; opacity: 0.7
-                    text: "VPN · " + root.net.vpn
+                    opacity: 0.7                        // always there (empty without a VPN), so the settings button stays at the right edge
+                    text: root.net.vpn !== "" ? "VPN · " + root.net.vpn : ""
                 }
                 PC.ToolButton {
                     icon.name: "configure"
@@ -143,47 +157,30 @@ PlasmoidItem {
         }
 
         footer: Item {
-            visible: root.hour.length > 1
-            implicitHeight: visible ? graph.height + info.implicitHeight + Kirigami.Units.smallSpacing * 5 : 0
-            readonly property real pitch: (width - Kirigami.Units.smallSpacing * 4) / root.cols
-            // signal: dots lit up to the strength (red if it dropped); traffic: the accent row underneath, scaled to the hour's busiest minute
-            Canvas {
-                id: graph
-                x: Kirigami.Units.smallSpacing * 2; y: Kirigami.Units.smallSpacing * 2
-                width: parent.pitch * root.cols; height: parent.pitch * 11
-                readonly property color ink: Kirigami.Theme.textColor
-                readonly property color accent: Kirigami.Theme.highlightColor
-                onWidthChanged: requestPaint()
-                Connections { target: root; function onHourChanged() { graph.requestPaint() } }
-                onPaint: {
-                    var c = getContext("2d"); c.reset()
-                    var p = parent.pitch, r = p * 0.36, h = root.hour, off = root.cols - h.length
-                    var most = Math.max(1, Math.max.apply(null, h.map(x => x.down + x.up)))
-                    for (var x = 0; x < root.cols; x++) {
-                        var col = x >= off ? h[x - off] : null
-                        var lit = col && col.sig >= 0 ? Math.max(1, Math.round(col.sig / 100 * 8)) : 0
-                        for (var y = 0; y < 8; y++) {
-                            c.globalAlpha = col && 8 - y <= lit ? 1 : col && col.drop ? 0.9 : 0.12
-                            c.fillStyle = col && col.drop && !(8 - y <= lit) ? "#ff3d2e" : ink
-                            c.beginPath(); c.arc(x * p + p / 2, y * p + p / 2, r, 0, 2 * Math.PI); c.fill()
-                        }
-                        var busy = col ? (col.down + col.up) / most : 0
-                        for (var z = 0; z < 2; z++) {
-                            c.globalAlpha = col && busy > 0.02 && (z === 1 || busy > 0.5) ? 0.35 + 0.65 * busy : 0.12
-                            c.fillStyle = col && busy > 0.02 ? accent : ink
-                            c.beginPath(); c.arc(x * p + p / 2, (9 + z) * p + p / 2, r, 0, 2 * Math.PI); c.fill()
-                        }
+            visible: !!root.net.wifi && root.band.have.length > 1
+            implicitHeight: visible ? bandRow.implicitHeight + Kirigami.Units.smallSpacing * 3 : 0
+            Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
+            RowLayout {
+                id: bandRow
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Kirigami.Units.smallSpacing * 2; rightMargin: Kirigami.Units.smallSpacing * 2 }
+                spacing: Kirigami.Units.smallSpacing
+                PC.Label {
+                    text: root.bandBusy ? "Switching\u2026" : root.band.now ? "Band \u00b7 on " + root.band.now + " GHz" : "Band"
+                    opacity: 0.7; Layout.fillWidth: true; elide: Text.ElideRight
+                }
+                Repeater {
+                    model: [""].concat(root.band.have)
+                    PC.ToolButton {
+                        required property string modelData
+                        text: modelData === "" ? "Auto" : modelData + " GHz"
+                        checkable: true
+                        checked: root.band.pinned === modelData
+                        enabled: !root.bandBusy
+                        onClicked: if (root.band.pinned !== modelData) root.setBand(modelData); else checked = true
+                        PC.ToolTip.text: modelData === "" ? "Let the network pick" : modelData === "2.4" ? "Slower, reaches further" : modelData === "5" ? "Faster, shorter reach" : "Fastest, shortest reach"
+                        PC.ToolTip.visible: hovered; PC.ToolTip.delay: Kirigami.Units.toolTipDelay
                     }
                 }
-            }
-            PC.Label {
-                id: info
-                anchors { left: graph.left; right: graph.right; top: graph.bottom; topMargin: Kirigami.Units.smallSpacing }
-                font: Kirigami.Theme.smallFont; opacity: 0.65; elide: Text.ElideRight
-                readonly property var now: root.hour.length ? root.hour[root.hour.length - 1] : null
-                text: "Last hour" + (root.net.wifi ? " \u00b7 signal " + root.net.wifi.signal + "%" : "")
-                      + (now ? " \u00b7 \u2193 " + root.rate(now.down) + " \u2191 " + root.rate(now.up) : "")
-                      + (root.drops ? " \u00b7 " + (root.drops === 1 ? "dropped once" : "dropped in " + root.drops + " minutes") : "")
             }
         }
 

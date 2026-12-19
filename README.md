@@ -124,8 +124,8 @@ open the right page.
   lasts at it), what the last sleep cost, what's busiest right now (click for the top five), power profiles and a
   switch to stop charging at 80%. **Charge to full this time** lifts the limit until the battery is full, for a
   long day out, then puts it back by itself.
-- **Wi-Fi:** the bottom of its pop-up shows the last hour in dots: signal a minute a column (red where it dropped)
-  and how busy the connection was.
+- **Wi-Fi:** when your network has more than one band, the bottom of its pop-up switches it: Auto, 2.4 GHz (reaches
+  further), 5 GHz or 6 GHz (faster). If the band you pick won't connect, it goes back to Auto.
 - **Cup** (next to the battery): click it to keep the computer awake (no dimming or sleeping); it lights up while it's on.
 - **Bell:** opens the notification center. Middle-click it for quiet mode.
 - **Focus timer:** during a round, Do Not Disturb is on and other windows dim a little. Both can be turned off in
