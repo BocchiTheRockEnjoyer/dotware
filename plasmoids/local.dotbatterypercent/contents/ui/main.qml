@@ -419,7 +419,7 @@ PlasmoidItem {
             }
             // the charge limit: stop at 80% (or what Dot Settings set), so a laptop that's mostly plugged in lasts longer
             RowLayout {
-                visible: root.charge !== "" && root.charge !== "none"
+                visible: root.charge !== "" && root.charge !== "none" && root.charge !== "firmware"     // (a Framework: the firmware setup has it)
                 spacing: 12; Layout.fillWidth: true
                 ColumnLayout {
                     spacing: 2; Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter

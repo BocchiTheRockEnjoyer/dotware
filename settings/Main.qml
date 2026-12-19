@@ -439,9 +439,11 @@ QQC2.ApplicationWindow {
                         Setting {
                             visible: app.loaded && (app.s.charge || "none") !== "none"
                             name: "Stop charging at"
-                            about: app.s.charge === "setup" ? "This needs a one-time setup with your password: Updates → Extras → Battery charge limit."
+                            about: app.s.charge === "firmware" ? "A Framework laptop keeps this in its firmware setup: press F2 while it starts, then <b>Advanced</b> → <b>Battery Charge Limit</b>. It holds even while the laptop is off."
+                                 : app.s.charge === "setup" ? "This needs a one-time setup with your password: Updates → Extras → Battery charge limit."
                                  : "Keeping the battery below full when you're mostly plugged in helps it last for years. The battery pop-up has an 80% switch too."
                             QQC2.ComboBox {
+                                visible: app.s.charge !== "firmware"
                                 readonly property var values: ["100", "90", "80", "70", "60"]
                                 model: ["No limit", "90%", "80%", "70%", "60%"]; implicitWidth: 220
                                 currentIndex: values.indexOf(String(app.s.charge))

@@ -50,20 +50,17 @@ charge_dir() {
     [ "$(cat "$b/type" 2>/dev/null)" = Battery ] && [ -e "$b/charge_control_end_threshold" ] && { echo "$b"; return; }
   done
 }
-charge_state() {   # the limit now (a percent; 100 = none), "setup" (needs the password extra once) or "none" (can't here)
-  local d; d="$(charge_dir)"                         # (while charging to full once, the limit it goes back to)
-  if [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] && [ -e "$C/framework-dots/charge-once" ] && [ -s "$C/framework-dots/charge" ]; then cat "$C/framework-dots/charge"
+framework_bat() { [ -z "${FD_BAT_DIR:-}" ] && [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ]; }
+charge_state() {   # the limit now (a percent; 100 = none), "setup" (needs the password extra once), "firmware" (a Framework
+  local d; d="$(charge_dir)"                         # laptop: only its firmware setup's limit works) or "none" (can't here)
+  if framework_bat; then echo firmware                # (while charging to full once, the limit it goes back to)
+  elif [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] && [ -e "$C/framework-dots/charge-once" ] && [ -s "$C/framework-dots/charge" ]; then cat "$C/framework-dots/charge"
   elif [ -n "$d" ]; then if [ -w "$d/charge_control_end_threshold" ]; then cat "$d/charge_control_end_threshold"; else echo setup; fi
-  elif [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ] && modinfo cros_charge_control >/dev/null 2>&1; then echo setup
   else echo none; fi
 }
 charge_write() {   # $1 = percent (100 = no limit). Charging starts again 5 below it. Order matters: start may not pass end.
   local d e s; d="$(charge_dir)"; [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] || return 1
   e="$1"; s=$(( e >= 100 ? 0 : e - 5 ))
-  # The kernel only tells the embedded controller about a limit that differs from the one it last sent, and a
-  # Framework laptop's controller drops it now and then (plugging in, waking). So the same limit goes in by way of one
-  # above it, which sends it again.
-  [ "$e" -ge 100 ] || [ "$(cat "$d/charge_control_end_threshold")" != "$e" ] || echo $(( e + 1 )) > "$d/charge_control_end_threshold" 2>/dev/null
   if [ -w "$d/charge_control_start_threshold" ] && [ "$e" -lt "$(cat "$d/charge_control_end_threshold")" ]; then
     echo "$s" > "$d/charge_control_start_threshold" 2>/dev/null; echo "$e" > "$d/charge_control_end_threshold" || return 1
   else
@@ -74,9 +71,10 @@ charge_write() {   # $1 = percent (100 = no limit). Charging starts again 5 belo
 }
 charge_apply() {   # after login: the battery forgets the limit when it loses all power, so put the one you chose back
   local want d; want="$(cat "$C/framework-dots/charge" 2>/dev/null)"; d="$(charge_dir)"
+  ! framework_bat || return 0
   [ -n "$want" ] && [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] || return 0
   once_tick; [ ! -e "$C/framework-dots/charge-once" ] || return 0      # charging to full this time
-  charge_write "$want"      # always: the number reads right even when the controller has dropped it
+  [ "$(cat "$d/charge_control_end_threshold")" = "$want" ] || charge_write "$want"
 }
 # Charge to full this time: the limit is lifted until the battery is full (or a day has passed), then put back.
 # The battery widget runs "charge-once tick" as the charge changes.
@@ -374,7 +372,8 @@ set_() {
     glow.beat) case "$v" in off|on|ac) kw Script-framework_dots_glow Beat "$v"; script glow reload ;; *) return 2 ;; esac ;;
     charge) case "$v" in off) v=100 ;; esac; num "$v" 50 100 || return 2
             case "$(charge_state)" in none) echo "This computer doesn't let programs set a charge limit." >&2; return 1 ;;
-                                      setup) echo "The charge limit needs a one-time setup: framework-dots-settings extras install charge" >&2; return 1 ;; esac
+                                      setup) echo "The charge limit needs a one-time setup: framework-dots-settings extras install charge" >&2; return 1 ;;
+                                      firmware) echo "On a Framework laptop the charge limit is in the firmware setup: F2 while it starts, Advanced, Battery Charge Limit." >&2; return 1 ;; esac
             rm -f "$C/framework-dots/charge-once"
             charge_write "$v" || { echo "Couldn't set the charge limit." >&2; return 1; }
             mkdir -p "$C/framework-dots"; if [ "$v" -ge 100 ]; then rm -f "$C/framework-dots/charge"; else echo "$v" > "$C/framework-dots/charge"; fi ;;

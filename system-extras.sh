@@ -8,19 +8,19 @@
 #       fan         lets dictation start a Framework laptop's fan (one udev rule, see framework-dots-fan-access)
 #       glass       installs Kvantum, for the glass Dolphin
 #       titlebars   installs KDE's Aurorae engine, for the dotted title bars
-#       charge      lets you set the battery's charge limit from the battery pop-up (one udev rule; on a Framework laptop also
-#                   a kernel option that turns on the kernel's standard charge limit for its embedded controller)
+#       charge      lets you set the battery's charge limit from the battery pop-up (one udev rule). Not on a Framework
+#                   laptop: its embedded controller ignores the kernel's standard limit, so the firmware setup sets it there
 #       touchpad    lets Dot Settings set a haptic touchpad's click force and haptic strength (one udev rule: the
 #                   desktop session's user may use the touchpad's raw device, like a game controller's)
 #       speakers    installs EasyEffects and the LSP plugins it uses, for the Framework Laptop 13 Pro speaker preset
-#   system-extras.sh --remove-rules          (as root) takes the udev rules (and the charge limit's kernel option) out again. Packages stay: other apps may use them.
+#   system-extras.sh --remove-rules          (as root) takes the udev rules (and an older version's kernel option) out again. Packages stay: other apps may use them.
 # FD_EXTRAS_DRY=1 prints what it would do instead of doing it; FD_EXTRAS_MISSING="a b" pretends those are missing (tests).
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fanrule=/etc/udev/rules.d/70-framework-dots-fan.rules
 inrule=/etc/udev/rules.d/70-framework-dots-uinput.rules
 chrule=/etc/udev/rules.d/70-framework-dots-charge.rules
-chmod_conf=/etc/modprobe.d/70-framework-dots-charge.conf
+chmod_conf=/etc/modprobe.d/70-framework-dots-charge.conf     # older versions forced the kernel's limit on a Framework; now removed
 tprule=/etc/udev/rules.d/70-framework-dots-touchpad.rules
 dry="${FD_EXTRAS_DRY:-}"
 do_() { if [ -n "$dry" ]; then echo "would run: $*"; else "$@"; fi; }
@@ -43,10 +43,9 @@ if [ "${1:-}" = --check ]; then
   t="$(tpnode)"; [ -z "$t" ] || { [ -r "$t" ] && [ -w "$t" ]; } || m="$m touchpad"
   b="$(batpath)"
   if [ -n "$b" ]; then
-    if [ -e "$b/charge_control_end_threshold" ]; then
-      [ -w "$b/charge_control_end_threshold" ] || m="$m charge"
-      ! framework || grep -q Mains "$chrule" 2>/dev/null || m="$m charge"      # from before the charger rule
-    elif framework; then m="$m charge"; fi
+    # (a Framework laptop's controller ignores the kernel's limit: the firmware setup has its own, so nothing to set up)
+    if [ -e "$b/charge_control_end_threshold" ] && ! framework; then [ -w "$b/charge_control_end_threshold" ] || m="$m charge"; fi
+    ! framework || { [ ! -e "$chmod_conf" ] && [ ! -e "$chrule" ]; } || m="$m charge"      # an older version's setting to take out
   fi
   if [ -n "$pm" ]; then
     k=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && k=1; done
@@ -133,25 +132,20 @@ if has typing; then
   do_ udevadm control --reload; do_ udevadm trigger --name-match=uinput --action=change
 fi
 
+# An older Dotware turned the kernel's charge limit on for a Framework laptop, whose controller ignores it (it even kept
+# the firmware setup's limit from working). Any run as root takes that back out.
+if framework && { [ -e "$chmod_conf" ] || [ -e "$chrule" ]; }; then
+  echo "Taking out the old charge limit setting (the firmware setup has the one that works) ..."
+  do_ rm -f "$chmod_conf" "$chrule"; do_ modprobe -r cros_charge_control 2>/dev/null; do_ udevadm control --reload
+fi
+
 # ---- charge: your group may write the battery's charge limit, so the battery pop-up can set it ----
-if has charge; then
+if has charge && ! framework; then
   group="$(id -gn "$user")"
   echo "Letting you set the battery's charge limit ..."
-  if framework && [ ! -e "$(batpath)/charge_control_end_threshold" ]; then
-    # Framework's embedded controller has its own charge limit (the one in the firmware setup), so the kernel leaves its
-    # standard one off there unless asked. This asks.
-    if [ -n "$dry" ]; then echo "would write $chmod_conf"
-    else printf '# Dotware: the kernel'"'"'s standard battery charge limit on a Framework laptop (Dot Settings, battery pop-up)\noptions cros_charge_control probe_with_fwk_charge_control=1\n' > "$chmod_conf"; fi
-    do_ modprobe -r cros_charge_control 2>/dev/null; do_ modprobe cros_charge_control
-  fi
   if [ -n "$dry" ]; then echo "would write $chrule (group $group)"
   else
     printf '# Dotware: your group may set the battery charge limit (battery pop-up)\nACTION=="add|change", SUBSYSTEM=="power_supply", ATTR{type}=="Battery", RUN+="/bin/sh -c '"'"'chgrp %s /sys%%p/charge_control_end_threshold /sys%%p/charge_control_start_threshold; chmod g+w /sys%%p/charge_control_end_threshold /sys%%p/charge_control_start_threshold; true'"'"'"\n' "$group" > "$chrule"
-    # A Framework laptop's embedded controller drops the limit when the charger comes or goes, while the kernel still
-    # shows it. The kernel only sends a limit that changed, so this sends it again by way of one above it.
-    if framework; then
-      printf '# Dotware: send the charge limit to the embedded controller again when the charger is plugged in or out\nACTION=="change", SUBSYSTEM=="power_supply", ATTR{type}=="Mains", RUN+="/bin/sh -c '"'"'sleep 1; for f in /sys/class/power_supply/BAT*/charge_control_end_threshold; do [ -e $$f ] || continue; e=$$(cat $$f); [ $$e -lt 100 ] || continue; echo $$((e + 1)) > $$f; echo $$e > $$f; done; true'"'"'"\n' >> "$chrule"
-    fi
   fi
   do_ udevadm control --reload; do_ sleep 1; do_ udevadm trigger --subsystem-match=power_supply --action=change
 fi

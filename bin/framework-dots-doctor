@@ -97,7 +97,12 @@ checks() {
   local want have bat
   want="$(cat "$C/framework-dots/charge" 2>/dev/null)"
   for bat in /sys/class/power_supply/BAT*; do [ -r "$bat/charge_control_end_threshold" ] && break; done
-  if [ -n "$want" ] && [ ! -e "$C/framework-dots/charge-once" ] && [ -r "$bat/charge_control_end_threshold" ]; then
+  if [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ]; then
+    # its controller ignores the kernel's limit; an older Dotware forced that on, which can get in the firmware's way
+    if [ -e /etc/modprobe.d/70-framework-dots-charge.conf ] || [ -e /etc/udev/rules.d/70-framework-dots-charge.rules ]; then
+      say warn "Charge limit" "An older setting is left over; Updates → Extras takes it out" extras
+    else say info "Charge limit" "Set it in the firmware setup: F2 while it starts, Advanced, Battery Charge Limit"; fi
+  elif [ -n "$want" ] && [ ! -e "$C/framework-dots/charge-once" ] && [ -r "$bat/charge_control_end_threshold" ]; then
     have="$(cat "$bat/charge_control_end_threshold")"
     pct="$(cat "$bat/capacity" 2>/dev/null)"; st="$(cat "$bat/status" 2>/dev/null)"
     if [ "$have" = "$want" ] && [ "$st" = Charging ] && [ -n "$pct" ] && [ "$pct" -gt $(( want + 2 )) ]; then

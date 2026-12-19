@@ -129,7 +129,8 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
 - **Battery:** click it for a 24-hour charge graph, your average draw on battery this week (and how long a charge
   lasts at it), what the last sleep cost, what's busiest right now (click for the top five), power profiles and a
   switch to stop charging at 80%. **Charge to full this time** lifts the limit until the battery is full, for a
-  long day out, then puts it back by itself.
+  long day out, then puts it back by itself. On a Framework laptop the switch isn't there: its controller only obeys
+  the firmware setup's limit (press F2 while it starts, then **Advanced** → **Battery Charge Limit**).
 - **Wi-Fi:** when your network has more than one band, the bottom of its pop-up switches it: Auto, 2.4 GHz (reaches
   further), 5 GHz or 6 GHz (faster). If the band you pick won't connect, it goes back to Auto.
 - **Cup** (next to the battery): click it to keep the computer awake (no dimming or sleeping); it lights up while it's on.
@@ -294,8 +295,9 @@ Things the installer can do with your password, if your computer is missing them
 - **Fan:** lets dictation start a Framework laptop's fan
 - **Glass Dolphin:** installs Kvantum, for Dolphin's frosted-glass look
 - **Dotted title bars:** installs KDE's Aurorae engine
-- **Battery charge limit:** a rule that lets the battery pop-up stop charging at 80% (and on a Framework laptop, a
-  kernel option that turns on the kernel's standard charge limit). If you also set a limit in the firmware setup, use one or the other.
+- **Battery charge limit:** a rule that lets the battery pop-up stop charging at 80%. Not offered on a Framework laptop,
+  whose controller ignores the kernel's limit; set it in the firmware setup instead. (Older versions turned the kernel's
+  limit on there anyway; running this extra once takes that back out.)
 - **Haptic touchpad:** a rule that lets Dot Settings set the touchpad's click force and haptic strength without
   `sudo` (Dotware sets them again after login and waking, since the touchpad forgets them)
 - **Framework 13 Pro speakers:** installs EasyEffects, for the speaker preset (see [audio](audio/README.md))
