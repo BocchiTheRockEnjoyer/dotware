@@ -99,7 +99,11 @@ checks() {
   for bat in /sys/class/power_supply/BAT*; do [ -r "$bat/charge_control_end_threshold" ] && break; done
   if [ -n "$want" ] && [ ! -e "$C/framework-dots/charge-once" ] && [ -r "$bat/charge_control_end_threshold" ]; then
     have="$(cat "$bat/charge_control_end_threshold")"
-    if [ "$have" = "$want" ]; then say ok "Charge limit" "Stops at $want%"
+    pct="$(cat "$bat/capacity" 2>/dev/null)"; st="$(cat "$bat/status" 2>/dev/null)"
+    if [ "$have" = "$want" ] && [ "$st" = Charging ] && [ -n "$pct" ] && [ "$pct" -gt $(( want + 2 )) ]; then
+      # the number reads right, but the embedded controller dropped it (the kernel shows what it last sent)
+      say warn "Charge limit" "Set to $want%, but it's charging at $pct%" charge
+    elif [ "$have" = "$want" ]; then say ok "Charge limit" "Stops at $want%"
     else say warn "Charge limit" "Set to $want%, but the battery is at $have% (it forgets after running flat)" charge; fi
   fi
   local log

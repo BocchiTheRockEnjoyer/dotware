@@ -346,7 +346,6 @@ PlasmoidItem {
                     }
                 }
             }
-            DotBar { cols: Math.floor((col.width + 2) / 8); rows: 2; pitch: 8; value: root.percent / 100; hot: root.low; hotColor: root.warn; Layout.alignment: Qt.AlignHCenter }
             History {
                 visible: Plasmoid.configuration.showGraph
                 opacity: root.history.length > 0 ? 1 : 0       // keeps its space while loading, so the popup doesn't change size

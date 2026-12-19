@@ -43,7 +43,9 @@ if [ "${1:-}" = --check ]; then
   t="$(tpnode)"; [ -z "$t" ] || { [ -r "$t" ] && [ -w "$t" ]; } || m="$m touchpad"
   b="$(batpath)"
   if [ -n "$b" ]; then
-    if [ -e "$b/charge_control_end_threshold" ]; then [ -w "$b/charge_control_end_threshold" ] || m="$m charge"
+    if [ -e "$b/charge_control_end_threshold" ]; then
+      [ -w "$b/charge_control_end_threshold" ] || m="$m charge"
+      ! framework || grep -q Mains "$chrule" 2>/dev/null || m="$m charge"      # from before the charger rule
     elif framework; then m="$m charge"; fi
   fi
   if [ -n "$pm" ]; then
@@ -145,6 +147,11 @@ if has charge; then
   if [ -n "$dry" ]; then echo "would write $chrule (group $group)"
   else
     printf '# Dotware: your group may set the battery charge limit (battery pop-up)\nACTION=="add|change", SUBSYSTEM=="power_supply", ATTR{type}=="Battery", RUN+="/bin/sh -c '"'"'chgrp %s /sys%%p/charge_control_end_threshold /sys%%p/charge_control_start_threshold; chmod g+w /sys%%p/charge_control_end_threshold /sys%%p/charge_control_start_threshold; true'"'"'"\n' "$group" > "$chrule"
+    # A Framework laptop's embedded controller drops the limit when the charger comes or goes, while the kernel still
+    # shows it. The kernel only sends a limit that changed, so this sends it again by way of one above it.
+    if framework; then
+      printf '# Dotware: send the charge limit to the embedded controller again when the charger is plugged in or out\nACTION=="change", SUBSYSTEM=="power_supply", ATTR{type}=="Mains", RUN+="/bin/sh -c '"'"'sleep 1; for f in /sys/class/power_supply/BAT*/charge_control_end_threshold; do [ -e $$f ] || continue; e=$$(cat $$f); [ $$e -lt 100 ] || continue; echo $$((e + 1)) > $$f; echo $$e > $$f; done; true'"'"'"\n' >> "$chrule"
+    fi
   fi
   do_ udevadm control --reload; do_ sleep 1; do_ udevadm trigger --subsystem-match=power_supply --action=change
 fi

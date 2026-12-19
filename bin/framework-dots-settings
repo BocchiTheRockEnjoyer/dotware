@@ -60,6 +60,10 @@ charge_state() {   # the limit now (a percent; 100 = none), "setup" (needs the p
 charge_write() {   # $1 = percent (100 = no limit). Charging starts again 5 below it. Order matters: start may not pass end.
   local d e s; d="$(charge_dir)"; [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] || return 1
   e="$1"; s=$(( e >= 100 ? 0 : e - 5 ))
+  # The kernel only tells the embedded controller about a limit that differs from the one it last sent, and a
+  # Framework laptop's controller drops it now and then (plugging in, waking). So the same limit goes in by way of one
+  # above it, which sends it again.
+  [ "$e" -ge 100 ] || [ "$(cat "$d/charge_control_end_threshold")" != "$e" ] || echo $(( e + 1 )) > "$d/charge_control_end_threshold" 2>/dev/null
   if [ -w "$d/charge_control_start_threshold" ] && [ "$e" -lt "$(cat "$d/charge_control_end_threshold")" ]; then
     echo "$s" > "$d/charge_control_start_threshold" 2>/dev/null; echo "$e" > "$d/charge_control_end_threshold" || return 1
   else
@@ -72,7 +76,7 @@ charge_apply() {   # after login: the battery forgets the limit when it loses al
   local want d; want="$(cat "$C/framework-dots/charge" 2>/dev/null)"; d="$(charge_dir)"
   [ -n "$want" ] && [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] || return 0
   once_tick; [ ! -e "$C/framework-dots/charge-once" ] || return 0      # charging to full this time
-  [ "$(cat "$d/charge_control_end_threshold")" = "$want" ] || charge_write "$want"
+  charge_write "$want"      # always: the number reads right even when the controller has dropped it
 }
 # Charge to full this time: the limit is lifted until the battery is full (or a day has passed), then put back.
 # The battery widget runs "charge-once tick" as the charge changes.
