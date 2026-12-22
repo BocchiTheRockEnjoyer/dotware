@@ -231,7 +231,7 @@ def refresh():
     if os.path.exists(CONF + "/bat/themes/Framework Dots.tmTheme"): run("bat", "cache", "--build")
     run("pkill", "-USR1", "-u", str(os.getuid()), "-x", "kitty")      # kitty reloads its settings
     run("pkill", "-USR2", "-u", str(os.getuid()), "-x", "ghostty")    # and so does Ghostty
-    if os.access(HOME + "/.local/bin/framework-dots-mode", os.X_OK):       # btop and the Waywallen wallpapers; it waits for settings to settle, so not in the way
+    if os.access(HOME + "/.local/bin/framework-dots-mode", os.X_OK):       # btop and the rest; it waits for settings to settle, so not in the way
         subprocess.Popen([HOME + "/.local/bin/framework-dots-mode"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     # The widgets and the wallpaper take the accent from the colour scheme, so the taskbar keeps running.
     # Only the panel and dock pictures need reloading: switching the Plasma style away and back does that.

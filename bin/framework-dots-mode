@@ -17,16 +17,6 @@ update() {
   if grep -qsx 'theme=FrameworkDots\(Light\)\?' "$kv" && ! grep -qsx "theme=$kt" "$kv"; then sed -i "s/^theme=FrameworkDots\(Light\)\?$/theme=$kt/" "$kv"; fi
   kp="${XDG_DATA_HOME:-$HOME/.local/share}/konsole/Framework Dots.profile"; ks=FrameworkDots; [ "$l" = 0 ] || ks=FrameworkDotsLight
   if [ -f "$kp" ] && ! grep -qx "ColorScheme=$ks" "$kp"; then sed -i "s/^ColorScheme=FrameworkDots\(Light\)\?$/ColorScheme=$ks/" "$kp"; fi
-  ac=$("$HOME/.local/bin/framework-dots-accent" colours 2>/dev/null) || ac=null
-  new="window.__mode&&__mode($l);window.__accent&&__accent(${ac:-null})"
-  for d in "$HOME/.local/share/Steam/steamapps/common/wallpaper_engine/projects/myprojects"/dot-matrix-blackhole \
-           "$HOME/.local/share/Steam/steamapps/common/wallpaper_engine/projects/myprojects"/dot-matrix-swirl \
-           "$HOME/FrameworkDots-Wallpapers/steamapps/common/wallpaper_engine/projects/myprojects"/dot-matrix-blackhole \
-           "$HOME/FrameworkDots-Wallpapers/steamapps/common/wallpaper_engine/projects/myprojects"/dot-matrix-swirl; do
-    [ -d "$d" ] || continue
-    [ "$(cat "$d/mode.js" 2>/dev/null)" = "$new" ] && continue
-    printf '%s\n' "$new" > "$d/.mode.tmp" && mv "$d/.mode.tmp" "$d/mode.js"
-  done
 }
 # KDE writes its settings in several steps, so keep checking until the file has been quiet for 3 seconds
 quiet=0; seen=

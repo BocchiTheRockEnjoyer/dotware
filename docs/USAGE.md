@@ -68,6 +68,3 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 
 It pauses when windows cover the desktop. Prefer a still picture? Pick `dot-matrix-blackhole.png` from
 **Pictures → Wallpapers** (there's a light one too).
-
-The older [Waywallen](https://github.com/waywallen/waywallen) version still installs with `--wallpaper waywallen`, but
-uses several times more power.

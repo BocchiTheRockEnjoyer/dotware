@@ -3,7 +3,7 @@
 #   ./install.sh                 asks a few questions first
 #   ./install.sh --yes           no questions: theme only, unless you add the options below
 #   --layout / --no-layout       add (or don't add) the top bar, dock and desktop widgets
-#   --wallpaper dots|still|waywallen|none   (dots: the moving dot wallpaper)
+#   --wallpaper dots|still|none   (dots: the moving dot wallpaper)
 #   --kitty / --no-kitty         use (or don't use) the kitty terminal colours
 #   --terminal / --no-terminal   add (or don't add) the looks for fastfetch, fish, btop, cava, bat, delta, lazygit, fzf, eza, micro and nvim
 #   --fastfetch dots|compact|minimal   the fastfetch design (dots: big dotted logo and the full list)
@@ -34,7 +34,7 @@ while [ $# -gt 0 ]; do
     --claude-usage) claude=y ;; --no-claude-usage) claude=n ;;
     --speakers) speakers=y ;; --no-speakers) speakers=n ;;
     --extras) extras=y ;; --no-extras) extras=n ;;
-    --wallpaper) wall="${2:-}"; case "$wall" in moving) wall=dots; shift ;; dots|still|none) shift ;; waywallen) wall=none+moving; shift ;; *) echo "--wallpaper needs dots, still, waywallen or none."; exit 2 ;; esac ;;
+    --wallpaper) wall="${2:-}"; case "$wall" in moving) wall=dots; shift ;; dots|still|none) shift ;; *) echo "--wallpaper needs dots, still or none."; exit 2 ;; esac ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1"; usage; exit 2 ;;
   esac
@@ -187,7 +187,7 @@ if [ "$yes" = 0 ]; then
     echo "  DESKTOP"
     if [ "$has_layout" = 1 ]; then echo "            Top bar, dock and desktop widgets: already there"
     else line layout "Top bar, dock and desktop widgets (your own panels stay)" "$layout"; fi
-    case "$wall" in dots) w="moving dots" ;; still) w="black hole picture" ;; none+moving) w="Waywallen app" ;; *) w="keep mine" ;; esac
+    case "$wall" in dots) w="moving dots" ;; still) w="black hole picture" ;; *) w="keep mine" ;; esac
     line wall "Wallpaper" "$w"
     line glow "Window glow: dots that follow the window you're using (about half a watt)" "$glow"
     line dsearch "Dot Search opens when you type on the desktop (instead of KRunner)" "$dsearch"
@@ -307,7 +307,7 @@ for f in "$here"/wallpapers/still/*; do
   if [ ! -e "$t" ]; then cp "$f" "$t"; fi
   ! cmp -s "$f" "$t" || (cd "$HOME" && sha256sum "Pictures/Wallpapers/$(basename "$f")")
 done > "$state/pictures.sha256"
-for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-wallpaper-fix framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-picks framework-dots-clipboard framework-dots-rates framework-dots-answer framework-dots-battery-report framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings framework-dots-doctor framework-dots-beat framework-dots-touchpad framework-dots-wallaccent; do put "$here/bin/$f" "$HOME/.local/bin"; done
+for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-picks framework-dots-clipboard framework-dots-rates framework-dots-answer framework-dots-battery-report framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings framework-dots-doctor framework-dots-beat framework-dots-touchpad framework-dots-wallaccent; do put "$here/bin/$f" "$HOME/.local/bin"; done
 rm -f "$HOME/.local/bin/framework-dots-symbols" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/symbols.json"   # Dot Search emoji, since taken out
 # Glass Dolphin: our Kvantum style, used by Dolphin only (needs the kvantum package; other apps keep their look)
 put "$here/kvantum/FrameworkDots" "$C/Kvantum"; put "$here/kvantum/FrameworkDotsLight" "$C/Kvantum"
@@ -393,8 +393,6 @@ deco=y; if [ -z "$(find /usr/lib /usr/lib64 -name 'org.kde.kwin.aurorae.so' 2>/d
   deco=n; echo "Skipping the dotted title bars: KDE's Aurorae engine isn't installed."
   for x in "" light.; do sed -i 's/^library=org.kde.kwin.aurorae$/library=org.kde.breeze/; s/^theme=__aurorae__svg__framework-dots.*$/theme=Breeze/' "$S/plasma/look-and-feel/framework.dots.${x}desktop/contents/defaults"; done
 fi
-# Waywallen looks for this folder layout; Steam itself is not needed
-we="$HOME/FrameworkDots-Wallpapers/steamapps/common/wallpaper_engine/projects/myprojects"; mkdir -p "$we"; cp -a "$here"/wallpapers/live/* "$we/"
 # Dotted volume/brightness pop-up: overrides one QML module for plasmashell only
 # (Arch keeps it in /usr/lib, Fedora and openSUSE in /usr/lib64, Debian and Ubuntu in /usr/lib/<arch>-linux-gnu)
 sys=""
@@ -560,7 +558,6 @@ systemctl --user enable --now framework-dots-wallaccent.path >/dev/null 2>&1 || 
 # dictation (Super+H); it tells you to install whisper-cpp the first time if it's missing
 systemctl --user enable framework-dots-dictate.service >/dev/null 2>&1 || true
 systemctl --user restart framework-dots-dictate.service >/dev/null 2>&1 || true
-systemctl --user enable framework-dots-wallpaper-fix.service >/dev/null 2>&1 || true
 # the glow's Pulse to music: systemd starts the listener only when the glow asks (and only if that's switched on)
 systemctl --user enable --now framework-dots-beat.socket >/dev/null 2>&1 || true
 echo "Restarting the taskbar ..."
@@ -657,7 +654,6 @@ elif command -v git >/dev/null && git -C "$here" rev-parse HEAD >/dev/null 2>&1;
 else rm -f "$state/commit"; fi
 # the tray moved: the bar shows the new order once it restarts
 if [ -n "${trayrestart:-}" ]; then systemctl --user restart plasma-plasmashell 2>/dev/null || true; fi
-case "$wall" in *moving) bash "$here/wallpaper-setup.sh" || echo "The moving wallpaper didn't install. Everything else did." ;; esac
 echo
 echo "Done. Everything is reloaded; reopen any apps that are open to see the new fonts and colours in them."
 [ "$layout" != y ] || echo "To remove your old panel: right-click it, choose Show Panel Configuration, then Remove."

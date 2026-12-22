@@ -57,7 +57,6 @@ cat <<'T'
 T
 [ -n "$orig" ] || echo "  Your old settings weren't found, so KDE's defaults will be used."
 ask "Remove it now?" n || [ "$yes" = 1 ] || { echo "Nothing was changed."; exit 0; }
-ways=0; if [ -e "$state/waywallen" ] && ask "Also remove the Waywallen app and its KDE plugin?" y && [ "$yes" = 0 ]; then ways=1; fi
 rules=""; for r in /etc/udev/rules.d/70-framework-dots-fan.rules /etc/udev/rules.d/70-framework-dots-uinput.rules /etc/udev/rules.d/70-framework-dots-charge.rules /etc/modprobe.d/70-framework-dots-charge.conf /etc/udev/rules.d/70-framework-dots-touchpad.rules; do [ ! -e "$r" ] || rules="$rules $r"; done
 rmrules=0; if [ -n "$rules" ] && [ "$yes" = 0 ] && ask "Also take out the system rules that let dictation type and start the fan, set the charge limit and the touchpad? (asks for your password)" y; then rmrules=1; fi
 
@@ -88,10 +87,10 @@ if [ -z "${FD_TEST:-}" ]; then
       img="${img//\\/\\\\}"; img="${img//\"/\\\"}"; js="$js old[$id] = [\"$plug\", \"$img\"];"
     done < "$state/wallpaper"
   fi
-  plasma "$js"' var ways = '"$ways"'; desktops().forEach(function(d) { var g = ["Wallpaper", "org.kde.image", "General"]; d.currentConfigGroup = g; var img = String(d.readConfig("Image") || "");
+  plasma "$js"' desktops().forEach(function(d) { var g = ["Wallpaper", "org.kde.image", "General"]; d.currentConfigGroup = g; var img = String(d.readConfig("Image") || "");
     var mine = d.wallpaperPlugin == "framework.dots.wallpaper" || d.wallpaperPlugin == "org.kde.image" && /Pictures\/Wallpapers\/(dot-matrix-blackhole(-light)?|framework-logo-dots|graphite-orange-dots)\.png$/.test(img);
-    if (!mine && !(ways && d.wallpaperPlugin == "org.waywallen.kde")) return;
-    var o = old[d.id]; if (o && (o[0] == "framework.dots.wallpaper" || ways && o[0] == "org.waywallen.kde")) o = null;
+    if (!mine) return;
+    var o = old[d.id]; if (o && o[0] == "framework.dots.wallpaper") o = null;
     if (o && o[0] == "org.kde.image" && /Pictures\/Wallpapers\/(dot-matrix-blackhole|framework-logo-dots|graphite-orange-dots)/.test(o[1])) o = null;
     d.wallpaperPlugin = o ? o[0] : "org.kde.image"; d.currentConfigGroup = ["Wallpaper", d.wallpaperPlugin, "General"];
     if (!o || o[0] == "org.kde.image") d.writeConfig("Image", o ? o[1] : ""); d.reloadConfig() })' >/dev/null
@@ -118,7 +117,7 @@ if [ -z "${FD_TEST:-}" ]; then
     desktops().forEach(clear)' >/dev/null
   sleep 2
   case "$(plasma 'print("FDN" + panels().length + ".")' || true)" in *FDN0.*) plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null; echo "Added KDE's standard panel, because there was no other one."; sleep 2 ;; esac
-  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-wallpaper-fix.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service framework-dots-wallaccent.path framework-dots-wallaccent.service >/dev/null 2>&1
+  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service framework-dots-wallaccent.path framework-dots-wallaccent.service >/dev/null 2>&1
   busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-dictate dictate >/dev/null 2>&1 || true
 
   # ---- colours and icons ----
@@ -270,7 +269,7 @@ rm -f "$S/color-schemes/FrameworkGraphite.colors" "$S/color-schemes/FrameworkGra
 if [ -s "$state/pictures.sha256" ]; then
   while read -r h p; do case "$p" in Pictures/Wallpapers/*) if [ "$(sha256sum "$HOME/$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ]; then rm -f "$HOME/$p"; fi ;; esac; done < "$state/pictures.sha256"
 fi
-rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-wallpaper-fix.service" "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service" "$C/systemd/user/framework-dots-wallaccent.path" "$C/systemd/user/framework-dots-wallaccent.service"
+rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service" "$C/systemd/user/framework-dots-wallaccent.path" "$C/systemd/user/framework-dots-wallaccent.service"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
 for x in glow gaps; do
   [ -e "$S/kwin/scripts/framework_dots_$x" ] || continue
@@ -323,7 +322,7 @@ if [ -s "$state/terminal.sha256" ]; then
   (cd "$S" && rmdir konsole 2>/dev/null); (cd "$C" && rmdir ghostty/themes ghostty alacritty/themes alacritty/framework-dots fastfetch/styles fastfetch fish/functions fish/conf.d fish btop/themes btop cava bat/themes bat delta lazygit eza micro/colorschemes micro nvim/colors nvim 2>/dev/null)
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
-rm -f "$HOME/.local/bin/framework-dots-wallpaper-fix" "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"
+rm -f "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"
 rm -f "$HOME/.local/bin/framework-dots-settings" "$S/applications/framework-dots-settings.desktop"
 rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$HOME/.local/bin/framework-dots-search" "$HOME/.local/bin/framework-dots-bookmarks" "$HOME/.local/bin/framework-dots-recent" "$HOME/.local/bin/framework-dots-picks" "$HOME/.local/bin/framework-dots-clipboard" "$HOME/.local/bin/framework-dots-rates" "$HOME/.local/bin/framework-dots-answer" "$HOME/.local/bin/framework-dots-battery-report" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/rates.json" "$HOME/.local/bin/framework-dots-symbols" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/symbols.json" "$S/framework-dots/search-picks.json" "$HOME/.local/bin/framework-dots-slack" "$HOME/.local/bin/framework-dots-contacts" "$HOME/.local/bin/framework-dots-dictate" "$HOME/.local/bin/framework-dots-fan-access" "$HOME/.local/bin/framework-dots-beat" "$HOME/.local/bin/framework-dots-doctor" "$HOME/.local/bin/framework-dots-touchpad" "$HOME/.local/bin/framework-dots-wallaccent" "$S/framework-dots/wallpaper-accent-last" "$C/framework-dots/wallpaper-accent" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/bookmarks.json"
 # Claude Code: the status line comes back out if the installer added it and it's still ours
@@ -389,20 +388,10 @@ if [ "$rmrules" = 1 ]; then
   "${sudo_cmd[@]}" sh -c "rm -f $rules; udevadm control --reload" && echo "Took out the udev rules." || echo "The udev rules stay (no password). To take them out:  sudo rm$rules"
 elif [ -n "$rules" ]; then echo "The udev rules stay. To take them out:  sudo rm$rules"; fi
 pk=""; [ ! -s "$state/extras-installed" ] || pk="$(sort -u "$state/extras-installed" | tr '\n' ' ')"
-if [ "$ways" = 1 ]; then
-  rm -f "$C/autostart/waywallen.desktop" "$S/applications/waywallen.desktop" "$HOME/Applications/waywallen.AppImage"
-  kpackagetool6 --type Plasma/Wallpaper -r org.waywallen.kde >/dev/null 2>&1
-  echo "Removed Waywallen. If it's still running, it stops when you log out."
-fi
-if [ "$ways" = 1 ] || [ ! -e "$state/waywallen" ]; then
-  # Only our two; anything else in there isn't ours
-  we="FrameworkDots-Wallpapers/steamapps/common/wallpaper_engine/projects/myprojects"
-  rm -rf "$HOME/$we/dot-matrix-blackhole" "$HOME/$we/dot-matrix-swirl"; (cd "$HOME" && rmdir -p "$we" 2>/dev/null)
-else echo "Kept ~/FrameworkDots-Wallpapers, because Waywallen is still installed."; fi
 fc-cache -f "$S/fonts" 2>/dev/null
 rm -f "$HOME"/.cache/plasma_theme_*.kcache "$HOME/.cache/ksvg-elements"
 [ -z "$orig" ] || [ "$orig" != "$state/original" ] || cp -a "$orig" "$bak/original-settings"
-if [ -e "$state/waywallen" ] && [ "$ways" = 0 ]; then find "$state" -mindepth 1 -maxdepth 1 ! -name waywallen -exec rm -rf {} +; else rm -rf "$state"; fi
+rm -rf "$state"
 if [ -z "${FD_TEST:-}" ]; then busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1; systemctl --user daemon-reload 2>/dev/null; systemctl --user restart plasma-plasmashell 2>/dev/null; fi
 echo
 echo "Dotware is removed. Log out and back in to finish."

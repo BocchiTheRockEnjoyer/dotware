@@ -13,7 +13,6 @@ groups=(
   "$P/local.dotbatterypercent/contents/ui/Tile.qml $P/local.dotcenter/contents/ui/Tile.qml $P/local.dotdictate/contents/ui/Tile.qml"
   "$P/local.dotmedia/contents/ui/ArtCache.qml $P/local.dotplaying/contents/ui/ArtCache.qml"
   "$P/local.dotlyrics/contents/ui/Lyrics.qml wallpapers/plugin/framework.dots.wallpaper/contents/ui/Lyrics.qml"
-  "wallpapers/live/dot-matrix-blackhole/mode.js wallpapers/live/dot-matrix-swirl/mode.js"
 )
 sync=""; [ "${1:-}" = --sync ] && sync=1
 bad=0
