@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Dotware: every Plasma widget has to be a package of its own, so a few shared pieces are copied into each widget that
+# uses them. This makes sure the copies stay the same, so a fix in one reaches all of them.
+#   sources/check-copies.sh           lists any copy that differs from its master (exit 1 if one does)
+#   sources/check-copies.sh --sync    copies each master over its copies
+# Each group below starts with the master: change that one, then run --sync.
+set -u
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+P=plasmoids
+groups=(
+  "$P/local.dotbatterypercent/contents/ui/DotIcon.qml $P/local.dotcenter/contents/ui/DotIcon.qml $P/local.dotclock/contents/ui/DotIcon.qml $P/local.dotdictate/contents/ui/DotIcon.qml $P/local.dotkeys/contents/ui/DotIcon.qml $P/local.dotlauncher/contents/ui/DotIcon.qml $P/local.dotplaying/contents/ui/DotIcon.qml $P/local.dottimer/contents/ui/DotIcon.qml"
+  "$P/local.dotbatterypercent/contents/ui/DotBar.qml $P/local.dotsysmon/contents/ui/DotBar.qml $P/local.dottimer/contents/ui/DotBar.qml"
+  "$P/local.dotbatterypercent/contents/ui/Tile.qml $P/local.dotcenter/contents/ui/Tile.qml $P/local.dotdictate/contents/ui/Tile.qml"
+  "$P/local.dotmedia/contents/ui/ArtCache.qml $P/local.dotplaying/contents/ui/ArtCache.qml"
+  "$P/local.dotlyrics/contents/ui/Lyrics.qml wallpapers/plugin/framework.dots.wallpaper/contents/ui/Lyrics.qml"
+  "wallpapers/live/dot-matrix-blackhole/mode.js wallpapers/live/dot-matrix-swirl/mode.js"
+)
+sync=""; [ "${1:-}" = --sync ] && sync=1
+bad=0
+for g in "${groups[@]}"; do
+  read -r -a files <<< "$g"
+  master="${files[0]}"
+  [ -e "$master" ] || { echo "missing master: $master"; bad=1; continue; }
+  for f in "${files[@]:1}"; do
+    cmp -s "$master" "$f" && continue
+    if [ -n "$sync" ]; then cp "$master" "$f"; echo "updated $f"
+    else echo "differs: $f (master: $master)"; bad=1; fi
+  done
+done
+[ "$bad" = 0 ] && [ -z "$sync" ] && echo "All shared copies match."
+[ "$bad" = 0 ] || echo "Run sources/check-copies.sh --sync after changing a master (the first file of its group)."
+exit "$bad"
