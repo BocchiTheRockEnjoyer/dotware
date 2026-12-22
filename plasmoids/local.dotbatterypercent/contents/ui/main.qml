@@ -259,7 +259,6 @@ PlasmoidItem {
         connectedSources: root.expanded ? [cmd] : []
         onNewData: (src, d) => { try { root.report = JSON.parse(d.stdout || "{}") } catch (e) {} }
     }
-    function hoursText(h) { var m = Math.round(h * 60); return Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") }
     Timer { id: later; interval: 1500; onTriggered: { probe.disconnectSource(probe.cmd); probe.connectSource(probe.cmd) } }
     onExpandedChanged: if (root.expanded) later.restart()
     Plasmoid.status: present ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus

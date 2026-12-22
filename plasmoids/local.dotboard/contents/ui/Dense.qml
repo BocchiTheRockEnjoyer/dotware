@@ -1,8 +1,6 @@
 import QtQuick
-import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
-import org.kde.plasma.core as PlasmaCore
 
 // The Dot Board Clock's "Dense dots" face, four times the dots: the same digits, each pixel drawn as 4x4 dots, a 5x7 dot font for the
 // date, and two dots per second on the track (two dots tall).

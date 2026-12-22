@@ -1,5 +1,5 @@
 """Draws the dot-matrix fastfetch logo (PNG for kitty, braille text for other terminals) from the logo's outline."""
-import sys,re,subprocess
+import sys,subprocess
 src,png,txt=sys.argv[1:]
 # coverage of the vector logo, sampled finely
 N=1024

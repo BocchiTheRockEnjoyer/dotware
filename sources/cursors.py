@@ -1,5 +1,5 @@
 """Draws the Dotware cursor theme: white dots on a black shape. Usage: mk.py OUTDIR"""
-import math, os, shutil, struct, sys, zlib
+import math, os, shutil, struct, sys
 OUT = sys.argv[1]; SIZES = (24, 30, 32, 36, 40, 48, 60, 64, 72, 96)
 T = lambda s: [r for r in s.split()]
 A = T("#....... ##...... ###..... ####.... #####... ######.. #######. ######## #####... ##.##... #..##... ....##..")

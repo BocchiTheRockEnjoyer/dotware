@@ -1,6 +1,6 @@
 """Dotted search field and list highlight for the Plasma theme. Usage: mk.py OUTDIR
 Colours come from the colour scheme, so light/dark and the accent follow by themselves."""
-import math, sys
+import sys
 O = sys.argv[1]; Q = .5
 CSS = '<defs><style id="current-color-scheme" type="text/css">.ColorScheme-Text{color:#fcfcfc;}.ColorScheme-Highlight{color:#808080;}.ColorScheme-Background{color:#1a1a1a;}</style></defs>'
 def frame(pre, x0, y0, b, mid, cls, fill, line, dot, r):

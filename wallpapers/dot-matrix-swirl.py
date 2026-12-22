@@ -41,7 +41,6 @@ def frame(f):
     q=np.clip((V*(L-1)).round(),0,L-1).astype(int)
     return T[q].transpose(0,2,1,3,4).reshape(H,W,3)
 if sys.argv[1]=='still':
-    from subprocess import run
     a=frame(int(sys.argv[2])); open(sys.argv[3],'wb').write(b'P6 %d %d 255\n'%(W,H)+a.tobytes())
 else:
     p=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv','-c:v','libx264','-preset','medium','-crf','17','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-g','60','-movflags','+faststart',sys.argv[2]],stdin=subprocess.PIPE)

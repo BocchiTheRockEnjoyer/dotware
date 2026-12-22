@@ -1,4 +1,4 @@
-import glob,os,re,sys
+import glob,os,sys
 src='/usr/share/icons/breeze-dark'; out=sys.argv[1]
 idx={}
 for d in ('22','24','16','32'):
