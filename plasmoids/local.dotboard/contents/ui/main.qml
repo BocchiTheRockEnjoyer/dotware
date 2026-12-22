@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 
-// The Dot Board Clock. "Dense dots" swaps in the finer face (Dense.qml): four times the dots and 5x7 letters.
+// The Dot Board Clock. "Dense dots" swaps in the finer face: four times the dots and 5x7 letters (both are Board.qml).
 PlasmoidItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
@@ -13,6 +13,9 @@ PlasmoidItem {
         Layout.preferredHeight: 208
         Layout.minimumWidth: dense ? 260 : 200
         Layout.minimumHeight: dense ? 130 : 100
-        Loader { anchors.fill: parent; source: parent.dense ? "Dense.qml" : "Board.qml" }
+        // a fresh board for each face, so nothing of the other one's layout carries over
+        Component { id: regular; Board {} }
+        Component { id: fine; Board { dense: true } }
+        Loader { anchors.fill: parent; sourceComponent: parent.dense ? fine : regular }
     }
 }

@@ -187,6 +187,10 @@ wget_() {   # every widget option, from the first of each widget on a bar or the
         print("w." + t + "." + o[1] + "=" + v + "\n")
       }) }) })' | grep '^w\.'
 }
+# Plasma-script helper: each(type or [types], f) runs f on every such widget on a bar or the desktop, with its General
+# group selected, and returns how many there were
+EACH='function each(t, f) { var n = 0; panels().concat(desktops()).forEach(function (c) { [].concat(t).forEach(function (x) {
+  c.widgets(x).forEach(function (w) { w.currentConfigGroup = ["General"]; f(w); n++ }) }) }); return n };'
 BOARDS='["local.dotboard", "local.dotcalendar", "local.dotmedia", "local.dotnotes", "local.dotvisual", "local.dotweather"]'
 is_light() { [ "$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage)" = "$(kreadconfig6 --file kdeglobals --group KDE --key DefaultLightLookAndFeel --default org.kde.breeze.desktop)" ]; }
 ff_now() {   # which fastfetch design is in place: one of ours, "edited" (your own changes; left alone) or "none"
@@ -221,16 +225,16 @@ get() {
   [ "$(kr TabBox LayoutName)" = framework_dots ] && echo alttab=on || echo alttab=off
   case "$(kr org.kde.kdecoration2 theme)" in __aurorae__svg__framework-dots*) echo titlebars=on ;; *) echo titlebars=off ;; esac
   # from Plasma: the wallpaper (from the first desktop that has ours), Dense dots on the boards, and KDE's bell
-  plasma 'var wp = "other", o = "", on = 0, off = 0, bell = "on";
+  plasma "$EACH"'var wp = "other", o = "", on = 0, off = 0, bell = "on";
     desktops().forEach(function(d) {
       if (d.wallpaperPlugin == "framework.dots.wallpaper") { if (wp != "dots") { wp = "dots"; d.currentConfigGroup = '"$WP"';
         var def = { Pattern: "blackhole", Fps: 20, Speed: 100, Brightness: 100, PauseBattery: false, HearMusic: true, ShowWeather: false, Lyrics: true };
         Object.keys(def).forEach(function(k) { var v = d.readConfig(k); if (v === undefined || v === null || v === "") v = def[k]; o += "wp." + k + "=" + (v === true || v === "true" ? "on" : v === false || v === "false" ? "off" : v) + "\n" }) } }
       else if (wp == "other" && d.wallpaperPlugin == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; if (String(d.readConfig("Image")).indexOf("dot-matrix-blackhole") >= 0) wp = "picture" }
-      '"$BOARDS"'.forEach(function(n) { d.widgets(n).forEach(function(w) { w.currentConfigGroup = ["General"]; var v = w.readConfig("dense"); if (v === true || v === "true") on++; else off++ }) })
     });
-    panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) { t.currentConfigGroup = ["General"]; var h = t.readConfig("hiddenItems") || []; if (typeof h === "string") h = h.split(","); if (h.indexOf("org.kde.plasma.notifications") >= 0) bell = "off" }) });
-    var quiet = "none", fdim = "none"; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; var v = w.readConfig("focusQuiet"); quiet = v === false || v === "false" ? "off" : "on"; v = w.readConfig("focusDim"); fdim = v === false || v === "false" ? "off" : "on" }) });
+    each('"$BOARDS"', function (w) { var v = w.readConfig("dense"); if (v === true || v === "true") on++; else off++ });
+    each("org.kde.plasma.systemtray", function (t) { var h = t.readConfig("hiddenItems") || []; if (typeof h === "string") h = h.split(","); if (h.indexOf("org.kde.plasma.notifications") >= 0) bell = "off" });
+    var quiet = "none", fdim = "none"; each("local.dottimer", function (w) { var v = w.readConfig("focusQuiet"); quiet = v === false || v === "false" ? "off" : "on"; v = w.readConfig("focusDim"); fdim = v === false || v === "false" ? "off" : "on" });
     print("quiet=" + quiet + "\nfocusdim=" + fdim + "\n" + "wallpaper=" + wp + "\n" + o + "dense=" + (on && !off ? "on" : on ? "mixed" : off ? "off" : "none") + "\nbell=" + bell + "\n")' | grep '=' > "$tmp"
   cat "$tmp"
   # which power mode the settings match
@@ -350,7 +354,7 @@ set_() {
          kind="$(awk '{print $3}' <<< "$line")"
          if [ "$kind" = bool ]; then case "$v" in on) v=true ;; off) v=false ;; *) return 2 ;; esac
          else num "$v" "${kind%-*}" "${kind#*-}" || return 2; fi
-         plasma 'var n = 0; panels().concat(desktops()).forEach(function (c) { c.widgets("local.'"$t"'").forEach(function (w) { w.currentConfigGroup = ["General"]; w.writeConfig("'"$key"'", '"$v"'); w.reloadConfig(); n++ }) }); print("n=" + n)' | grep -q 'n=[1-9]' \
+         plasma "$EACH"'print("n=" + each("local.'"$t"'", function (w) { w.writeConfig("'"$key"'", '"$v"'); w.reloadConfig() }))' | grep -q 'n=[1-9]' \
            || { echo "That widget isn't on a bar or the desktop." >&2; return 1; } ;;
     doctor.notify) case "$v" in on) rm -f "$state/off.doctor-notify" ;; off) mkdir -p "$state"; touch "$state/off.doctor-notify" ;; *) return 2 ;; esac ;;
     hz60) case "$v" in
@@ -365,7 +369,7 @@ set_() {
            esac ;;
     quiet|focusdim) case "$v" in on|off)   # the Focus Timer turns on Do Not Disturb / dims the other windows for a focus round
              local ck=focusQuiet; [ "$k" = quiet ] || ck=focusDim
-             plasma 'var n = 0; panels().concat(desktops()).forEach(function(c) { c.widgets("local.dottimer").forEach(function(w) { w.currentConfigGroup = ["General"]; w.writeConfig("'"$ck"'", '"$( [ "$v" = on ] && echo true || echo false )"'); w.reloadConfig(); n++ }) }); print("n=" + n)' | grep -q 'n=[1-9]' \
+             plasma "$EACH"'print("n=" + each("local.dottimer", function (w) { w.writeConfig("'"$ck"'", '"$( [ "$v" = on ] && echo true || echo false )"'); w.reloadConfig() }))' | grep -q 'n=[1-9]' \
                || { echo "The Focus Timer isn't on a bar or the desktop." >&2; return 1; } ;;
            *) return 2 ;; esac ;;
     glow.fps) num "$v" 1 10 || return 2; kw Script-framework_dots_glow Fps "$v"; script glow reload ;;
@@ -407,7 +411,7 @@ set_() {
     wp.Brightness) num "$v" 40 250 || return 2; wp_set Brightness "$v" ;;
     wp.PauseBattery|wp.HearMusic|wp.ShowWeather|wp.Lyrics) case "$v" in on|off) wp_set "${k#wp.}" "$v" ;; *) return 2 ;; esac ;;
     dense) case "$v" in on|off)
-             plasma 'desktops().forEach(function(d) { '"$BOARDS"'.forEach(function(n) { d.widgets(n).forEach(function(w) { w.currentConfigGroup = ["General"]; w.writeConfig("dense", '"$([ "$v" = on ] && echo true || echo false)"'); w.reloadConfig() }) }) })' >/dev/null ;;
+             plasma "$EACH"'each('"$BOARDS"', function (w) { w.writeConfig("dense", '"$([ "$v" = on ] && echo true || echo false)"'); w.reloadConfig() })' >/dev/null ;;
            *) return 2 ;; esac ;;
     alttab) case "$v" in on) kw TabBox LayoutName framework_dots ;; off) kd TabBox LayoutName ;; *) return 2 ;; esac; bus /KWin org.kde.KWin reconfigure ;;
     titlebars) local g=org.kde.kdecoration2
@@ -419,9 +423,9 @@ set_() {
         *) return 2 ;;
       esac; bus /KWin org.kde.KWin reconfigure ;;
     bell) case "$v" in on|off)
-            plasma 'panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) { t.currentConfigGroup = ["General"];
+            plasma "$EACH"'each("org.kde.plasma.systemtray", function (t) {
               var h = t.readConfig("hiddenItems") || []; if (typeof h === "string") h = h ? h.split(",") : []; var x = "org.kde.plasma.notifications";
-              h = h.filter(function(i) { return i !== x }); if ("'"$v"'" === "off") h.push(x); t.writeConfig("hiddenItems", h); t.reloadConfig() }) })' >/dev/null ;;
+              h = h.filter(function(i) { return i !== x }); if ("'"$v"'" === "off") h.push(x); t.writeConfig("hiddenItems", h); t.reloadConfig() })' >/dev/null ;;
           *) return 2 ;; esac ;;
     *) return 2 ;;
   esac
