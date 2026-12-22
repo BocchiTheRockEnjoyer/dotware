@@ -9,14 +9,7 @@ import org.kde.plasma.private.mpris as Mpris
 // Click it for the next style. "Dense dots" doubles the dots each way. The dots are drawn on the graphics card; only 31 bar heights change.
 PlasmoidItem {
     id: root
-    Item { id: scheme; Kirigami.Theme.inherit: false; Kirigami.Theme.colorSet: Kirigami.Theme.Window
-        readonly property color bg: Kirigami.Theme.backgroundColor
-        readonly property bool dark: 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b < 0.5 }
-    readonly property bool dark: scheme.dark
-    readonly property color ink: dark ? "#f6f6f6" : "#1c1c1c"
-    readonly property color edge: dark ? "#4a4a4a" : "#b8b8b8"
-    readonly property color gridInk: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.09)
-    function boardColor(o) { return dark ? Qt.rgba(0.047, 0.047, 0.047, o) : Qt.rgba(0.95, 0.95, 0.95, Math.min(1, o + 0.12)) }
+    BoardLook { id: look }      // the scheme-following board colours (BoardLook.qml)
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
     readonly property bool dense: Plasmoid.configuration.dense
@@ -71,8 +64,8 @@ PlasmoidItem {
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
             radius: full.pitch * (root.dense ? 4.4 : 2.2)
-            border.width: 1.5; border.color: root.edge
-            color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
+            border.width: 1.5; border.color: look.edge
+            color: look.boardColor(Plasmoid.configuration.backOpacity / 100)
             ShaderEffect {
                 anchors.fill: parent
                 property size grid: Qt.size(root.cols, root.rows)
@@ -81,9 +74,9 @@ PlasmoidItem {
                 property real style: root.style
                 property real time: root.time
                 property real unlit: Plasmoid.configuration.grid ? 1 : 0
-                property color ink: root.ink
+                property color ink: look.ink
                 property color accent: Kirigami.Theme.highlightColor
-                property color gridInk: root.gridInk
+                property color gridInk: look.gridInk
                 property vector4d lv0: root.v4(root.levels, 0);  property vector4d lv1: root.v4(root.levels, 4)
                 property vector4d lv2: root.v4(root.levels, 8);  property vector4d lv3: root.v4(root.levels, 12)
                 property vector4d lv4: root.v4(root.levels, 16); property vector4d lv5: root.v4(root.levels, 20)

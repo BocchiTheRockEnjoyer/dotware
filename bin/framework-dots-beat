@@ -8,9 +8,16 @@
 # in" (the glow asks for /ac) as soon as the laptop runs on battery.
 #
 # usage: framework-dots-beat [PORT]   (without systemd, for testing: listens on PORT itself)
-import array, base64, glob, hashlib, math, os, select, socket, subprocess, sys, time
+import glob, math, os, socket, sys, time
 
-RATE, CHUNK = 4000, 100                      # 4000 samples a second is plenty for beats; 100 = 25 ms
+# The sound tap, hit detector and WebSocket are the wallpaper's (its audio.py), so the glow and the dunes hear the music
+# the same way. The installer always puts the wallpaper package there.
+sys.path.insert(0, os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
+                                "plasma/wallpapers/framework.dots.wallpaper/contents/code"))
+try:
+    import audio
+except ImportError:
+    sys.exit(0)                              # no wallpaper package: the glow just doesn't pulse
 
 if os.environ.get("LISTEN_FDS") == "1" and os.environ.get("LISTEN_PID") == str(os.getpid()):
     srv = socket.socket(fileno=3)            # handed over by systemd
@@ -24,38 +31,16 @@ try:
     conn, _ = srv.accept()
 except socket.timeout:
     sys.exit(0)
-
-# WebSocket handshake (RFC 6455): just enough for one local client
-conn.settimeout(3)
-req = b""
-while b"\r\n\r\n" not in req:
-    part = conn.recv(4096)
-    if not part:
-        sys.exit(0)
-    req += part
-lines = req.decode("latin-1").split("\r\n")
-ac_only = lines[0].split(" ")[1:2] == ["/ac"]
-key = ""
-for line in lines:
-    if line.lower().startswith("sec-websocket-key:"):
-        key = line.split(":", 1)[1].strip()
-if not key:
+path = audio.handshake(conn)
+if path is None:
     sys.exit(0)
-accept = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
-conn.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-              "Sec-WebSocket-Accept: %s\r\n\r\n" % accept).encode())
-conn.settimeout(None)
+ac_only = path == "/ac"
 
-def send(text):
-    data = text.encode()
-    conn.sendall(bytes([0x81, len(data)]) + data)      # one short text frame (always under 126 bytes)
 
 def bye():
-    try:
-        conn.sendall(bytes([0x88, 0]))                  # close frame
-    except OSError:
-        pass
+    audio.close(conn)
     sys.exit(0)
+
 
 def plugged_in():
     # a mains adapter that's online; a computer without a battery counts as plugged in
@@ -70,97 +55,33 @@ def plugged_in():
             pass
     return False
 
+
 if ac_only and not plugged_in():
-    send("battery")
+    audio.send(conn, "battery")
     bye()
 
-def graph_latency_ms():
-    # PipeWire runs all audio in one shared buffer size (the "quantum") and resizes it for the stream that asks for the
-    # least latency; resizing makes playing music hiccup. So ask for exactly the size it already uses.
-    try:
-        out = subprocess.run(["pw-metadata", "-n", "settings", "0"], capture_output=True, text=True, timeout=2).stdout
-        val = {}
-        for line in out.splitlines():
-            if "key:'" in line and "value:'" in line:
-                val[line.split("key:'")[1].split("'")[0]] = line.split("value:'")[1].split("'")[0]
-        q = int(val.get("clock.force-quantum", "0")) or int(val.get("clock.quantum", "1024"))
-        rate = int(val.get("clock.force-rate", "0")) or int(val.get("clock.rate", "48000"))
-        return max(5, min(200, int(q * 1000 / rate) + 1))
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return 22
-
-try:
-    tap = subprocess.Popen(["parec", "--device=@DEFAULT_MONITOR@", "--format=s16le", "--rate=%d" % RATE, "--channels=1",
-                            "--latency-msec=%d" % graph_latency_ms(), "--client-name=Dotware glow"],
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-except OSError:
-    send("nosound")
+tap = audio.open_tap("Dotware glow")
+if not tap:
+    audio.send(conn, "nosound")
     bye()
-
-def bandpass(f0, q):
-    w = 2 * math.pi * f0 / RATE
-    al = math.sin(w) / (2 * q)
-    a0 = 1 + al
-    return (al / a0, -al / a0, -2 * math.cos(w) / a0, (1 - al) / a0)
-
-class Hits:
-    # A sudden rise of energy in any of three bands (kick, snare, upper mids), compared with how jumpy the last second
-    # has been. The same detector the wallpaper's dunes use.
-    def __init__(self):
-        self.f = [bandpass(f, q) for f, q in ((70, 1.0), (300, 0.9), (1200, 0.8))]
-        self.z = [[0.0] * 4 for _ in self.f]
-        self.prev = [0.0] * 3
-        self.hist = []
-        self.since = 99
-    def feed(self, s, loud):
-        logs = []
-        for k, (b0, b2, a1, a2) in enumerate(self.f):
-            x1, x2, y1, y2 = self.z[k]
-            acc = 0.0
-            for x in s:
-                y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2
-                x2, x1, y2, y1 = x1, x, y1, y
-                acc += y * y
-            self.z[k] = [x1, x2, y1, y2]
-            logs.append(math.log(0.1 + math.sqrt(acc / len(s)) / 327.68))
-        o = sum(max(0.0, l - p) * w for l, p, w in zip(logs, self.prev, (1.4, 1.0, 0.8)))
-        self.prev = logs
-        h = self.hist
-        mean = sum(h) / len(h) if h else 0.0
-        sd = math.sqrt(sum((v - mean) ** 2 for v in h) / len(h)) if h else 0.0
-        h.append(o)
-        del h[:-RATE // CHUNK]
-        self.since += 1
-        if loud and o > 0.25 and o > mean + 1.3 * sd and self.since * CHUNK > RATE * 0.12:
-            self.since = 0
-            return 0.3 + 0.7 * min(1.0, (o - mean) / (3 * sd + 1e-6))
-        return 0.0
 
 peak = 0.05
-hits = Hits()
+hits = audio.Hits()
 said = checked = time.monotonic()
 try:
-    while True:
-        raw = tap.stdout.read(CHUNK * 2)
-        if len(raw) < CHUNK * 2:
-            break
-        if select.select([conn], [], [], 0)[0]:          # the glow closed the connection, or went away
-            got = conn.recv(1024)
-            if not got or got[0] & 0x0F == 0x8:
-                break
-        s = array.array("h", raw)
-        level = math.sqrt(sum(x * x for x in s) / CHUNK) / 32768
+    for s in audio.chunks(tap, conn):
+        level = math.sqrt(sum(x * x for x in s) / audio.CHUNK) / 32768
         peak = max(level, peak * 0.998, 0.01)
         hit = hits.feed(s, level / peak > 0.12)         # ignore what's much quieter than the music has lately been
         now = time.monotonic()
         if hit > 0:
-            send("%.2f" % hit); said = now
+            audio.send(conn, "%.2f" % hit); said = now
         elif now - said > 1:
-            send("0"); said = now                       # still here
+            audio.send(conn, "0"); said = now           # still here
         if ac_only and now - checked > 2:
             checked = now
             if not plugged_in():
-                send("battery"); break
+                audio.send(conn, "battery"); break
 except (BrokenPipeError, ConnectionResetError, OSError):
     pass
 finally:

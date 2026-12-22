@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
+import "DotFont.js" as DotFont
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
 
@@ -9,15 +10,9 @@ PlasmoidItem {
     readonly property color accent: Kirigami.Theme.highlightColor     // follows the colour scheme, no restart needed
     id: root
 
-    // Boards follow the colour scheme: light text on dark, dark on light
-    Item { id: scheme; Kirigami.Theme.inherit: false; Kirigami.Theme.colorSet: Kirigami.Theme.Window
-        readonly property color bg: Kirigami.Theme.backgroundColor
-        readonly property bool dark: 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b < 0.5 }
-    readonly property bool dark: scheme.dark
-    readonly property color ink: dark ? "#f6f6f6" : "#1c1c1c"
-    readonly property color edge: dark ? "#4a4a4a" : "#b8b8b8"
-    readonly property color gridInk: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.09)
-    function boardColor(o) { return dark ? Qt.rgba(0.047, 0.047, 0.047, o) : Qt.rgba(0.95, 0.95, 0.95, Math.min(1, o + 0.12)) }
+    BoardLook { id: look }      // the scheme-following board colours (BoardLook.qml)
+
+    readonly property bool dark: look.dark      // kept here for the onDarkChanged handlers
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
 
@@ -91,42 +86,6 @@ PlasmoidItem {
     property var changed: []
     signal repaint(bool all)
 
-    readonly property var big: [
-        [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."], ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
-        [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"], [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
-        ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."], ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
-        [".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."], ["#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."],
-        [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."], [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."]]
-    // 3x5 letters, one string of five 3-dot rows each
-    readonly property var small: ({
-        A: ".#.#.#####.##.#", B: "##.#.###.#.###.", C: ".###..#..#...##", D: "##.#.##.##.###.", E: "####..##.#..###", F: "####..##.#..#..",
-        G: ".###..#.##.#.##", H: "#.##.#####.##.#", I: "###.#..#..#.###", J: "..#..#..##.#.#.", K: "#.##.###.#.##.#", L: "#..#..#..#..###", M: "#.########.##.#", N: "####.##.##.##.#",
-        O: ".#.#.##.##.#.#.", P: "##.#.###.#..#..", Q: ".#.#.##.##.#.##", R: "##.#.###.#.##.#", S: ".###...#...###.", T: "###.#..#..#..#.", U: "#.##.##.##.####", V: "#.##.##.##.#.#.",
-        W: "#.##.########.#", X: "#.##.#.#.#.##.#", Y: "#.##.#.#..#..#.", Z: "###..#.#.#..###", "0": "####.##.##.####", "1": ".#.##..#..#.###", "2": "##...#.#.#..###", "3": "##...#.#...###.",
-        "4": "#.##.####..#..#", "5": "####..##...###.", "6": ".###..####.####", "7": "###..#.#..#..#.", "8": "####.#####.####", "9": "####.####..###.",
-        "-": "......###......", ".": ".............#.", "'": ".#..#..........", "%": "#.#..#.#.#..#.#", "/": "..#..#.#.#..#..", " ": "..............." })
-    readonly property var fine: ({
-        K: ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"], Q: [".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"],
-        X: ["#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"], Z: ["#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"],
-        "-": [".....", ".....", ".....", ".###.", ".....", ".....", "....."], ".": [".....", ".....", ".....", ".....", ".....", ".....", "..#.."],
-        "'": ["..#..", "..#..", ".....", ".....", ".....", ".....", "....."], "%": ["##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##"],
-        "/": ["....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."], " ": [".....", ".....", ".....", ".....", ".....", ".....", "....."],
-        A: [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"], B: ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
-        C: [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."], D: ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
-        E: ["#####", "#....", "#....", "####.", "#....", "#....", "#####"], F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
-        G: [".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".####"], H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
-        I: [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."], J: ["..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."],
-        L: ["#....", "#....", "#....", "#....", "#....", "#....", "#####"], M: ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
-        N: ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"], O: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
-        P: ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."], R: ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
-        S: [".###.", "#...#", "#....", ".###.", "....#", "#...#", ".###."], T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
-        U: ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."], V: ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
-        W: ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."], Y: ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
-        "0": [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."], "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
-        "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"], "3": [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
-        "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."], "5": ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
-        "6": [".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."], "7": ["#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."],
-        "8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."], "9": [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."] })
     // 11x11. A letter is a part that moves: o accent, a b c rain or snow dots by turn, x flash
     readonly property var pics: ({
         sun: [".....o.....", ".o.......o.", "...........", "....ooo....", "...ooooo...", "o..ooooo..o", "...ooooo...", "....ooo....", "...........", ".o.......o.", ".....o....."],
@@ -145,11 +104,8 @@ PlasmoidItem {
         // u: grid dots per dot of the normal board's layout (2 when dense)
         var t = new Array(cols * rows).fill(0), fr = frame, move = animate, u = dense ? 2 : 1
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
-        function word(str, x, y, s) {
-            if (!dense) { for (var i = 0; i < str.length; i++) { var g = small[str[i]]; if (g) for (var k = 0; k < 15; k++) if (g[k] === "#") put(x + i * 4 + k % 3, y + Math.floor(k / 3), s) } return }
-            for (var i2 = 0; i2 < str.length; i2++) { var f = fine[str[i2]]; if (f) for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (f[r][c] === "#") put(x + i2 * 6 + c, y + 1 + r, s) }
-        }
-        function wide(str) { return dense ? str.length * 6 - 1 : str.length * 4 - 1 }
+        function word(str, x, y, s) { if (dense) DotFont.write(put, DotFont.fine, str, x, y + 1, s); else DotFont.write(put, DotFont.small, str, x, y, s) }
+        function wide(str) { return DotFont.width(dense ? DotFont.fine : DotFont.small, str) }
         function pic(name, x, y, z, quiet) {
             var g = pics[name], turn = move && !quiet ? fr % 3 : 0
             for (var r = 0; r < 11; r++) for (var c = 0; c < 11; c++) {
@@ -187,7 +143,7 @@ PlasmoidItem {
             var s = String(Math.abs(Math.round(cur.t))), neg = Math.round(cur.t) < 0, step = (s.length > 2 ? 11 : 12) * u, z2 = 2 * u
             var tw = s.length * step - 2 * u + 4 * u + (neg ? 6 * u : 0), tx = 27 * u + Math.max(0, Math.round((36 * u - tw) / 2))
             if (neg) { for (var n = 0; n < 8 * u * u; n++) put(tx + n % (4 * u), 15 * u + Math.floor(n / (4 * u)), 1); tx += 6 * u }
-            for (var a = 0; a < s.length; a++) { var g = big[Number(s[a])]; for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#") for (var q = 0; q < z2 * z2; q++) put(tx + c * z2 + q % z2, 9 * u + r * z2 + Math.floor(q / z2), 1); tx += step }
+            for (var a = 0; a < s.length; a++) { var g = DotFont.big[Number(s[a])]; for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#") for (var q = 0; q < z2 * z2; q++) put(tx + c * z2 + q % z2, 9 * u + r * z2 + Math.floor(q / z2), 1); tx += step }
             for (var w2 = 0; w2 < z2 * z2; w2++) put(tx + w2 % z2, 9 * u + Math.floor(w2 / z2), 2)
             var td = days[0]
             if (td) {
@@ -225,8 +181,8 @@ PlasmoidItem {
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
             radius: full.pitch * (root.dense ? 4.4 : 2.2)
-            border.width: 1.5; border.color: root.edge
-            color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
+            border.width: 1.5; border.color: look.edge
+            color: look.boardColor(Plasmoid.configuration.backOpacity / 100)
             Accessible.role: Accessible.StaticText
             Accessible.name: root.cur ? root.place + ", " + Math.round(root.cur.t) + " degrees, " + root.words(root.cur.c).toLowerCase() : "Weather"
             Canvas {
@@ -241,7 +197,7 @@ PlasmoidItem {
                 Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onDenseChanged() { Qt.callLater(grid.requestPaint) } }
                 visible: Plasmoid.configuration.grid
                 onPaint: {
-                    var c = getContext("2d"), p = full.pitch / scale; c.reset(); c.fillStyle = root.gridInk
+                    var c = getContext("2d"), p = full.pitch / scale; c.reset(); c.fillStyle = look.gridInk
                     for (var y = 1; y < root.rows - 1; y++) for (var x = 1; x < root.cols - 1; x++) { c.beginPath(); c.arc((x + 0.5) * p, (y + 0.5) * p, p * 0.38, 0, 6.2832); c.fill() }
                 }
                 onWidthChanged: requestPaint()
@@ -259,7 +215,7 @@ PlasmoidItem {
                 Connections { target: root; function onAccentChanged() { lit.needAll = true; lit.requestPaint() } }
                 function dot(c, i, p) {
                     var s = root.target[i]; if (!s) return
-                    c.globalAlpha = s === 3 ? 0.42 : 1; c.fillStyle = s === 2 ? root.accent : root.ink
+                    c.globalAlpha = s === 3 ? 0.42 : 1; c.fillStyle = s === 2 ? root.accent : look.ink
                     c.beginPath(); c.arc((i % root.cols + 0.5) * p, (Math.floor(i / root.cols) + 0.5) * p, p * 0.42, 0, 6.2832); c.fill()
                 }
                 onPaint: {

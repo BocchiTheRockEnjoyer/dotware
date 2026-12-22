@@ -2,21 +2,16 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
+import "DotFont.js" as DotFont
 import org.kde.plasma.core as PlasmaCore
 
 // The month on an LED board, in the same dots as the clock board. Today is lit in the accent colour.
 // "Dense dots" doubles the dots each way (as on the Dense Dot Clock) and uses its finer 5x7 lettering.
 PlasmoidItem {
     id: root
-    Item { id: scheme; Kirigami.Theme.inherit: false; Kirigami.Theme.colorSet: Kirigami.Theme.Window
-        readonly property color bg: Kirigami.Theme.backgroundColor
-        readonly property bool dark: 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b < 0.5 }
-    readonly property bool dark: scheme.dark
-    readonly property color ink: dark ? "#f6f6f6" : "#1c1c1c"
-    readonly property color edge: dark ? "#4a4a4a" : "#b8b8b8"
-    readonly property color gridInk: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.09)
+    BoardLook { id: look }      // the scheme-following board colours (BoardLook.qml)
+    readonly property bool dark: look.dark      // kept here for the onDarkChanged handlers
     readonly property color accent: Kirigami.Theme.highlightColor
-    function boardColor(o) { return dark ? Qt.rgba(0.047, 0.047, 0.047, o) : Qt.rgba(0.95, 0.95, 0.95, Math.min(1, o + 0.12)) }
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
 
@@ -34,35 +29,11 @@ PlasmoidItem {
     // checks once a minute whether the day has changed
     Timer { interval: 60000; repeat: true; running: true; onTriggered: { var d = new Date(); if (d.getDate() !== root.today.getDate()) root.today = d } }
 
-    readonly property var small: ({
-        A: ".#.#.#####.##.#", B: "##.#.###.#.###.", C: ".###..#..#...##", D: "##.#.##.##.###.", E: "####..##.#..###", F: "####..##.#..#..",
-        G: ".###..#.##.#.##", H: "#.##.#####.##.#", I: "###.#..#..#.###", J: "..#..#..##.#.#.", L: "#..#..#..#..###", M: "#.########.##.#", N: "####.##.##.##.#",
-        O: ".#.#.##.##.#.#.", P: "##.#.###.#..#..", R: "##.#.###.#.##.#", S: ".###...#...###.", T: "###.#..#..#..#.", U: "#.##.##.##.####", V: "#.##.##.##.#.#.",
-        W: "#.##.########.#", Y: "#.##.#.#..#..#.", "0": "####.##.##.####", "1": ".#.##..#..#.###", "2": "##...#.#.#..###", "3": "##...#.#...###.",
-        "4": "#.##.####..#..#", "5": "####..##...###.", "6": ".###..####.####", "7": "###..#.#..#..#.", "8": "####.#####.####", "9": "####.####..###.", " ": "..............." })
-    // the Dense Dot Clock's 5x7 letters, for dense dots
-    readonly property var fine: ({
-        A: [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"], B: ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
-        C: [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."], D: ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
-        E: ["#####", "#....", "#....", "####.", "#....", "#....", "#####"], F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
-        G: [".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".####"], H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
-        I: [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."], J: ["..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."],
-        L: ["#....", "#....", "#....", "#....", "#....", "#....", "#####"], M: ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
-        N: ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"], O: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
-        P: ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."], R: ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
-        S: [".###.", "#...#", "#....", ".###.", "....#", "#...#", ".###."], T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
-        U: ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."], V: ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
-        W: ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."], Y: ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
-        "0": [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."], "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
-        "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"], "3": [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
-        "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."], "5": ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
-        "6": [".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."], "7": ["#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."],
-        "8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."], "9": [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."] })
     function build() {
         if (dense) { buildDense(); return }
         var t = new Array(cols * rows).fill(0), d = today
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
-        function word(str, x, y, s) { for (var i = 0; i < str.length; i++) { var g = small[str[i]]; if (g) for (var k = 0; k < 15; k++) if (g[k] === "#") put(x + i * 4 + k % 3, y + Math.floor(k / 3), s) } }
+        function word(str, x, y, s) { DotFont.write(put, DotFont.small, str, x, y, s) }
         var names = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
         word(names[d.getMonth()], 2, 1, 1)
         var yr = String(d.getFullYear()); word(yr, cols - 2 - yr.length * 4 + 1, 1, 2)
@@ -81,10 +52,7 @@ PlasmoidItem {
     function buildDense() {
         var t = new Array(cols * rows).fill(0), d = today
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
-        function word(str, x, y, s, k) {         // k: each letter pixel drawn k x k dots
-            for (var i = 0; i < str.length; i++) { var g = fine[str[i]]; if (g) for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#")
-                for (var a = 0; a < k; a++) for (var b = 0; b < k; b++) put(x + (i * 6 + c) * k + b, y + r * k + a, s) }
-        }
+        function word(str, x, y, s, k) { DotFont.write(put, DotFont.fine, str, x, y, s, k) }     // k: each letter pixel drawn k x k dots
         var names = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
         word(names[d.getMonth()], 5, 4, 1, 2)
         var yr = String(d.getFullYear()); word(yr, cols - 5 - yr.length * 6 + 1, 11, 2, 1)
@@ -120,8 +88,8 @@ PlasmoidItem {
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
             radius: full.pitch * (root.dense ? 4.4 : 2.2)
-            border.width: 1.5; border.color: root.edge
-            color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
+            border.width: 1.5; border.color: look.edge
+            color: look.boardColor(Plasmoid.configuration.backOpacity / 100)
             Canvas {
                 id: face
                 // drawn at the size it had when resizing stopped, and stretched to fit meanwhile (redrawing every dot on every
@@ -140,7 +108,7 @@ PlasmoidItem {
                         var s = root.dots[y * root.cols + x] || 0
                         if (!s && !showGrid) continue
                         c.globalAlpha = s === 3 ? 0.45 : 1
-                        c.fillStyle = s === 2 ? root.accent : s ? root.ink : root.gridInk
+                        c.fillStyle = s === 2 ? root.accent : s ? look.ink : look.gridInk
                         c.beginPath(); c.arc((x + 0.5) * p, (y + 0.5) * p, p * (s ? 0.42 : 0.38), 0, 6.2832); c.fill()
                     }
                 }

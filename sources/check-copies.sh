@@ -13,6 +13,9 @@ groups=(
   "$P/local.dotbatterypercent/contents/ui/Tile.qml $P/local.dotcenter/contents/ui/Tile.qml $P/local.dotdictate/contents/ui/Tile.qml"
   "$P/local.dotmedia/contents/ui/ArtCache.qml $P/local.dotplaying/contents/ui/ArtCache.qml"
   "$P/local.dotlyrics/contents/ui/Lyrics.qml wallpapers/plugin/framework.dots.wallpaper/contents/ui/Lyrics.qml"
+  "$P/local.dotboard/contents/ui/BoardLook.qml $(for w in dotcalendar dotmedia dotnotes dotplaying dotvisual dotweather; do printf "%s " "$P/local.$w/contents/ui/BoardLook.qml"; done)"
+  "$P/local.dotmedia/contents/ui/CoverSampler.qml $P/local.dotplaying/contents/ui/CoverSampler.qml"
+  "$P/local.dotboard/contents/ui/DotFont.js $P/local.dotcalendar/contents/ui/DotFont.js $P/local.dotweather/contents/ui/DotFont.js"
 )
 sync=""; [ "${1:-}" = --sync ] && sync=1
 bad=0

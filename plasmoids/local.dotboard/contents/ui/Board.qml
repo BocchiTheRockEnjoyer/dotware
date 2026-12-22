@@ -1,6 +1,7 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
+import "DotFont.js" as DotFont
 
 // The Dot Board Clock's face. "Dense dots" (dense: true) is the same board with twice the dots each way: each digit
 // pixel is a 4x4 group of dots instead of 2x2, the date uses a 5x7 font instead of 3x5, and the seconds track is two
@@ -13,15 +14,9 @@ Item {
     readonly property var face: dense ? { dateX: 5, dateY: 4, ampmRight: 16, timeY: 16, trackY: 52, gridDot: 0.36 }
                                       : { dateX: 3, dateY: 2, ampmRight: 10, timeY: 10, trackY: 28, gridDot: 0.38 }
 
-    // Boards follow the colour scheme: light text on dark, dark on light
-    Item { id: scheme; Kirigami.Theme.inherit: false; Kirigami.Theme.colorSet: Kirigami.Theme.Window
-        readonly property color bg: Kirigami.Theme.backgroundColor
-        readonly property bool dark: 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b < 0.5 }
-    readonly property bool dark: scheme.dark
-    readonly property color ink: dark ? "#f6f6f6" : "#1c1c1c"
-    readonly property color edge: dark ? "#4a4a4a" : "#b8b8b8"
-    readonly property color gridInk: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.09)
-    function boardColor(o) { return dark ? Qt.rgba(0.047, 0.047, 0.047, o) : Qt.rgba(0.95, 0.95, 0.95, Math.min(1, o + 0.12)) }
+    BoardLook { id: look }      // the scheme-following board colours (BoardLook.qml)
+
+    readonly property bool dark: look.dark      // kept here for the onDarkChanged handlers
 
     readonly property int cols: 64 * k
     readonly property int rows: 31 * k
@@ -43,48 +38,11 @@ Item {
     property int second: 0
     property int colonX: 0
 
-    // the Dot Board Clock's own 5x7 digits, each pixel drawn as a 2k x 2k group of dots
-    readonly property var big: [
-        [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."], ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
-        [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"], [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
-        ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."], ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
-        [".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."], ["#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."],
-        [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."], [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."]]
-    // letters and figures for the date line: 3x5 on the regular board
-    readonly property var small3: ({
-        A: [".#.", "#.#", "###", "#.#", "#.#"], B: ["##.", "#.#", "##.", "#.#", "##."], C: [".##", "#..", "#..", "#..", ".##"], D: ["##.", "#.#", "#.#", "#.#", "##."],
-        E: ["###", "#..", "##.", "#..", "###"], F: ["###", "#..", "##.", "#..", "#.."], G: [".##", "#..", "#.#", "#.#", ".##"], H: ["#.#", "#.#", "###", "#.#", "#.#"],
-        I: ["###", ".#.", ".#.", ".#.", "###"], J: ["..#", "..#", "..#", "#.#", ".#."], L: ["#..", "#..", "#..", "#..", "###"], M: ["#.#", "###", "###", "#.#", "#.#"],
-        N: ["###", "#.#", "#.#", "#.#", "#.#"], O: [".#.", "#.#", "#.#", "#.#", ".#."], P: ["##.", "#.#", "##.", "#..", "#.."], R: ["##.", "#.#", "##.", "#.#", "#.#"],
-        S: [".##", "#..", ".#.", "..#", "##."], T: ["###", ".#.", ".#.", ".#.", ".#."], U: ["#.#", "#.#", "#.#", "#.#", "###"], V: ["#.#", "#.#", "#.#", "#.#", ".#."],
-        W: ["#.#", "#.#", "###", "###", "#.#"], Y: ["#.#", "#.#", ".#.", ".#.", ".#."], "0": ["###", "#.#", "#.#", "#.#", "###"], "1": [".#.", "##.", ".#.", ".#.", "###"],
-        "2": ["##.", "..#", ".#.", "#..", "###"], "3": ["##.", "..#", ".#.", "..#", "##."], "4": ["#.#", "#.#", "###", "..#", "..#"], "5": ["###", "#..", "##.", "..#", "##."],
-        "6": [".##", "#..", "###", "#.#", "###"], "7": ["###", "..#", ".#.", ".#.", ".#."], "8": ["###", "#.#", "###", "#.#", "###"], "9": ["###", "#.#", "###", "..#", "##."] })
-    // and 5x7 on the dense one
-    readonly property var small5: ({
-        A: [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"], B: ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
-        C: [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."], D: ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
-        E: ["#####", "#....", "#....", "####.", "#....", "#....", "#####"], F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
-        G: [".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".####"], H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
-        I: [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."], J: ["..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."],
-        L: ["#....", "#....", "#....", "#....", "#....", "#....", "#####"], M: ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
-        N: ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"], O: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
-        P: ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."], R: ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
-        S: [".###.", "#...#", "#....", ".###.", "....#", "#...#", ".###."], T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
-        U: ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."], V: ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
-        W: ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."], Y: ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
-        "0": [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."], "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
-        "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"], "3": [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
-        "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."], "5": ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
-        "6": [".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."], "7": ["#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."],
-        "8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."], "9": [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."] })
 
     function tick() {
-        var t = new Array(cols * rows).fill(0), d = new Date(), font = dense ? small5 : small3, gw = font.A[0].length, gh = font.A.length
+        var t = new Array(cols * rows).fill(0), d = new Date(), font = dense ? DotFont.fine : DotFont.small
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
-        function word(str, x, y, s) {
-            for (var i = 0; i < str.length; i++) { var g = font[str[i]]; if (g) for (var r = 0; r < gh; r++) for (var c = 0; c < gw; c++) if (g[r][c] === "#") put(x + i * (gw + 1) + c, y + r, s) }
-        }
+        function word(str, x, y, s) { DotFont.write(put, font, str, x, y, s) }
         var en = Qt.locale("en_US")
         word(d.toLocaleDateString(en, "ddd d MMM").toUpperCase(), face.dateX, face.dateY, 1)
         if (!use24) word(d.getHours() < 12 ? "AM" : "PM", cols - face.ampmRight, face.dateY, 2)
@@ -92,7 +50,7 @@ Item {
         var h = use24 ? d.getHours() : (d.getHours() % 12 || 12), m = d.getMinutes(), px = 2 * k
         var hs = use24 ? String(h).padStart(2, "0") : String(h), ms = String(m).padStart(2, "0")
         var w = hs.length * 12 * k + 26 * k, x = Math.round((cols - w) / 2)
-        function digit(n) { var g = big[n]; for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#") for (var q = 0; q < px * px; q++) put(x + c * px + q % px, face.timeY + r * px + Math.floor(q / px), 1); x += 12 * k }
+        function digit(n) { var g = DotFont.big[n]; for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#") for (var q = 0; q < px * px; q++) put(x + c * px + q % px, face.timeY + r * px + Math.floor(q / px), 1); x += 12 * k }
         for (var a = 0; a < hs.length; a++) digit(Number(hs[a]))
         colonX = x; second = d.getSeconds()
         x += 4 * k
@@ -139,8 +97,8 @@ Item {
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
             radius: full.pitch * 2.2 * root.k
-            border.width: 1.5; border.color: root.edge
-            color: root.boardColor(Plasmoid.configuration.backOpacity / 100)
+            border.width: 1.5; border.color: look.edge
+            color: look.boardColor(Plasmoid.configuration.backOpacity / 100)
             // Both canvases are drawn at the size they had when resizing stopped, and stretched to fit meanwhile
             component Settled: Canvas {
                 id: cv
@@ -155,7 +113,7 @@ Item {
                 Connections { target: root; function onDarkChanged() { grid.requestPaint() } }
                 visible: Plasmoid.configuration.grid
                 onPaint: {
-                    var c = getContext("2d"), p = full.pitch / scale, e = root.k; c.reset(); c.fillStyle = root.gridInk
+                    var c = getContext("2d"), p = full.pitch / scale, e = root.k; c.reset(); c.fillStyle = look.gridInk
                     for (var y = e; y < root.rows - e; y++) for (var x = e; x < root.cols - e; x++) { c.beginPath(); c.arc((x + 0.5) * p, (y + 0.5) * p, p * root.face.gridDot, 0, 6.2832); c.fill() }
                 }
                 onWidthChanged: requestPaint()
@@ -165,7 +123,7 @@ Item {
                 property bool needAll: true
                 function dot(c, i, p) {
                     var v = root.shown[i]; if (v <= 0) return
-                    c.globalAlpha = v; c.fillStyle = root.tint[i] === 2 ? root.accent : root.ink
+                    c.globalAlpha = v; c.fillStyle = root.tint[i] === 2 ? root.accent : look.ink
                     c.beginPath(); c.arc((i % root.cols + 0.5) * p, (Math.floor(i / root.cols) + 0.5) * p, p * 0.42, 0, 6.2832); c.fill()
                 }
                 onPaint: {
@@ -204,7 +162,7 @@ Item {
             Repeater {
                 model: root.secs ? 60 * root.k * root.k : 0
                 Dot { required property int index; readonly property int s: Math.floor(index % (60 * root.k) / root.k)
-                      col: 2 * root.k + index % (60 * root.k); row: root.face.trackY + Math.floor(index / (60 * root.k)); visible: s <= root.second; color: s === root.second ? root.accent : root.ink }
+                      col: 2 * root.k + index % (60 * root.k); row: root.face.trackY + Math.floor(index / (60 * root.k)); visible: s <= root.second; color: s === root.second ? root.accent : look.ink }
             }
         }
     }
