@@ -22,9 +22,8 @@
 </p>
 
 > [!NOTE]
-> **Made with AI.** Dotware was built with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding
-> assistant. Claude wrote most of the code, icons and documentation; its author designed it, decided what to keep, and
-> uses it every day on a Framework laptop.
+> **Made with AI.** Dotware was built with [Claude Code](https://claude.com/claude-code). Claude wrote most of the code in this repo and helped create icons and documentation. I designed it, decided what to keep and trim and add feature wise. I
+> use this primarily every day on my Framework 13 Pro. But I will be soon focusing on my desktop. 
 
 ![Full desktop in dark mode](preview/desktop-dark.png)
 
