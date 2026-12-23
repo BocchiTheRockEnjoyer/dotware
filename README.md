@@ -21,6 +21,11 @@
   <a href="#uninstall"><b>Uninstall</b></a>
 </p>
 
+> [!NOTE]
+> **Made with AI.** Dotware was built with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding
+> assistant. Claude wrote most of the code, icons and documentation; its author designed it, decided what to keep, and
+> uses it every day on a Framework laptop.
+
 ![Full desktop in dark mode](preview/desktop-dark.png)
 
 <p align="center">
