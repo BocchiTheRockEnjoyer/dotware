@@ -59,6 +59,10 @@ rmrules=0; if [ -n "$rules" ] && [ "$yes" = 0 ] && ask "Also take out the system
 if [ -e "$state/power-hz" ] && [ -x "$HOME/.local/bin/framework-dots-settings" ]; then
   "$HOME/.local/bin/framework-dots-settings" set hz60 off >/dev/null 2>&1 || true
 fi
+# Switching between light and dark by itself is Plasma's own setting, so put that and its times back
+if [ -e "$state/mode-auto" ] && [ -x "$HOME/.local/bin/framework-dots-settings" ]; then
+  "$HOME/.local/bin/framework-dots-settings" set mode.auto off >/dev/null 2>&1 || true
+fi
 # A charge limit you set stays in the battery after the rest is gone, so take it off first
 if [ -s "$C/framework-dots/charge" ] && [ -x "$HOME/.local/bin/framework-dots-settings" ]; then
   "$HOME/.local/bin/framework-dots-settings" set charge off >/dev/null 2>&1 && echo "Took off the battery charge limit." || true
@@ -70,6 +74,7 @@ for f in kdeglobals kwinrc breezerc dolphinrc ksplashrc plasmarc kcminputrc plas
 
 # Back to the original files, so everything below recognises them
 if [ -x "$HOME/.local/bin/framework-dots-accent" ]; then "$HOME/.local/bin/framework-dots-accent" reset --files-only --quiet; fi
+if [ -d "$C/framework-dots/looks" ]; then mv "$C/framework-dots/looks" "$bak/looks"; fi     # the looks you saved
 rm -f "$C/framework-dots/accent" "$C/framework-dots/dictate" "$C/framework-dots/touchpad"; rmdir "$C/framework-dots" 2>/dev/null
 
 ours_cs() { case "$1" in FrameworkGraphite|FrameworkGraphiteLight) return 0 ;; esac; return 1; }
@@ -100,7 +105,7 @@ if [ -z "${FD_TEST:-}" ]; then
   # first free Alt+Space from the launcher, so KRunner can have it back
   plasma 'panels().forEach(function(p) { p.widgets("local.dotlauncher").forEach(function(w) { if (w.globalShortcut == "Alt+Space") w.globalShortcut = "" }) })' >/dev/null
   ids="$(tr -cs '0-9' ',' < "$state/panels" 2>/dev/null | sed 's/^,*//; s/,*$//')"
-  plasma "var ids = [$ids];"' var mine = ["dotboard", "dotmedia", "dotclock", "dotsysmon", "dotplaying", "dottimer", "dotkeys", "dotdesktops", "dotbatterypercent", "dotcenter", "dotlauncher", "dotweather", "dotcalendar", "dotnotes", "dotvisual", "dotlyrics", "dotdense", "dotnetwork", "dotdictate", "claudeusage"].map(function(x) { return "local." + x });
+  plasma "var ids = [$ids];"' var mine = ['"$(printf '"%s",' $WIDGETS)"'].map(function(x) { return "local." + x });
     function clear(c) { mine.forEach(function(t) { c.widgets(t).forEach(function(w) { w.remove() }) }) }
     panels().forEach(function(p) {
       var bar = p.widgets("local.dotdesktops").length > 0 && p.widgets("local.dotclock").length > 0, dock = ids.indexOf(p.id) >= 0 || (p.location == "bottom" && p.widgets("local.dotlauncher").length > 0 && p.widgets().length == 3);
@@ -227,7 +232,7 @@ else
   esac
 fi
 for f in "$state"/*-theme.auto.conf; do if [ -e "$f" ] && cmp -s "$f" "$C/kitty/$(basename "$f")"; then rm -f "$C/kitty/$(basename "$f")"; fi; done
-for w in dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotweather dotcalendar dotnotes dotvisual dotlyrics dotdense dotnetwork dotdictate claudeusage; do rm -rf "$S/plasma/plasmoids/local.$w"; done
+for w in $WIDGETS; do rm -rf "$S/plasma/plasmoids/local.$w"; done
 if [ -L "$HOME/.icons/framework-dots" ]; then rm -f "$HOME/.icons/framework-dots"; rmdir "$HOME/.icons" 2>/dev/null; fi
 rm -rf "$S/plasma/wallpapers/framework.dots.wallpaper"
 rm -rf "$S/icons/framework-dots" "$S/icons/nothing-dots" "$S/icons/nothing-dots-light" "$S/plasma/desktoptheme/breeze-rounded-dock" "$S/plasma/desktoptheme/breeze-rounded-dock-light"

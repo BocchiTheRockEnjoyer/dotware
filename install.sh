@@ -283,7 +283,7 @@ kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gn
 
 rm -f "$S/applications/framework-dots-accent.desktop"     # the accent colour is in Dot Settings now
 # Dot Settings (the window that framework-dots-settings opens), and the fastfetch designs it can switch between
-put "$here/applications/framework-dots-settings.desktop" "$S/applications"; put "$here/settings" "$state"
+put "$here/applications/framework-dots-settings.desktop" "$S/applications"; put "$here/settings" "$state"; put "$here/looks" "$state"
 mkdir -p "$state/fastfetch-styles"; cp "$here"/terminal/fastfetch/styles/*.jsonc "$state/fastfetch-styles/"
 mkdir -p "$C/systemd/user"; cp "$here"/systemd/* "$C/systemd/user/"
 if [ "$kitty" = y ]; then mkdir -p "$C/kitty"; rm -f "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$state/kitty.conf.ours"

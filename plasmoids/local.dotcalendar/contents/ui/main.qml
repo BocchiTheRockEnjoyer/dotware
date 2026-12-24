@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import "DotFont.js" as DotFont
 import org.kde.plasma.core as PlasmaCore
@@ -9,9 +8,6 @@ import org.kde.plasma.core as PlasmaCore
 // "Dense dots" doubles the dots each way (as on the Dense Dot Clock) and uses its finer 5x7 lettering.
 PlasmoidItem {
     id: root
-    BoardLook { id: look }      // the scheme-following board colours (BoardLook.qml)
-    readonly property bool dark: look.dark      // kept here for the onDarkChanged handlers
-    readonly property color accent: Kirigami.Theme.highlightColor
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
 
@@ -20,12 +16,10 @@ PlasmoidItem {
     readonly property int rows: dense ? 104 : 52
     readonly property bool monday: Plasmoid.configuration.mondayFirst
     property date today: new Date()
-    property var dots: []          // 0 off, 1 lit, 2 accent, 3 dim
+    property var dots: []          // what BoardFace draws: 0 off, 1 lit, 2 accent, 3 dim
     onMondayChanged: build()
     onDenseChanged: Qt.callLater(build)    // after the board has both its new width and height
     onTodayChanged: build()
-    onAccentChanged: build()
-    onDarkChanged: build()
     // checks once a minute whether the day has changed
     Timer { interval: 60000; repeat: true; running: true; onTriggered: { var d = new Date(); if (d.getDate() !== root.today.getDate()) root.today = d } }
 
@@ -71,48 +65,10 @@ PlasmoidItem {
     Component.onCompleted: build()
 
     fullRepresentation: Item {
-        id: full
         Layout.preferredWidth: 481
         Layout.preferredHeight: 338
         Layout.minimumWidth: 200
         Layout.minimumHeight: 160
-        // While you resize, the board keeps the dot size it had and is stretched to fit, and it's laid out and redrawn once
-        // you stop (redrawing every dot on every step of a resize made it lag)
-        readonly property real live: Math.min(width / root.cols, height / root.rows)
-        property real pitch: 0
-        onLiveChanged: if (pitch <= 0) pitch = live; else settle.restart()
-        Timer { id: settle; interval: 150; onTriggered: full.pitch = full.live }
-        Rectangle {
-            id: board
-            scale: full.pitch > 0 ? full.live / full.pitch : 1
-            anchors.centerIn: parent
-            width: full.pitch * root.cols; height: full.pitch * root.rows
-            radius: full.pitch * (root.dense ? 4.4 : 2.2)
-            border.width: 1.5; border.color: look.edge
-            color: look.boardColor(Plasmoid.configuration.backOpacity / 100)
-            Canvas {
-                id: face
-                // drawn at the size it had when resizing stopped, and stretched to fit meanwhile (redrawing every dot on every
-                // step of a resize made it lag)
-                property size drawn: Qt.size(0, 0)
-                width: drawn.width > 0 ? drawn.width : parent.width; height: drawn.height > 0 ? drawn.height : parent.height
-                transformOrigin: Item.TopLeft; scale: drawn.width > 0 ? parent.width / drawn.width : 1
-                Timer { id: faceSettle; interval: 150; onTriggered: face.drawn = Qt.size(face.parent.width, face.parent.height) }
-                Connections { target: face.parent; function onWidthChanged() { faceSettle.restart() } function onHeightChanged() { faceSettle.restart() } }
-                property var dots: root.dots
-                onDotsChanged: requestPaint()
-                onWidthChanged: requestPaint()
-                onPaint: {
-                    var c = getContext("2d"), p = full.pitch / scale, showGrid = Plasmoid.configuration.grid; c.reset()
-                    for (var y = 1; y < root.rows - 1; y++) for (var x = 1; x < root.cols - 1; x++) {
-                        var s = root.dots[y * root.cols + x] || 0
-                        if (!s && !showGrid) continue
-                        c.globalAlpha = s === 3 ? 0.45 : 1
-                        c.fillStyle = s === 2 ? root.accent : s ? look.ink : look.gridInk
-                        c.beginPath(); c.arc((x + 0.5) * p, (y + 0.5) * p, p * (s ? 0.42 : 0.38), 0, 6.2832); c.fill()
-                    }
-                }
-            }
-        }
+        BoardFace { anchors.fill: parent; cols: root.cols; rows: root.rows; dense: root.dense; dots: root.dots }
     }
 }

@@ -22,6 +22,7 @@ import org.kde.taskmanager as TaskManager
 // (framework-dots-rates fetches them only when money is typed, and keeps them for the day); unit conversions are KRunner's,
 // rounded to read well. Quiet: "quiet 1h", "quiet until 3pm", "quiet tomorrow" or "quiet off" for Do Not Disturb.
 // Timers: "timer 10m tea", "focus 50", "focus break", "stopwatch" (and "... stop") run the Dot Focus Timer widget.
+// Looks: "look" lists the looks saved in Dot Settings (and the ready-made ones), "look night" switches to one.
 // Quick answers, read from this computer by framework-dots-answer when one of these is typed (Enter copies it): "ip", "uptime",
 // "disk", "battery", "memory", "cpu" (or "temp"), "version", "wifi". "quit firefox" (or kill, close) asks a program to close.
 // Windows: "win" lists every open window on every desktop, most recent first; "win" and words finds one; Enter goes there.
@@ -55,6 +56,7 @@ Kicker.DashboardWindow {
     property var picks: []              // what was opened before: [[typed, id, score]] (framework-dots-picks)
     property var clips: []              // the clipboard history, newest first (only after "clip" is typed)
     property bool clipAsked: false
+    property var looks: null            // the names of the looks in Dot Settings (only after "look" is typed)
     property var rates: null            // exchange rates against the euro: { date, rates: { USD: 1.07, ... } }
     property bool ratesAsked: false
     property int pick: 0
@@ -284,6 +286,15 @@ Kicker.DashboardWindow {
         }
         return out
     }
+    // ---- looks: a whole setup under one name (Dot Settings) ----
+    function findLooks(q) {
+        var m = /^\s*looks?\b\s*(.*)$/i.exec(q); if (!m) return []
+        if (!looks) { looks = []; lookList.connectSource(lookList.cmd()) }
+        var t = m[1].trim().toLowerCase(), hits = looks.filter(function (n) { return n.toLowerCase().indexOf(t) >= 0 })
+        function first(n) { return n.toLowerCase().indexOf(t) === 0 }      // names that start with it, then the rest, each in Dot Settings' order
+        hits = hits.filter(first).concat(hits.filter(function (n) { return !first(n) }))
+        return hits.slice(0, most).map(function (n) { return { look: n, title: n, sub: "", verb: "Switch to", label: "LOOK", lead: "", say: " \u2192 " + short(n, 30) } })
+    }
     // ---- quiet: Do Not Disturb for a while ----
     function timeText(d) {
         var t = Qt.formatTime(d, Qt.locale().timeFormat(Locale.ShortFormat)), now = new Date()
@@ -424,7 +435,7 @@ Kicker.DashboardWindow {
         }
         // "win ...", "quiet ...", "timer ...": only those (and when they find nothing, the usual search, e.g. Window settings)
         var only = cfg.searchWindows ? findWindows(q) || [] : []
-        if (!only.length) only = (cfg.searchQuiet ? findQuiet(q) : []).concat(cfg.searchTimers ? findTimer(q) : []).concat(cfg.searchQuit ? findQuit(q) : [])
+        if (!only.length) only = (cfg.searchQuiet ? findQuiet(q) : []).concat(cfg.searchTimers ? findTimer(q) : []).concat(cfg.searchQuit ? findQuit(q) : []).concat(cfg.searchLooks ? findLooks(q) : [])
         if (only.length) { rows = labelled(only); pick = Math.min(pick, only.length - 1); return }
         var cash = cfg.searchMoney ? findMoney(q) : []
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
@@ -471,6 +482,7 @@ Kicker.DashboardWindow {
         if (id && input.text.trim()) learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" add " + qq(input.text) + " " + qq(id) + " >/dev/null 2>&1 # " + Date.now())
         if (r.quiet) { setQuiet(r.until); done(); return }
         if (r.timer) { sendTimer(r.timer); done(); return }
+        if (r.look) { browser.connectSource("setsid -f \"$HOME/.local/bin/framework-dots-settings\" look use " + qq(r.look) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
         if (r.win) { wins.requestActivate(wins.makeModelIndex(r.at)); done(); return }
         if (r.quitApp) {
             answerSrc.connectSource("python3 \"$HOME/.local/bin/framework-dots-answer\" quit " + qq(r.name) + " " + r.pids.join(" ") + " >/dev/null 2>&1 # quitting " + Date.now())
@@ -661,6 +673,17 @@ Kicker.DashboardWindow {
             onNewData: function (c, data) {
                 disconnectSource(c)
                 try { var l = JSON.parse(data["stdout"] || "[]"); spot.clips = Array.isArray(l) ? l : [] } catch (e) { spot.clips = [] }
+                Qt.callLater(spot.rebuild)
+            }
+        }
+        // the looks' names, read when "look" is typed
+        P5Support.DataSource {
+            id: lookList
+            engine: "executable"
+            function cmd() { return "\"$HOME/.local/bin/framework-dots-settings\" look json 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                try { spot.looks = JSON.parse(data["stdout"] || "[]").map(function (l) { return l.name }) } catch (e) { spot.looks = [] }
                 Qt.callLater(spot.rebuild)
             }
         }

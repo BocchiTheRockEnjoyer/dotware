@@ -58,7 +58,7 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 - **Top bar:** workspaces, music with a visualiser and speaker presets, clock and weather, focus timer, battery with a
   24-hour graph and a charge limit, Wi-Fi, notification center, dictation, and Claude Code and Codex usage
 - **Dock and launcher:** a floating dotted dock and a full-screen app launcher
-- **Desktop boards:** clock, music player, weather, calendar, notes and a big visualiser
+- **Desktop boards:** clock, music player, weather, calendar, notes, a countdown, system graphs and a big visualiser
 - **Moving wallpaper:** a black hole, swirl or dunes that move with your music, with the song's lyrics floating in
   time, and pause behind windows
 - **Windows:** they form from dots, dissolve, and pour into the dock; an optional glow follows the window you're using
@@ -66,7 +66,8 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 - **Dictation** (Super+H): talk anywhere and the words are typed for you, on your own computer
 - **Terminal:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim and more; also Kate,
   Floorp, Firefox, LibreWolf and Waterfox. It never replaces your own configs, and doesn't install the programs. `cava-dots` is a dotted visualiser
-- **Dot Settings:** one window for all of the theme's options
+- **Looks:** save your whole setup under a name, switch with one click and share it as a small file
+- **Dot Settings:** one window for all of the theme's options, with light by day and dark by night if you like
 - **Framework Laptop 13 Pro:** an optional EasyEffects preset for clearer speakers (offered only on that laptop), and
   the haptic touchpad's click force and haptic strength in Dot Settings
 
@@ -86,6 +87,7 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 <tr><td width="50%" align="center" valign="top"><img src="preview/timer.png" width="100%" alt="Focus timer"><br><sub>Focus timer</sub></td><td width="50%" align="center" valign="top"><img src="preview/popups.png" width="100%" alt="Notifications"><br><sub>Notifications</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/weather-board.png" width="100%" alt="Weather board"><br><sub>Weather board</sub></td><td width="50%" align="center" valign="top"><img src="preview/icons.png" width="100%" alt="Icons"><br><sub>Icons</sub></td></tr>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/boards-more.png" width="100%" alt="Calendar, notes and visualiser boards"><br><sub>Calendar, notes and visualiser boards</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/boards-new.png" width="100%" alt="System and countdown boards"><br><sub>System and countdown boards</sub></td><td width="50%" align="center" valign="top"><img src="preview/looks.png" width="100%" alt="Looks in Dot Settings"><br><sub>Looks in Dot Settings</sub></td></tr>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/shortcuts.png" width="100%" alt="Keyboard shortcuts"><br><sub>Keyboard shortcuts</sub></td></tr>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/alttab.png" width="100%" alt="Alt+Tab window cards"><br><sub>Alt+Tab window cards</sub></td></tr>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/terminals.png" width="100%" alt="Konsole and Alacritty"><br><sub>Konsole and Alacritty</sub></td></tr>
@@ -102,10 +104,11 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 
 Open **Dot Settings** from the app menu. Changes apply straight away, and the uninstaller still undoes them.
 
+- **Looks:** save everything under a name, switch between setups with one click, and share them as small files
 - **Power:** Laptop (saves battery), PC (smoothest) or Auto (switches when you plug in), and 60 Hz on battery (about half
   a watt, half an hour a charge)
 - **Windows:** the glow, gaps for tiled windows, each animation, Alt+Tab cards and title bars
-- **Colours:** light or dark mode, and the accent colour (or match it to your wallpaper picture)
+- **Colours:** light or dark mode (or switching by itself at sunrise and sunset), and the accent colour (or match it to your wallpaper picture)
 - **Desktop:** the wallpaper and its pattern, speed and brightness; focus-round quiet and dimming; Dot Search options,
   each of its extras on or off (clipboard, money, quick answers, quit, windows, timers, quiet, contacts, recent files)
   and how many site searches it lists
@@ -147,7 +150,8 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
 - **Lyrics:** while a song plays, the moving wallpaper shows its words in time. Change their spot, size and lettering
   in the wallpaper's settings. To place them anywhere, or on another wallpaper, add the **Dot Board Lyrics** widget
   instead (click a line there to jump to it); the wallpaper's own lyrics step aside while it's there.
-- **More boards:** right-click the desktop, choose **Add Widgets** and search for **Dot** (calendar, notes, visualiser).
+- **More boards:** right-click the desktop, choose **Add Widgets** and search for **Dot** (calendar, notes, visualiser,
+  countdown, and system: the last few minutes of processor, memory, temperature and network).
   Most boards have a **Dense dots** option in their settings.
 - **Move widgets:** right-click the desktop and choose **Enter Edit Mode**.
 - **Remove your old panel:** right-click it, choose **Show Panel Configuration**, then **Remove**.
@@ -156,7 +160,7 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
 
 **Alt+Space** opens it. Apps, windows, settings, files, bookmarks, open tabs, maths, site searches, your
 phone's contacts, your clipboard history (`clip`), money (`10 usd in eur`), Do Not Disturb (`quiet 1h`), timers
-(`timer 10m tea`), your open windows (`win`), quick answers (`ip`, `disk`, `uptime`...) and `quit <app>`, written out
+(`timer 10m tea`), your open windows (`win`), your looks (`look`), quick answers (`ip`, `disk`, `uptime`...) and `quit <app>`, written out
 as a sentence you finish with **Tab**. KRunner stays on **Alt+F2**.
 [More about Dot Search](docs/USAGE.md#dot-search)
 
@@ -250,7 +254,8 @@ The lock and login screens are left alone.
 
 ### What gets sent online?
 
-- Your city, to [open-meteo.com](https://open-meteo.com), if you set one for the weather
+- Your city, to [open-meteo.com](https://open-meteo.com), if you set one for the weather (and for sunrise and sunset, if you let light and dark mode
+  switch by themselves)
 - The song's title, artist and length, to [LRCLIB](https://lrclib.net), for lyrics
 - A version check to GitHub, when you open **Updates** in Dot Settings
 - The dictation models are downloaded once from Hugging Face

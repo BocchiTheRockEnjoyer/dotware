@@ -21,6 +21,7 @@ The longer guides for Dotware's bigger features. For installing, see the [README
 - Do Not Disturb: `quiet 1h`, `quiet 30m`, `quiet until 3pm`, `quiet tomorrow` or `quiet off`
 - timers on the Dot Focus Timer widget: `timer 10m tea`, `timer 30s`, `focus 50`, `focus break`, `stopwatch`, and `timer stop`
 - open windows on every desktop: `win` lists them, most recent first; `win` and a word finds one, and **Enter** goes there
+- your looks: `look` lists them, and `look night` switches to one ([more about looks](#looks))
 - quick answers from this computer (**Enter** copies them): `ip`, `uptime`, `disk`, `battery`, `memory`, `cpu` (or
   `temp`), `version` and `wifi`
 - `quit firefox` (or `kill`, `close`) asks a program to close, every window and process of it
@@ -29,6 +30,28 @@ It learns: whatever you open after typing something comes first the next time yo
 on your computer and fades over a few weeks; **Dot Settings** → **Desktop** → **Forget it all** clears it.
 
 KRunner stays on **Alt+F2**.
+
+## Looks
+
+A look is your whole setup under one name: light or dark, the accent colour, the wallpaper pattern with its speed and
+brightness, the glow, gaps, animations, title bars, dense dots, and what the bar's pop-ups show. **Dot Settings** →
+**Looks** has four to start with (Dotware, Tide, Phosphor and Quiet).
+
+- **Save yours:** set things up how you like, type a name and press **Save**. The same name again replaces it.
+- **Switch:** click one, or type `look` and its name in Dot Search. **Undo** goes back to how things were before.
+- **Share:** each look is a small file in `~/.config/framework-dots/looks`. Send one to somebody, or press **Add…** for one
+  you were given. A look can only change the settings above, so a file from somebody else can't do anything more.
+- What a look leaves alone: power settings, Dot Search, dictation, wallpaper pictures of your own, and which widgets you have.
+- From a terminal: `framework-dots-settings look save Work`, `look use Work`, `look undo`, `look list`.
+
+The uninstaller puts your saved looks in its backup folder.
+
+### Light by day, dark by night
+
+**Dot Settings** → **Colours** → **Switch by itself** changes between light and dark mode at sunrise and sunset, or at
+times you pick. It's Plasma's own switch (6.5 or newer), so it waits until you've paused for a few seconds, and Night Light
+uses the same times. Sunrise and sunset are for the city your clock shows the weather of. Picking Dark or Light yourself
+turns it off. While it's on, looks leave light and dark to it.
 
 ## Dictation
 

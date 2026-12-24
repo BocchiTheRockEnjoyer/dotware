@@ -9,6 +9,7 @@
     <entry name="searchQuit" type="Bool"><default>true</default></entry>
     <entry name="searchWindows" type="Bool"><default>true</default></entry>
     <entry name="searchTimers" type="Bool"><default>true</default></entry>
+    <entry name="searchLooks" type="Bool"><default>true</default></entry>
     <entry name="searchQuiet" type="Bool"><default>true</default></entry>
     <entry name="searchContacts" type="Bool"><default>true</default></entry>
     <entry name="recentEmpty" type="Bool"><default>true</default></entry>

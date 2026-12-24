@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Dotware settings. With no arguments it opens the Dot Settings window; the window (and you) can also use it
 from a terminal:
-  framework-dots-settings open [Power|Windows|Colours|Desktop|Bar|Dictation|Terminal|Shortcuts|Touchpad|Updates|Doctor]
+  framework-dots-settings open [Looks|Power|Windows|Colours|Desktop|Bar|Dictation|Terminal|Shortcuts|Touchpad|Updates|Doctor]
   framework-dots-settings get                  every setting, one key=value per line
   framework-dots-settings set KEY VALUE        change one, e.g.  set glow off   set gap 14   set fx.desktops on
+  framework-dots-settings look list            your looks and the ready-made ones: a look is a whole setup under one name
+  framework-dots-settings look save|use|delete NAME    look undo (back to before the last one)    look import FILE.json
   framework-dots-settings update check|now     look for a newer version on GitHub, or install it
   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
@@ -14,6 +16,7 @@ from a terminal:
 Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
+      mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  hz60 (on|off: 60 Hz on battery)
@@ -122,7 +125,7 @@ EACH = """function each(t, f) { var n = 0; panels().concat(desktops()).forEach(f
   c.widgets(x).forEach(function (w) { w.currentConfigGroup = ["General"]; f(w); n++ }) }) }); return n };
 function off(v) { return v === false || v === "false" }
 function list(v) { return typeof v === "string" ? (v ? v.split(",") : []) : v || [] };"""
-BOARDS = ["local.dotboard", "local.dotcalendar", "local.dotmedia", "local.dotnotes", "local.dotvisual", "local.dotweather"]
+BOARDS = ["local.dotboard", "local.dotcalendar", "local.dotcountdown", "local.dotmedia", "local.dotnotes", "local.dotsystem", "local.dotvisual", "local.dotweather"]
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True,
@@ -150,7 +153,7 @@ WOPTS = {
     "dotsysmon": {"showCpu": True, "showCores": True, "showMemory": True, "showGpu": True, "showDisk": True, "showStats": True,
                   "showBusiest": True},
     "dotlauncher": {"searchClip": True, "searchMoney": True, "searchAnswers": True, "searchQuit": True, "searchWindows": True,
-                    "searchTimers": True, "searchQuiet": True, "searchContacts": True, "recentEmpty": True, "siteRows": (3, 0, 3)},
+                    "searchTimers": True, "searchQuiet": True, "searchContacts": True, "searchLooks": True, "recentEmpty": True, "siteRows": (3, 0, 3)},
 }
 
 def widget_option(name, v):
@@ -468,6 +471,64 @@ def mode(v):
     """what the bell's Dark/Light button does"""
     key, kde = {"dark": ("DefaultDarkLookAndFeel", "org.kde.breezedark.desktop"), "light": ("DefaultLightLookAndFeel", "org.kde.breeze.desktop")}[pick(v, "dark", "light")]
     if quiet("plasma-apply-lookandfeel", "-a", kread("kdeglobals", "KDE", key, kde)): raise Fail("Plasma couldn't switch.")
+    if has(AUTO_WAS): mode_auto("off")       # picking one yourself ends the switching by itself, so its times go back too
+
+# Light by day and dark by night: Plasma's own switch (6.5 and later), which waits until you've been idle for a few
+# seconds. Its times are the ones Night Light uses, so what was there is kept in AUTO_WAS, and "off" puts it back.
+AUTO_WAS = STATE + "/mode-auto"
+NIGHT = [("General", "Source"), ("Location", "Automatic"), ("Location", "Latitude"), ("Location", "Longitude"),
+         ("Times", "SunriseStart"), ("Times", "SunsetStart")]
+
+def night(group, key, value):
+    """one of the day and night times; Plasma is told, so it takes effect straight away ("" = back to its default)"""
+    quiet("kwriteconfig6", "--notify", "--file", "knighttimerc", "--group", group, "--key", key, *(["--", str(value)] if value else ["--delete"]))      # -- : a longitude can start with a minus
+
+def auto_here():
+    return any(glob.glob(d + "/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so") for d in ("/usr/lib", "/usr/lib64", "/usr/lib/*-linux-gnu"))
+
+def shift(t, way):
+    """a time of day as it's kept (way -1), or as it's meant (way 1): Plasma switches halfway through Night Light's fade
+    (30 minutes, unless changed), so it's kept that much earlier"""
+    half = int(kread("knighttimerc", "Times", "TransitionDuration", "1800")) // 120
+    m = min(1439, max(0, int(t[:2]) * 60 + int(t[3:5]) + way * half))
+    return "%02d:%02d" % divmod(m, 60)
+
+def mode_auto_now():
+    if not auto_here(): return "none"
+    if kread("kdeglobals", "KDE", "AutomaticLookAndFeel") != "true": return "off"
+    if kread("knighttimerc", "General", "Source") != "Times": return "sun"
+    return "-".join(shift(kread("knighttimerc", "Times", k, d), 1) for k, d in (("SunriseStart", "06:00"), ("SunsetStart", "18:00")))
+
+def clock_place():
+    """where the clock's (or the weather board's) city is, asked from the service they use; None without a city"""
+    city = next((l[5:] for l in plasma(EACH + 'each(["local.dotclock", "local.dotweather"], function (w) { print("city=" + (w.readConfig("city") || "") + "\\n") })')
+                 if l.startswith("city=") and l[5:].strip()), "")
+    if not city: return None
+    try:
+        g = json.loads(out("curl", "-fsS", "--max-time", "10", "-G", "--data-urlencode", "name=" + city, "https://geocoding-api.open-meteo.com/v1/search?count=1"))["results"][0]
+        return round(float(g["latitude"]), 2), round(float(g["longitude"]), 2)
+    except (ValueError, LookupError, TypeError): return None
+
+def mode_auto(v):
+    if not auto_here(): raise Fail("Switching by itself needs Plasma 6.5 or newer.")
+    if v == "off":
+        quiet("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "KDE", "--key", "AutomaticLookAndFeel", "--delete")
+        if has(AUTO_WAS):
+            for (group, key), old in zip(NIGHT, json.loads(read(AUTO_WAS))): night(group, key, old)
+            mark(AUTO_WAS, False)
+        return
+    times = re.fullmatch("([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])", v)
+    if v != "sun" and not (times and v[:5] < v[6:]): raise Bad
+    if not has(AUTO_WAS): write(AUTO_WAS, js([kread("knighttimerc", *k) for k in NIGHT]))
+    if times:
+        night("Times", "SunriseStart", shift(v[:5], -1) + ":00"); night("Times", "SunsetStart", shift(v[6:], -1) + ":00"); night("General", "Source", "Times")
+    else:
+        # the clock's city is a surer guess than Plasma's location lookup; a place you gave Night Light yourself stays
+        place = None if kread("knighttimerc", "Location", "Automatic") == "false" else clock_place()
+        if place:
+            night("Location", "Latitude", place[0]); night("Location", "Longitude", place[1]); night("Location", "Automatic", "false")
+        night("General", "Source", "Location")
+    quiet("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "KDE", "--key", "AutomaticLookAndFeel", "--type", "bool", "true")
 
 
 # ---- fastfetch ----
@@ -507,7 +568,7 @@ def get():
         "dict.fan": conf_get(DICT, "fan", "40"), "dict.cool": conf_get(DICT, "cool", "no"),
         "dict.fanaccess": "none" if not fan else "yes" if os.access(fan, os.W_OK) else "no",
         "fastfetch": fastfetch_now(), "fastfetch.styles": "yes" if has(FF_STYLES + "dots.jsonc") else "no",
-        "mode": "light" if is_light() else "dark", "alttab": onoff(kr("TabBox", "LayoutName") == "framework_dots"),
+        "mode": "light" if is_light() else "dark", "mode.auto": mode_auto_now(), "look.before": "yes" if has(BEFORE) else "no", "alttab": onoff(kr("TabBox", "LayoutName") == "framework_dots"),
         "titlebars": onoff(kr("org.kde.kdecoration2", "theme").startswith("__aurorae__svg__framework-dots")),
         **from_plasma,
         "power": power_now(from_plasma), "power.auto": onoff(has(AUTO)), "hz60": onoff(has(HZ60)),
@@ -527,7 +588,7 @@ KEYS = {
     "touchpad.click": lambda v: touchpad("click", num({"light": "1", "medium": "2", "firm": "3"}.get(v, v), 1, 3)),
     "touchpad.haptic": lambda v: touchpad("haptic", num("0" if v == "off" else v, 0, 100)),
     "search": lambda v: search(is_on(v)),
-    "accent": accent, "accent.wallpaper": lambda v: accent_wallpaper(is_on(v)), "mode": mode,
+    "accent": accent, "accent.wallpaper": lambda v: accent_wallpaper(is_on(v)), "mode": mode, "mode.auto": mode_auto,
     "wallpaper": wallpaper, "bell": lambda v: bell(is_on(v)),
     "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
     "quiet": lambda v: widget_set("local.dottimer", "focusQuiet", is_on(v), TIMER_GONE),
@@ -552,6 +613,81 @@ def change(key, v):
     KEYS[key](v)
     # remember what's switched off, so the installer leaves it off when you update
     if key in ("alttab", "titlebars") or key.startswith("fx."): mark(STATE + "/off." + key, v == "off")
+
+
+# ---- looks: a whole setup under one name, each a small file you can share ----
+# Yours are in ~/.config/framework-dots/looks, the ready-made ones in the theme's own folder. A look holds only what
+# changes how things look (LOOK_KEYS), and using one sets each through change(), so a shared file can't do anything else.
+LOOKS, READY, BEFORE = CONF + "/looks", STATE + "/looks", STATE + "/look-before.json"
+LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.Lyrics",
+             "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "dense"] \
+          + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile"))]
+
+def look_read(path):
+    """a look's settings, or None if the file isn't a look"""
+    try:
+        if os.path.getsize(path) > 65536: return None
+        with open(path, encoding="utf-8") as f: d = json.load(f)["look"]
+        return {k: str(d[k]) for k in LOOK_KEYS if k in d} or None
+    except (OSError, ValueError, LookupError, TypeError): return None
+
+def looks():
+    """every look: (name, ready-made?, settings), yours first; one of yours hides a ready-made one of the same name"""
+    found = {}
+    for folder, ready in ((LOOKS, False), (READY, True)):
+        for path in sorted(glob.glob(folder + "/*.json"), key=str.lower):
+            name, d = os.path.basename(path)[:-5], look_read(path)
+            if d and name.lower() not in found: found[name.lower()] = (name, ready, d)
+    return list(found.values())
+
+def look_name(name):
+    name = " ".join(name.split())
+    if not name or len(name) > 40 or name[0] == "." or "/" in name or not name.isprintable(): raise Fail("Give it a name of up to 40 letters, without a slash.")
+    return name
+
+def look_save(path):
+    now = get()
+    # "none", "mixed" and "other" say that something isn't there to set, or is your own
+    d = {k: now[k] for k in LOOK_KEYS if now.get(k, "") not in ("", "none", "mixed", "other")}
+    if d.get("wallpaper") != "dots": d = {k: v for k, v in d.items() if not k.startswith("wp.")}
+    write(path, json.dumps({"look": d}, indent=1) + "\n")
+
+def look_use(d, undo=False):
+    """sets what differs from now; what can't be set here (a widget you don't have, say) is named, and the rest goes on"""
+    now, failed = get(), []
+    if not undo: look_save(BEFORE)
+    if now["mode.auto"] not in ("off", "none"): d = {k: v for k, v in d.items() if k != "mode"}     # the time of day decides
+    # a pattern can only be set once the moving wallpaper is there, so the order is LOOK_KEYS'
+    todo = [k for k in LOOK_KEYS if k in d and d[k].lower() != now.get(k, "").lower() and (now.get(k) != "none")
+            and not (k.startswith("w.") and k not in now)]
+    if not d.get("wallpaper", now["wallpaper"]) == "dots": todo = [k for k in todo if not k.startswith("wp.")]
+    for k in todo:
+        try: change(k, d[k])
+        except (Bad, Fail): failed.append(k)
+    print("changed=" + " ".join(k for k in todo if k not in failed))
+    if failed: print("Couldn't set: " + ", ".join(failed), file=sys.stderr)
+
+def look(verb, name):
+    if verb == "list":
+        for n, ready, d in looks(): print("%s%s" % (n, "  (ready-made)" if ready else ""))
+    elif verb == "json": print(json.dumps([{"name": n, "ready": r, "set": d} for n, r, d in looks()]))
+    elif verb == "undo":
+        d = look_read(BEFORE)
+        if not d: raise Fail("There's nothing to go back to.")
+        look_use(d, True); os.remove(BEFORE)
+    elif verb == "save": look_save(LOOKS + "/" + look_name(name) + ".json")
+    elif verb == "import":
+        d = look_read(name)
+        if not d: raise Fail("That file isn't a Dotware look.")
+        n = base = look_name(os.path.basename(name).rsplit(".json", 1)[0])[:36]; i = 2
+        while has(LOOKS + "/" + n + ".json"): n, i = "%s %d" % (base, i), i + 1
+        write(LOOKS + "/" + n + ".json", json.dumps({"look": d}, indent=1) + "\n"); print(n)
+    else:
+        n, ready, d = next((l for l in looks() if l[0].lower() == name.strip().lower()), (None, None, None))
+        if not n: raise Fail('There\'s no look called "%s".' % name)
+        if verb == "use": look_use(d)
+        elif ready: raise Fail("That one came with Dotware, so it stays.")
+        else: os.remove(LOOKS + "/" + n + ".json")
 
 
 # ---- updates: the newest version on GitHub, against the one the installer noted ----
@@ -643,6 +779,8 @@ def main(a):
         now, names = speakers(); print("speakers=" + now)
         if names is not None: print("speakers.list=" + "|".join(names))
     elif cmd == "doctor": os.execv(BIN + "framework-dots-doctor", ["framework-dots-doctor", *a[1:]])
+    elif cmd == "look" and arg in ("list", "json", "undo", "save", "use", "delete", "import"): look(arg, " ".join(a[2:]))
+    elif cmd == "look": print("Use: look list | save NAME | use NAME | delete NAME | undo | import FILE", file=sys.stderr); return 2
     elif cmd == "update" and arg == "check": update_check()
     elif cmd == "update" and arg == "now": update_run()
     elif cmd == "update": print("Use: update check | update now", file=sys.stderr); return 2

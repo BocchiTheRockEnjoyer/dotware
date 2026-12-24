@@ -48,6 +48,27 @@ QQC2.ApplicationWindow {
     onPageChanged: {
         if (pages[page] === "Updates" && !upd.latest && updState === "") checkUpdates()
         if (pages[page] === "Doctor") checkHealth()
+        if (pages[page] === "Looks") loadLooks()
+    }
+
+    // the Looks page: every look, [{ name, ready, set: { key: value } }]
+    property var looks: []
+    function loadLooks() { run(tool + " look json", (code, out) => { try { looks = JSON.parse(out) } catch (e) { looks = [] } }) }
+    function quote(t) { return "'" + String(t).replace(/'/g, "'\\''") + "'" }
+    // is this look the one on now? (what isn't on this computer doesn't count, nor the mode while it switches by itself)
+    function lookOn(l) {
+        return loaded && Object.keys(l.set).every(k => s[k] === undefined || s[k] === "none" || (k === "mode" && s["mode.auto"] !== "off" && s["mode.auto"] !== "none")
+                                                       || s[k].toLowerCase() === l.set[k].toLowerCase())
+    }
+    function look(verb, name, done) {
+        busy++; message = ""
+        run(tool + " look " + verb + (name ? " " + quote(name) : ""), (code, out, err) => {
+            busy--
+            message = err.trim() || (code !== 0 ? "That didn't work." : "")
+            // a new accent: this window comes back in the right colours, as on the Colours page
+            if (/^changed=(.* )?accent( |$)/m.test(out)) { run("setsid " + tool + " open Looks >/dev/null 2>&1 &", () => reopened.start()); return }
+            refresh(); loadLooks(); if (done && code === 0) done(out.trim())
+        })
     }
 
     // the Doctor page: framework-dots-doctor's checks, one per line: status, what, found, fix
@@ -141,7 +162,7 @@ QQC2.ApplicationWindow {
         // Dot Settings menu entry claims (StartupWMClass), so it gets its own name and icon in the dock
         Qt.application.domain = "dots.framework"; Qt.application.name = "Dot Settings"
         visible = true
-        refresh(); checkExtras()
+        refresh(); checkExtras(); loadLooks()
         // `framework-dots-settings open Colours` opens on that section
         var a = Qt.application.arguments, i = pages.indexOf(a[a.length - 1])
         if (i >= 0) page = i
@@ -179,6 +200,7 @@ QQC2.ApplicationWindow {
         folder: ["###....", "#######", "#.....#", "#.....#", "#.....#", "#######", "......."],
         picker: ["...#...", "..###..", ".#####.", "#######", "#######", ".#####.", "..###.."],
         down:   ["...#...", "...#...", "#..#..#", ".#.#.#.", "..###..", "...#...", "#######"],
+        bin:    ["..###..", "#######", ".#...#.", ".#.#.#.", ".#.#.#.", ".#...#.", ".#####."],
         key:    [".###...", "#...#..", "#...#..", ".###...", "..#....", "..###..", "..#.##."]
     })
     // a button with a dotted icon
@@ -197,6 +219,44 @@ QQC2.ApplicationWindow {
                 QQC2.Label { text: db.label; opacity: db.enabled ? 1 : 0.4; Layout.alignment: Qt.AlignVCenter }
             }
         }
+    }
+    // a look's card: its wallpaper pattern in its accent, on a dark or light screen
+    component LookPicture: Canvas {
+        id: lp
+        property var set: ({})
+        readonly property bool light: (set.mode || app.s.mode) === "light"
+        readonly property string pattern: (set.wallpaper || app.s.wallpaper) === "dots" ? set["wp.Pattern"] || "blackhole" : "blackhole"
+        onSetChanged: requestPaint()
+        onLightChanged: requestPaint()
+        onPatternChanged: requestPaint()
+        // how lit the dot at (x, y) is, 0 to 1; x runs from -1.7 to 1.7 and y from -1 to 1
+        function lit(x, y) {
+            var r = Math.hypot(x, y), a = Math.atan2(y, x), hash = Math.abs(Math.sin(x * 91.7 + y * 47.3) * 437.58) % 1
+            if (pattern === "swirl") return r > 1.5 ? 0 : Math.pow(0.5 + 0.5 * Math.sin(a * 2 - r * 6), 2) * (1.3 - r * 0.7)
+            if (pattern === "dunes") { var top = 0.15 + 0.18 * Math.sin(x * 2.2 + 1) + 0.08 * Math.sin(x * 5); return y > top ? 0.35 + 0.6 * Math.exp(-(y - top) * 5) - 0.25 * hash : hash > 0.97 ? 0.5 : 0 }
+            if (pattern === "jet") return Math.max(Math.exp(-Math.pow(x / 0.09, 2)) * (r > 0.3 ? 0.9 - 0.4 * Math.abs(y) : 0), Math.abs(y) < 0.1 && r > 0.3 ? 1.1 - Math.abs(x) * 0.7 : 0, Math.abs(r - 0.32) < 0.07 ? 0.9 : 0)
+            // the black hole, seen from the side; "dive" ends in its disc, seen from above
+            var d = pattern === "dive" ? r : Math.hypot(x, (y - x * 0.18) * 2.4)
+            if (r < 0.3) return pattern === "dive" || y < 0.12 ? 0 : 0.8
+            return Math.max(Math.abs(r - 0.38) < 0.08 ? 1 : 0, d > 0.4 && d < 1.45 ? 1.15 - d * 0.75 - 0.25 * hash : 0)
+        }
+        onPaint: {
+            var c = getContext("2d"), p = 5, n = Math.floor(width / p), m = Math.floor(height / p); c.reset()
+            c.fillStyle = light ? "#ececec" : "#0c0c0c"; c.beginPath(); c.roundedRect(0, 0, width, height, 4, 4); c.fill()
+            for (var j = 1; j < m - 1; j++) for (var i = 1; i < n - 1; i++) {
+                var v = Math.max(0, Math.min(1, lit((i + 0.5 - n / 2) / (m / 2), (j + 0.5 - m / 2) / (m / 2))))
+                c.globalAlpha = 0.12 + 0.88 * v; c.fillStyle = v > 0.05 ? set.accent || app.accent : light ? "#999" : "#666"
+                c.beginPath(); c.arc((i + 0.5) * p + (width - n * p) / 2, (j + 0.5) * p + (height - m * p) / 2, p * (0.2 + 0.2 * v), 0, 6.2832); c.fill()
+            }
+        }
+    }
+    property string dropping: ""        // the look about to be deleted
+    Kirigami.PromptDialog {
+        id: dropLook
+        title: "Delete this look?"
+        subtitle: "\"" + app.dropping + "\" goes for good. How things look now stays as it is."
+        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+        onAccepted: app.look("delete", app.dropping)
     }
     // a dotted rule: a row of dots in the accent colour that dither out to the right, like the glow
     component DotRule: Item {
@@ -305,8 +365,9 @@ QQC2.ApplicationWindow {
     }
 
     // ---- layout: sections on the left, the open one on the right ----
-    readonly property var pages: ["Power", "Windows", "Colours", "Desktop", "Bar", "Dictation", "Terminal", "Shortcuts", "Touchpad", "Updates", "Doctor"]
+    readonly property var pages: ["Looks", "Power", "Windows", "Colours", "Desktop", "Bar", "Dictation", "Terminal", "Shortcuts", "Touchpad", "Updates", "Doctor"]
     readonly property var icons: [
+        ["......###", "......#.#", "..#######", "..#....#.", "#######..", "#....#...", "#....#...", "######..."],   // cards, one behind another
         ["........", "#######.", "#.....##", "#.###.##", "#.###.##", "#.....##", "#######.", "........"],   // a battery
         ["#########", "#########", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#########"],   // a window
         ["....#....", "...###...", "..#####..", ".#######.", "#########", "#########", ".#######.", "..#####.."],   // a drop of colour
@@ -382,6 +443,86 @@ QQC2.ApplicationWindow {
                     height: open ? open.implicitHeight : 0
                     currentIndex: app.page
                     onCurrentIndexChanged: scroll.contentItem.contentY = 0      // each page opens at its top
+
+                    // ---------------- Looks ----------------
+                    Page {
+                        title: "Looks"
+                        Hint { text: "A look is your whole setup under one name: the colours, wallpaper, glow, gaps, animations, boards and what the bar shows. Pick one to switch to it, or type <tt>look</tt> in Dot Search." }
+                        Flow {
+                            Layout.fillWidth: true; Layout.topMargin: 6; spacing: 12
+                            Repeater {
+                                model: app.looks
+                                QQC2.AbstractButton {
+                                    id: card
+                                    required property var modelData
+                                    readonly property bool current: app.lookOn(modelData)
+                                    width: 172; height: 142
+                                    enabled: app.loaded && app.busy === 0; hoverEnabled: true
+                                    Accessible.name: modelData.name
+                                    onClicked: if (!current) app.look("use", modelData.name)
+                                    background: Rectangle {
+                                        radius: 6
+                                        color: card.current ? Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.14) : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, card.hovered ? 0.07 : 0.04)
+                                        border.width: 1; border.color: card.current || card.visualFocus ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.14)
+                                    }
+                                    contentItem: Item {
+                                        LookPicture { x: 6; y: 6; width: parent.width - 12; height: 92; set: card.modelData.set }
+                                        QQC2.Label {
+                                            anchors { left: parent.left; right: bin.visible ? bin.left : parent.right; bottom: parent.bottom; margins: 10 }
+                                            text: card.modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight; font.bold: card.current
+                                        }
+                                        QQC2.ToolButton {
+                                            id: bin
+                                            visible: !card.modelData.ready && (card.hovered || hovered)
+                                            anchors { right: parent.right; bottom: parent.bottom; margins: 4 }
+                                            width: 28; height: 28
+                                            Accessible.name: "Delete " + card.modelData.name
+                                            QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Delete"
+                                            onClicked: { app.dropping = card.modelData.name; dropLook.open() }
+                                            DotGlyph { anchors.centerIn: parent; rows: app.glyphs.bin; dot: 1.7 }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Setting {
+                            visible: app.s["look.before"] === "yes"
+                            name: "Go back"
+                            about: "To how everything was before the last look you picked."
+                            QQC2.Button { text: "Undo"; enabled: app.busy === 0; onClicked: app.look("undo") }
+                        }
+                        Heading { text: "SAVE YOURS" }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 6
+                            QQC2.Label { text: "Save how everything looks now" }
+                            RowLayout {
+                                QQC2.TextField { id: lookName; placeholderText: "Work"; maximumLength: 40; implicitWidth: 220; onAccepted: if (keep.enabled) keep.clicked() }
+                                QQC2.Button {
+                                    id: keep
+                                    readonly property bool again: app.looks.some(l => !l.ready && l.name.toLowerCase() === lookName.text.trim().toLowerCase())
+                                    text: again ? "Replace" : "Save"
+                                    enabled: app.loaded && app.busy === 0 && lookName.text.trim() !== ""
+                                    onClicked: app.look("save", lookName.text, () => lookName.text = "")
+                                }
+                            }
+                        }
+                        Heading { text: "SHARE" }
+                        Setting {
+                            name: "Your looks are small files"
+                            about: "Send one to somebody, or add one you were given. A look can only change the settings above, nothing else on your computer."
+                            RowLayout {
+                                DotButton {
+                                    label: "Add…"; glyph: app.glyphs.down; enabled: app.busy === 0
+                                    onClicked: app.run("kdialog --title 'Add a look' --getopenfilename \"$HOME\" 'Dotware looks (*.json)'", (code, out) => {
+                                        if (code === 0 && out.trim()) app.look("import", out.trim(), name => app.message = "Added: " + name) })
+                                }
+                                DotButton {
+                                    label: "Open folder"; glyph: app.glyphs.folder
+                                    onClicked: app.run('d="${XDG_CONFIG_HOME:-$HOME/.config}/framework-dots/looks"; mkdir -p "$d"; xdg-open "$d" >/dev/null 2>&1 &')
+                                }
+                            }
+                        }
+                    }
 
                     // ---------------- Power ----------------
                     Page {
@@ -603,6 +744,39 @@ QQC2.ApplicationWindow {
                                 }
                             }
                         }
+                        Setting {
+                            id: auto
+                            visible: app.loaded && (app.s["mode.auto"] || "none") !== "none"
+                            readonly property string now: app.s["mode.auto"] || "off"
+                            readonly property bool timed: now.indexOf("-") > 0
+                            name: "Switch by itself"
+                            about: (now === "sun" ? "Light from sunrise and dark from sunset, for the city your clock shows the weather of (or where Plasma thinks you are)." : timed ? "Light between these times, and dark the rest of the day." : "Light by day and dark by night.")
+                                   + (now === "off" ? "" : " Plasma does the switching, once you've paused for a few seconds. Night Light uses the same times. Picking Dark or Light yourself turns this off.")
+                            QQC2.ComboBox {
+                                readonly property var values: ["off", "sun", "07:00-19:00"]
+                                model: ["Off", "At sunrise and sunset", "At set times"]; implicitWidth: 220
+                                currentIndex: auto.timed ? 2 : Math.max(0, values.indexOf(auto.now))
+                                enabled: app.busy === 0
+                                onActivated: i => app.set("mode.auto", values[i])
+                            }
+                        }
+                        Setting {
+                            visible: auto.visible && auto.timed
+                            name: "Light from, dark from"
+                            RowLayout {
+                                component Clock: QQC2.SpinBox {      // in steps of a quarter of an hour
+                                    property int part
+                                    implicitWidth: 110; from: 1; to: 95
+                                    value: { var t = (auto.now.split("-")[part] || "0:0").split(":"); return Number(t[0]) * 4 + Math.floor(Number(t[1]) / 15) }
+                                    textFromValue: v => String(Math.floor(v / 4)).padStart(2, "0") + ":" + String(v % 4 * 15).padStart(2, "0")
+                                    enabled: app.busy === 0
+                                    onValueModified: timesApply.restart()
+                                }
+                                Clock { id: dayAt; part: 0; to: nightAt.value - 1 }
+                                Clock { id: nightAt; part: 1; from: dayAt.value + 1 }
+                                Timer { id: timesApply; interval: 900; onTriggered: app.set("mode.auto", dayAt.textFromValue(dayAt.value) + "-" + dayAt.textFromValue(nightAt.value)) }
+                            }
+                        }
                         Heading { text: "IN PLASMA'S SETTINGS" }
                         PlasmaPage { name: "Global Theme"; about: "Dotware and Dotware Light are here too (leave the layout option unticked)."; kcmName: "kcm_lookandfeel" }
                         PlasmaPage { name: "Fonts"; about: "Space Mono everywhere, as set by the installer."; kcmName: "kcm_fonts" }
@@ -722,6 +896,7 @@ QQC2.ApplicationWindow {
                         WSetting { wkey: "w.dotlauncher.searchQuit"; name: "Quit programs"; about: "<tt>quit firefox</tt> asks it to close." }
                         WSetting { wkey: "w.dotlauncher.searchWindows"; name: "Open windows"; about: "<tt>win</tt> lists the windows on every desktop." }
                         WSetting { wkey: "w.dotlauncher.searchTimers"; name: "Timers"; about: "<tt>timer 10m tea</tt>, <tt>focus</tt>, <tt>stopwatch</tt> on the Focus Timer." }
+                        WSetting { wkey: "w.dotlauncher.searchLooks"; name: "Looks"; about: "<tt>look night</tt> switches to a look you saved." }
                         WSetting { wkey: "w.dotlauncher.searchQuiet"; name: "Do Not Disturb"; about: "<tt>quiet 1h</tt>, <tt>quiet until 3pm</tt>." }
                         WSetting { wkey: "w.dotlauncher.searchContacts"; name: "Phone contacts"; about: "<tt>call</tt> and <tt>text</tt>, through KDE Connect." }
                         WSetting { wkey: "w.dotlauncher.recentEmpty"; name: "Recent files before you type"; about: "The latest files and folders, when Dot Search opens." }
