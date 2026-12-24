@@ -217,7 +217,10 @@ PlasmoidItem {
     readonly property var lastSleep: sleeps.length && Date.now() - sleeps[sleeps.length - 1][0] < 3 * 86400000 ? sleeps[sleeps.length - 1] : null
     // charge history from UPower, read only while the pop-up is open
     property var history: []
-    readonly property int histCols: 72      // 20 minutes each
+    readonly property bool dense: Plasmoid.configuration.dense
+    readonly property int histCols: dense ? 144 : 72      // 10 or 20 minutes each
+    property string histOut: ""
+    onHistColsChanged: history = buildHistory(histOut)
     property real histStart: 0
     P5Support.DataSource {
         id: hist
@@ -225,7 +228,7 @@ PlasmoidItem {
         readonly property string cmd: "b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && gdbus call --system --dest org.freedesktop.UPower --object-path \"$b\" --method org.freedesktop.UPower.Device.GetHistory charge 90000 500 2>/dev/null"
         interval: 60000
         connectedSources: root.expanded ? [cmd] : []
-        onNewData: (src, d) => root.history = root.buildHistory(d.stdout)
+        onNewData: (src, d) => { root.histOut = d.stdout; root.history = root.buildHistory(d.stdout) }
     }
     function buildHistory(out) {
         var pts = [], re = /\((?:uint32 )?(\d+), ([\d.]+), (?:uint32 )?(\d+)\)/g, m
@@ -349,7 +352,7 @@ PlasmoidItem {
                 visible: Plasmoid.configuration.showGraph
                 opacity: root.history.length > 0 ? 1 : 0       // keeps its space while loading, so the popup doesn't change size
                 Layout.alignment: Qt.AlignHCenter
-                columns: root.history; start: root.histStart; rows: 20; pitch: (col.width - axisW) / root.histCols
+                columns: root.history; start: root.histStart; rows: root.dense ? 40 : 20; pitch: (col.width - axisW) / root.histCols
                 ink: root.ink; accent: Kirigami.Theme.highlightColor
             }
             // the week in one short line, and what's busiest now: the top one, click for the top five as dot bars

@@ -122,15 +122,17 @@ PlasmoidItem {
                         width: 272 / view.cores; height: 30
                         Sensors.Sensor { id: cs; sensorId: "cpu/cpu" + cr.index + "/usage"; enabled: view.live; updateRateLimit: 2000 }
                         readonly property real u: root.n(cs)
-                        readonly property int lit: u < 3 ? 0 : Math.max(1, Math.round(u / 20))
+                        readonly property int k: Plasmoid.configuration.dense ? 2 : 1
+                        readonly property int lit: u < 3 ? 0 : Math.max(1, Math.round(u / 20 * k))
                         Repeater {
-                            model: 5
+                            model: 5 * cr.k * cr.k
                             Rectangle {
                                 required property int index
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: index * 6; width: 5; height: 5; radius: 2.5
-                                color: cr.u >= 85 ? root.warn : index === 5 - cr.lit ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                                opacity: index >= 5 - cr.lit ? 1 : 0.15
+                                readonly property int row: Math.floor(index / cr.k)
+                                x: cr.width / 2 - 3 + (index % cr.k + 0.5) * 6 / cr.k - width / 2
+                                y: row * 6 / cr.k; width: 5 / cr.k; height: width; radius: width / 2
+                                color: cr.u >= 85 ? root.warn : cr.lit > 0 && row >= 5 * cr.k - cr.lit && row < 5 * cr.k - cr.lit + cr.k ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                opacity: row >= 5 * cr.k - cr.lit ? 1 : 0.15
                             }
                         }
                     }

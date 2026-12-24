@@ -1,5 +1,6 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
 Item {
     id: s
     property var glyph: []
@@ -25,17 +26,18 @@ Item {
         id: track
         anchors { left: icon.right; leftMargin: 14; right: pct.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
         height: 26
-        readonly property real pitch: 8
+        readonly property int k: Plasmoid.configuration.dense ? 2 : 1       // "Dense dots": four finer dots for each
+        readonly property real pitch: 8 / k
         readonly property int cols: Math.max(1, Math.floor(width / pitch))
         readonly property int lit: s.shown <= 0 ? 0 : Math.max(1, Math.round(s.shown * cols))
         Repeater {
-            model: track.cols * 2
+            model: track.cols * 2 * track.k
             Rectangle {
                 required property int index
-                readonly property int col: Math.floor(index / 2)
-                x: col * track.pitch; y: 6 + (index % 2) * track.pitch
-                width: 6; height: 6; radius: 3
-                color: col === track.lit - 1 && !s.faded ? Kirigami.Theme.highlightColor : s.ink
+                readonly property int col: Math.floor(index / (2 * track.k))
+                x: col * track.pitch; y: 6 + index % (2 * track.k) * track.pitch
+                width: 6 / track.k; height: width; radius: width / 2
+                color: col >= track.lit - track.k && col < track.lit && !s.faded ? Kirigami.Theme.highlightColor : s.ink
                 opacity: col < track.lit ? (s.faded ? 0.4 : 1) : 0.16
             }
         }

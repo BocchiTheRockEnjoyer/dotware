@@ -846,6 +846,12 @@ QQC2.ApplicationWindow {
                             enabled: app.s.dense !== "none"
                             Toggle { key: "dense" }
                         }
+                        Setting {
+                            name: "Dense dots in the bar"
+                            about: app.s["dense.bar"] === "mixed" ? "On in some widgets now. Finer meters, graphs and covers in the bar and its pop-ups." : "Finer meters, graphs and covers in the bar and its pop-ups."
+                            visible: app.loaded && app.s["dense.bar"] !== undefined && app.s["dense.bar"] !== "none"
+                            Toggle { key: "dense.bar" }
+                        }
                         Setting { name: "Dim other windows during focus rounds"; about: "The windows you're not using fade a little while a Focus Timer round runs, so the one you're working in stands out."; Toggle { key: "focusdim" } }
                         Setting { name: "Quiet during focus rounds"; about: "The Focus Timer turns on Do Not Disturb while a focus round runs, and off again for the break."; Toggle { key: "quiet" } }
                         Setting { name: "KDE's own bell in the tray"; about: "The Dotware bell does the same and more. Pop-ups appear either way."; Toggle { key: "bell" } }

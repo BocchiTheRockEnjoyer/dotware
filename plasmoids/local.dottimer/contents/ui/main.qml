@@ -346,13 +346,20 @@ PlasmoidItem {
                                 spacing: 3
                                 Repeater {
                                     model: 6
-                                    Rectangle {
+                                    Grid {
+                                        id: round
                                         required property int index
                                         readonly property bool lit: 5 - index < modelData.n
-                                        width: 5; height: 5; radius: 2.5
+                                        columns: Plasmoid.configuration.dense ? 2 : 1; spacing: 0.75
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        color: lit && modelData.today ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                                         opacity: lit ? 1 : 0.15
+                                        Repeater {
+                                            model: round.columns * round.columns
+                                            Rectangle {
+                                                width: round.columns === 2 ? 2.125 : 5; height: width; radius: width / 2
+                                                color: round.lit && modelData.today ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                            }
+                                        }
                                     }
                                 }
                                 PC.Label {

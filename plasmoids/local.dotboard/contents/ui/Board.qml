@@ -11,7 +11,7 @@ Item {
     property bool dense: false
     readonly property int k: dense ? 2 : 1
     // what doesn't simply scale: where the date, the time and the track sit, and the grid's dot size
-    readonly property var face: dense ? { dateX: 5, dateY: 4, ampmRight: 16, timeY: 16, trackY: 52, gridDot: 0.36 }
+    readonly property var face: dense ? { dateX: 5, dateY: 4, ampmRight: 16, timeY: 19, trackY: 56, gridDot: 0.36 }
                                       : { dateX: 3, dateY: 2, ampmRight: 10, timeY: 10, trackY: 28, gridDot: 0.38 }
 
     BoardLook { id: look }      // the scheme-following board colours (BoardLook.qml)

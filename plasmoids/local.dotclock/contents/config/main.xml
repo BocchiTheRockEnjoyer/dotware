@@ -8,4 +8,6 @@
     <entry name="showDate" type="Bool"><default>true</default></entry>
     <entry name="showHours" type="Bool"><default>true</default></entry>
     <entry name="showDays" type="Bool"><default>true</default></entry>
+    <!-- "Dense dots": four finer dots for each on the meters, graphs and pictures (set from Dot Settings) -->
+    <entry name="dense" type="Bool"><default>false</default></entry>
 </group></kcfg>

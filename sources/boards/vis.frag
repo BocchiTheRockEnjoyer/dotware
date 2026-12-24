@@ -44,6 +44,6 @@ void main() {
     vec2 q = fract(px / pitch) - 0.5;
     float d = length(q), rad = s > 0.0 ? 0.42 : 0.38;
     float a = clamp((rad - d) * pitch + 0.5, 0.0, 1.0);
-    vec4 c = s == 2.0 ? accent : s == 1.0 ? ink : s == 3.0 ? vec4(ink.rgb, 0.5) : gridInk * unlit;
-    fragColor = vec4(c.rgb * c.a, c.a) * a * qt_Opacity;
+    vec4 c = s == 2.0 ? accent : s == 1.0 ? ink : s == 3.0 ? vec4(ink.rgb, 1.0) * 0.5 : gridInk * unlit;       // Qt's colours come with their opacity already multiplied in
+    fragColor = c * a * qt_Opacity;
 }

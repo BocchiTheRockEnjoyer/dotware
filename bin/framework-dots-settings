@@ -19,6 +19,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
+      dense.bar (on|off: the bar's meters and pop-ups)
       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  hz60 (on|off: 60 Hz on battery)
       quiet focusdim (on|off: Do Not Disturb / dim the other windows during focus rounds)
       glow.fps (1-10: the settled glow's updates a second)  glow.beat (off|on|ac: the glow pulses to music; ac: only plugged in)
@@ -126,6 +127,7 @@ EACH = """function each(t, f) { var n = 0; panels().concat(desktops()).forEach(f
 function off(v) { return v === false || v === "false" }
 function list(v) { return typeof v === "string" ? (v ? v.split(",") : []) : v || [] };"""
 BOARDS = ["local.dotboard", "local.dotcalendar", "local.dotcountdown", "local.dotmedia", "local.dotnotes", "local.dotsystem", "local.dotvisual", "local.dotweather"]
+DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "local.dotdictate", "local.dotplaying", "local.dotsysmon", "local.dottimer"]
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True,
@@ -164,9 +166,9 @@ def widget_option(name, v):
 
 def plasma_get():
     """everything only Plasma knows, in one script: the wallpaper (from the first desktop that has ours), Dense dots on the
-    boards, KDE's bell, the focus rounds' switches, and every widget option (from the first of each widget)"""
+    boards and in the bar, KDE's bell, the focus rounds' switches, and every widget option (from the first of each widget)"""
     lines = plasma(EACH + """
-    var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", lit = 0, unlit = 0, bell = "on", quiet = "none", fdim = "none", seen = {};
+    var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", bell = "on", quiet = "none", fdim = "none", seen = {};
     function say(v, d) { if (v === undefined || v === null || v === "") v = d; return v === true || v === "true" ? "on" : off(v) ? "off" : v }
     desktops().forEach(function (d) {
       if (d.wallpaperPlugin == wall) { if (wp != "dots") { wp = "dots"; d.currentConfigGroup = ["Wallpaper", wall, "General"];
@@ -174,15 +176,15 @@ def plasma_get():
       else if (wp == "other" && d.wallpaperPlugin == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
         if (String(d.readConfig("Image")).indexOf("dot-matrix-blackhole") >= 0) wp = "picture" }
     });
-    each(%s, function (w) { if (say(w.readConfig("dense"), false) == "on") lit++; else unlit++ });
+    function dense(types) { var lit = 0, n = each(types, function (w) { if (say(w.readConfig("dense"), false) == "on") lit++ }); return !n ? "none" : lit == n ? "on" : lit ? "mixed" : "off" }
     each(%s, function (t) { if (list(t.readConfig("hiddenItems")).indexOf(%s) >= 0) bell = "off" });
     each("local.dottimer", function (w) { quiet = off(w.readConfig("focusQuiet")) ? "off" : "on"; fdim = off(w.readConfig("focusDim")) ? "off" : "on" });
     print("quiet=" + quiet + "\\nfocusdim=" + fdim + "\\nwallpaper=" + wp + "\\n" + o
-          + "dense=" + (lit && !unlit ? "on" : lit ? "mixed" : unlit ? "off" : "none") + "\\nbell=" + bell + "\\n");
+          + "dense=" + dense(%s) + "\\ndense.bar=" + dense(%s) + "\\nbell=" + bell + "\\n");
     each(Object.keys(opts).map(function (t) { return "local." + t }), function (w) {
       var t = String(w.type).replace("local.", ""); if (seen[t]) return; seen[t] = 1;
       Object.keys(opts[t]).forEach(function (k) { var d = opts[t][k]; print("w." + t + "." + k + "=" + say(w.readConfig(k), d === true ? d : d[0]) + "\\n") }) })
-    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(BOARDS), js(TRAY), js(KBELL)))
+    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(TRAY), js(KBELL), js(BOARDS), js(DENSE_BAR)))
     return dict(l.split("=", 1) for l in lines if "=" in l)
 
 
@@ -587,6 +589,7 @@ KEYS = {
     "accent": accent, "accent.wallpaper": lambda v: accent_wallpaper(is_on(v)), "mode": mode, "mode.auto": mode_auto,
     "wallpaper": wallpaper, "bell": lambda v: bell(is_on(v)),
     "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
+    "dense.bar": lambda v: widget_set(DENSE_BAR, "dense", is_on(v)),
     "quiet": lambda v: widget_set("local.dottimer", "focusQuiet", is_on(v), TIMER_GONE),
     "focusdim": lambda v: widget_set("local.dottimer", "focusDim", is_on(v), TIMER_GONE),
     "dict.mode": lambda v: conf_set(DICT, "mode", pick(v, "accurate", "live")),
@@ -616,7 +619,7 @@ def change(key, v):
 # changes how things look (LOOK_KEYS), and using one sets each through change(), so a shared file can't do anything else.
 LOOKS, READY, BEFORE = CONF + "/looks", STATE + "/looks", STATE + "/look-before.json"
 LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.Lyrics",
-             "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "dense"] \
+             "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "dense", "dense.bar"] \
           + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile"))]
 
 def look_read(path):

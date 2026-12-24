@@ -49,7 +49,7 @@ PlasmoidItem {
         Layout.fillHeight: true
         Row {
             id: row
-            anchors.right: parent.right
+            x: Plasmoid.formFactor === PlasmaCore.Types.Planar ? (parent.width - width) / 2 : parent.width - width      // on the desktop: in the middle
             height: parent.height
             Repeater {
                 model: root.ordered

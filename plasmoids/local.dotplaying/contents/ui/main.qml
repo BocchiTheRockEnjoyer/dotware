@@ -132,6 +132,7 @@ PlasmoidItem {
     component Vis: Item {
         id: vis
         property real pitch: 4
+        readonly property int k: pitch >= 8 && Plasmoid.configuration.dense ? 2 : 1       // "Dense dots": four finer dots for each
         width: dots.width; height: dots.height
         Row {
             id: dots
@@ -143,11 +144,13 @@ PlasmoidItem {
                     required property int index
                     width: vis.pitch; height: vis.pitch * 5
                     Repeater {
-                        model: 5
+                        model: 5 * vis.k * vis.k
                         Rectangle {
                             required property int index
-                            readonly property int v: root.playing ? (root.grid[c.index * 5 + index] ?? 0) : (index === 4 ? 1 : 0)
-                            y: index * vis.pitch; width: vis.pitch * 0.8; height: width; radius: width / 2
+                            readonly property int row: Math.floor(index / vis.k)
+                            readonly property int cell: Math.floor(row / vis.k)
+                            readonly property int v: root.playing ? (root.grid[c.index * 5 + cell] ?? 0) : (cell === 4 ? 1 : 0)
+                            x: index % vis.k * vis.pitch / vis.k; y: row * vis.pitch / vis.k; width: vis.pitch / vis.k * 0.8; height: width; radius: width / 2
                             color: v === 2 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                             opacity: v === 0 ? 0.18 : v === 3 ? 0.5 : 1
                         }
@@ -237,17 +240,20 @@ PlasmoidItem {
         property real pitch: 3
         property color tint: Kirigami.Theme.textColor
         readonly property int n: rows9.length
+        readonly property int k: pitch >= 3 && Plasmoid.configuration.dense ? 2 : 1
         width: n * pitch + 14; height: n * pitch + 14
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         opacity: enabled ? 1 : 0.25
         Repeater {
-            model: gl.n * gl.n
+            model: gl.n * gl.n * gl.k * gl.k
             Rectangle {
                 required property int index
-                visible: gl.n > 0 && gl.rows9[Math.floor(index / gl.n)][index % gl.n] === "#"
-                x: 7 + (index % gl.n) * gl.pitch; y: 7 + Math.floor(index / gl.n) * gl.pitch
-                width: gl.pitch * 0.84; height: width; radius: width / 2
+                readonly property int cx: index % (gl.n * gl.k)
+                readonly property int cy: Math.floor(index / (gl.n * gl.k))
+                visible: gl.n > 0 && gl.rows9[Math.floor(cy / gl.k)]?.[Math.floor(cx / gl.k)] === "#"
+                x: 7 + cx * gl.pitch / gl.k; y: 7 + cy * gl.pitch / gl.k
+                width: gl.pitch / gl.k * 0.84; height: width; radius: width / 2
                 color: gl.containsMouse ? Kirigami.Theme.highlightColor : gl.tint
             }
         }
@@ -256,17 +262,19 @@ PlasmoidItem {
         id: dts
         property real value: 0
         property int cols: 33
+        readonly property int k: Plasmoid.configuration.dense ? 2 : 1
         signal picked(real f)
         signal scrolled(int dir)
-        readonly property int lit: value <= 0 ? 0 : Math.max(1, Math.round(Math.min(1, value) * cols))
+        readonly property int lit: value <= 0 ? 0 : Math.max(1, Math.round(Math.min(1, value) * cols * k))
         implicitWidth: cols * 8; implicitHeight: 14
         Repeater {
-            model: dts.cols
+            model: dts.cols * dts.k * dts.k
             Rectangle {
                 required property int index
-                x: index * 8 + 1; y: 4; width: 6; height: 6; radius: 3
-                color: index === dts.lit - 1 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                opacity: index < dts.lit ? 1 : 0.18
+                readonly property int col: Math.floor(index / dts.k)
+                x: (col * 8 + 1) / dts.k; y: 3 + (index % dts.k * 8 + 1) / dts.k; width: 6 / dts.k; height: width; radius: width / 2
+                color: col >= dts.lit - dts.k && col < dts.lit ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                opacity: col < dts.lit ? 1 : 0.18
             }
         }
         MouseArea {
@@ -289,9 +297,13 @@ PlasmoidItem {
         Image { id: img; source: root.art; asynchronous: true; visible: false; sourceSize.width: 400; onStatusChanged: if (status === Image.Ready) probe.fetch() }
         readonly property bool hasArt: root.art !== "" && img.status === Image.Ready
         readonly property bool wide: hasArt && img.implicitHeight > 0 && img.implicitWidth / img.implicitHeight > 1.3
-        readonly property int dc: 88
-        readonly property int dr: wide ? 50 : 88
-        onDrChanged: probe.fetch()
+        // the cover's dots across and down; "Dense dots" has them 2 px apart instead of 3
+        readonly property bool dense: Plasmoid.configuration.dense
+        readonly property int dc: dense ? 132 : 88
+        readonly property int dr: wide ? (dense ? 75 : 50) : dc
+        readonly property real dp: 264 / dc
+        onDrChanged: Qt.callLater(probe.fetch)
+        onDcChanged: { probe.px = []; probe.done = ""; Qt.callLater(probe.fetch) }
         CoverSampler {    // cover sampled at 2x2 pixels per dot, hidden
             id: probe
             image: img; art: root.art; cols: view.dc; rows: view.dr; block: 2
@@ -307,7 +319,7 @@ PlasmoidItem {
             spacing: 8
             Rectangle {
                 Layout.preferredWidth: 264
-                Layout.preferredHeight: view.hasArt ? view.dr * 3 : 110
+                Layout.preferredHeight: view.hasArt ? view.dr * view.dp : 110
                 radius: 12; color: look.boardColor(0.9); border.color: look.edge; border.width: 1
                 Canvas {
                     id: cover
@@ -316,13 +328,13 @@ PlasmoidItem {
                     NumberAnimation { id: appear; target: cover; property: "opacity"; to: 1; duration: 350 }
                     onHeightChanged: requestPaint()
                     onPaint: {
-                        var c = getContext("2d"), a = probe.px, C = view.dc, R = view.dr, cr = 4.2; c.reset()
+                        var c = getContext("2d"), a = probe.px, C = view.dc, R = view.dr, s = view.dp, cr = 12.6 / s; c.reset()
                         if (a.length !== C * R) return
                         for (var i = 0; i < a.length; i++) {
                             var x = i % C, y = Math.floor(i / C)
                             var ex = Math.max(cr - x - 0.5, x + 0.5 - (C - cr), 0), ey = Math.max(cr - y - 0.5, y + 0.5 - (R - cr), 0)
                             if (ex * ex + ey * ey > cr * cr * 0.85) continue
-                            c.fillStyle = Qt.rgba(a[i][0] / 255, a[i][1] / 255, a[i][2] / 255, 1); c.beginPath(); c.arc((x + 0.5) * 3, (y + 0.5) * 3, 1.4, 0, 6.2832); c.fill()
+                            c.fillStyle = Qt.rgba(a[i][0] / 255, a[i][1] / 255, a[i][2] / 255, 1); c.beginPath(); c.arc((x + 0.5) * s, (y + 0.5) * s, s * 0.467, 0, 6.2832); c.fill()
                         }
                     }
                 }

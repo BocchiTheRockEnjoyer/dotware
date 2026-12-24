@@ -174,9 +174,10 @@ PlasmoidItem {
                             c.beginPath(); c.arc((x + 0.5) * q, (y + 0.5) * q, q * (root.colour ? 0.47 : 0.2 + 0.28 * (root.dark ? b : 1 - b)), 0, 6.2832); c.fill()
                         }
                     } else {
-                        var p = view.p, note = ["....#######", "....#######", "....#.....#", "....#.....#", "....#.....#", "....#.....#", ".####..####", "#####.#####", "#####.#####", ".###...###."]
-                        for (var gy = 0; gy < root.artN; gy++) for (var gx = 0; gx < root.artN; gx++) {
-                            var on = gy >= 8 && gy < 18 && gx >= 8 && gx < 19 && note[gy - 8][gx - 8] === "#"
+                        var K = root.k, p = view.p / K, note = ["....#######", "....#######", "....#.....#", "....#.....#", "....#.....#", "....#.....#", ".####..####", "#####.#####", "#####.#####", ".###...###."]
+                        for (var gy = 0; gy < root.artN * K; gy++) for (var gx = 0; gx < root.artN * K; gx++) {
+                            var ny = Math.floor(gy / K) - 8, nx = Math.floor(gx / K) - 8
+                            var on = ny >= 0 && ny < 10 && nx >= 0 && nx < 11 && note[ny][nx] === "#"
                             c.fillStyle = on ? root.accent : look.gridInk; c.beginPath(); c.arc((gx + 0.5) * p, (gy + 0.5) * p, p * (on ? 0.42 : 0.38), 0, 6.2832); c.fill()
                         }
                     }

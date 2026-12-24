@@ -29,17 +29,17 @@ PlasmoidItem {
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
         function word(str, x, y, s) { DotFont.write(put, DotFont.small, str, x, y, s) }
         var names = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
-        word(names[d.getMonth()], 2, 1, 1)
-        var yr = String(d.getFullYear()); word(yr, cols - 2 - yr.length * 4 + 1, 1, 2)
+        word(names[d.getMonth()], 2, 2, 1)
+        var yr = String(d.getFullYear()); word(yr, cols - 2 - yr.length * 4 + 1, 2, 2)
         var heads = monday ? "MTWTFSS" : "SMTWTFS"
-        for (var c = 0; c < 7; c++) word(heads[c], 2 + c * 10 + 3, 8, 3)
+        for (var c = 0; c < 7; c++) word(heads[c], 2 + c * 10 + 3, 9, 3)
         var first = new Date(d.getFullYear(), d.getMonth(), 1), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
         var off = (first.getDay() + (monday ? 6 : 0)) % 7
         for (var n = 1; n <= days; n++) {
             var i = off + n - 1, col = i % 7, wk = Math.floor(i / 7), s = n === d.getDate() ? 2 : ((monday ? col >= 5 : (col === 0 || col === 6)) ? 3 : 1)
             var str = String(n), x = 2 + col * 10 + (str.length === 1 ? 3 : 1)
             word(str, x, 15 + wk * 6, s)
-            if (n === d.getDate()) for (var u = 0; u < 8; u++) put(2 + col * 10 + 1 + u - (str.length === 1 ? 0 : 0), 15 + wk * 6 + 5, 2)    // underline today
+            if (n === d.getDate()) { put(1 + col * 10, 17 + wk * 6, 2); put(11 + col * 10, 17 + wk * 6, 2) }    // a dot each side of today (there's no room under it)
         }
         dots = t
     }

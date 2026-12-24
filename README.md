@@ -152,7 +152,7 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
   instead (click a line there to jump to it); the wallpaper's own lyrics step aside while it's there.
 - **More boards:** right-click the desktop, choose **Add Widgets** and search for **Dot** (calendar, notes, visualiser,
   countdown, and system: the last few minutes of processor, memory, temperature and network).
-  Most boards have a **Dense dots** option in their settings.
+  Every board has a **Dense dots** option in its settings, and Dot Settings → Desktop has one for the bar's meters and pop-ups.
 - **Move widgets:** right-click the desktop and choose **Enter Edit Mode**.
 - **Remove your old panel:** right-click it, choose **Show Panel Configuration**, then **Remove**.
 

@@ -142,13 +142,13 @@ PlasmoidItem {
             pic(kind(cur.c, cur.d), 2 * u, 8 * u, 2 * u)
             var s = String(Math.abs(Math.round(cur.t))), neg = Math.round(cur.t) < 0, step = (s.length > 2 ? 11 : 12) * u, z2 = 2 * u
             var tw = s.length * step - 2 * u + 4 * u + (neg ? 6 * u : 0), tx = 27 * u + Math.max(0, Math.round((36 * u - tw) / 2))
-            if (neg) { for (var n = 0; n < 8 * u * u; n++) put(tx + n % (4 * u), 15 * u + Math.floor(n / (4 * u)), 1); tx += 6 * u }
-            for (var a = 0; a < s.length; a++) { var g = DotFont.big[Number(s[a])]; for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#") for (var q = 0; q < z2 * z2; q++) put(tx + c * z2 + q % z2, 9 * u + r * z2 + Math.floor(q / z2), 1); tx += step }
-            for (var w2 = 0; w2 < z2 * z2; w2++) put(tx + w2 % z2, 9 * u + Math.floor(w2 / z2), 2)
+            if (neg) { for (var n = 0; n < 8 * u * u; n++) put(tx + n % (4 * u), 14 * u + Math.floor(n / (4 * u)), 1); tx += 6 * u }
+            for (var a = 0; a < s.length; a++) { var g = DotFont.big[Number(s[a])]; for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#") for (var q = 0; q < z2 * z2; q++) put(tx + c * z2 + q % z2, 8 * u + r * z2 + Math.floor(q / z2), 1); tx += step }
+            for (var w2 = 0; w2 < z2 * z2; w2++) put(tx + w2 % z2, 8 * u + Math.floor(w2 / z2), 2)
             var td = days[0]
             if (td) {
                 var hl = Math.round(td.hi) + "/" + Math.round(td.lo), pr = Math.round(td.p) + "%", gap = (wide(hl) > 19 * u ? 3 : 5) * u, total = wide(hl) + gap + wide(pr), bx = Math.min(27 * u + Math.max(0, Math.round((36 * u - total) / 2)), cols - 2 * u - total)
-                word(hl, bx, 25 * u, 3); word(pr, bx + wide(hl) + gap, 25 * u, td.p >= 50 ? 2 : 3)
+                word(hl, bx, 24 * u, 3); word(pr, bx + wide(hl) + gap, 24 * u, td.p >= 50 ? 2 : 3)
             }
             if (err) for (var e = 0; e < u * u; e++) put(cols - 3 * u + e % u, rows - 3 * u + Math.floor(e / u), 2)      // last update failed
         }
