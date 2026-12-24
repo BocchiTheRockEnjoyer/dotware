@@ -173,9 +173,11 @@ QQC2.ApplicationWindow {
         property var rows: []
         property color color: app.ink
         property real dot: 2.2
+        // from one dot to the next, in whole screen pixels: otherwise some gaps come out wider than others
+        readonly property real pitch: Math.round(dot * 1.2 * Screen.devicePixelRatio) / Screen.devicePixelRatio
         readonly property int n: rows.length
         readonly property int m: n ? rows[0].length : 0
-        implicitWidth: m * dot * 1.45; implicitHeight: n * dot * 1.45
+        implicitWidth: m * pitch; implicitHeight: n * pitch
         Repeater {
             model: dg.n * dg.m
             Rectangle {
@@ -184,19 +186,19 @@ QQC2.ApplicationWindow {
                 readonly property int cy: Math.floor(index / dg.m)
                 visible: dg.rows[cy].charAt(cx) === "#"
                 width: dg.dot; height: dg.dot; radius: dg.dot / 2; color: dg.color
-                x: cx * dg.dot * 1.45; y: cy * dg.dot * 1.45
+                x: cx * dg.pitch; y: cy * dg.pitch
             }
         }
     }
     readonly property var glyphs: ({
         open:   ["...####", ".....##", "....#.#", "...#..#", "..#....", ".#.....", "#......"],
-        copy:   ["####...", "#..####", "#..#..#", "####..#", "...#..#", "...####", "......."],
+        copy:   ["#####..", "#...#..", "#.#####", "#.#...#", "###...#", "..#...#", "..#####"],
         edit:   [".....##", "....###", "...###.", "..###..", ".###...", "##.....", "#......"],
-        folder: ["###....", "#######", "#.....#", "#.....#", "#.....#", "#######", "......."],
-        picker: ["...#...", "..###..", ".#####.", "#######", "#######", ".#####.", "..###.."],
+        folder: ["###....", "#..####", "#.....#", "#.....#", "#.....#", "#.....#", "#######"],
+        picker: ["...#...", "...#...", "..###..", ".#####.", ".#####.", ".#####.", "..###.."],
         down:   ["...#...", "...#...", "#..#..#", ".#.#.#.", "..###..", "...#...", "#######"],
         bin:    ["..###..", "#######", ".#...#.", ".#.#.#.", ".#.#.#.", ".#...#.", ".#####."],
-        key:    [".###...", "#...#..", "#...#..", ".###...", "..#....", "..###..", "..#.##."]
+        key:    ["..###..", "..#.#..", "..###..", "...#...", "...##..", "...#...", "...##.."]
     })
     // a button with a dotted icon
     // (its words are in `label`, not `text`: KDE's button style would draw `text` a second time underneath)
@@ -210,7 +212,7 @@ QQC2.ApplicationWindow {
             RowLayout {
                 id: row
                 anchors.centerIn: parent; spacing: 7
-                DotGlyph { visible: db.glyph.length > 0; rows: db.glyph; dot: 2; color: db.enabled ? app.ink : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.4); Layout.alignment: Qt.AlignVCenter }
+                DotGlyph { visible: db.glyph.length > 0; rows: db.glyph; dot: 2.4; color: db.enabled ? app.ink : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.4); Layout.alignment: Qt.AlignVCenter }
                 QQC2.Label { text: db.label; opacity: db.enabled ? 1 : 0.4; Layout.alignment: Qt.AlignVCenter }
             }
         }
@@ -361,19 +363,32 @@ QQC2.ApplicationWindow {
 
     // ---- layout: sections on the left, the open one on the right ----
     readonly property var pages: ["Looks", "Power", "Windows", "Colours", "Desktop", "Bar", "Dictation", "Terminal", "Shortcuts", "Touchpad", "Updates", "Doctor"]
+    // 11 by 11, like the bar's icons
     readonly property var icons: [
-        ["......###", "......#.#", "..#######", "..#....#.", "#######..", "#....#...", "#....#...", "######..."],   // cards, one behind another
-        ["........", "#######.", "#.....##", "#.###.##", "#.###.##", "#.....##", "#######.", "........"],   // a battery
-        ["#########", "#########", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#########"],   // a window
-        ["....#....", "...###...", "..#####..", ".#######.", "#########", "#########", ".#######.", "..#####.."],   // a drop of colour
-        ["#########", "#.......#", "#.......#", "#.......#", "#########", "....#....", "..#####.."],                // a screen
-        ["#########", "#########", ".........", "...######", "...#....#", "...#....#", "...######", "........."],   // the bar and a pop-up
-        ["...###...", "..#####..", "..#####..", "#.#####.#", "#..###..#", ".#.....#.", "..#####..", "....#...."],   // a microphone
-        ["#########", "#.......#", "#.#.....#", "#..#....#", "#.#..##.#", "#.......#", "#########"],                // a terminal
-        ["#########", "#.#.#.#.#", "#########", "##.#.#.##", "#########", "#.#####.#", "#########"],                // a keyboard
-        ["#########", "#.......#", "#.......#", "#.......#", "#.......#", "#########", "#...#...#", "#########"],   // a touchpad
-        ["....#....", "....#....", "#...#...#", ".#..#..#.", "..#.#.#..", "...###...", "....#....", "#########"],   // an arrow down
-        ["...###...", "...###...", "#########", "#########", "#########", "...###...", "...###...", "........."]    // a first-aid cross
+        // two cards, one behind the other
+        ["...########", "...#......#", "...#......#", "########..#", "#......#..#", "#......#..#", "#......#..#", "#......####", "#......#...", "#......#...", "########..."],
+        // a battery
+        ["....###....", "..#######..", "..#.....#..", "..#.....#..", "..#.....#..", "..#.###.#..", "..#.###.#..", "..#.###.#..", "..#.###.#..", "..#.....#..", "..#######.."],
+        // a window
+        ["###########", "#.......#.#", "###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "###########"],
+        // a drop of colour
+        [".....#.....", ".....#.....", "....###....", "...#####...", "..#######..", "..#######..", ".#########.", ".#########.", ".#########.", "..#######..", "...#####..."],
+        // a screen
+        ["###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "###########", ".....#.....", ".....#.....", "...#####..."],
+        // the bar and a pop-up
+        ["###########", "###########", "...........", "....#######", "....#.....#", "....#.....#", "....#.....#", "....#.....#", "....#.....#", "....#.....#", "....#######"],
+        // a microphone
+        ["....###....", "....###....", "....###....", "....###....", ".#..###..#.", ".#..###..#.", ".#.......#.", "..#.....#..", "...#####...", ".....#.....", "...#####..."],
+        // a terminal
+        ["###########", "#.........#", "#.........#", "#.#.......#", "#..#......#", "#...#.....#", "#..#......#", "#.#..####.#", "#.........#", "#.........#", "###########"],
+        // a keyboard
+        ["...........", "###########", "#.........#", "#.#.#.#.#.#", "#.........#", "#.#.#.#.#.#", "#.........#", "#..#####..#", "#.........#", "###########", "..........."],
+        // a touchpad
+        ["###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "###########", "#....#....#", "#....#....#", "###########"],
+        // an arrow down
+        [".....#.....", ".....#.....", ".....#.....", ".....#.....", ".#...#...#.", "..#..#..#..", "...#.#.#...", "....###....", ".....#.....", "...........", "###########"],
+        // a first-aid cross
+        ["....###....", "....###....", "....###....", "....###....", "###########", "###########", "###########", "....###....", "....###....", "....###....", "....###...."]
     ]
 
     RowLayout {
@@ -399,8 +414,8 @@ QQC2.ApplicationWindow {
                         contentItem: RowLayout {
                             spacing: 10
                             Item {
-                                implicitWidth: 18; implicitHeight: 16; Layout.alignment: Qt.AlignVCenter
-                                DotGlyph { anchors.centerIn: parent; rows: app.icons[tab.index]; dot: 1.6; color: tab.highlighted ? Kirigami.Theme.highlightedTextColor : app.ink }
+                                implicitWidth: 22; implicitHeight: 22; Layout.alignment: Qt.AlignVCenter
+                                DotGlyph { anchors.centerIn: parent; rows: app.icons[tab.index]; dot: 1.7; color: tab.highlighted ? Kirigami.Theme.highlightedTextColor : app.ink }
                             }
                             QQC2.Label { text: tab.modelData; color: tab.highlighted ? Kirigami.Theme.highlightedTextColor : app.ink; Layout.fillWidth: true }
                         }
@@ -474,7 +489,7 @@ QQC2.ApplicationWindow {
                                             Accessible.name: "Delete " + card.modelData.name
                                             QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Delete"
                                             onClicked: { app.dropping = card.modelData.name; dropLook.open() }
-                                            DotGlyph { anchors.centerIn: parent; rows: app.glyphs.bin; dot: 1.7 }
+                                            DotGlyph { anchors.centerIn: parent; rows: app.glyphs.bin; dot: 2.1 }
                                         }
                                     }
                                 }
