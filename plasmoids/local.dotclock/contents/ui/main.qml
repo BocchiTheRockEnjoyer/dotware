@@ -28,6 +28,8 @@ PlasmoidItem {
     property string place: ""
     property string err: ""
     property int req: 0
+    property int tries: 0
+    property double last: 0             // when the weather was last asked for
     readonly property var icons: ({
         sun: [".....#.....", ".#.......#.", "...........", "....###....", "...#####...", "#..#####..#", "...#####...", "....###....", "...........", ".#.......#.", ".....#....."],
         moon: ["....###....", "..##.......", ".##........", ".##........", "##.........", "##.........", "##........#", ".##......#.", ".###...##..", "..#######..", "....###...."],
@@ -43,8 +45,8 @@ PlasmoidItem {
         var n = ++calls, id = req
         fetcher.wanted[n] = function (code, out) {
             if (id !== root.req) return
-            if (code !== 0) { root.err = "Weather unavailable"; return }
-            try { cb(JSON.parse(out)) } catch (e) { root.err = "Weather unavailable" }
+            if (code !== 0) { root.failed(); return }
+            try { cb(JSON.parse(out)) } catch (e) { root.failed() }
         }
         fetcher.connectSource("curl -sf --max-time 15 '" + url.replace(/'/g, "%27") + "' # " + n)
     }
@@ -58,14 +60,16 @@ PlasmoidItem {
             if (f) f(data["exit code"], data["stdout"] || "")
         }
     }
+    // no answer (Wi-Fi often isn't up yet just after logging in): again in 30 seconds, then a little longer each time
+    function failed() { err = "Weather unavailable"; tries++; last = Date.now() - 900000 + Math.min(600000, 30000 * tries) }
     function refresh() {
-        req++; err = ""
+        req++; err = ""; last = Date.now()
         if (!city) { cur = null; days = []; return }
         get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(city), g => {
             if (!g.results || !g.results.length) { root.err = "City not found"; root.cur = null; return }
             var p = g.results[0]; root.place = p.name
             get("https://api.open-meteo.com/v1/forecast?latitude=" + p.latitude + "&longitude=" + p.longitude + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,surface_pressure&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=13&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&minutely_15=precipitation&forecast_minutely_15=12&forecast_days=5&timezone=auto&temperature_unit=" + (root.f ? "fahrenheit" : "celsius") + "&wind_speed_unit=" + (root.f ? "mph" : "kmh"), w => {
-                root.cur = w.current
+                root.cur = w.current; root.tries = 0
                 root.rain = root.rainAhead(w, Date.now()); root.tellRain()
                 root.today = { rise: w.daily.sunrise[0], set: w.daily.sunset[0], uv: w.daily.uv_index_max[0], hi: w.daily.temperature_2m_max[0], lo: w.daily.temperature_2m_min[0], rain: w.daily.precipitation_probability_max[0] }
                 root.hours = w.hourly.time.map((t, i) => ({ t: t, c: w.hourly.weather_code[i], d: w.hourly.is_day[i], v: w.hourly.temperature_2m[i], p: w.hourly.precipitation_probability[i] })).filter((x, i) => i % 2 === 0 && i > 0)
@@ -76,7 +80,8 @@ PlasmoidItem {
     onCityChanged: refresh()
     onFChanged: refresh()
     Component.onCompleted: refresh()
-    Timer { interval: 900000; repeat: true; running: root.city !== ""; onTriggered: root.refresh() }
+    // every 15 minutes, by the clock rather than by counting, so it catches up after sleep
+    Timer { interval: 15000; repeat: true; running: root.city !== ""; onTriggered: if (Date.now() - root.last >= 900000 || Date.now() < root.last) root.refresh() }
 
     // ---- rain in the next hour, from the 15-minute forecast: a notification once per shower, and a drop in the bar ----
     // { start, end (ms), now: raining already, heavy, snow } or null when it stays dry for the next hour

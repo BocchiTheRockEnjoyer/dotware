@@ -19,7 +19,7 @@ The longer guides for Dotware's bigger features. For installing, see the [README
 - money: `10 usd in eur`, `€25 to gbp` or `50 chf`, with the European Central Bank's daily rates (fetched only when
   you type money, and kept for the day). Unit conversions like `5 km in miles` work too, rounded to read well
 - Do Not Disturb: `quiet 1h`, `quiet 30m`, `quiet until 3pm`, `quiet tomorrow` or `quiet off`
-- timers on the Dot Focus Timer widget: `timer 10m tea`, `focus 50`, `focus break`, `stopwatch`, and `timer stop`
+- timers on the Dot Focus Timer widget: `timer 10m tea`, `timer 30s`, `focus 50`, `focus break`, `stopwatch`, and `timer stop`
 - open windows on every desktop: `win` lists them, most recent first; `win` and a word finds one, and **Enter** goes there
 - quick answers from this computer (**Enter** copies them): `ip`, `uptime`, `disk`, `battery`, `memory`, `cpu` (or
   `temp`), `version` and `wifi`

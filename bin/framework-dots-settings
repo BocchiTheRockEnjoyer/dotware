@@ -32,7 +32,7 @@ kr() { kreadconfig6 --file kwinrc --group "$1" --key "$2" ${3:+--default "$3"}; 
 kw() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" "$3"; }
 kd() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" --delete; }
 # the dotted window buttons for GTK 4 apps, on or off with the title bars (the files are put there by the installer)
-gtk4buttons() { local f="$C/gtk-4.0/gtk.css"; mkdir -p "$C/gtk-4.0"; touch "$f"; sed -i "/@import .dotware-buttons\.css.;/d" "$f"; [ "$1" = off ] || { awk -v i="@import 'dotware-buttons.css';" 'BEGIN{d=0} !d && !/^[[:space:]]*(@import|\/\*|$)/ {print i; d=1} {print} END{if(!d) print i}' "$f" > "$f.fdtmp" && mv "$f.fdtmp" "$f"; }; }
+gtk4buttons() { local f="$C/gtk-4.0/gtk.css"; mkdir -p "$C/gtk-4.0"; touch "$f" 2>/dev/null || true; [ -w "$f" ] || { echo "Left $f alone: it can't be written to." >&2; return 0; }; sed -i --follow-symlinks "/@import .dotware-buttons\.css.;/d" "$f"; [ "$1" = off ] || { awk -v i="@import 'dotware-buttons.css';" 'BEGIN{d=0} !d && !/^[[:space:]]*(@import|\/\*|$)/ {print i; d=1} {print} END{if(!d) print i}' "$f" > "$f.fdtmp" && cat "$f.fdtmp" > "$f"; rm -f "$f.fdtmp"; }; }
 bus() { busctl --user call org.kde.KWin "$@" >/dev/null 2>&1 || true; }
 onoff() { [ "$1" = true ] && echo on || echo off; }
 # KDE's own animations that each of ours stands in for (KDE's default first): switching ours off hands the job back to it
@@ -40,7 +40,7 @@ kde_fx() { case "$1" in dissolve) echo "scale glide fade" ;; minimize) echo "squ
 dict_get() { local v; v="$(sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$DICT" 2>/dev/null | tail -1)"; echo "${v:-$2}"; }
 dict_set() {
   mkdir -p "$(dirname "$DICT")"; touch "$DICT"
-  if grep -q "^[[:space:]]*$1[[:space:]]*=" "$DICT"; then sed -i "s|^[[:space:]]*$1[[:space:]]*=.*|$1=$2|" "$DICT"; else echo "$1=$2" >> "$DICT"; fi
+  if grep -q "^[[:space:]]*$1[[:space:]]*=" "$DICT"; then sed -i --follow-symlinks "s|^[[:space:]]*$1[[:space:]]*=.*|$1=$2|" "$DICT"; else echo "$1=$2" >> "$DICT"; fi
 }
 # ---- battery charge limit: the kernel's charge_control_end_threshold (FD_BAT_DIR pretends a battery, for tests) ----
 charge_dir() {

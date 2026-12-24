@@ -116,7 +116,7 @@ cprofiles="$(chromium_profiles)"
 cbrowsers="$(printf '%s\n' "$cprofiles" | while read -r d; do case "$d" in */chromium/*) echo Chromium ;; */google-chrome*) echo Chrome ;; */Brave-Browser/*) echo Brave ;; */microsoft-edge*) echo Edge ;; esac; done | sort -u | paste -sd, - | sed 's/,/, /g')"
 # Chromium-based browsers: on = use the system title bar (KWin's dotted one), off = their own again. Skips a browser that's open.
 chromium_frame() { local mode="$1"; shift; [ $# -gt 0 ] && command -v python3 >/dev/null || return 0; python3 -I - "$mode" "$@" <<'PYEOF'
-import json, os, sys
+import json, os, shutil, sys
 mode, files = sys.argv[1], sys.argv[2:]
 for p in files:
     try:
@@ -125,7 +125,9 @@ for p in files:
         if mode == "on": b["custom_chrome_frame"] = False
         elif b.get("custom_chrome_frame") is False: del b["custom_chrome_frame"]
         else: continue
-        t = p + ".fdtmp"; json.dump(j, open(t, "w", encoding="utf-8"), separators=(",", ":")); os.replace(t, p); print("done\t" + p)
+        r = os.path.realpath(p); t = r + ".fdtmp"        # the file itself if it's a link, and as private as it was
+        with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f: json.dump(j, f, separators=(",", ":"))
+        shutil.copymode(r, t); os.replace(t, r); print("done\t" + p)
     except (OSError, ValueError) as e: print("skip\t" + p)
 PYEOF
 }
@@ -206,7 +208,7 @@ if [ "$yes" = 0 ]; then
       if [ "$fwpro" = 1 ] && [ -z "$ee" ]; then line x_speakers "Framework 13 Pro speakers: install EasyEffects, and a preset with clearer voices" "$x_speakers"; fi
       for x in $missing; do
         case $x in
-          dictation) line x_dictation "Dictation (Super+H): install whisper-cpp and ydotool" "$x_dictation" ;;
+          dictation) line x_dictation "Dictation (Super+H): install whisper-cpp, ydotool and wl-clipboard" "$x_dictation" ;;
           typing) line x_typing "Let dictation type the words (a udev rule for /dev/uinput)" "$x_typing" ;;
           fan) line x_fan "Let dictation start this Framework laptop's fan (a udev rule)" "$x_fan" ;;
           glass) line x_glass "Glass Dolphin: install Kvantum" "$x_glass" ;;
@@ -365,8 +367,42 @@ if [ "$term" = y ]; then
     if [ ! -e "$a" ]; then printf '[general]\n%s\n' "$line" > "$a"; echo "created" > "$state/alacritty"
     elif ! grep -qF 'framework-dots.toml' "$a"; then
       cp "$a" "$state/alacritty.toml.before"
-      if grep -q '^\[general\]' "$a"; then sed -i "0,/^\[general\]/s|^\[general\]|[general]\n$line #framework-dots|" "$a"; else sed -i "1i [general]\n$line #framework-dots\n" "$a"; fi
-      echo "added" > "$state/alacritty"
+      # goes last in your own import list if you have one, so its colours win; otherwise it gets a line of its own
+      if python3 -I - "$a" <<'P'
+import os, re, shutil, sys
+p, ours = os.path.realpath(sys.argv[1]), '"~/.config/alacritty/framework-dots.toml"'
+s = open(p, encoding="utf-8").read()
+def end_of_list(s, i):
+    """where the list opened just before i closes, and the last character in it that isn't a space or a comment"""
+    last = "["
+    while i < len(s):
+        c = s[i]
+        if c == "]": return i, last
+        if c == "#": i = (s.find("\n", i) + 1) or len(s); continue
+        if c in "\"'":
+            i += 1
+            while i < len(s) and s[i] != c: i += 2 if c == '"' and s[i] == "\\" else 1
+        if not c.isspace(): last = c
+        i += 1
+    sys.exit(1)
+m = re.search(r"^[ \t]*(?:general\.)?import[ \t]*=[ \t]*\[", s, re.M)
+g = re.search(r"^[ \t]*\[general\].*$", s, re.M)
+if m:
+    e, last = end_of_list(s, m.end())
+    n = s[:e] + ("" if last in "[," else ", ") + ours + s[e:]
+elif g: n = s[:g.end()] + "\nimport = [" + ours + "] #framework-dots" + s[g.end():]
+else: n = s + ("\n" if s and not s.endswith("\n") else "") + "\n[general]\nimport = [" + ours + "] #framework-dots\n"
+try:
+    import tomllib
+    try: tomllib.loads(n)
+    except ValueError: sys.exit(1)
+except ImportError: pass        # Python before 3.11
+t = p + ".fdtmp"
+with open(t, "w", encoding="utf-8") as f: f.write(n)
+shutil.copymode(p, t); os.replace(t, p)
+P
+      then echo "added" > "$state/alacritty"
+      else echo "Left your alacritty.toml alone. For Dotware's colours, add \"~/.config/alacritty/framework-dots.toml\" to its import list."; fi
     fi
   fi
   # Ghostty: one include line at the end of your own config points to our settings and colours
@@ -437,13 +473,14 @@ fi
 # Claude Code: its status line records the plan limits for the usage widget (only if it had none)
 if [ "$claude" = y ]; then
   if python3 -I - <<'P'
-import json, os
-p = os.path.expanduser("~/.claude/settings.json")
+import json, os, shutil
+p = os.path.realpath(os.path.expanduser("~/.claude/settings.json"))        # the file itself, if it's a link
 d = json.load(open(p)) if os.path.exists(p) else {}
 if "statusLine" not in d:
     d["statusLine"] = {"type": "command", "command": "~/.local/bin/claude-usage --record"}
     t = p + ".fdtmp"
-    with open(t, "w") as f: json.dump(d, f, indent=2); f.write("\n")
+    with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(d, f, indent=2); f.write("\n")
+    if os.path.exists(p): shutil.copymode(p, t)        # it can hold keys, so it stays as private as it was
     os.replace(t, p)
 P
   then touch "$state/claude-statusline"; echo "Claude Code now records your plan limits for the usage widget."
@@ -516,7 +553,7 @@ if [ "$glow" = y ]; then k kwinrc Plugins framework_dots_glowEnabled true; k kwi
 else k kwinrc Plugins framework_dots_glowEnabled false; k kwinrc Plugins framework_dots_gapsEnabled false; fi
 # GTK 4 apps that draw their own title bar (libadwaita ones) get the same dotted buttons; KDE only does this for GTK 3
 mkdir -p "$C/gtk-4.0"; cp -R "$here/gtk4/." "$C/gtk-4.0/"
-gtk4buttons() { local f="$C/gtk-4.0/gtk.css"; mkdir -p "$C/gtk-4.0"; touch "$f"; sed -i "/@import .dotware-buttons\.css.;/d" "$f"; [ "$1" = off ] || { awk -v i="@import 'dotware-buttons.css';" 'BEGIN{d=0} !d && !/^[[:space:]]*(@import|\/\*|$)/ {print i; d=1} {print} END{if(!d) print i}' "$f" > "$f.fdtmp" && mv "$f.fdtmp" "$f"; }; }
+gtk4buttons() { local f="$C/gtk-4.0/gtk.css"; mkdir -p "$C/gtk-4.0"; touch "$f" 2>/dev/null || true; [ -w "$f" ] || { echo "Left $f alone: it can't be written to." >&2; return 0; }; sed -i --follow-symlinks "/@import .dotware-buttons\.css.;/d" "$f"; [ "$1" = off ] || { awk -v i="@import 'dotware-buttons.css';" 'BEGIN{d=0} !d && !/^[[:space:]]*(@import|\/\*|$)/ {print i; d=1} {print} END{if(!d) print i}' "$f" > "$f.fdtmp" && cat "$f.fdtmp" > "$f"; rm -f "$f.fdtmp"; }; }
 if [ "$deco" = y ] && ! off titlebars; then gtk4buttons on; else gtk4buttons off; fi
 if [ "$deco" = y ] && ! off titlebars; then g=org.kde.kdecoration2; k kwinrc $g library org.kde.kwin.aurorae; k kwinrc $g theme __aurorae__svg__framework-dots; k kwinrc $g BorderSize Tiny; k kwinrc $g BorderSizeAuto false; fi
 if [ -n "${FD_TEST:-}" ]; then k kdeglobals General ColorScheme FrameworkGraphite; k kdeglobals Icons Theme nothing-dots; k kcminputrc Mouse cursorTheme framework-dots; echo "Done (test mode)."; exit 0; fi

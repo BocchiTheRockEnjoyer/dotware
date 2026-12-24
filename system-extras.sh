@@ -3,7 +3,7 @@
 # prompt, for only what you ticked. It never touches anything else.
 #   system-extras.sh --check                 (as yourself) prints which extras this computer is missing
 #   system-extras.sh --user NAME ITEM ...    (as root) sets them up. ITEM is one of:
-#       dictation   installs whisper-cpp and ydotool (dictation's speech-to-text, and what types the words)
+#       dictation   installs whisper-cpp, ydotool and wl-clipboard (dictation's speech-to-text, and what types the words)
 #       typing      lets programs in your desktop session type through /dev/uinput (one udev rule)
 #       fan         lets dictation start a Framework laptop's fan (one udev rule, see framework-dots-fan-access)
 #       glass       installs Kvantum, for the glass Dolphin
@@ -36,7 +36,7 @@ if [ "${1:-}" = --check ]; then
   if [ -n "${FD_EXTRAS_MISSING+x}" ]; then echo "$FD_EXTRAS_MISSING"; exit 0; fi
   m=""
   if [ -n "$pm" ]; then
-    { command -v whisper-cli >/dev/null && command -v ydotool >/dev/null; } || m="$m dictation"
+    { command -v whisper-cli >/dev/null && command -v ydotool >/dev/null && command -v wl-copy >/dev/null; } || m="$m dictation"
   fi
   [ ! -e /dev/uinput ] || [ -w /dev/uinput ] || m="$m typing"
   f="$(fanpath)"; [ -z "$f" ] || [ -w "$f/pwm1" ] || m="$m fan"
@@ -83,6 +83,7 @@ cands() {
   case "$pm:$1" in
     *:whisper) echo "whisper-cpp whisper.cpp" ;;
     *:ydotool) echo "ydotool" ;;
+    *:clipboard) echo "wl-clipboard" ;;
     pacman:kvantum|dnf:kvantum) echo "kvantum" ;;
     zypper:kvantum) echo "kvantum-qt6 kvantum-manager" ;;
     apt-get:kvantum) echo "qt6-style-kvantum qt-style-kvantum" ;;
@@ -101,7 +102,7 @@ add() { local c; for c in $(cands "$1"); do if avail "$c"; then pkgs="$pkgs $c";
 if has dictation || has glass || has titlebars || has speakers; then
   if [ -z "$pm" ]; then echo "No package manager this knows (pacman, dnf, zypper or apt), so no packages were installed."
   else
-    if has dictation; then command -v whisper-cli >/dev/null || add whisper whisper.cpp; command -v ydotool >/dev/null || add ydotool ydotool; fi
+    if has dictation; then command -v whisper-cli >/dev/null || add whisper whisper.cpp; command -v ydotool >/dev/null || add ydotool ydotool; command -v wl-copy >/dev/null || add clipboard wl-clipboard; fi
     if has glass; then add kvantum Kvantum; fi
     if has titlebars; then add aurorae Aurorae; fi
     if has speakers; then

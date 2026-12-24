@@ -121,7 +121,7 @@ PlasmoidItem {
 
     // Timer
     property string tLabel: ""                // what it's for ("tea"), from Dot Search
-    property int tMinutes: 10
+    property real tMinutes: 10                // can be part of one: Dot Search's "timer 30s"
     property bool tRunning: false
     property real tEnd: 0
     property real tPaused: tMinutes * 60
@@ -163,7 +163,7 @@ PlasmoidItem {
 
     function fSet(m, brk) { fRunning = false; fMinutes = m; fBreak = brk; fPaused = m * 60 }
     function fToggle() { tick(); if (fRunning) { fPaused = fLeft; fRunning = false } else { if (fPaused <= 0) fPaused = fTotal; fEnd = now + fPaused * 1000; fRunning = true } }
-    function tSet(m) { tRunning = false; tMinutes = Math.max(1, Math.min(600, m)); tPaused = tMinutes * 60; tLabel = "" }
+    function tSet(m) { tRunning = false; tMinutes = Math.max(1 / 60, Math.min(600, m)); tPaused = tMinutes * 60; tLabel = "" }
     function tToggle() { tick(); if (tRunning) { tPaused = tLeft; tRunning = false } else { if (tPaused <= 0) tPaused = tTotal; tEnd = now + tPaused * 1000; tRunning = true } }
     function sToggle() { tick(); if (sRunning) { sBanked = sElapsed; sRunning = false } else { sStart = now; sRunning = true } }
     function sLap() { tick(); var t = sElapsed, prev = laps.length ? laps[0].total : 0; laps = [{ n: laps.length + 1, split: t - prev, total: t }].concat(laps) }
@@ -380,12 +380,12 @@ PlasmoidItem {
                     }
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
-                        PC.ToolButton { text: "−"; enabled: !root.tActive && root.tMinutes > 1; onClicked: root.tSet(root.tMinutes - 1); PC.ToolTip.text: "1 minute less"; PC.ToolTip.visible: hovered; PC.ToolTip.delay: 600 }
+                        PC.ToolButton { text: "−"; enabled: !root.tActive && root.tMinutes > 1; onClicked: root.tSet(Math.ceil(root.tMinutes) - 1); PC.ToolTip.text: "1 minute less"; PC.ToolTip.visible: hovered; PC.ToolTip.delay: 600 }
                         Repeater {
                             model: [5, 10, 30, 60]
                             PC.ToolButton { required property int modelData; text: modelData < 60 ? modelData + " min" : "1 h"; checked: root.tMinutes === modelData; onClicked: root.tSet(modelData) }
                         }
-                        PC.ToolButton { text: "+"; enabled: !root.tActive; onClicked: root.tSet(root.tMinutes + 1); PC.ToolTip.text: "1 minute more"; PC.ToolTip.visible: hovered; PC.ToolTip.delay: 600 }
+                        PC.ToolButton { text: "+"; enabled: !root.tActive; onClicked: root.tSet(Math.floor(root.tMinutes) + 1); PC.ToolTip.text: "1 minute more"; PC.ToolTip.visible: hovered; PC.ToolTip.delay: 600 }
                     }
                 }
 

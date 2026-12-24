@@ -28,7 +28,8 @@ KEEP = {"plasmashell", "kwin_wayland", "kwin_wayland_wr", "Xwayland", "ksmserver
         "plasma_session", "systemd", "(sd-pam)", "dbus-daemon", "dbus-broker", "dbus-broker-lau", "pipewire", "pipewire-pulse",
         "wireplumber", "xdg-desktop-por", "xdg-document-po", "xdg-permission-", "polkit-kde-auth", "kwalletd6", "gnome-keyring-d",
         "at-spi-bus-laun", "at-spi2-registr", "kglobalacceld", "kactivitymanage", "powerdevil", "org_kde_powerdev", "sddm", "login",
-        "agetty", "gpg-agent", "ssh-agent", "python3", "framework-dots-a"}
+        "agetty", "gpg-agent", "ssh-agent", "python3", "framework-dots-a", "ksecretd", "kaccess", "xembedsniproxy", "gmenudbusmenupr"}
+KEEP = {n[:15] for n in KEEP}          # the system cuts these names off at 15 letters
 
 
 def run(cmd, timeout=6):

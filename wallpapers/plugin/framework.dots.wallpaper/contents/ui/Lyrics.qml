@@ -91,11 +91,11 @@ Item {
         current = -1; baseAt = 0; sync(); place()
     }
     function look() {
-        var key = artist + "\u0001" + track
+        var key = artist + "\u0001" + track, n = ++asked        // counted for kept songs too, so a late answer for another song is dropped
         if (track === "") { status = ""; show(null); return }
         if (cache[key]) { show(cache[key]); return }
         show(null); status = "Looking…"
-        var n = ++asked, at = who(artist, clean(track)), secs = length / 1e6
+        var at = who(artist, clean(track)), secs = length / 1e6
         // Fetched with curl: Qt's own requests can hang on HTTPS (Qt 6.12 with OpenSSL 4 and HTTP/2)
         var url = ("https://lrclib.net/api/search?track_name=" + encodeURIComponent(at[1]) + (at[0] ? "&artist_name=" + encodeURIComponent(at[0]) : "")).replace(/'/g, "%27")
         fetcher.wanted[n] = function (code, out) {

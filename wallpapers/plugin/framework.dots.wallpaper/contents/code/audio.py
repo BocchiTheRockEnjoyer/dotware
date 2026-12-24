@@ -17,12 +17,16 @@ RATE, CHUNK = 4000, 100                      # 4000 samples a second is plenty f
 
 
 def handshake(conn):
-    """Answers a WebSocket upgrade (RFC 6455, just enough for one local client). Returns the path asked for, or None."""
+    """Answers a WebSocket upgrade (RFC 6455, just enough for one local client). Returns the path asked for, or None.
+    A web page's connection always says which site it's from (Origin); ours never does, so those are turned away."""
     conn.settimeout(3)
     req = b""
     while b"\r\n\r\n" not in req:
-        part = conn.recv(4096)
-        if not part:
+        try:
+            part = conn.recv(4096)
+        except OSError:                      # connected, but said nothing
+            return None
+        if not part or len(req) > 16384:
             return None
         req += part
     lines = req.decode("latin-1").split("\r\n")
@@ -30,6 +34,8 @@ def handshake(conn):
     for line in lines:
         if line.lower().startswith("sec-websocket-key:"):
             key = line.split(":", 1)[1].strip()
+        elif line.lower().startswith("origin:"):
+            return None
     if not key:
         return None
     accept = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()

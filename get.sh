@@ -13,7 +13,7 @@ main() {
   for c in curl tar gzip; do command -v "$c" >/dev/null || { echo "Please install '$c' first."; exit 1; }; done
   if [ -n "${KDE_SESSION_VERSION:-}" ] && [ "$KDE_SESSION_VERSION" != 6 ]; then echo "This needs KDE Plasma 6. Nothing was downloaded."; exit 1; fi
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-  echo "Downloading Dotware (about 13 MB) ..."
+  echo "Downloading Dotware (about 3 MB) ..."
   curl -fL --progress-bar -o "$tmp/theme.tar.gz" "$url" || { echo "The download failed. Nothing was changed."; exit 1; }
   mkdir "$tmp/theme"
   tar -xzf "$tmp/theme.tar.gz" -C "$tmp/theme" --strip-components=1 || { echo "The download was damaged. Nothing was changed."; exit 1; }

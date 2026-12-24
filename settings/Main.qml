@@ -79,7 +79,7 @@ QQC2.ApplicationWindow {
     property string xState: ""          // "", "installing", "error", "done"
     property string xMsg: ""
     readonly property var xText: ({
-        dictation: ["Dictation", "Installs whisper-cpp and ydotool, for Super+H."],
+        dictation: ["Dictation", "Installs whisper-cpp, ydotool and wl-clipboard, for Super+H."],
         typing: ["Let dictation type", "A udev rule, so ydotool can type the words into the window you're using."],
         fan: ["Let dictation start the fan", "A udev rule that gives your account this Framework laptop's fan speed, and nothing else."],
         glass: ["Glass Dolphin", "Installs Kvantum, for Dolphin's frosted-glass sidebar and toolbar."],

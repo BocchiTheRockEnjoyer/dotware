@@ -68,7 +68,7 @@ PlasmoidItem {
                 root.days = w.daily.time.map((t, i) => ({ d: t, c: w.daily.weather_code[i], hi: w.daily.temperature_2m_max[i], lo: w.daily.temperature_2m_min[i], p: w.daily.precipitation_probability_max[i] || 0 }))
                 root.draw()
                 // for the wallpaper's rain and snow: the weather code, day or night, and when
-                fetcher.connectSource("mkdir -p \"$HOME/.cache/framework-dots\" && printf '%s %s %s\\n' " + root.cur.c + " " + root.cur.d + " " + Math.floor(Date.now() / 1000) + " > \"$HOME/.cache/framework-dots/weather\"")
+                fetcher.connectSource("mkdir -p \"$HOME/.cache/framework-dots\" && printf '%s %s %s\\n' " + (Number(root.cur.c) || 0) + " " + (Number(root.cur.d) || 0) + " " + Math.floor(Date.now() / 1000) + " > \"$HOME/.cache/framework-dots/weather\"")
             })
         })
     }

@@ -230,12 +230,13 @@ Kicker.DashboardWindow {
         })
     }
     // ---- timers, run by the Dot Focus Timer widget ----
-    // "1h30", "1.5h", "90", "25m" at the start: { min, rest } (rest: what's left, "tea"); null if there's no length
+    // "1h30", "1.5h", "90", "25m", "30s" at the start: { min, rest } (rest: what's left, "tea"); null if there's no length.
+    // The letters only count as a unit on their own: "10 ham" is 10 minutes for ham, not 10 hours.
     function duration(t) {
-        var m = /^(?:(\d+(?:\.\d+)?)\s*h(?:rs?|ours?)?)?\s*(?:(\d+(?:\.\d+)?)\s*(?:m(?:ins?|inutes?)?\b)?)?\s*(.*)$/i.exec(t)
-        if (!m || (!m[1] && !m[2])) return null
-        var min = Math.round((parseFloat(m[1] || 0) * 60) + parseFloat(m[2] || 0))
-        return min >= 1 && min <= 600 ? { min: min, rest: m[3].trim() } : null
+        var m = /^(?:(\d+(?:\.\d+)?)\s*h(?:rs?|ours?)?(?![a-z]))?\s*(?:(\d+(?:\.\d+)?)(?:\s*m(?:ins?|inutes?)?(?![a-z])|(?!\s*s(?:ecs?|econds?)?(?![a-z]))(?![a-z\d.])))?\s*(?:(\d+)\s*s(?:ecs?|econds?)?(?![a-z]))?\s*(.*)$/i.exec(t)
+        if (!m || (!m[1] && !m[2] && !m[3])) return null
+        var sec = Math.round(parseFloat(m[1] || 0) * 3600 + parseFloat(m[2] || 0) * 60 + parseFloat(m[3] || 0))
+        return sec >= 1 && sec <= 36000 ? { min: sec / 60, rest: m[4].trim() } : null
     }
     function findTimer(q) {
         var m = /^\s*(timer|focus|pomodoro|stopwatch)\b\s*(.*)$/i.exec(q); if (!m) return []
@@ -249,14 +250,17 @@ Kicker.DashboardWindow {
         var d = duration(rest)
         if (kind === "focus") {
             if (/^break$/i.test(rest)) return [row({ do: "focus", min: 5, brk: true }, "a 5 min break")]
-            if (d) return [row({ do: "focus", min: d.min }, "a " + minText(d.min) + " focus round")]
+            if (d) { var fm = Math.max(1, Math.round(d.min)); return [row({ do: "focus", min: fm }, "a " + minText(fm) + " focus round")] }
             return [25, 50, 15].map(function (n) { return row({ do: "focus", min: n }, "a " + n + " min focus round") })
         }
         var label = d ? d.rest : rest
         var lens = d ? [d.min] : [5, 10, 25]
         return lens.map(function (n) { return row({ do: "timer", min: n, label: label }, "a " + minText(n) + " timer" + (label ? " for " + label : "")) })
     }
-    function minText(n) { return n >= 60 ? Math.floor(n / 60) + " h" + (n % 60 ? " " + n % 60 + " min" : "") : n + " min" }
+    function minText(n) {
+        var s = Math.round(n * 60), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60
+        return [h ? h + " h" : "", m ? m + " min" : "", s % 60 ? s % 60 + " s" : ""].filter(x => x).join(" ")
+    }
     function sendTimer(cmd) {
         var c = {}; for (var k in cmd) c[k] = cmd[k]; c.at = Date.now()
         var js = 'var n = 0; panels().concat(desktops()).forEach(function (c) { c.widgets("local.dottimer").forEach(function (w) { w.currentConfigGroup = ["General"]; w.writeConfig("remote", ' + JSON.stringify(JSON.stringify(c)) + '); n++ }) }); print(n)'

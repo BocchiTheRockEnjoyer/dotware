@@ -2,7 +2,7 @@
 # Removes Dotware and puts back the settings it changed. It asks for your password only to take out the udev rules
 # the extras added, if there are any.
 #   ./uninstall.sh          asks first
-#   ./uninstall.sh --yes    no questions (keeps the moving wallpaper app)
+#   ./uninstall.sh --yes    no questions (leaves the rules that need your password)
 # Settings you have changed yourself since installing are left alone.
 set -uo pipefail
 
@@ -291,7 +291,7 @@ if command -v git >/dev/null; then git config --global --fixed-value --unset-all
 # Alacritty: take our import line back out (or the file, if we made it), and Konsole's default if we set it
 if [ -f "$state/alacritty" ]; then
   a="$C/alacritty/alacritty.toml"
-  if [ "$(cat "$state/alacritty")" = created ] && [ "$(grep -cv '^\[general\]$\|framework-dots.toml' "$a" 2>/dev/null)" = 0 ]; then rm -f "$a"; else sed -i '/framework-dots.toml"\] #framework-dots$/d; /^import = \["~\/.config\/alacritty\/framework-dots.toml"\]$/d' "$a" 2>/dev/null; fi
+  if [ "$(cat "$state/alacritty")" = created ] && [ "$(grep -cv '^\[general\]$\|framework-dots.toml' "$a" 2>/dev/null)" = 0 ]; then rm -f "$a"; else sed -i --follow-symlinks '/framework-dots.toml"\] #framework-dots$/d; /^import = \["~\/.config\/alacritty\/framework-dots.toml"\]$/d; s/\(, \)\?"~\/.config\/alacritty\/framework-dots.toml"//' "$a" 2>/dev/null; fi
 fi
 rm -f "$C/alacritty/framework-dots.toml"; rmdir "$C/alacritty" 2>/dev/null
 # Glass Dolphin: the Kvantum style, Dolphin's wrapper and its service override
@@ -305,20 +305,20 @@ if [ -f "$state/ghostty" ]; then
   read -r how g < "$state/ghostty"
   case "$g" in "$C"/ghostty/config|"$C"/ghostty/config.ghostty)
     if [ "$how" = created ] && [ "$(grep -cv '^config-file = ?framework-dots.ghostty$' "$g" 2>/dev/null)" = 0 ]; then rm -f "$g"
-    else sed -i '/^# Framework Dots (the uninstaller takes these two lines out)$/d; /^config-file = ?framework-dots.ghostty$/d' "$g" 2>/dev/null; fi ;;
+    else sed -i --follow-symlinks '/^# Framework Dots (the uninstaller takes these two lines out)$/d; /^config-file = ?framework-dots.ghostty$/d' "$g" 2>/dev/null; fi ;;
   esac
 fi
 if [ -f "$state/konsole-default" ] && [ "$(kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile)" = "Framework Dots.profile" ]; then kwriteconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile --delete; fi
 rm -rf "$S/aurorae/themes/framework-dots" "$S/aurorae/themes/framework-dots-light"
 # the dotted window buttons for GTK 4 apps
-rm -rf "$C/gtk-4.0/dotware-buttons.css" "$C/gtk-4.0/dotware"; [ ! -f "$C/gtk-4.0/gtk.css" ] || sed -i "/@import .dotware-buttons\.css.;/d" "$C/gtk-4.0/gtk.css"
+rm -rf "$C/gtk-4.0/dotware-buttons.css" "$C/gtk-4.0/dotware"; [ ! -f "$C/gtk-4.0/gtk.css" ] || sed -i --follow-symlinks "/@import .dotware-buttons\.css.;/d" "$C/gtk-4.0/gtk.css"
 if [ -s "$state/terminal.sha256" ]; then
   while read -r h p; do
     case "$p" in .config/*|.local/bin/*|.local/share/konsole/*) ;; *) continue ;; esac
     if [ "$(sha256sum "$HOME/$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ]; then rm -f "$HOME/$p"; elif [ -e "$HOME/$p" ]; then echo "Left ~/$p alone, because it has changed."; fi
   done < "$state/terminal.sha256"
   # btop rewrites its own settings, so that file usually counts as changed
-  [ ! -f "$C/btop/btop.conf" ] || sed -i -E 's/^color_theme = "framework-dots(-light)?"$/color_theme = "Default"/' "$C/btop/btop.conf"
+  [ ! -f "$C/btop/btop.conf" ] || sed -i --follow-symlinks -E 's/^color_theme = "framework-dots(-light)?"$/color_theme = "Default"/' "$C/btop/btop.conf"
   (cd "$S" && rmdir konsole 2>/dev/null); (cd "$C" && rmdir ghostty/themes ghostty alacritty/themes alacritty/framework-dots fastfetch/styles fastfetch fish/functions fish/conf.d fish btop/themes btop cava bat/themes bat delta lazygit eza micro/colorschemes micro nvim/colors nvim 2>/dev/null)
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
@@ -328,20 +328,20 @@ rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$H
 # Claude Code: the status line comes back out if the installer added it and it's still ours
 if [ -f "$state/claude-statusline" ] && command -v python3 >/dev/null; then
   python3 -I - <<'P'
-import json, os
-p = os.path.expanduser("~/.claude/settings.json")
+import json, os, shutil
+p = os.path.realpath(os.path.expanduser("~/.claude/settings.json"))
 try: d = json.load(open(p))
 except Exception: raise SystemExit
 if d.get("statusLine") == {"type": "command", "command": "~/.local/bin/claude-usage --record"}:
     del d["statusLine"]; t = p + ".fdtmp"
-    with open(t, "w") as f: json.dump(d, f, indent=2); f.write("\n")
-    os.replace(t, p)
+    with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(d, f, indent=2); f.write("\n")
+    shutil.copymode(p, t); os.replace(t, p)
 P
 fi
 if grep -qs 'claude-usage' "$HOME/.claude/settings.json"; then echo "Note: ~/.claude/settings.json still mentions claude-usage. Remove that statusLine yourself."; fi
 # Chromium-based browsers: on = use the system title bar (KWin's dotted one), off = their own again. Skips a browser that's open.
 chromium_frame() { local mode="$1"; shift; [ $# -gt 0 ] && command -v python3 >/dev/null || return 0; python3 -I - "$mode" "$@" <<'PYEOF'
-import json, os, sys
+import json, os, shutil, sys
 mode, files = sys.argv[1], sys.argv[2:]
 for p in files:
     try:
@@ -350,7 +350,9 @@ for p in files:
         if mode == "on": b["custom_chrome_frame"] = False
         elif b.get("custom_chrome_frame") is False: del b["custom_chrome_frame"]
         else: continue
-        t = p + ".fdtmp"; json.dump(j, open(t, "w", encoding="utf-8"), separators=(",", ":")); os.replace(t, p); print("done\t" + p)
+        r = os.path.realpath(p); t = r + ".fdtmp"        # the file itself if it's a link, and as private as it was
+        with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f: json.dump(j, f, separators=(",", ":"))
+        shutil.copymode(r, t); os.replace(t, r); print("done\t" + p)
     except (OSError, ValueError) as e: print("skip\t" + p)
 PYEOF
 }

@@ -295,7 +295,7 @@ They're slightly see-through (85%). For a solid background, set the opacity to 1
 
 Things the installer can do with your password, if your computer is missing them:
 
-- **Dictation:** installs whisper-cpp and ydotool, and a rule that lets ydotool type
+- **Dictation:** installs whisper-cpp, ydotool and wl-clipboard, and a rule that lets ydotool type
 - **Fan:** lets dictation start a Framework laptop's fan
 - **Glass Dolphin:** installs Kvantum, for Dolphin's frosted-glass look
 - **Dotted title bars:** installs KDE's Aurorae engine
