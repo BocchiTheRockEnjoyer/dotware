@@ -1,1 +1,1 @@
-{"KPackageStructure":"Plasma/Theme","KPlugin":{"Id":"breeze-rounded-dock-light","Name":"Breeze Rounded Dock Light","Description":"Breeze with rounder panel corners","License":"LGPL","Version": "1.2","EnabledByDefault":true},"X-Plasma-API":"5.0"}
+{"KPackageStructure":"Plasma/Theme","KPlugin":{"Id":"breeze-rounded-dock-light","Name":"Breeze Rounded Dock Light","Description":"The dark panels and pop-ups, for use with light windows","License":"LGPL","Version": "2.3","EnabledByDefault":true},"X-Plasma-API":"5.0"}

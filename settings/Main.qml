@@ -19,6 +19,8 @@ QQC2.ApplicationWindow {
 
     readonly property color ink: Kirigami.Theme.textColor
     readonly property color accent: Kirigami.Theme.highlightColor
+    readonly property bool lightNow: Kirigami.Theme.backgroundColor.hslLightness > 0.5
+    readonly property color accentText: lightNow ? Qt.darker(accent, 1.55) : accent      // for words: the plain accent is hard to read on light grey
     readonly property string tool: '"$HOME/.local/bin/framework-dots-settings"'
     property var s: ({})              // the current settings, from `framework-dots-settings get`
     property bool loaded: false
@@ -217,11 +219,11 @@ QQC2.ApplicationWindow {
             }
         }
     }
-    // a look's card: its wallpaper pattern in its accent, on a dark or light screen
+    // a look's card: its wallpaper pattern in its accent, with a light window in light mode
     component LookPicture: Canvas {
         id: lp
         property var set: ({})
-        readonly property bool light: (set.mode || app.s.mode) === "light"
+        readonly property bool light: set.mode ? set.mode === "light" : app.lightNow
         readonly property string pattern: (set.wallpaper || app.s.wallpaper) === "dots" ? set["wp.Pattern"] || "blackhole" : "blackhole"
         onSetChanged: requestPaint()
         onLightChanged: requestPaint()
@@ -239,12 +241,13 @@ QQC2.ApplicationWindow {
         }
         onPaint: {
             var c = getContext("2d"), p = 5, n = Math.floor(width / p), m = Math.floor(height / p); c.reset()
-            c.fillStyle = light ? "#ececec" : "#0c0c0c"; c.beginPath(); c.roundedRect(0, 0, width, height, 4, 4); c.fill()
+            c.fillStyle = "#0c0c0c"; c.beginPath(); c.roundedRect(0, 0, width, height, 4, 4); c.fill()
             for (var j = 1; j < m - 1; j++) for (var i = 1; i < n - 1; i++) {
                 var v = Math.max(0, Math.min(1, lit((i + 0.5 - n / 2) / (m / 2), (j + 0.5 - m / 2) / (m / 2))))
-                c.globalAlpha = 0.12 + 0.88 * v; c.fillStyle = v > 0.05 ? set.accent || app.accent : light ? "#999" : "#666"
+                c.globalAlpha = 0.12 + 0.88 * v; c.fillStyle = v > 0.05 ? set.accent || app.accent : "#666"
                 c.beginPath(); c.arc((i + 0.5) * p + (width - n * p) / 2, (j + 0.5) * p + (height - m * p) / 2, p * (0.2 + 0.2 * v), 0, 6.2832); c.fill()
             }
+            if (light) { c.globalAlpha = 1; c.fillStyle = "#d0d0d0"; c.beginPath(); c.roundedRect(width * 0.68, height * 0.52, width * 0.26, height * 0.36, 3, 3); c.fill() }
         }
     }
     property string dropping: ""        // the look about to be deleted
@@ -274,7 +277,7 @@ QQC2.ApplicationWindow {
     }
     component Heading: QQC2.Label {
         Layout.fillWidth: true; Layout.topMargin: Kirigami.Units.largeSpacing * 2
-        font.pixelSize: 13; font.bold: true; font.letterSpacing: 1.5; color: app.accent
+        font.pixelSize: 13; font.bold: true; font.letterSpacing: 1.5; color: app.accentText
         text: ""
     }
     component Hint: QQC2.Label {
@@ -987,7 +990,7 @@ QQC2.ApplicationWindow {
                         Hint { text: "Press <b>Super+H</b> anywhere and talk. Tap it to start and again to finish, or hold it while you talk. Speech is turned into text on this computer; nothing is sent online." }
                         Hint {
                             visible: app.loaded && app.s.dict === "yes" && app.s["dict.whisper"] !== "yes"
-                            opacity: 1; color: app.accent
+                            opacity: 1; color: app.accentText
                             text: "It needs the <b>whisper-cpp</b> package (and <b>ydotool</b>). On Arch and CachyOS: sudo pacman -S whisper-cpp"
                         }
                         ColumnLayout {

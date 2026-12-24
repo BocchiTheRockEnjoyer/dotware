@@ -5,8 +5,8 @@ vim.o.termguicolors = true
 local d = vim.o.background ~= "light"
 local acc = "#f3531a"
 local link = d and "#ff8052" or "#b83808"
-local fg, hi, dim, com, line, sel = d and "#d8d8d8" or "#2c2c2c", d and "#f6f6f6" or "#141414", d and "#9a9a9a" or "#6a6a6a", d and "#7a7a7a" or "#868686", d and "#262626" or "#e8e8e8", d and "#3a3a3a" or "#d4d4d4"
-local num, str, typ, red, grn, warn = d and "#f6aa3c" or "#8a5500", d and "#b9b9a0" or "#56563c", d and "#c8c8c8" or "#444444", d and "#ed4646" or "#be1e1e", d and "#7fb069" or "#3f7a2a", d and "#f6aa3c" or "#9a5f00"
+local fg, hi, dim, com, line, sel = d and "#d8d8d8" or "#2c2c2c", d and "#f6f6f6" or "#141414", d and "#9a9a9a" or "#5a5a5a", d and "#7a7a7a" or "#727272", d and "#262626" or "#cccccc", d and "#3a3a3a" or "#bbbbbb"
+local num, str, typ, red, grn, warn = d and "#f6aa3c" or "#744700", d and "#b9b9a0" or "#484832", d and "#c8c8c8" or "#444444", d and "#ed4646" or "#a01919", d and "#7fb069" or "#356623", d and "#f6aa3c" or "#815000"
 local function h(n, o) vim.api.nvim_set_hl(0, n, o) end
 h("Normal", { fg = fg }) h("NormalFloat", { fg = fg, bg = line }) h("FloatBorder", { fg = dim }) h("FloatTitle", { fg = acc, bold = true })
 h("Comment", { fg = com, italic = true }) h("Constant", { fg = num }) h("String", { fg = str }) h("Number", { fg = num }) h("Identifier", { fg = fg }) h("Function", { fg = hi, bold = true })

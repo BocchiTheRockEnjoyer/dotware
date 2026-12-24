@@ -20,10 +20,11 @@ PRESETS = dict(orange=DEFAULT, red="#ff3b3b", pink="#ff4fa3", purple="#a970ff", 
                green="#39d353", lime="#39ff14", yellow="#ffd60a", white="#f2f2f2")
 # Every shade the theme uses. Each keeps its difference from the accent.
 SHADES = ["f3531a", "b93a10", "ff8052", "b83808", "ff6a35", "f27a4e", "f0a88c", "c5441a", "8a3315", "d9460f", "b8745a", "c84212", "6e3219", "c83e0a", "ff966e", "785041", "3c190a", "be9687"]
+SCHEMES = (".colors", "/colors")       # colour schemes: KDE's, and the one inside light mode's Plasma theme
 BASE_FILES = [
     SHARE + "/icons/nothing-dots/*/*.svg", SHARE + "/plasma/plasmoids/local.*/contents/**/*.qml",
     SHARE + "/plasma/desktoptheme/breeze-rounded-dock*/**/*.svg", SHARE + "/plasma/look-and-feel/framework.dots.*/contents/splash/**/*",
-    SHARE + "/plasma-qml/org/kde/plasma/workspace/osd/OsdItem.qml", SHARE + "/color-schemes/FrameworkGraphite*.colors",
+    SHARE + "/plasma-qml/org/kde/plasma/workspace/osd/OsdItem.qml", SHARE + "/color-schemes/FrameworkGraphite*.colors", SHARE + "/plasma/desktoptheme/breeze-rounded-dock-light/colors",
     SHARE + "/aurorae/themes/framework-dots*/*.svg", SHARE + "/kwin/effects/framework_dots_*/contents/code/main.js", SHARE + "/icons/hicolor/scalable/apps/framework-logo-dots*.svg",
     SHARE + "/kwin/tabbox/framework_dots/contents/ui/main.qml", SHARE + "/org.kde.syntax-highlighting/themes/framework-dots*.theme",
     CONF + "/bat/themes/Framework Dots.tmTheme", CONF + "/delta/framework-dots.gitconfig", CONF + "/lazygit/config.yml", CONF + "/eza/theme.yml",
@@ -93,8 +94,8 @@ def recolour(path, data, p):
     if path.endswith(".png"): return recolour_png(data, p)
     try: s = data.decode()
     except UnicodeDecodeError: return data
-    if path.endswith(".colors"): return colours(s, p).encode()
-    on = "#" + hexs(p.on); dark_bg, light_bg = (26, 26, 26), (244, 244, 244)
+    if path.endswith(SCHEMES): return colours(s, p).encode()
+    on = "#" + hexs(p.on); dark_bg, light_bg = (26, 26, 26), (215, 215, 215)
     def h(m):
         c = p.shade(m[1].lower())
         if m[1].lower() == "ff8052": c = hexs(readable(rgb(c), dark_bg, 4.5))       # links on dark
@@ -132,12 +133,12 @@ def colours(s, p):
     return "\n".join(out)
 def undo(path, data, p):
     """A file edited while recoloured: turn the accent's shades back into the originals, keeping the edits."""
-    if p.default or path.endswith((".png", ".colors")): return None
+    if p.default or path.endswith((".png",) + SCHEMES): return None
     try: s = data.decode()
     except UnicodeDecodeError: return None
     back = {}
     for k in SHADES:
-        for v in (p.shade(k), hexs(readable(rgb(p.shade(k)), (26, 26, 26), 4.5)), hexs(readable(rgb(p.shade(k)), (244, 244, 244), 4.5))): back.setdefault(v, k)
+        for v in (p.shade(k), hexs(readable(rgb(p.shade(k)), (26, 26, 26), 4.5)), hexs(readable(rgb(p.shade(k)), (215, 215, 215), 4.5)), hexs(readable(rgb(p.shade(k)), (244, 244, 244), 4.5))): back.setdefault(v, k)
     n = re.sub("(?<![0-9a-fA-F])(" + "|".join(back) + ")(?![0-9a-fA-F])", lambda m: back[m[1].lower()], s, flags=re.I)
     n = re.sub(r"(?<![\d.])(" + "|".join("[,;] ?".join(map(str, rgb(v))) for v in back) + r")(?![\d.])", lambda m: re.sub(r"^\d+(\D+)\d+(\D+)\d+$", lambda q: str(rgb(back[hexs(map(int, re.findall(r"\d+", m[1])))])[0]) + q[1] + str(rgb(back[hexs(map(int, re.findall(r"\d+", m[1])))])[1]) + q[2] + str(rgb(back[hexs(map(int, re.findall(r"\d+", m[1])))])[2]), m[1]), n)
     on = "#" + hexs(p.on)
@@ -174,7 +175,7 @@ def apply_files(accent, scheme_done=None):
     try: db = json.load(open(STATE + "/files.json"))
     except (OSError, ValueError): db = {}
     p, new, changed, skipped, seen = Palette(accent), {}, 0, [], set()
-    first = [f for f in BASE_FILES if f.endswith(".colors")]
+    first = [f for f in BASE_FILES if f.endswith(SCHEMES)]
     for pat in first + [None] + [f for f in BASE_FILES if f not in first]:
         if pat is None and scheme_done: scheme_done()
         for path in sorted(glob.glob(pat, recursive=True) if pat else []):
@@ -277,7 +278,7 @@ def main(a):
     if not files_only: refresh()
     say(f"Accent colour: {c} ({changed} files changed)")
     if note: say(note)
-    if contrast(rgb(c[1:]), (244, 244, 244)) < 1.6: say("This is a very light colour, so parts will be hard to see in light mode.")
+    if contrast(rgb(c[1:]), (215, 215, 215)) < 1.6: say("This is a very light colour, so parts will be hard to see in light mode.")
     if skipped: say("Left alone, because you've edited them: " + ", ".join("~/" + s for s in skipped[:8]))
     if not files_only: say("Open apps such as Floorp and btop need restarting.")
     return 0

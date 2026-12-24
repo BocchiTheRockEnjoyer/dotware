@@ -3,7 +3,7 @@ import org.kde.kirigami as Kirigami
 
 Rectangle {
     id: root
-    color: "#f2f2f2"
+    color: "#0c0c0c"
     property int stage
 
     onStageChanged: {
@@ -33,7 +33,7 @@ Rectangle {
                 Rectangle {
                     required property int index
                     width: 8; height: 8; radius: 4
-                    color: index < root.stage ? "#f3531a" : "#1c1c1c"
+                    color: index < root.stage ? "#f3531a" : "#fcfcfc"
                     opacity: index < root.stage ? 1 : 0.2
                 }
             }

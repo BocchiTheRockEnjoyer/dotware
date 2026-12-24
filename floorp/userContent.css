@@ -11,10 +11,10 @@
 /* Light mode */
 @media (prefers-color-scheme: light) {
 @-moz-document url-prefix("about:newtab"), url-prefix("about:home"), url-prefix("about:privatebrowsing"), url("about:blank") {
-  :root { --newtab-background-color: #f4f4f4 !important; --newtab-background-color-secondary: #ffffff !important; --newtab-text-primary-color: #252525 !important; }
-  body { background-color: #f4f4f4 !important; background-image: radial-gradient(circle, rgba(0,0,0,.09) 2.2px, transparent 2.9px) !important; }
+  :root { --newtab-background-color: #d7d7d7 !important; --newtab-background-color-secondary: #e0e0e0 !important; --newtab-text-primary-color: #252525 !important; }
+  body { background-color: #d7d7d7 !important; background-image: radial-gradient(circle, rgba(0,0,0,.09) 2.2px, transparent 2.9px) !important; }
 }
 @-moz-document url-prefix("about:") {
-  :root { color-scheme: light !important; --in-content-page-background: #f4f4f4 !important; --in-content-box-background: #ffffff !important; --background-color-canvas: #f4f4f4 !important; --background-color-box: #ffffff !important; --card-background-color: #ffffff !important; --text-color: #252525 !important; --border-color-card: #cfcfcf !important; --link-color: #b83808 !important; }
+  :root { color-scheme: light !important; --in-content-page-background: #d7d7d7 !important; --in-content-box-background: #e0e0e0 !important; --background-color-canvas: #d7d7d7 !important; --background-color-box: #e0e0e0 !important; --card-background-color: #e0e0e0 !important; --text-color: #252525 !important; --border-color-card: #b6b6b6 !important; --link-color: #b83808 !important; }
 }
 }

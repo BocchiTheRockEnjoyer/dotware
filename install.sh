@@ -261,6 +261,9 @@ if [ -d "$S/plasma/plasmoids/local.dotdense" ]; then
 fi
 put "$here/wallpapers/plugin/framework.dots.wallpaper" "$S/plasma/wallpapers"
 for x in "" -light; do put "$here/theme/breeze-rounded-dock$x" "$S/plasma/desktoptheme"; done
+# Light mode makes the windows light and leaves the desktop dark: its Plasma theme is the dark one with its own dark colours
+cp -a "$here"/theme/breeze-rounded-dock/{dialogs,solid,translucent,widgets,plasmarc} "$S/plasma/desktoptheme/breeze-rounded-dock-light/"
+cp "$here/colors/FrameworkGraphite.colors" "$S/plasma/desktoptheme/breeze-rounded-dock-light/colors"
 for x in "" light.; do put "$here/splash/framework.dots.${x}desktop" "$S/plasma/look-and-feel"; done
 for x in "" Light; do put "$here/colors/FrameworkGraphite$x.colors" "$S/color-schemes"; done
 [ -e "$state/keep-space-mono" ] || put "$here/fonts/space-mono" "$S/fonts"

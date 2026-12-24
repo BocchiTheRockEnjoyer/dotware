@@ -1,6 +1,6 @@
 # Dotware colours for Alacritty (light). framework-dots.toml is a copy of the one matching KDE's mode.
 [colors.primary]
-background = "#f4f4f4"
+background = "#d7d7d7"
 foreground = "#252525"
 
 [colors.cursor]
@@ -13,22 +13,22 @@ background = "#f3531a"
 
 [colors.normal]
 black = "#252525"
-red = "#be1e1e"
-green = "#3f7a2a"
-yellow = "#9a5f00"
-blue = "#3a6391"
-magenta = "#8c4569"
-cyan = "#2b7570"
+red = "#a01919"
+green = "#356623"
+yellow = "#815000"
+blue = "#31537a"
+magenta = "#763a58"
+cyan = "#24625e"
 white = "#5a5a5a"
 
 [colors.bright]
-black = "#767676"
-red = "#d93636"
-green = "#4f9136"
-yellow = "#b87400"
-blue = "#4d7bad"
-magenta = "#a65a80"
-cyan = "#3a8c86"
+black = "#646464"
+red = "#b62d2d"
+green = "#427a2d"
+yellow = "#9b6100"
+blue = "#416791"
+magenta = "#8b4c6c"
+cyan = "#317671"
 white = "#141414"
 
 # Glass: see-through background, blurred by KWin. opacity = 1.0 for solid.

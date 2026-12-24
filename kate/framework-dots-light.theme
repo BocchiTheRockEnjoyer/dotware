@@ -35,7 +35,7 @@
    "selected-text-color": "#141414"
   },
   "Operator": {
-   "text-color": "#6a6a6a",
+   "text-color": "#5a5a5a",
    "selected-text-color": "#141414"
   },
   "BuiltIn": {
@@ -100,27 +100,27 @@
    "bold": true
   },
   "Comment": {
-   "text-color": "#868686",
+   "text-color": "#727272",
    "selected-text-color": "#141414",
    "italic": true
   },
   "Documentation": {
-   "text-color": "#707070",
+   "text-color": "#5f5f5f",
    "selected-text-color": "#141414",
    "italic": true
   },
   "Annotation": {
-   "text-color": "#707070",
+   "text-color": "#5f5f5f",
    "selected-text-color": "#141414"
   },
   "CommentVar": {
-   "text-color": "#707070",
+   "text-color": "#5f5f5f",
    "selected-text-color": "#141414"
   },
   "RegionMarker": {
-   "text-color": "#6a6a6a",
+   "text-color": "#5a5a5a",
    "selected-text-color": "#141414",
-   "background-color": "#f0f0f0"
+   "background-color": "#d3d3d3"
   },
   "Information": {
    "text-color": "#8a5500",
@@ -134,7 +134,7 @@
    "text-color": "#be1e1e",
    "selected-text-color": "#141414",
    "bold": true,
-   "background-color": "#f0f0f0"
+   "background-color": "#d3d3d3"
   },
   "Others": {
    "text-color": "#444444",
@@ -147,19 +147,19 @@
   }
  },
  "editor-colors": {
-  "BackgroundColor": "#fbfafa",
-  "CodeFolding": "#f0f0f0",
+  "BackgroundColor": "#dddcdc",
+  "CodeFolding": "#d3d3d3",
   "BracketMatching": "#f0a88c",
-  "CurrentLine": "#f0f0f0",
-  "IconBorder": "#ececec",
-  "IndentationLine": "#d0d0d0",
-  "LineNumbers": "#868686",
+  "CurrentLine": "#d3d3d3",
+  "IconBorder": "#d0d0d0",
+  "IndentationLine": "#b7b7b7",
+  "LineNumbers": "#727272",
   "CurrentLineNumber": "#c83e0a",
   "MarkBookmark": "#c83e0a",
   "MarkBreakpointActive": "#be1e1e",
   "MarkBreakpointReached": "#9a5f00",
-  "MarkBreakpointDisabled": "#6a6a6a",
-  "MarkExecution": "#6a6a6a",
+  "MarkBreakpointDisabled": "#5a5a5a",
+  "MarkExecution": "#5a5a5a",
   "MarkWarning": "#9a5f00",
   "MarkError": "#be1e1e",
   "ModifiedLines": "#c83e0a",
@@ -167,12 +167,12 @@
   "SavedLines": "#3f7a2a",
   "SearchHighlight": "#f0a88c",
   "TextSelection": "#c83e0a",
-  "Separator": "#d0d0d0",
+  "Separator": "#b7b7b7",
   "SpellChecking": "#be1e1e",
-  "TabMarker": "#d0d0d0",
-  "TemplateBackground": "#ececec",
-  "TemplatePlaceholder": "#f0f0f0",
+  "TabMarker": "#b7b7b7",
+  "TemplateBackground": "#d0d0d0",
+  "TemplatePlaceholder": "#d3d3d3",
   "TemplateFocusedPlaceholder": "#f0a88c",
-  "TemplateReadOnlyPlaceholder": "#ececec"
+  "TemplateReadOnlyPlaceholder": "#d0d0d0"
  }
 }

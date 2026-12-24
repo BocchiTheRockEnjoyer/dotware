@@ -279,8 +279,8 @@ cd dotware
 
 ### How does light mode work?
 
-Everything follows KDE's light/dark switch, including the terminals and the wallpaper. Light mode is in beta: it works, but
-it's less polished than dark.
+The windows turn a soft grey, and the desktop, bars, boards and pop-ups stay dark, so it's easy on the eyes. It follows
+KDE's light/dark switch, including the terminals. Light mode is in beta: it works, but it's less polished than dark.
 
 ### Can I change the accent colour from a terminal?
 
