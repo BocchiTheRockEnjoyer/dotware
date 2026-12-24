@@ -76,12 +76,12 @@ PlasmoidItem {
         [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."]
     ]
     readonly property string text: String(percent)
-    readonly property int bodyCols: text.length * 6 - 1 + 6   // digits + gaps + padding and outline
+    readonly property int bodyCols: 23      // always as wide as "100" needs: 17 dots of digits, and 3 a side for the gap and outline
     readonly property real pitch: 2
 
     // Outline dots light up left to right with the charge; digits stay bright.
     function buildDots() {
-        var out = [], n = bodyCols
+        var out = [], n = bodyCols, left = Math.round((n - (text.length * 6 - 1)) / 2)      // the number in the middle
         function outline(x, y) { out.push({ x: x, y: y, k: (x + 0.5) / n * 100 <= percent || x === 0 ? "on" : "dim" }) }
         for (var x = 1; x < n - 1; x++) { outline(x, 0); outline(x, 10) }
         for (var y = 1; y < 10; y++) { outline(0, y); outline(n - 1, y) }
@@ -90,7 +90,7 @@ PlasmoidItem {
             var g = digits[Number(text[i])]
             for (var r = 0; r < 7; r++)
                 for (var c = 0; c < 5; c++)
-                    if (g[r][c] === "#") out.push({ x: 3 + i * 6 + c, y: 2 + r, k: low ? "warn" : "on" })
+                    if (g[r][c] === "#") out.push({ x: left + i * 6 + c, y: 2 + r, k: low ? "warn" : "on" })
         }
         return out
     }
