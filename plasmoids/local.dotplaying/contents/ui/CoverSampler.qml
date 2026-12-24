@@ -34,9 +34,12 @@ Canvas {
     onPaint: {
         if (art === "" || !image || image.status !== Image.Ready) return
         var c = getContext("2d"), W = cols * block, H = rows * block, w = image.implicitWidth, h = image.implicitHeight, n = block * block
-        // getImageData counts physical pixels on scaled screens: paint the right half and see whether a point in it reads back
-        c.reset(); c.fillStyle = "#ffffff"; c.fillRect(W / 2, 0, W / 2, H)
-        var q = c.getImageData(Math.floor(W * 0.55), 4, 1, 1).data[3] === 0 ? 1 / Screen.devicePixelRatio : 1
+        // getImageData counts physical pixels on scaled screens, and Screen.devicePixelRatio is wrong at 125% or 150% (it says
+        // 2): paint a quarter of the width and measure how many pixels it covers
+        c.reset(); c.fillStyle = "#ffffff"; c.fillRect(0, 0, W / 4, H)
+        for (var m = c.getImageData(0, 4, W, 1).data, solid = 0, a = 3; a < m.length; a += 4) solid += m[a] / 255
+        if (solid === 0) return                      // nothing drawn yet
+        var q = W / 4 / solid
         var k = Math.max(W * q / w, H * q / h)
         c.reset(); c.drawImage(image, (W * q - w * k) / 2, (H * q - h * k) / 2, w * k, h * k)
         var d = c.getImageData(0, 0, W, H).data, o = []

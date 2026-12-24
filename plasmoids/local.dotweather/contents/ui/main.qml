@@ -228,7 +228,12 @@ PlasmoidItem {
                 }
                 onPaint: {
                     var c = getContext("2d"), p = width / root.cols
-                    if (lit.needAll) { c.reset(); for (var i = 0; i < root.target.length; i++) dot(c, i, p); lit.needAll = root.target.length === 0; root.changed = []; return }
+                    // a new screen or scale wipes the canvas: the faint mark left in the corner is gone then, so draw it all again
+                    if (lit.needAll || c.getImageData(0, 0, 1, 1).data[3] === 0) {
+                        c.reset(); c.globalAlpha = 1; c.fillStyle = "rgba(0,0,0,0.03)"; c.fillRect(0, 0, 2, 2)
+                        for (var i = 0; i < root.target.length; i++) dot(c, i, p)
+                        lit.needAll = root.target.length === 0; root.changed = []; return
+                    }
                     for (var k = 0; k < root.changed.length; k++) { var j = root.changed[k]; c.clearRect(j % root.cols * p, Math.floor(j / root.cols) * p, p, p); dot(c, j, p) }
                     root.changed = []
                 }

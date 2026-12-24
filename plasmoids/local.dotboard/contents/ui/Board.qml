@@ -129,7 +129,12 @@ Item {
                 }
                 onPaint: {
                     var c = getContext("2d"), p = width / root.cols
-                    if (lit.needAll) { c.reset(); for (var i = 0; i < root.shown.length; i++) dot(c, i, p); lit.needAll = root.shown.length === 0; root.changed = []; return }
+                    // a new screen or scale wipes the canvas: the faint mark left in the corner is gone then, so draw it all again
+                    if (lit.needAll || c.getImageData(0, 0, 1, 1).data[3] === 0) {
+                        c.reset(); c.globalAlpha = 1; c.fillStyle = "rgba(0,0,0,0.03)"; c.fillRect(0, 0, 2, 2)
+                        for (var i = 0; i < root.shown.length; i++) dot(c, i, p)
+                        lit.needAll = root.shown.length === 0; root.changed = []; return
+                    }
                     for (var n = 0; n < root.changed.length; n++) {
                         var j = root.changed[n], x = j % root.cols, y = Math.floor(j / root.cols)
                         c.clearRect(x * p, y * p, p, p); dot(c, j, p)
