@@ -37,7 +37,8 @@ Kirigami.FormLayout {
         model: [{ text: "Black hole", value: "blackhole" }, { text: "Swirl", value: "swirl" },
                 { text: "Dunes (livelier while music plays)", value: "dunes" },
                 { text: "Black hole → Disc (dives into the accretion disc while music plays)", value: "dive" },
-                { text: "Jet (for tall screens: a black hole firing jets up and down)", value: "jet" }]
+                { text: "Jet (for tall screens: a black hole firing jets up and down)", value: "jet" },
+                { text: "Life (dots that live, spread and die by simple rules)", value: "life" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_Pattern))
         onActivated: page.cfg_Pattern = currentValue
     }
@@ -48,7 +49,7 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: battery; text: "On battery" }
     QQC2.CheckBox { id: autoTall; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
     QQC2.CheckBox { id: sky; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
-    QQC2.CheckBox { id: hear; Kirigami.FormData.label: "Music:"; text: "Move with the beat: Dunes, the disc and the jet (listens only while music plays and you can see the desktop)" }
+    QQC2.CheckBox { id: hear; Kirigami.FormData.label: "Music:"; text: "Move with the beat: Dunes, the disc, the jet and Life (listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: lyrics; Kirigami.FormData.label: "Lyrics:"; text: "Show the playing song's lyrics (from lrclib.net)" }
     QQC2.ComboBox {
         enabled: lyrics.checked

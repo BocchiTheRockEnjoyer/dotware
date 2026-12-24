@@ -6,7 +6,7 @@ still compiles, without any error, and quietly drops whatever it's missing.
 
 | Source | Ships as | Targets |
 | --- | --- | --- |
-| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.frag.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
+| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.frag.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
 | `wallpaper/dots.frag` | same folder | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
 | `glow/glow.frag`, `glow/glow.vert` | `kwin-scripts/framework_dots_glow/contents/ui/shaders/` | `--glsl "100 es,120,150,300 es,330"` (KWin needs the vertex shader too) |
 | `lyrics/*.frag` | `plasmoids/local.dotlyrics/contents/ui/` | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |

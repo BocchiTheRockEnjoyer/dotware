@@ -2,10 +2,12 @@
 """Dotware settings. With no arguments it opens the Dot Settings window; the window (and you) can also use it
 from a terminal:
   framework-dots-settings open [Looks|Power|Windows|Colours|Desktop|Bar|Dictation|Terminal|Shortcuts|Touchpad|Updates|Doctor]
+  framework-dots-settings tour                 a short look round, as after installing
   framework-dots-settings get                  every setting, one key=value per line
   framework-dots-settings set KEY VALUE        change one, e.g.  set glow off   set gap 14   set fx.desktops on
   framework-dots-settings look list            your looks and the ready-made ones: a look is a whole setup under one name
   framework-dots-settings look save|use|delete NAME    look undo (back to before the last one)    look import FILE.json
+  framework-dots-settings look rules [JSON]    the looks that switch by themselves (Dot Settings → Looks → By itself)
   framework-dots-settings update check|now     look for a newer version on GitHub, or install it
   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
@@ -17,7 +19,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
-      wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
+      wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
       dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)
       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  hz60 (on|off: 60 Hz on battery)
@@ -29,7 +31,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       doctor.notify (on|off: a notification after updating if something needs a look)
       w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
 Everything it changes is a setting the installer already makes, so the uninstaller still undoes it."""
-import filecmp, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import fcntl, filecmp, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 from subprocess import DEVNULL, PIPE
 
 HOME = os.path.expanduser("~")
@@ -126,7 +128,7 @@ EACH = """function each(t, f) { var n = 0; panels().concat(desktops()).forEach(f
   c.widgets(x).forEach(function (w) { w.currentConfigGroup = ["General"]; f(w); n++ }) }) }); return n };
 function off(v) { return v === false || v === "false" }
 function list(v) { return typeof v === "string" ? (v ? v.split(",") : []) : v || [] };"""
-BOARDS = ["local.dotboard", "local.dotcalendar", "local.dotcountdown", "local.dotmedia", "local.dotnotes", "local.dotsystem", "local.dotvisual", "local.dotweather"]
+BOARDS = ["local.dotboard", "local.dotcalendar", "local.dotcountdown", "local.dotmedia", "local.dotnotes", "local.dotphone", "local.dotsystem", "local.dotvisual", "local.dotweather"]
 DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "local.dotdictate", "local.dotplaying", "local.dotsysmon", "local.dottimer"]
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
@@ -358,11 +360,13 @@ def screen_rate(low):
         if best["id"] != cur["id"]: quiet("kscreen-doctor", "output.%s.mode.%s" % (o["name"], best["id"]))
 
 def power_tick():
-    """60 Hz on battery; and Auto: Laptop on battery, PC plugged in. The battery widget runs it when the charger goes in or out."""
+    """60 Hz on battery; Auto: Laptop on battery, PC plugged in; and the looks that switch by themselves. The battery widget
+    runs it when the charger or a screen goes in or out, and after logging in."""
     if has(HZ60): screen_rate(low=not plugged())
     if has(AUTO):
         want = "pc" if plugged() else "laptop"
         if power_now(plasma_get()) != want: power_apply(want)
+    looks_tick()
 
 def power(v):
     pick(v, "laptop", "pc", "auto")
@@ -608,7 +612,7 @@ KEYS = {
     "dict.cool": lambda v: conf_set(DICT, "cool", pick(v, "yes", "no")),
     "fastfetch": fastfetch,
     "doctor.notify": lambda v: mark(STATE + "/off.doctor-notify", not is_on(v)),
-    "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet")),
+    "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet", "life")),
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
     "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
@@ -697,6 +701,84 @@ def look(verb, name):
         if verb == "use": look_use(d)
         elif ready: raise Fail("That one came with Dotware, so it stays.")
         else: os.remove(LOOKS + "/" + n + ".json")
+
+# ---- looks that switch by themselves ----
+# RULES holds [{"when": "18:00-23:00" | "monitor" | "battery", "look": NAME}, ...]; the first that applies wins. When none
+# does, what the look changed goes back to how it was, except anything you've changed since: that stays yours.
+# ON remembers the rule that's on, what its look set, and how those settings were before.
+RULES, ON = CONF + "/look-rules.json", STATE + "/look-auto.json"
+TIMER = C + "/systemd/user/framework-dots-looks.timer"
+
+def rules_read():
+    try: return [{"when": str(r["when"]), "look": str(r["look"])} for r in json.loads(read(RULES) or "[]")]
+    except (ValueError, LookupError, TypeError): return []
+
+def rule_times(when):
+    """"18:00-23:00" as minutes of the day, or None"""
+    m = re.fullmatch(r"([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)", when)
+    return (int(m[1]) * 60 + int(m[2]), int(m[3]) * 60 + int(m[4])) if m else None
+
+def monitor():
+    """a screen is plugged in, besides a laptop's own (FD_MONITOR=1|0 pretends, for tests)"""
+    if os.environ.get("FD_MONITOR"): return os.environ["FD_MONITOR"] == "1"
+    there = [os.path.basename(os.path.dirname(f)) for f in glob.glob("/sys/class/drm/card*-*/status")]
+    on = [n for n in there if read("/sys/class/drm/%s/status" % n) == "connected"]
+    own = [n for n in there if re.search("-(eDP|LVDS|DSI)-", n)]
+    return len([n for n in on if n not in own]) >= (1 if own else 2)
+
+def rule_applies(when):
+    if when == "monitor": return monitor()
+    if when == "battery": return not plugged()
+    t, now = rule_times(when), time.localtime()
+    now = now.tm_hour * 60 + now.tm_min
+    return bool(t) and (t[0] <= now < t[1] if t[0] < t[1] else now >= t[0] or now < t[1])     # 22:00-06:00 runs past midnight
+
+def looks_tick():
+    if not has(RULES) and not has(ON): return
+    os.makedirs(STATE, exist_ok=True)
+    with open(STATE + "/look-auto.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)        # the timer and the battery widget can both ask at once
+        named = {n.lower(): d for n, _, d in looks()}
+        rule = next((r for r in rules_read() if r["look"].lower() in named and rule_applies(r["when"])), None)
+        try: on = json.loads(read(ON) or "{}")
+        except ValueError: on = {}
+        if (rule or {}) == on.get("rule", {}): return
+        now = get()
+        if "wallpaper" not in now: raise Fail("Plasma isn't ready yet.")     # the next tick tries again
+        was, base = on.get("set", {}), on.get("base", {})
+        same = lambda k, v: now.get(k, "").lower() == v.lower()
+        want = {k: base[k] for k, v in was.items() if k in base and same(k, v)}      # back to how it was, where you left it alone
+        if rule:
+            new = named[rule["look"].lower()]
+            base = {k: want.get(k, now.get(k, "")) for k in {**want, **new}}
+            base = {k: v for k, v in base.items() if v not in ("", "none", "mixed", "other")}
+            want.update(new)
+            write(ON, json.dumps({"rule": rule, "set": want, "base": base}) + "\n")
+        look_use(want, True)
+        if not rule and has(ON): os.remove(ON)
+
+def rules_set(text):
+    try: rules = [{"when": str(r["when"]), "look": look_name(str(r["look"]))} for r in json.loads(text)]
+    except (ValueError, LookupError, TypeError): raise Fail("Those rules made no sense. Nothing was changed.")
+    for r in rules:
+        t = rule_times(r["when"])
+        if r["when"] not in ("monitor", "battery") and not (t and t[0] != t[1]): raise Fail("A rule is for monitor, battery or times like 18:00-23:00.")
+    if rules: write(RULES, json.dumps(rules, indent=1) + "\n")
+    elif has(RULES): os.remove(RULES)
+    # systemd wakes it at the times in the rules (and right after waking, for one that passed during sleep)
+    times = sorted({t for r in rules if rule_times(r["when"]) for t in r["when"].split("-")})
+    if times:
+        write(TIMER, "[Unit]\nDescription=Switch Dotware's look at the times set in Dot Settings\n\n[Timer]\n"
+              + "".join("OnCalendar=*-*-* %s:00\n" % t for t in times) + "AccuracySec=5s\n\n[Install]\nWantedBy=timers.target\n")
+        units("daemon-reload"); units("enable", TIMER.rsplit("/", 1)[1]); units("restart", TIMER.rsplit("/", 1)[1])
+    elif has(TIMER):
+        units("disable", "--now", TIMER.rsplit("/", 1)[1]); os.remove(TIMER); units("daemon-reload")
+    looks_tick()
+
+def rules_show():
+    try: on = json.loads(read(ON) or "{}").get("rule")
+    except ValueError: on = None
+    print(json.dumps({"rules": rules_read(), "on": on}))
 
 
 # ---- updates: the newest version on GitHub, against the one the installer noted ----
@@ -788,8 +870,10 @@ def main(a):
         now, names = speakers(); print("speakers=" + now)
         if names is not None: print("speakers.list=" + "|".join(names))
     elif cmd == "doctor": os.execv(BIN + "framework-dots-doctor", ["framework-dots-doctor", *a[1:]])
+    elif cmd == "look" and arg == "rules": rules_set(a[2]) if len(a) > 2 else rules_show()
+    elif cmd == "look" and arg == "tick": looks_tick()
     elif cmd == "look" and arg in ("list", "json", "undo", "save", "use", "delete", "import"): look(arg, " ".join(a[2:]))
-    elif cmd == "look": print("Use: look list | save NAME | use NAME | delete NAME | undo | import FILE", file=sys.stderr); return 2
+    elif cmd == "look": print("Use: look list | save NAME | use NAME | delete NAME | undo | import FILE | rules [JSON]", file=sys.stderr); return 2
     elif cmd == "update" and arg == "check": update_check()
     elif cmd == "update" and arg == "now": update_run()
     elif cmd == "update": print("Use: update check | update now", file=sys.stderr); return 2
@@ -799,14 +883,14 @@ def main(a):
     # for the installer, which sets these two up the same way
     elif cmd == "gtk4-buttons" and arg in ("on", "off"): gtk4_buttons(arg == "on")
     elif cmd == "glass": glass()
-    elif cmd in ("", "open"):
+    elif cmd in ("", "open", "tour"):
         q = find_qml()
         if not q:
             quiet("notify-send", "-a", "Dot Settings", "Dot Settings can't open", "It needs Qt's qml program (qt6-declarative).")
             raise Fail("Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu).")
         # qml gives its windows Qt's logo; without that Wayland protocol KWin uses the menu entry's icon
         off = ",".join(filter(None, [os.environ.get("QT_WAYLAND_DISABLED_INTERFACES"), "xdg_toplevel_icon_manager_v1"]))
-        os.execve(q, [q, STATE + "/settings/Main.qml", "--", *a[1:]],
+        os.execve(q, [q, STATE + "/settings/" + ("Tour" if cmd == "tour" else "Main") + ".qml", "--", *a[1:]],
                   {**os.environ, "QT_QUICK_CONTROLS_STYLE": "org.kde.desktop", "QT_WAYLAND_DISABLED_INTERFACES": off})
     elif cmd in ("-h", "--help", "help"): print(__doc__)
     else: print("Unknown: %s (try --help)" % cmd, file=sys.stderr); return 2

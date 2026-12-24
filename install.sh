@@ -223,7 +223,9 @@ bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$bak" "$state";
 cp "$here/uninstall.sh" "$here/common.sh" "$state/"
 # for Dot Settings: the password extras, and what the glass Dolphin needs once Kvantum is there
 cp "$here/system-extras.sh" "$state/system-extras.sh"; mkdir -p "$state/extras"; cp "$here/kvantum/dolphin" "$here/kvantum/plasma-dolphin-kvantum.conf" "$state/extras/"
+fresh=""
 if [ ! -d "$state/original" ]; then
+  fresh=y
   # Installed earlier with the old installer? Then its oldest backup has the real originals.
   old=""; if [ -d "$S/icons/nothing-dots" ]; then old="$(find "$S" -maxdepth 1 -type d -name 'framework-dots-backup-*' ! -path "$bak" | sort | head -1)"; fi
   rm -rf "$state/original.new"; mkdir -p "$state/original.new"; cp -a "${old:-$bak}/." "$state/original.new/"
@@ -624,6 +626,8 @@ elif command -v git >/dev/null && git -C "$here" rev-parse HEAD >/dev/null 2>&1;
 else rm -f "$state/commit"; fi
 # the tray moved: the bar shows the new order once it restarts
 if [ -n "${trayrestart:-}" ]; then systemctl --user restart plasma-plasmashell 2>/dev/null || true; fi
+# the first time, a short look round (Dot Settings → Updates has it too)
+if [ -n "$fresh" ] && [ "$ready" = 1 ] && [ "${FD_TOUR:-}" != no ]; then setsid "$HOME/.local/bin/framework-dots-settings" tour >/dev/null 2>&1 < /dev/null & fi
 echo
 echo "Done. Everything is reloaded; reopen any apps that are open to see the new fonts and colours in them."
 [ "$layout" != y ] || echo "To remove your old panel: right-click it, choose Show Panel Configuration, then Remove."

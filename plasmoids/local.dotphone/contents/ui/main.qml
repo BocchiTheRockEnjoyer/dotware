@@ -1,0 +1,123 @@
+import QtQuick
+import QtQuick.Layouts
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasma5support as P5Support
+import "DotFont.js" as DotFont
+
+// Your phone's battery and signal, through KDE Connect, and a button that rings it. It only asks KDE Connect what it
+// already knows (every half minute while the board can be seen), and never touches the phone's media or notifications.
+PlasmoidItem {
+    id: root
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    preferredRepresentation: fullRepresentation
+
+    readonly property bool dense: Plasmoid.configuration.dense
+    readonly property int k: dense ? 2 : 1
+    readonly property int cols: 64 * k
+    readonly property int rows: 34 * k
+    property var dots: []
+
+    // ---- KDE Connect ----
+    property string link: "wait"        // "wait", "off" (it isn't running), "none" (no phone paired), "ok"
+    property var phone: null            // { id, name, type, near, charge (-1: unknown), charging, bars (-1: unknown) }
+    property double rungAt: 0
+    readonly property string bus: "busctl --user --auto-start=no --json=short --timeout=3 "
+    // one line per paired device: its id, then what each part of it says (a part that's switched off says nothing)
+    readonly property string ask: "a=$(" + bus + "call org.kde.kdeconnect /modules/kdeconnect org.kde.kdeconnect.daemon devices bb false true 2>/dev/null) || { echo off; exit; }; "
+        + "for i in $(printf %s \"$a\" | grep -oE '[0-9A-Za-z_]{16,}'); do p=/modules/kdeconnect/devices/$i; echo \"id $i\"; "
+        + bus + "get-property org.kde.kdeconnect $p org.kde.kdeconnect.device name type isReachable 2>/dev/null; echo battery; "
+        + bus + "get-property org.kde.kdeconnect $p/battery org.kde.kdeconnect.device.battery charge isCharging 2>/dev/null; echo signal; "
+        + bus + "get-property org.kde.kdeconnect $p/connectivity_report org.kde.kdeconnect.device.connectivity_report cellularNetworkStrength 2>/dev/null; done; true"
+    P5Support.DataSource {
+        id: sh; engine: "executable"
+        onNewData: (src, d) => { disconnectSource(src); if (src === root.ask) root.heard(String(d.stdout || "")) }
+    }
+    function heard(text) {
+        if (text.trim() === "off") { link = "off"; phone = null; build(); return }
+        var all = [], part = "", d = null
+        text.split("\n").forEach(l => {
+            if (l.indexOf("id ") === 0) { d = { id: l.slice(3), said: { device: [], battery: [], signal: [] } }; all.push(d); part = "device" }
+            else if (l === "battery" || l === "signal") part = l
+            else if (d && l) try { d.said[part].push(JSON.parse(l).data) } catch (e) {}
+        })
+        all = all.filter(d => d.said.device.length === 3).map(d => {
+            var s = d.said, b = s.battery.length === 2 ? s.battery : [-1, false]
+            return { id: d.id, name: String(s.device[0]), type: s.device[1], near: s.device[2] === true, charge: b[0], charging: b[1] === true, bars: s.signal.length ? s.signal[0] : -1 }
+        })
+        var want = Plasmoid.configuration.device.trim().toLowerCase()
+        if (want) all = all.filter(d => d.name.toLowerCase() === want)
+        // in reach first, then phones before tablets and computers
+        var rank = d => (d.near ? 0 : 10) + (["phone", "smartphone"].indexOf(d.type) >= 0 ? 0 : d.type === "tablet" ? 1 : 2)
+        all.sort((a, b) => rank(a) - rank(b))
+        phone = all[0] || null; link = phone ? "ok" : "none"; build()
+    }
+    function look() { sh.connectSource(ask) }
+    function ring() {
+        if (!phone || !phone.near || !/^[0-9A-Za-z_]+$/.test(phone.id)) return
+        sh.connectSource(bus + "call org.kde.kdeconnect /modules/kdeconnect/devices/" + phone.id + "/findmyphone org.kde.kdeconnect.device.findmyphone ring # " + Date.now())
+        rungAt = Date.now(); build(); calm.restart()
+    }
+    Timer { id: calm; interval: 4000; onTriggered: { root.rungAt = 0; root.build() } }
+    readonly property string settings: [Plasmoid.configuration.device, Plasmoid.configuration.showRing, dense].join("\n")
+    onSettingsChanged: Qt.callLater(() => { root.build(); root.look() })
+
+    // ---- the board ----
+    readonly property bool canRing: Plasmoid.configuration.showRing && !!phone && phone.near
+    property bool over: false           // the pointer is on the button
+    onOverChanged: build()
+    function build() {
+        var font = dense ? DotFont.fine : DotFont.small, k = root.k, step = font.A[0].length + 1, p = phone
+        var t = new Array(cols * rows).fill(0)
+        function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
+        function text(str, x, y, s) { DotFont.write(put, font, str, x, y, s) }
+        function middle(str, y, s) { text(str, Math.round((cols - DotFont.width(font, str)) / 2), y, s) }
+        function box(x, y, w, h, s) { for (var a = 0; a < h * k; a++) for (var b = 0; b < w * k; b++) put(x * k + b, y * k + a, s) }
+        if (link === "wait") { dots = t; return }
+        if (!p) {
+            middle(link === "off" ? "KDE CONNECT" : "NO PHONE", 11 * k, 1); middle(link === "off" ? "ISN'T RUNNING" : "PAIRED YET", 19 * k, 3)
+            dots = t; return
+        }
+        // the name, without accents (the dot letters have none), cut to leave room for the signal
+        var bars = p.near && p.bars >= 0
+        text(p.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019]/g, "'").toUpperCase().slice(0, Math.floor(((bars ? 48 : 60) * k + 1) / step)).trim(), 2 * k, 2 * k, 1)
+        if (bars) for (var i = 0; i < 4; i++) box(51 + i * 3, 6 - i, 2, i + 1, i < p.bars ? 1 : 3)
+        var known = p.near && p.charge >= 0, low = known && p.charge <= 20 && !p.charging
+        if (known) {
+            // digits 10k dots wide with 2k between them, like the clock's
+            var str = String(p.charge), x = 2 * k, px = 2 * k
+            for (i = 0; i < str.length; i++, x += 12 * k) {
+                var g = DotFont.big[Number(str[i])]
+                for (var r = 0; r < 7; r++) for (var o = 0; o < 5; o++) if (g[r][o] === "#")
+                    for (var q = 0; q < px * px; q++) put(x + o * px + q % px, 9 * k + r * px + Math.floor(q / px), low ? 4 : 1)
+            }
+            text("%", x + k, 9 * k, low ? 4 : 2)
+            if (p.charging) ["..##", ".##.", "##..", "####", "..##", ".##.", "##.."].forEach((l, y) => { for (var c = 0; c < 4; c++) if (l[c] === "#") box(50 + c * 2, 9 + y * 2, 2, 2, 2) })
+            var lit = Math.max(1, Math.round(p.charge / 100 * 60 * k))
+            for (i = 0; i < 60 * k * k; i++) { var n = i % (60 * k); if (n < lit) put(2 * k + n, 31 * k + Math.floor(i / (60 * k)), low ? 4 : n < lit - k ? 1 : 2) }
+        } else middle(p.near ? "NO BATTERY INFO" : "OUT OF REACH", 14 * k, 3)
+        if (known) text(low ? "LOW" : p.charging ? "CHARGING" : "BATTERY", 2 * k, 25 * k, low ? 4 : 3)
+        if (canRing) { var word = rungAt ? "RINGING" : "RING"; text(word, 62 * k - DotFont.width(font, word), 25 * k, over ? 1 : 2) }
+        dots = t
+    }
+
+    fullRepresentation: Item {
+        id: full
+        Layout.preferredWidth: 416
+        Layout.preferredHeight: 221
+        Layout.minimumWidth: root.dense ? 260 : 200
+        Layout.minimumHeight: root.dense ? 138 : 106
+        Timer { interval: 30000; repeat: true; triggeredOnStart: true; running: full.visible; onTriggered: root.look() }
+        BoardFace { id: face; anchors.fill: parent; cols: root.cols; rows: root.rows; dense: root.dense; dots: root.dots }
+        // the word RING, with some room around it for the pointer
+        MouseArea {
+            readonly property real p: face.pitch * root.k
+            visible: root.canRing
+            x: full.width / 2 + p * 9; y: full.height / 2 + p * 6; width: p * 23; height: p * 8
+            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+            Accessible.role: Accessible.Button; Accessible.name: "Ring " + (root.phone ? root.phone.name : "your phone")
+            onContainsMouseChanged: root.over = containsMouse
+            onClicked: if (!root.rungAt) root.ring()
+        }
+    }
+}

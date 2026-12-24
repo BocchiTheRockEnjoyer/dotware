@@ -1,6 +1,6 @@
 import QtQuick
 
-// The moving wallpaper (black hole, swirl, dunes, or black hole → disc): a tiny picture with one pixel per dot (fed back into itself for the trails), then the dots drawn from it
+// The moving wallpaper (black hole, swirl, dunes, black hole → disc, jet or life): a tiny picture with one pixel per dot (fed back into itself for the trails), then the dots drawn from it
 Item {
     id: root
     property real fps: 20
@@ -9,10 +9,29 @@ Item {
     property color accent: "#f3531a"
     property color hotColor: "#ff8f57"
     property color background: "#090909"
-    property string pattern: "blackhole" // or "swirl", "dunes", "dive", "jet"
+    property string pattern: "blackhole" // or "swirl", "dunes", "dive", "jet", "life"
     readonly property bool swirl: pattern === "swirl"
     readonly property bool dunes: pattern === "dunes"
     readonly property bool jet: pattern === "jet"       // for tall screens (jet.frag)
+    // Life: Conway's Game of Life (life.frag), a few generations a second. It starts over when its picture is new.
+    readonly property bool life: pattern === "life"
+    property bool turn: false            // this frame is a new generation
+    property bool sow: true
+    property vector4d patch: Qt.vector4d(0, 0, 0, 0)     // new dots landing this frame
+    property real sinceTurn: 0
+    property real sincePatch: 0
+    property real landing: 0             // how hard the last hit was, until its dots have landed
+    onLifeChanged: sow = true
+    onGwChanged: sow = true
+    onGhChanged: sow = true
+    function live(dt) {
+        sinceTurn += dt * speed * (1 + 0.6 * gale); sincePatch += dt * speed
+        turn = sinceTurn >= 0.3; if (turn) sinceTurn = 0
+        var few = sincePatch > 5
+        patch = few || landing > 0 ? Qt.vector4d(Math.random() * gw, Math.random() * gh, few ? 4 : 2 + 4 * landing, Math.floor(Math.random() * 997)) : Qt.vector4d(0, 0, 0, 0)
+        if (few) sincePatch = 0
+        landing = 0
+    }
     // Dive: the black hole, until music has played for a few seconds; then you dive into its ring and come out inside
     // the accretion disc (disc.frag). When the music has stopped for a while, you rise back out. "dive" goes 0 (black hole) to 1 (dunes) at a
     // steady pace and simply turns round if the music changes its mind halfway, so play/pause spam can't upset it.
@@ -39,7 +58,7 @@ Item {
     property real focusR: 1.14         // the ring is drawn at 1.14 hole radii
     readonly property point aim: Qt.point(0.5 * gw, 0.52 * gh + focusR * 0.092 * gw)        // in dots
     readonly property point holeCentre: Qt.point((aim.x + (0.5 * gw - aim.x) * zoom) / gw, (aim.y + (0.52 * gh - aim.y) * zoom) / gh)
-    property real density: swirl ? 180 : dunes || diving ? 280 : jet ? 140 : 224   // dots across (the jet's screen is narrow)
+    property real density: swirl ? 180 : dunes || diving ? 280 : jet ? 140 : life ? 200 : 224   // dots across (the jet's screen is narrow)
     // Dunes: music and the pointer
     property bool music: false           // something is playing
     property real gale: 0                // follows music, over a few seconds
@@ -56,6 +75,7 @@ Item {
     property vector4d sprayPow: Qt.vector4d(0, 0, 0, 0)
     property int spraySlot: 0
     function burst(strength) {
+        if (life) landing = Math.max(landing, strength)
         if (!dunes && !diving && !jet) return
         kick = Math.max(kick, strength)
         var i = spraySlot = (spraySlot + 1) % 4, a = [sprayAge.x, sprayAge.y, sprayAge.z, sprayAge.w],
@@ -68,7 +88,7 @@ Item {
     property real near: 0                // 1 while the pointer is over the desktop, eased in and out
     onPointerPxChanged: stir = 1
     property real gain: 2.6
-    property real trail: swirl ? 0.71 : dunes ? 0.5 : jet ? 0.55 : 0.7
+    property real trail: swirl ? 0.71 : dunes ? 0.5 : jet ? 0.55 : life ? 0.78 : 0.7
     property real lightness: 0           // 0 dark, 1 light
     readonly property real dpr: Screen.devicePixelRatio || 1
     readonly property real pitch: Math.max(3, Math.round(width * dpr / density))
@@ -120,11 +140,14 @@ Item {
                 root.dive = Math.max(0, Math.min(1, root.dive + (root.diveWant ? dt : -dt) / root.diveTime))
                 root.time2 = (root.time2 + dt * root.speed * hurry) % root.lap
             }
+            if (root.life) root.live(dt)
             // one new frame, only when the timer says so; while diving, only the pictures that can be seen
             if (!root.diving || root.sand < 1) feedback.scheduleUpdate()
+            if (root.life && root.sow && !sown.running) sown.start()
             if (root.diving && root.sand > 0) feedback2.scheduleUpdate()
         }
     }
+    Timer { id: sown; interval: 60; onTriggered: root.sow = false }      // once that frame has been drawn
     ShaderEffect {
         id: field
         width: root.gw; height: root.gh
@@ -150,7 +173,10 @@ Item {
         property vector4d sprayPow: root.sprayPow
         property point pointer: Qt.point(root.pointerPx.x * root.dpr / root.pitch, root.pointerPx.y * root.dpr / root.pitch)
         property real stir: root.stir
-        fragmentShader: Qt.resolvedUrl("../shaders/" + (root.swirl ? "swirl" : root.dunes ? "dunes" : root.jet ? "jet" : "field") + ".frag.qsb")
+        property real turn: root.turn ? 1 : 0
+        property real sow: root.sow ? 1 : 0
+        property vector4d patch_: root.patch
+        fragmentShader: Qt.resolvedUrl("../shaders/" + (root.swirl ? "swirl" : root.dunes ? "dunes" : root.jet ? "jet" : root.life ? "life" : "field") + ".frag.qsb")
     }
     ShaderEffectSource {
         id: feedback
@@ -202,7 +228,7 @@ Item {
         property size grid: Qt.size(root.gw, root.gh)
         property size res: Qt.size(width * root.dpr, height * root.dpr)
         property real pitch: root.pitch
-        property real size: Math.min(1, (root.swirl ? 0.9 : root.dunes ? 0.82 : root.jet ? 0.8 : 0.5 + 0.32 * sand) * (1 + 0.24 * root.lightness))
+        property real size: Math.min(1, (root.swirl ? 0.9 : root.dunes ? 0.82 : root.jet ? 0.8 : root.life ? 0.78 : 0.5 + 0.32 * sand) * (1 + 0.24 * root.lightness))
         property real unlit: Math.min(1, 0.35 + 0.1 * root.lightness)
         property real square: 0
         property real gain: root.gain * (root.swirl ? 1.8 : 1) * (1 + 0.55 * root.lightness)    // stronger in light mode, where pale dots vanish
@@ -215,7 +241,7 @@ Item {
         property point ptr: root.pointerPx.x < -1e4 ? lastPtr : Qt.point(root.pointerPx.x * root.dpr, root.pointerPx.y * root.dpr)
         onPtrChanged: if (root.pointerPx.x > -1e4) lastPtr = ptr
         // black hole and swirl part around the pointer here; dunes does it in its own picture
-        property real pull: root.dunes || root.jet ? 0 : root.near
+        property real pull: root.dunes || root.jet || root.life ? 0 : root.near
         property real time: root.time
         property real weather: root.weather
         property real wet: root.wet

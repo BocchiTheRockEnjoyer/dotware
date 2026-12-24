@@ -75,6 +75,7 @@ for f in kdeglobals kwinrc breezerc dolphinrc ksplashrc plasmarc kcminputrc plas
 # Back to the original files, so everything below recognises them
 if [ -x "$HOME/.local/bin/framework-dots-accent" ]; then "$HOME/.local/bin/framework-dots-accent" reset --files-only --quiet; fi
 if [ -d "$C/framework-dots/looks" ]; then mv "$C/framework-dots/looks" "$bak/looks"; fi     # the looks you saved
+if [ -e "$C/framework-dots/look-rules.json" ]; then mv "$C/framework-dots/look-rules.json" "$bak/"; fi     # and when they switch
 rm -f "$C/framework-dots/accent" "$C/framework-dots/dictate" "$C/framework-dots/touchpad"; rmdir "$C/framework-dots" 2>/dev/null
 
 ours_cs() { case "$1" in FrameworkGraphite|FrameworkGraphiteLight) return 0 ;; esac; return 1; }
@@ -117,7 +118,7 @@ if [ -z "${FD_TEST:-}" ]; then
     desktops().forEach(clear)' >/dev/null
   sleep 2
   case "$(plasma 'print("FDN" + panels().length + ".")' || true)" in *FDN0.*) plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null; echo "Added KDE's standard panel, because there was no other one."; sleep 2 ;; esac
-  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service framework-dots-wallaccent.path framework-dots-wallaccent.service >/dev/null 2>&1
+  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service framework-dots-wallaccent.path framework-dots-wallaccent.service framework-dots-looks.timer >/dev/null 2>&1
   busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-dictate dictate >/dev/null 2>&1 || true
 
   # ---- colours and icons ----
@@ -244,7 +245,7 @@ rm -f "$S/color-schemes/FrameworkGraphite.colors" "$S/color-schemes/FrameworkGra
 if [ -s "$state/pictures.sha256" ]; then
   while read -r h p; do case "$p" in Pictures/Wallpapers/*) if [ "$(sha256sum "$HOME/$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ]; then rm -f "$HOME/$p"; fi ;; esac; done < "$state/pictures.sha256"
 fi
-rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service" "$C/systemd/user/framework-dots-wallaccent.path" "$C/systemd/user/framework-dots-wallaccent.service"
+rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service" "$C/systemd/user/framework-dots-wallaccent.path" "$C/systemd/user/framework-dots-wallaccent.service" "$C/systemd/user/framework-dots-looks.service" "$C/systemd/user/framework-dots-looks.timer"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
 for x in glow gaps; do
   [ -e "$S/kwin/scripts/framework_dots_$x" ] || continue

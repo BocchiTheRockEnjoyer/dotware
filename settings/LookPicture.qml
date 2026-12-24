@@ -1,0 +1,36 @@
+import QtQuick
+import org.kde.kirigami as Kirigami
+
+// A look's picture: its wallpaper pattern in its accent, with a light window in light mode
+Canvas {
+    id: lp
+    property var set: ({})            // the look's settings
+    property string wallpaper: "dots"  // the one on now, for a look that doesn't say
+    readonly property bool light: set.mode ? set.mode === "light" : Kirigami.Theme.backgroundColor.hslLightness > 0.5
+    readonly property string pattern: (set.wallpaper || wallpaper) === "dots" ? set["wp.Pattern"] || "blackhole" : "blackhole"
+    onSetChanged: requestPaint()
+    onLightChanged: requestPaint()
+    onPatternChanged: requestPaint()
+    // how lit the dot at (x, y) is, 0 to 1; x runs from -1.7 to 1.7 and y from -1 to 1
+    function lit(x, y) {
+        var r = Math.hypot(x, y), a = Math.atan2(y, x), hash = Math.abs(Math.sin(x * 91.7 + y * 47.3) * 437.58) % 1
+        if (pattern === "swirl") return r > 1.5 ? 0 : Math.pow(0.5 + 0.5 * Math.sin(a * 2 - r * 6), 2) * (1.3 - r * 0.7)
+        if (pattern === "dunes") { var top = 0.15 + 0.18 * Math.sin(x * 2.2 + 1) + 0.08 * Math.sin(x * 5); return y > top ? 0.35 + 0.6 * Math.exp(-(y - top) * 5) - 0.25 * hash : hash > 0.97 ? 0.5 : 0 }
+        if (pattern === "jet") return Math.max(Math.exp(-Math.pow(x / 0.09, 2)) * (r > 0.3 ? 0.9 - 0.4 * Math.abs(y) : 0), Math.abs(y) < 0.1 && r > 0.3 ? 1.1 - Math.abs(x) * 0.7 : 0, Math.abs(r - 0.32) < 0.07 ? 0.9 : 0)
+        if (pattern === "life") return Math.abs(Math.sin(Math.floor(x * 2.4) * 12.9 + Math.floor(y * 2.4) * 78.2) * 437.58) % 1 > 0.55 && hash > 0.5 ? 0.35 + 0.65 * hash : 0
+        // the black hole, seen from the side; "dive" ends in its disc, seen from above
+        var d = pattern === "dive" ? r : Math.hypot(x, (y - x * 0.18) * 2.4)
+        if (r < 0.3) return pattern === "dive" || y < 0.12 ? 0 : 0.8
+        return Math.max(Math.abs(r - 0.38) < 0.08 ? 1 : 0, d > 0.4 && d < 1.45 ? 1.15 - d * 0.75 - 0.25 * hash : 0)
+    }
+    onPaint: {
+        var c = getContext("2d"), p = 5, n = Math.floor(width / p), m = Math.floor(height / p); c.reset()
+        c.fillStyle = "#0c0c0c"; c.beginPath(); c.roundedRect(0, 0, width, height, 4, 4); c.fill()
+        for (var j = 1; j < m - 1; j++) for (var i = 1; i < n - 1; i++) {
+            var v = Math.max(0, Math.min(1, lit((i + 0.5 - n / 2) / (m / 2), (j + 0.5 - m / 2) / (m / 2))))
+            c.globalAlpha = 0.12 + 0.88 * v; c.fillStyle = v > 0.05 ? set.accent || Kirigami.Theme.highlightColor : "#666"
+            c.beginPath(); c.arc((i + 0.5) * p + (width - n * p) / 2, (j + 0.5) * p + (height - m * p) / 2, p * (0.2 + 0.2 * v), 0, 6.2832); c.fill()
+        }
+        if (light) { c.globalAlpha = 1; c.fillStyle = "#d0d0d0"; c.beginPath(); c.roundedRect(width * 0.68, height * 0.52, width * 0.26, height * 0.36, 3, 3); c.fill() }
+    }
+}

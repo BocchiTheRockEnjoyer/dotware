@@ -3,7 +3,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 
 // A board that shows whatever is in `dots`, one number per dot: 0 off, 1 lit, 2 accent, 3 dim, 4 red. Shared by the
-// calendar, system and countdown boards (the master is the calendar's; sources/check-copies.sh keeps the copies matched).
+// calendar, system, countdown and phone boards (the master is the calendar's; sources/check-copies.sh keeps the copies matched).
 // The dots are put in a small picture, a square each, and the graphics chip draws the round ones from it
 // (sources/boards/face.frag): drawing thousands of circles here took a fifth of a processor core on the system board.
 Item {

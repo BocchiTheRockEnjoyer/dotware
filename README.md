@@ -58,15 +58,17 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 - **Top bar:** workspaces, music with a visualiser and speaker presets, clock and weather, focus timer, battery with a
   24-hour graph and a charge limit, Wi-Fi, notification center, dictation, and Claude Code and Codex usage
 - **Dock and launcher:** a floating dotted dock and a full-screen app launcher
-- **Desktop boards:** clock, music player, weather, calendar, notes, a countdown, system graphs and a big visualiser
-- **Moving wallpaper:** a black hole, swirl or dunes that move with your music, with the song's lyrics floating in
+- **Desktop boards:** clock, music player, weather, calendar, notes, a countdown, your phone's battery (with a
+  button that rings it), system graphs and a big visualiser
+- **Moving wallpaper:** a black hole, swirl, dunes or a Game of Life that move with your music, with the song's lyrics floating in
   time, and pause behind windows
 - **Windows:** they form from dots, dissolve, and pour into the dock; an optional glow follows the window you're using
 - **Dot Search** (Alt+Space): apps, files, settings, bookmarks, maths and more, written out as a sentence
 - **Dictation** (Super+H): talk anywhere and the words are typed for you, on your own computer
 - **Terminal:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim and more; also Kate,
   Floorp, Firefox, LibreWolf and Waterfox. It never replaces your own configs, and doesn't install the programs. `cava-dots` is a dotted visualiser
-- **Looks:** save your whole setup under a name, switch with one click and share it as a small file
+- **Looks:** save your whole setup under a name, switch with one click and share it as a small file. They can also
+  switch by themselves: at set times, with a monitor plugged in, or on battery
 - **Dot Settings:** one window for all of the theme's options, with light by day and dark by night if you like
 - **Framework Laptop 13 Pro:** an optional EasyEffects preset for clearer speakers (offered only on that laptop), and
   the haptic touchpad's click force and haptic strength in Dot Settings
@@ -78,6 +80,7 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 
 <table>
 <tr><td width="50%" align="center" valign="top"><img src="preview/swirl.png" width="100%" alt="Swirl wallpaper"><br><sub>Swirl wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/dunes.png" width="100%" alt="Dunes wallpaper"><br><sub>Dunes wallpaper</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/life.png" width="100%" alt="Life wallpaper"><br><sub>Life wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/phone.png" width="100%" alt="Phone board"><br><sub>Phone board</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/lyrics.png" width="100%" alt="Lyrics in dots"><br><sub>Lyrics in dots</sub></td><td width="50%" align="center" valign="top"><img src="preview/lyrics-serif.png" width="100%" alt="Lyrics in serif italic"><br><sub>Lyrics in serif italic</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/windows.png" width="100%" alt="Title bars, fastfetch, visualiser and btop"><br><sub>Title bars, fastfetch, visualiser and btop</sub></td><td width="50%" align="center" valign="top"><img src="preview/tools.png" width="100%" alt="KWrite, delta, lazygit and eza"><br><sub>KWrite, delta, lazygit and eza</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/weather.png" width="100%" alt="Weather and calendar"><br><sub>Weather and calendar</sub></td><td width="50%" align="center" valign="top"><img src="preview/krunner.png" width="100%" alt="KRunner"><br><sub>KRunner</sub></td></tr>
@@ -104,7 +107,8 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 
 Open **Dot Settings** from the app menu. Changes apply straight away, and the uninstaller still undoes them.
 
-- **Looks:** save everything under a name, switch between setups with one click, and share them as small files
+- **Looks:** save everything under a name, switch between setups with one click or let them switch by
+  themselves, and share them as small files
 - **Power:** Laptop (saves battery), PC (smoothest) or Auto (switches when you plug in), and 60 Hz on battery (about half
   a watt, half an hour a charge)
 - **Windows:** the glow, gaps for tiled windows, each animation, Alt+Tab cards and title bars
@@ -152,7 +156,8 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
   in the wallpaper's settings. To place them anywhere, or on another wallpaper, add the **Dot Board Lyrics** widget
   instead (click a line there to jump to it); the wallpaper's own lyrics step aside while it's there.
 - **More boards:** right-click the desktop, choose **Add Widgets** and search for **Dot** (calendar, notes, visualiser,
-  countdown, and system: the last few minutes of processor, memory, temperature and network).
+  countdown, phone, and system: the last few minutes of processor, memory, temperature and network).
+- **Phone board:** shows the battery and signal of a phone paired in KDE Connect. Click **RING** on it to find the phone.
   Every board has a **Dense dots** option in its settings, and Dot Settings → Desktop has one for the bar's meters and pop-ups.
 - **Move widgets:** right-click the desktop and choose **Enter Edit Mode**.
 - **Remove your old panel:** right-click it, choose **Show Panel Configuration**, then **Remove**.
@@ -179,7 +184,7 @@ drag, follows your desktop swipes, fills up during focus rounds and can pulse to
 
 ### Wallpaper
 
-Five moving dot patterns (black hole, swirl, dunes, jet and weather), most of them moving with your music. They pause
+Six moving dot patterns (black hole, swirl, dunes, jet, life and weather), most of them moving with your music. They pause
 behind windows.
 Right-click the desktop and choose **Desktop and Wallpaper** to change them.
 [More about the wallpaper](docs/USAGE.md#wallpaper)

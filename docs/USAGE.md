@@ -46,6 +46,12 @@ brightness, the glow, gaps, animations, title bars, dense dots, and what the bar
 
 The uninstaller puts your saved looks in its backup folder.
 
+### Looks that switch by themselves
+
+**Dot Settings** → **Looks** → **By itself** switches looks for you: between two times, while a monitor is plugged in (on a
+computer without its own screen, a second one), or on battery. If more than one applies, the highest in the list is used.
+When none does, everything goes back to how it was before, except what you changed yourself in the meantime.
+
 ### Light by day, dark by night
 
 **Dot Settings** → **Colours** → **Switch by itself** changes between light and dark mode at sunrise and sunset, or at
@@ -86,6 +92,7 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Swirl:** dots drifting out on a spiral
 - **Dunes:** dotted haze that rises and sparks with the beat
 - **Black hole → Disc:** when music plays you dive into the disc, and rise back out when it stops
+- **Life:** Conway's Game of Life: dots that are born, spread and die by simple rules, with new ones landing on the beat
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
 

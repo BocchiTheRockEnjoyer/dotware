@@ -2,12 +2,12 @@
     "KPackageStructure": "Plasma/Wallpaper",
     "KPlugin": {
         "Authors": [ { "Name": "Dotware" } ],
-        "Description": "Moving dot-matrix wallpapers (black hole, swirl, dunes, plate), drawn on the graphics card",
+        "Description": "Moving dot-matrix wallpapers (black hole, swirl, dunes, jet, life), drawn on the graphics card",
         "Icon": "preferences-desktop-wallpaper",
         "Id": "framework.dots.wallpaper",
         "License": "GPL-3.0-or-later",
         "Name": "Dotware",
-        "Version": "1.33"
+        "Version": "1.34"
     },
     "X-KDE-ParentApp": "org.kde.plasmashell"
 }

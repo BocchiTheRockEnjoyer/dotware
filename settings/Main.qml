@@ -55,7 +55,15 @@ QQC2.ApplicationWindow {
 
     // the Looks page: every look, [{ name, ready, set: { key: value } }]
     property var looks: []
-    function loadLooks() { run(tool + " look json", (code, out) => { try { looks = JSON.parse(out) } catch (e) { looks = [] } }) }
+    function loadLooks() {
+        run(tool + " look json", (code, out) => { try { looks = JSON.parse(out) } catch (e) { looks = [] } })
+        run(tool + " look rules", (code, out) => { try { var r = JSON.parse(out); rules = r.rules; ruleOn = r.on } catch (e) {} })
+    }
+    // the looks that switch by themselves: [{ when: "18:00-23:00" | "monitor" | "battery", look: name }], and the one on now
+    property var rules: []
+    property var ruleOn: null
+    function setRules(list) { rules = list; look("rules", JSON.stringify(list)) }
+    function setRule(i, change) { setRules(rules.map((r, n) => n === i ? Object.assign({}, r, change) : r)) }
     function quote(t) { return "'" + String(t).replace(/'/g, "'\\''") + "'" }
     // is this look the one on now? (what isn't on this computer doesn't count, nor the mode while it switches by itself)
     function lookOn(l) {
@@ -169,29 +177,6 @@ QQC2.ApplicationWindow {
     function copy(t) { clip.text = t; clip.selectAll(); clip.copy(); message = "Copied: " + t }
 
     // ---- pieces ----
-    // An icon drawn in dots, like the rest of the theme: rows of "#" (lit) and "." (unlit)
-    component DotGlyph: Item {
-        id: dg
-        property var rows: []
-        property color color: app.ink
-        property real dot: 2.2
-        // from one dot to the next, in whole screen pixels: otherwise some gaps come out wider than others
-        readonly property real pitch: Math.round(dot * 1.2 * Screen.devicePixelRatio) / Screen.devicePixelRatio
-        readonly property int n: rows.length
-        readonly property int m: n ? rows[0].length : 0
-        implicitWidth: m * pitch; implicitHeight: n * pitch
-        Repeater {
-            model: dg.n * dg.m
-            Rectangle {
-                required property int index
-                readonly property int cx: index % dg.m
-                readonly property int cy: Math.floor(index / dg.m)
-                visible: dg.rows[cy].charAt(cx) === "#"
-                width: dg.dot; height: dg.dot; radius: dg.dot / 2; color: dg.color
-                x: cx * dg.pitch; y: cy * dg.pitch
-            }
-        }
-    }
     readonly property var glyphs: ({
         open:   ["...####", ".....##", "....#.#", "...#..#", "..#....", ".#.....", "#......"],
         copy:   ["#####..", "#...#..", "#.#####", "#.#...#", "###...#", "..#...#", "..#####"],
@@ -199,6 +184,7 @@ QQC2.ApplicationWindow {
         folder: ["###....", "#..####", "#.....#", "#.....#", "#.....#", "#.....#", "#######"],
         picker: ["...#...", "...#...", "..###..", ".#####.", ".#####.", ".#####.", "..###.."],
         down:   ["...#...", "...#...", "#..#..#", ".#.#.#.", "..###..", "...#...", "#######"],
+        up:     ["...#...", "..###..", ".#.#.#.", "#..#..#", "...#...", "...#...", "...#..."],
         bin:    ["..###..", "#######", ".#...#.", ".#.#.#.", ".#.#.#.", ".#...#.", ".#####."],
         key:    ["..###..", "..#.#..", "..###..", "...#...", "...##..", "...#...", "...##.."]
     })
@@ -217,37 +203,6 @@ QQC2.ApplicationWindow {
                 DotGlyph { visible: db.glyph.length > 0; rows: db.glyph; dot: 2.4; color: db.enabled ? app.ink : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.4); Layout.alignment: Qt.AlignVCenter }
                 QQC2.Label { text: db.label; opacity: db.enabled ? 1 : 0.4; Layout.alignment: Qt.AlignVCenter }
             }
-        }
-    }
-    // a look's card: its wallpaper pattern in its accent, with a light window in light mode
-    component LookPicture: Canvas {
-        id: lp
-        property var set: ({})
-        readonly property bool light: set.mode ? set.mode === "light" : app.lightNow
-        readonly property string pattern: (set.wallpaper || app.s.wallpaper) === "dots" ? set["wp.Pattern"] || "blackhole" : "blackhole"
-        onSetChanged: requestPaint()
-        onLightChanged: requestPaint()
-        onPatternChanged: requestPaint()
-        // how lit the dot at (x, y) is, 0 to 1; x runs from -1.7 to 1.7 and y from -1 to 1
-        function lit(x, y) {
-            var r = Math.hypot(x, y), a = Math.atan2(y, x), hash = Math.abs(Math.sin(x * 91.7 + y * 47.3) * 437.58) % 1
-            if (pattern === "swirl") return r > 1.5 ? 0 : Math.pow(0.5 + 0.5 * Math.sin(a * 2 - r * 6), 2) * (1.3 - r * 0.7)
-            if (pattern === "dunes") { var top = 0.15 + 0.18 * Math.sin(x * 2.2 + 1) + 0.08 * Math.sin(x * 5); return y > top ? 0.35 + 0.6 * Math.exp(-(y - top) * 5) - 0.25 * hash : hash > 0.97 ? 0.5 : 0 }
-            if (pattern === "jet") return Math.max(Math.exp(-Math.pow(x / 0.09, 2)) * (r > 0.3 ? 0.9 - 0.4 * Math.abs(y) : 0), Math.abs(y) < 0.1 && r > 0.3 ? 1.1 - Math.abs(x) * 0.7 : 0, Math.abs(r - 0.32) < 0.07 ? 0.9 : 0)
-            // the black hole, seen from the side; "dive" ends in its disc, seen from above
-            var d = pattern === "dive" ? r : Math.hypot(x, (y - x * 0.18) * 2.4)
-            if (r < 0.3) return pattern === "dive" || y < 0.12 ? 0 : 0.8
-            return Math.max(Math.abs(r - 0.38) < 0.08 ? 1 : 0, d > 0.4 && d < 1.45 ? 1.15 - d * 0.75 - 0.25 * hash : 0)
-        }
-        onPaint: {
-            var c = getContext("2d"), p = 5, n = Math.floor(width / p), m = Math.floor(height / p); c.reset()
-            c.fillStyle = "#0c0c0c"; c.beginPath(); c.roundedRect(0, 0, width, height, 4, 4); c.fill()
-            for (var j = 1; j < m - 1; j++) for (var i = 1; i < n - 1; i++) {
-                var v = Math.max(0, Math.min(1, lit((i + 0.5 - n / 2) / (m / 2), (j + 0.5 - m / 2) / (m / 2))))
-                c.globalAlpha = 0.12 + 0.88 * v; c.fillStyle = v > 0.05 ? set.accent || app.accent : "#666"
-                c.beginPath(); c.arc((i + 0.5) * p + (width - n * p) / 2, (j + 0.5) * p + (height - m * p) / 2, p * (0.2 + 0.2 * v), 0, 6.2832); c.fill()
-            }
-            if (light) { c.globalAlpha = 1; c.fillStyle = "#d0d0d0"; c.beginPath(); c.roundedRect(width * 0.68, height * 0.52, width * 0.26, height * 0.36, 3, 3); c.fill() }
         }
     }
     property string dropping: ""        // the look about to be deleted
@@ -479,7 +434,7 @@ QQC2.ApplicationWindow {
                                         border.width: 1; border.color: card.current || card.visualFocus ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.14)
                                     }
                                     contentItem: Item {
-                                        LookPicture { x: 6; y: 6; width: parent.width - 12; height: 92; set: card.modelData.set }
+                                        LookPicture { x: 6; y: 6; width: parent.width - 12; height: 92; set: card.modelData.set; wallpaper: app.s.wallpaper || "dots" }
                                         QQC2.Label {
                                             anchors { left: parent.left; right: bin.visible ? bin.left : parent.right; bottom: parent.bottom; margins: 10 }
                                             text: card.modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight; font.bold: card.current
@@ -518,6 +473,67 @@ QQC2.ApplicationWindow {
                                     onClicked: app.look("save", lookName.text, () => lookName.text = "")
                                 }
                             }
+                        }
+                        Heading { text: "BY ITSELF" }
+                        Hint {
+                            text: "Looks can switch by themselves. The highest one that applies is used, and when none does, everything goes back to how it was. "
+                                + "Anything you change yourself in the meantime stays."
+                        }
+                        Repeater {
+                            model: app.rules
+                            RowLayout {
+                                id: rule
+                                required property var modelData
+                                required property int index
+                                readonly property bool timed: modelData.when.indexOf(":") > 0
+                                readonly property bool current: !!app.ruleOn && app.ruleOn.when === modelData.when && app.ruleOn.look === modelData.look
+                                Layout.fillWidth: true; spacing: 8; enabled: app.busy === 0
+                                Rectangle { width: 8; height: 8; radius: 4; color: rule.current ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.2); Accessible.name: rule.current ? "On now" : "Not now" }
+                                QQC2.ComboBox {
+                                    readonly property var values: ["times", "monitor", "battery"]
+                                    model: app.s.battery === "no" ? ["Between", "With a second screen"] : ["Between", "With a monitor", "On battery"]
+                                    implicitWidth: 190
+                                    currentIndex: rule.timed ? 0 : values.indexOf(rule.modelData.when)
+                                    onActivated: i => app.setRule(rule.index, { when: i === 0 ? "18:00-23:00" : values[i] })
+                                }
+                                component RuleTime: QQC2.SpinBox {       // in steps of a quarter of an hour
+                                    property int part
+                                    visible: rule.timed; implicitWidth: 100; from: 0; to: 95; wrap: true
+                                    value: { var t = (rule.modelData.when.split("-")[part] || "0:0").split(":"); return Number(t[0]) * 4 + Math.floor(Number(t[1]) / 15) }
+                                    textFromValue: v => String(Math.floor(v / 4)).padStart(2, "0") + ":" + String(v % 4 * 15).padStart(2, "0")
+                                    onValueModified: ruleApply.restart()
+                                }
+                                RuleTime { id: fromAt; part: 0 }
+                                QQC2.Label { visible: rule.timed; text: "and" }
+                                RuleTime { id: toAt; part: 1 }
+                                Timer {
+                                    id: ruleApply; interval: 900
+                                    onTriggered: if (fromAt.value !== toAt.value) app.setRule(rule.index, { when: fromAt.textFromValue(fromAt.value) + "-" + toAt.textFromValue(toAt.value) })
+                                }
+                                QQC2.ComboBox {
+                                    Layout.fillWidth: true; Layout.minimumWidth: 110
+                                    model: app.looks.map(l => l.name)
+                                    currentIndex: app.looks.findIndex(l => l.name.toLowerCase() === rule.modelData.look.toLowerCase())
+                                    displayText: currentIndex < 0 ? rule.modelData.look + " (gone)" : currentText
+                                    onActivated: i => app.setRule(rule.index, { look: app.looks[i].name })
+                                }
+                                QQC2.ToolButton {
+                                    visible: rule.index > 0; implicitWidth: 28; implicitHeight: 28
+                                    Accessible.name: "Move up"; QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Move up"
+                                    onClicked: { var l = app.rules.slice(); l.splice(rule.index - 1, 0, l.splice(rule.index, 1)[0]); app.setRules(l) }
+                                    DotGlyph { anchors.centerIn: parent; rows: app.glyphs.up; dot: 2.1 }
+                                }
+                                QQC2.ToolButton {
+                                    implicitWidth: 28; implicitHeight: 28
+                                    Accessible.name: "Remove"; QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Remove"
+                                    onClicked: app.setRules(app.rules.filter((r, n) => n !== rule.index))
+                                    DotGlyph { anchors.centerIn: parent; rows: app.glyphs.bin; dot: 2.1 }
+                                }
+                            }
+                        }
+                        QQC2.Button {
+                            text: "Add a time or place"; enabled: app.loaded && app.busy === 0 && app.looks.length > 0 && app.rules.length < 12
+                            onClicked: app.setRules(app.rules.concat([{ when: "18:00-23:00", look: app.looks[app.looks.length - 1].name }]))
                         }
                         Heading { text: "SHARE" }
                         Setting {
@@ -819,8 +835,8 @@ QQC2.ApplicationWindow {
                                 name: "Pattern"
                                 QQC2.ComboBox {
                                     id: pat
-                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet"]
-                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)"]; implicitWidth: 220
+                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life"]
+                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life"]; implicitWidth: 220
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.Pattern"] || "blackhole"))
                                     enabled: app.busy === 0
                                     onActivated: i => app.set("wp.Pattern", values[i])
@@ -852,7 +868,7 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting { name: "Pause on battery"; about: "It always pauses behind windows that cover the desktop."; Toggle { key: "wp.PauseBattery" } }
-                            Setting { name: "Move with the beat"; about: "Dunes, the disc and the jet react to the music playing."; Toggle { key: "wp.HearMusic" } }
+                            Setting { name: "Move with the beat"; about: "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
                             Setting { name: "Lyrics"; about: "The playing song's words, drawn on the wallpaper beside the boards. More options are in the wallpaper's own settings (right-click the desktop)."; Toggle { key: "wp.Lyrics" } }
                             Setting { name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
                             Hint { text: "These go to every screen. For different settings on each screen, right-click that screen's desktop and choose <b>Desktop and Wallpaper</b>." }
@@ -1170,6 +1186,10 @@ QQC2.ApplicationWindow {
                     // ---------------- Updates ----------------
                     Page {
                         title: "Updates"
+                        Setting {
+                            name: "New here?"; about: "A minute's look round: Dot Search, looks, the bar, dictation and the desktop."
+                            QQC2.Button { text: "Take the tour"; onClicked: app.run("setsid " + app.tool + " tour >/dev/null 2>&1 &") }
+                        }
                         Hint { text: "Dotware updates from GitHub. Updating keeps everything you chose here, and doesn't need a log out." }
                         Setting {
                             name: app.updState === "checking" ? "Looking for a newer version…"

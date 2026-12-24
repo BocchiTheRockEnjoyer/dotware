@@ -1,0 +1,6 @@
+[Unit]
+Description=Switch to the look for now (if any switch by themselves in Dot Settings)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/framework-dots-settings look tick
