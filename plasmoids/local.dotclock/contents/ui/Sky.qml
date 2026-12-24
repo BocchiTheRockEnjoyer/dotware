@@ -20,7 +20,7 @@ Item {
     function height_(m) { var e = Math.cos((m - mid) / 720 * Math.PI) - cut; return e > 0 ? e / (1 - cut) : e < 0 ? e / (1 + cut) : 0 }
     DotFace {
         id: dots
-        cols: 188; rows: 27
+        cols: 188; rows: 29
         dep: [sky.t, sky.at, k]
         draw: put => {
             if (!sky.t) return
@@ -32,9 +32,13 @@ Item {
                 for (j = 0; j < k; j++) put(x, y + j, colour, y > line ? 0.35 : 1)
             }
             // the sun now, or the moon's grey once it has set
-            var cx = sky.at / 1440 * (n - 1), cy = yAt(sky.at), size = 3.3 * k, low = cy > line
-            for (var a = Math.floor(cx - size); a <= cx + size; a++) for (var b = Math.floor(cy - size); b <= cy + size; b++)
-                if ((a - cx) * (a - cx) + (b - cy) * (b - cy) <= size * size) put(a, b, low ? ink : accent)
+            // on a whole dot, so it's round, inside the strip even around midnight, with a dark ring so it stands clear of its path
+            var size = 3.3 * k, ring = size + k, edge = Math.ceil(size), cy = yAt(sky.at), low = cy > line
+            var cx = Math.max(edge, Math.min(n - 1 - edge, Math.round(sky.at / 1440 * (n - 1))))
+            for (var a = -Math.ceil(ring); a <= ring; a++) for (var b = -Math.ceil(ring); b <= ring; b++) {
+                var d = a * a + b * b
+                if (d <= ring * ring) put(cx + a, cy + b, low ? ink : accent, d <= size * size ? 1 : 0)
+            }
         }
     }
     // each stays on its own side of midday, so they don't meet on a short winter day

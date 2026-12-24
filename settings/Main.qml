@@ -935,7 +935,7 @@ QQC2.ApplicationWindow {
                         WSetting { wkey: "w.dotclock.showDate"; name: "Date in the bar"; about: "Next to the time. 12 or 24 hours and the date's look come from Plasma's <b>Region &amp; Language</b>." }
                         WSetting { wkey: "w.dotclock.showSun"; name: "The sun's path"; about: "In the pop-up: sunrise, sunset and where the sun is now." }
                         WSetting { wkey: "w.dotclock.showHours"; name: "Next 12 hours"; about: "In the pop-up: the temperature and the chance of rain." }
-                        WSetting { wkey: "w.dotclock.showDays"; name: "Five-day forecast"; about: "In the pop-up." }
+                        WSetting { wkey: "w.dotclock.showDays"; name: "Seven-day forecast"; about: "In the pop-up." }
                         WSetting { wkey: "w.dotclock.showWind"; name: "Wind"; about: "Speed and direction, in the pop-up." }
                         WSetting { wkey: "w.dotclock.showHumidity"; name: "Humidity"; about: "In the pop-up." }
                         WSetting { wkey: "w.dotclock.showUv"; name: "UV"; about: "Today's highest, in the pop-up." }
