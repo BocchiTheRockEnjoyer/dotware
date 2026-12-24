@@ -44,7 +44,7 @@ done
 # ---- checks: nothing is changed before these pass ----
 [ "$(id -u)" -ne 0 ] || { echo "Run this as yourself, not with sudo."; exit 1; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-S="$HOME/.local/share"; C="$HOME/.config"; state="$S/framework-dots"
+. "$here/common.sh"      # what this shares with uninstall.sh
 v="${KDE_SESSION_VERSION:-}"
 [ -n "$v" ] || v="$(QT_QPA_PLATFORM=offscreen plasmashell --version 2>/dev/null | sed -n 's/[^0-9]*\([0-9]*\).*/\1/p' | head -1 || true)"
 if [ -z "${FD_TEST:-}" ] && [ "$v" != 6 ]; then
@@ -53,24 +53,8 @@ fi
 for c in kwriteconfig6 plasma-apply-colorscheme awk; do
   command -v "$c" >/dev/null || { echo "Missing '$c', which comes with Plasma 6. Nothing was changed."; exit 1; }
 done
+command -v python3 >/dev/null || { echo "Missing 'python3', which Dot Settings, Dot Search and the accent colours need. Install it and run this again. Nothing was changed."; exit 1; }
 
-# Runs a Plasma script and prints its output on one line
-plasma() {
-  local q
-  for q in qdbus6 qdbus-qt6 /usr/lib/qt6/bin/qdbus; do
-    if command -v "$q" >/dev/null; then "$q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1" 2>/dev/null; return; fi
-  done
-  busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$1" 2>/dev/null | sed 's/^s "//; s/"$//; s/\\n/ /g'
-}
-ask() {  # question, default y or n
-  local a
-  if [ "$yes" = 1 ]; then [ "$2" = y ]; return; fi
-  while :; do
-    if [ "$2" = y ]; then printf '%s [Y/n] ' "$1"; else printf '%s [y/N] ' "$1"; fi
-    read -r a || { echo; echo "No answer, so nothing more was done."; exit 1; }
-    case "${a:-$2}" in [Yy]*) return 0 ;; [Nn]*) return 1 ;; *) echo "Please type y or n." ;; esac
-  done
-}
 if [ "$yes" = 0 ] && [ ! -t 0 ] && [ -z "${FD_ANSWERS:-}" ]; then
   echo "There's no keyboard to answer questions with. Run it in a terminal, or add --yes."; exit 1
 fi
@@ -114,30 +98,9 @@ chromium_profiles() { local b p; for b in chromium google-chrome google-chrome-b
   for p in "$C/$b/Default/Preferences" "$C/$b/Profile "*/Preferences; do [ ! -f "$p" ] || echo "$p"; done; done; }
 cprofiles="$(chromium_profiles)"
 cbrowsers="$(printf '%s\n' "$cprofiles" | while read -r d; do case "$d" in */chromium/*) echo Chromium ;; */google-chrome*) echo Chrome ;; */Brave-Browser/*) echo Brave ;; */microsoft-edge*) echo Edge ;; esac; done | sort -u | paste -sd, - | sed 's/,/, /g')"
-# Chromium-based browsers: on = use the system title bar (KWin's dotted one), off = their own again. Skips a browser that's open.
-chromium_frame() { local mode="$1"; shift; [ $# -gt 0 ] && command -v python3 >/dev/null || return 0; python3 -I - "$mode" "$@" <<'PYEOF'
-import json, os, shutil, sys
-mode, files = sys.argv[1], sys.argv[2:]
-for p in files:
-    try:
-        if os.path.lexists(os.path.join(os.path.dirname(os.path.dirname(p)), "SingletonLock")): print("open\t" + p); continue
-        j = json.load(open(p, encoding="utf-8")); b = j.setdefault("browser", {})
-        if mode == "on": b["custom_chrome_frame"] = False
-        elif b.get("custom_chrome_frame") is False: del b["custom_chrome_frame"]
-        else: continue
-        r = os.path.realpath(p); t = r + ".fdtmp"        # the file itself if it's a link, and as private as it was
-        with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f: json.dump(j, f, separators=(",", ":"))
-        shutil.copymode(r, t); os.replace(t, r); print("done\t" + p)
-    except (OSError, ValueError) as e: print("skip\t" + p)
-PYEOF
-}
 # Claude Code: only if it's here and has no status line of its own yet
 claude_ok=0
-if [ -d "$HOME/.claude" ] && command -v python3 >/dev/null && python3 -I -c '
-import json, os, sys
-p = os.path.expanduser("~/.claude/settings.json")
-d = json.load(open(p)) if os.path.exists(p) else {}
-sys.exit(1 if "statusLine" in d else 0)' 2>/dev/null; then claude_ok=1; fi
+if [ -d "$HOME/.claude" ] && claude_line check; then claude_ok=1; fi
 missing="$(bash "$here/system-extras.sh" --check 2>/dev/null || true)"
 # Framework Laptop 13 Pro: a tuned EasyEffects preset for its side-firing speakers (audio/README.md)
 fwpro=0
@@ -257,7 +220,7 @@ trap 'echo; echo "Something failed, so the install stopped partway. To go back, 
 conf="kdeglobals kwinrc breezerc dolphinrc ksplashrc plasmarc kcminputrc kitty/kitty.conf plasmashellrc plasma-org.kde.plasma.desktop-appletsrc kdedefaults"
 save() { local f; for f in $conf; do if [ -e "$C/$f" ]; then mkdir -p "$1/$(dirname "$f")"; cp -a "$C/$f" "$1/$f"; fi; done; }
 bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$bak" "$state"; save "$bak"
-cp "$here/uninstall.sh" "$state/uninstall.sh"
+cp "$here/uninstall.sh" "$here/common.sh" "$state/"
 # for Dot Settings: the password extras, and what the glass Dolphin needs once Kvantum is there
 cp "$here/system-extras.sh" "$state/system-extras.sh"; mkdir -p "$state/extras"; cp "$here/kvantum/dolphin" "$here/kvantum/plasma-dolphin-kvantum.conf" "$state/extras/"
 if [ ! -d "$state/original" ]; then
@@ -309,20 +272,16 @@ for f in "$here"/wallpapers/still/*; do
   if [ ! -e "$t" ]; then cp "$f" "$t"; fi
   ! cmp -s "$f" "$t" || (cd "$HOME" && sha256sum "Pictures/Wallpapers/$(basename "$f")")
 done > "$state/pictures.sha256"
-for f in claude-usage framework-dots-mode framework-dots-accent framework-dots-search framework-dots-bookmarks framework-dots-recent framework-dots-picks framework-dots-clipboard framework-dots-rates framework-dots-answer framework-dots-battery-report framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings framework-dots-doctor framework-dots-beat framework-dots-touchpad framework-dots-wallaccent; do put "$here/bin/$f" "$HOME/.local/bin"; done
+for f in $TOOLS; do put "$here/bin/$f" "$HOME/.local/bin"; done
 rm -f "$HOME/.local/bin/framework-dots-symbols" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/symbols.json"   # Dot Search emoji, since taken out
+# some of the steps below are Dot Settings' own, so they're done the same way there
+settings() { XDG_DATA_HOME="$S" XDG_CONFIG_HOME="$C" "$HOME/.local/bin/framework-dots-settings" "$@" || true; }
 # Glass Dolphin: our Kvantum style, used by Dolphin only (needs the kvantum package; other apps keep their look)
 put "$here/kvantum/FrameworkDots" "$C/Kvantum"; put "$here/kvantum/FrameworkDotsLight" "$C/Kvantum"
 kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && kvp=1; done
-if [ -n "$kvp" ]; then
-  if [ ! -e "$HOME/.local/bin/dolphin" ] || grep -qs 'Framework Dots: Dolphin opens in the glass' "$HOME/.local/bin/dolphin"; then
-    cp "$here/kvantum/dolphin" "$HOME/.local/bin/dolphin"; chmod +x "$HOME/.local/bin/dolphin"
-    mkdir -p "$C/systemd/user/plasma-dolphin.service.d"; cp "$here/kvantum/plasma-dolphin-kvantum.conf" "$C/systemd/user/plasma-dolphin.service.d/framework-dots-kvantum.conf"
-  else echo "Kept your own: ~/.local/bin/dolphin (so Dolphin keeps its usual look)"; fi
-  k="$C/Kvantum/kvantum.kvconfig"
-  if [ ! -e "$k" ] || grep -qsx 'theme=FrameworkDots\(Light\)\?' "$k"; then printf '[General]\ntheme=FrameworkDots\n' > "$k"; touch "$state/kvantum"; fi
-fi
- rm -f "$S/applications/framework-dots-accent.desktop"     # the accent colour is in Dot Settings now
+[ -z "$kvp" ] || settings glass
+
+rm -f "$S/applications/framework-dots-accent.desktop"     # the accent colour is in Dot Settings now
 # Dot Settings (the window that framework-dots-settings opens), and the fastfetch designs it can switch between
 put "$here/applications/framework-dots-settings.desktop" "$S/applications"; put "$here/settings" "$state"
 mkdir -p "$state/fastfetch-styles"; cp "$here"/terminal/fastfetch/styles/*.jsonc "$state/fastfetch-styles/"
@@ -419,7 +378,7 @@ P
     kwriteconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile 'Framework Dots.profile'; touch "$state/konsole-default"
   fi
 fi
-for x in dissolve minimize desktops maximize focusdim; do put "$here/effects/framework_dots_$x" "$S/kwin/effects"; done
+for x in $ANIMATIONS focusdim; do put "$here/effects/framework_dots_$x" "$S/kwin/effects"; done
 for x in glow gaps; do put "$here/kwin-scripts/framework_dots_$x" "$S/kwin/scripts"; done
 put "$here/tabbox/framework_dots" "$S/kwin/tabbox"
 mkdir -p "$S/org.kde.syntax-highlighting/themes"; cp "$here"/kate/*.theme "$S/org.kde.syntax-highlighting/themes/"
@@ -472,18 +431,7 @@ if [ "$chromium" = y ] && [ -n "$cprofiles" ]; then
 fi
 # Claude Code: its status line records the plan limits for the usage widget (only if it had none)
 if [ "$claude" = y ]; then
-  if python3 -I - <<'P'
-import json, os, shutil
-p = os.path.realpath(os.path.expanduser("~/.claude/settings.json"))        # the file itself, if it's a link
-d = json.load(open(p)) if os.path.exists(p) else {}
-if "statusLine" not in d:
-    d["statusLine"] = {"type": "command", "command": "~/.local/bin/claude-usage --record"}
-    t = p + ".fdtmp"
-    with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(d, f, indent=2); f.write("\n")
-    if os.path.exists(p): shutil.copymode(p, t)        # it can hold keys, so it stays as private as it was
-    os.replace(t, p)
-P
-  then touch "$state/claude-statusline"; echo "Claude Code now records your plan limits for the usage widget."
+  if claude_line on; then touch "$state/claude-statusline"; echo "Claude Code now records your plan limits for the usage widget."
   else echo "Couldn't change Claude Code's settings, so the widget shows tokens only."; fi
 fi
 
@@ -529,20 +477,14 @@ fi
 
 if [ -e "$C/framework-dots/accent" ]; then "$accent" reapply --files-only --quiet || echo "Couldn't put your accent colour back. Run: framework-dots-accent reapply"; fi
 
-# ---- settings (uninstall.sh has the same list) ----
+# ---- settings (the list is in common.sh) ----
 echo "Changing settings ..."
 k() { kwriteconfig6 --file "$1" --group "$2" --key "$3" "$4"; }
-F="Space Mono,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"; for x in font menuFont toolBarFont fixed; do k kdeglobals General $x "$F"; done
-k kdeglobals General smallestReadableFont "Space Mono,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"; k kdeglobals WM activeFont "$F"
-k kdeglobals KDE frameContrast 0.1; k breezerc Windeco TitleAlignment AlignCenter; k breezerc Windeco DrawBackgroundGradient false; k breezerc Common OutlineIntensity OutlineLow
-k dolphinrc General ShowStatusBar Small; k dolphinrc General ShowZoomSlider false; k dolphinrc IconsMode IconSize 80; k dolphinrc IconsMode PreviewSize 96
-k ksplashrc KSplash Engine KSplashQML; k ksplashrc KSplash Theme framework.dots.desktop; k plasmarc Theme name breeze-rounded-dock
-k kdeglobals KDE LookAndFeelPackage framework.dots.desktop; k kdeglobals KDE DefaultDarkLookAndFeel framework.dots.desktop; k kdeglobals KDE DefaultLightLookAndFeel framework.dots.light.desktop
+each_setting k; k ksplashrc KSplash Engine KSplashQML
 # What you switched off in Dot Settings stays off when you update
 off() { [ -e "$state/off.$1" ]; }
-kde_fx() { case "$1" in dissolve) echo "scale glide fade" ;; minimize) echo "squash magiclamp" ;; desktops) echo "slide fadedesktop" ;; maximize) echo maximize ;; esac; }
 off alttab || k kwinrc TabBox LayoutName framework_dots
-for x in dissolve minimize desktops maximize; do
+for x in $ANIMATIONS; do
   off fx.$x && continue
   k kwinrc Plugins framework_dots_${x}Enabled true; for y in $(kde_fx $x); do k kwinrc Plugins ${y}Enabled false; done
 done
@@ -553,8 +495,7 @@ if [ "$glow" = y ]; then k kwinrc Plugins framework_dots_glowEnabled true; k kwi
 else k kwinrc Plugins framework_dots_glowEnabled false; k kwinrc Plugins framework_dots_gapsEnabled false; fi
 # GTK 4 apps that draw their own title bar (libadwaita ones) get the same dotted buttons; KDE only does this for GTK 3
 mkdir -p "$C/gtk-4.0"; cp -R "$here/gtk4/." "$C/gtk-4.0/"
-gtk4buttons() { local f="$C/gtk-4.0/gtk.css"; mkdir -p "$C/gtk-4.0"; touch "$f" 2>/dev/null || true; [ -w "$f" ] || { echo "Left $f alone: it can't be written to." >&2; return 0; }; sed -i --follow-symlinks "/@import .dotware-buttons\.css.;/d" "$f"; [ "$1" = off ] || { awk -v i="@import 'dotware-buttons.css';" 'BEGIN{d=0} !d && !/^[[:space:]]*(@import|\/\*|$)/ {print i; d=1} {print} END{if(!d) print i}' "$f" > "$f.fdtmp" && cat "$f.fdtmp" > "$f"; rm -f "$f.fdtmp"; }; }
-if [ "$deco" = y ] && ! off titlebars; then gtk4buttons on; else gtk4buttons off; fi
+if [ "$deco" = y ] && ! off titlebars; then settings gtk4-buttons on; else settings gtk4-buttons off; fi
 if [ "$deco" = y ] && ! off titlebars; then g=org.kde.kdecoration2; k kwinrc $g library org.kde.kwin.aurorae; k kwinrc $g theme __aurorae__svg__framework-dots; k kwinrc $g BorderSize Tiny; k kwinrc $g BorderSizeAuto false; fi
 if [ -n "${FD_TEST:-}" ]; then k kdeglobals General ColorScheme FrameworkGraphite; k kdeglobals Icons Theme nothing-dots; k kcminputrc Mouse cursorTheme framework-dots; echo "Done (test mode)."; exit 0; fi
 
@@ -564,7 +505,6 @@ if [ -n "$ci" ]; then "$ci" nothing-dots >/dev/null 2>&1 || k kdeglobals Icons T
 plasma-apply-cursortheme framework-dots >/dev/null 2>&1 || k kcminputrc Mouse cursorTheme framework-dots
 busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 || true
 # Super+T opens a terminal, and Edit Tiles moves to Super+Shift+T. Only if they're still KDE's defaults and the key is free.
-ga() { busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@" 2>/dev/null; }
 tiles='4 kwin "Edit Tiles" KWin "Toggle Tiles Editor"'
 if [ "$(eval ga shortcutKeys as $tiles)" = "a(ai) 1 4 268435540 0 0 0" ]; then
   eval ga setForeignShortcutKeys "'asa(ai)'" $tiles 1 4 301989972 0 0 0 >/dev/null && touch "$state/edit-tiles-moved"
@@ -578,10 +518,9 @@ if [ "$(ga actionList '(ai)' 4 268435540 0 0 0)" = "as 0" ]; then
     ga setShortcut 'asaiu' 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" 1 268435540 2 >/dev/null
   fi
 fi
-fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1 || true; }
 # Our animations take over now (an update's new code too: each is unloaded first), and the glow scripts reload, so
 # nothing needs a logout. The glow loads its code fresh each start (see its main.qml), so KWin can't keep an old copy.
-for x in dissolve minimize desktops maximize; do
+for x in $ANIMATIONS; do
   off fx.$x && continue
   for y in $(kde_fx $x); do fx unloadEffect $y; done; fx unloadEffect framework_dots_$x; fx loadEffect framework_dots_$x
 done
@@ -672,17 +611,8 @@ elif [ "$layout" = y ]; then
 fi
 # Typing on the desktop: Plasma sends it to whatever answers as KRunner; with this, that's our helper
 if [ "$dsearch" = y ]; then
-  # KRunner is started on demand as plasma-krunner.service; this makes that service run our helper instead
-  d="$C/systemd/user/plasma-krunner.service.d"; mkdir -p "$d"
-  printf '# Dotware: Dot Search stands in for KRunner. Delete this file to get KRunner back.\n[Service]\nExecStart=\nExecStart=/usr/bin/env python3 %%h/.local/bin/framework-dots-search\n' > "$d/framework-dots-search.conf"
-  systemctl --user daemon-reload 2>/dev/null || true
-  systemctl --user stop plasma-krunner.service 2>/dev/null || true
-  pkill -x krunner 2>/dev/null || true             # one started some other way still holds the name
-  sleep 1
-  systemctl --user start plasma-krunner.service 2>/dev/null && touch "$state/desktop-search" || echo "Dot Search couldn't take over typing on the desktop (KRunner still does it)."
-elif [ -e "$state/desktop-search" ]; then      # chosen before, not this time: KRunner again
-  rm -f "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf" "$state/desktop-search"; rmdir "$C/systemd/user/plasma-krunner.service.d" 2>/dev/null || true
-  systemctl --user daemon-reload 2>/dev/null || true; systemctl --user stop plasma-krunner.service 2>/dev/null || true
+  settings set search on
+elif [ -e "$state/desktop-search" ]; then settings set search off      # chosen before, not this time: KRunner again
 fi
 trap - ERR
 # which version this is, for Dot Settings' update check (from the download, or from git)

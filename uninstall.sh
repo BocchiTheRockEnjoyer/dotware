@@ -14,7 +14,9 @@ done
 [ "$(id -u)" -ne 0 ] || { echo "Run this as yourself, not with sudo."; exit 1; }
 command -v kwriteconfig6 >/dev/null || { echo "Missing 'kwriteconfig6', which comes with Plasma 6. Nothing was changed."; exit 1; }
 [ -n "${HOME:-}" ] && [ -d "$HOME" ] || { echo "Can't find your home folder."; exit 1; }
-S="$HOME/.local/share"; C="$HOME/.config"; state="$S/framework-dots"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+[ -f "$here/common.sh" ] || { echo "common.sh is missing: it belongs next to this file. Nothing was changed."; exit 1; }
+. "$here/common.sh"      # what this shares with install.sh
 if [ ! -d "$state" ] && [ ! -d "$S/icons/nothing-dots" ]; then echo "Dotware doesn't seem to be installed. Nothing was changed."; exit 0; fi
 if [ "$yes" = 0 ] && [ ! -t 0 ] && [ -z "${FD_ANSWERS:-}" ]; then echo "Run it in a terminal, or add --yes."; exit 1; fi
 
@@ -26,13 +28,6 @@ ask() {
     read -r a || { echo; echo "No answer, so nothing more was done."; exit 1; }
     case "${a:-$2}" in [Yy]*) return 0 ;; [Nn]*) return 1 ;; *) echo "Please type y or n." ;; esac
   done
-}
-plasma() {
-  local q
-  for q in qdbus6 qdbus-qt6 /usr/lib/qt6/bin/qdbus; do
-    if command -v "$q" >/dev/null; then "$q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1" 2>/dev/null; return; fi
-  done
-  busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$1" 2>/dev/null | sed 's/^s "//; s/"$//; s/\\n/ /g'
 }
 # Reads a key from one file only, ignoring system defaults. Fails if it isn't set there.
 ini() {
@@ -57,7 +52,7 @@ cat <<'T'
 T
 [ -n "$orig" ] || echo "  Your old settings weren't found, so KDE's defaults will be used."
 ask "Remove it now?" n || [ "$yes" = 1 ] || { echo "Nothing was changed."; exit 0; }
-rules=""; for r in /etc/udev/rules.d/70-framework-dots-fan.rules /etc/udev/rules.d/70-framework-dots-uinput.rules /etc/udev/rules.d/70-framework-dots-charge.rules /etc/modprobe.d/70-framework-dots-charge.conf /etc/udev/rules.d/70-framework-dots-touchpad.rules; do [ ! -e "$r" ] || rules="$rules $r"; done
+rules=""; for r in $RULES; do [ ! -e "$r" ] || rules="$rules $r"; done
 rmrules=0; if [ -n "$rules" ] && [ "$yes" = 0 ] && ask "Also take out the system rules that let dictation type and start the fan, set the charge limit and the touchpad? (asks for your password)" y; then rmrules=1; fi
 
 # Put the screen back to its fastest if "60 Hz on battery" had lowered it
@@ -139,7 +134,6 @@ fi
 
 # ---- Super+T and Edit Tiles: back to KDE's defaults, unless you've changed them since ----
 if [ -z "${FD_TEST:-}" ]; then
-  ga() { busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@" 2>/dev/null; }
   if [ -f "$state/terminal-shortcut" ]; then
     term="$(cat "$state/terminal-shortcut")"
     case "$term" in *[!A-Za-z0-9._-]*|"") ;; *)
@@ -164,7 +158,7 @@ if [ -z "${FD_TEST:-}" ]; then
   fi
 fi
 
-# ---- settings (install.sh has the same list) ----
+# ---- settings (the list is in common.sh) ----
 # file, group, key, then the value or values the theme uses
 back() {
   local f="$1" g="$2" key="$3" cur old x y; shift 3
@@ -178,47 +172,27 @@ back() {
     else
       kwriteconfig6 --file "$f" --group "$g" --key "$key" --delete
       # KDE can leave a "deleted" marker that would hide its own default
-      [ ! -f "$C/$f" ] || sed -i "/^$key\[\\\$d\]\$/d" "$C/$f"
+      [ ! -f "$C/$f" ] || sed -i --follow-symlinks "/^$key\[\\\$d\]\$/d" "$C/$f"
     fi
     return 0
   done
 }
-F="Space Mono,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"; for x in font menuFont toolBarFont fixed; do back kdeglobals General $x "$F"; done
-back kdeglobals General smallestReadableFont "Space Mono,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"; back kdeglobals WM activeFont "$F"
+each_setting back
 back kdeglobals General ColorScheme FrameworkGraphite FrameworkGraphiteLight; back kdeglobals Icons Theme nothing-dots nothing-dots-light
-back kdeglobals KDE frameContrast 0.1; back breezerc Windeco TitleAlignment AlignCenter; back breezerc Windeco DrawBackgroundGradient false; back breezerc Common OutlineIntensity OutlineLow
-back dolphinrc General ShowStatusBar Small; back dolphinrc General ShowZoomSlider false; back dolphinrc IconsMode IconSize 80; back dolphinrc IconsMode PreviewSize 96
-D=framework.dots.desktop L=framework.dots.light.desktop
-if [ "$(ini "$C/kwinrc" Plugins framework_dots_dissolveEnabled || true)" = true ]; then
-  for x in scale glide fade; do back kwinrc Plugins ${x}Enabled false; done
-  if [ -z "${FD_TEST:-}" ]; then
-    fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1; }
-    fx unloadEffect framework_dots_dissolve; if [ "$(ini "$C/kwinrc" Plugins scaleEnabled || true)" != false ]; then fx loadEffect scale; fi
-  fi
-fi
-if [ "$(ini "$C/kwinrc" Plugins framework_dots_minimizeEnabled || true)" = true ]; then
-  for x in squash magiclamp; do back kwinrc Plugins ${x}Enabled false; done
-  if [ -z "${FD_TEST:-}" ]; then
-    fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1; }
-    fx unloadEffect framework_dots_minimize; if [ "$(ini "$C/kwinrc" Plugins squashEnabled || true)" != false ]; then fx loadEffect squash; fi
-  fi
-fi
-if [ "$(ini "$C/kwinrc" Plugins framework_dots_desktopsEnabled || true)" = true ]; then
-  for x in slide fadedesktop; do back kwinrc Plugins ${x}Enabled false; done
-  if [ -z "${FD_TEST:-}" ]; then
-    fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1; }
-    fx unloadEffect framework_dots_desktops; if [ "$(ini "$C/kwinrc" Plugins slideEnabled || true)" != false ]; then fx loadEffect slide; fi
-    if [ "$(ini "$C/kwinrc" Plugins fadedesktopEnabled || true)" = true ]; then fx loadEffect fadedesktop; fi
-  fi
-fi
-if [ "$(ini "$C/kwinrc" Plugins framework_dots_maximizeEnabled || true)" = true ]; then
-  back kwinrc Plugins maximizeEnabled false
-  if [ -z "${FD_TEST:-}" ]; then
-    fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1; }
-    fx unloadEffect framework_dots_maximize; if [ "$(ini "$C/kwinrc" Plugins maximizeEnabled || true)" != false ]; then fx loadEffect maximize; fi
-  fi
-fi
-for x in dissolve minimize desktops maximize; do back kwinrc Plugins framework_dots_${x}Enabled true false; done
+if ! ini "$C/ksplashrc" KSplash Theme >/dev/null; then back ksplashrc KSplash Engine KSplashQML; fi
+# our animations, and KDE's own back in their place: its default one, and any other you had on
+for x in $ANIMATIONS; do
+  [ "$(ini "$C/kwinrc" Plugins framework_dots_${x}Enabled || true)" = true ] || continue
+  [ -n "${FD_TEST:-}" ] || fx unloadEffect framework_dots_$x
+  first=1
+  for y in $(kde_fx $x); do
+    back kwinrc Plugins ${y}Enabled false
+    on="$(ini "$C/kwinrc" Plugins ${y}Enabled || true)"
+    if [ -z "${FD_TEST:-}" ] && { [ "$on" = true ] || { [ $first = 1 ] && [ "$on" != false ]; }; }; then fx loadEffect $y; fi
+    first=0
+  done
+done
+for x in $ANIMATIONS; do back kwinrc Plugins framework_dots_${x}Enabled true false; done
 back kwinrc TabBox LayoutName framework_dots
 back kcminputrc Mouse cursorTheme framework-dots
 g=org.kde.kdecoration2
@@ -226,10 +200,6 @@ case "$(now kwinrc $g theme || true)" in __aurorae__svg__framework-dots*)
   back kwinrc $g library org.kde.kwin.aurorae; back kwinrc $g BorderSize Tiny; back kwinrc $g BorderSizeAuto false
   back kwinrc $g theme __aurorae__svg__framework-dots __aurorae__svg__framework-dots-light ;;
 esac
-back ksplashrc KSplash Theme $D $L
-if ! ini "$C/ksplashrc" KSplash Theme >/dev/null; then back ksplashrc KSplash Engine KSplashQML; fi
-back plasmarc Theme name breeze-rounded-dock breeze-rounded-dock-light
-for x in LookAndFeelPackage DefaultDarkLookAndFeel DefaultLightLookAndFeel; do back kdeglobals KDE $x $D $L; done
 # Switching light/dark mode makes KDE keep its own copy of the theme's choices
 T='=(framework\.dots\.(light\.)?desktop|breeze-rounded-dock(-light)?|nothing-dots(-light)?|FrameworkGraphite(Light)?|__aurorae__svg__framework-dots(-light)?)$'
 if grep -rqsE "$T|^framework\.dots\." "$C/kdedefaults" && [ -d "$orig/kdedefaults" ] && ! grep -rqsE "$T|^framework\.dots\." "$orig/kdedefaults"; then
@@ -322,40 +292,13 @@ if [ -s "$state/terminal.sha256" ]; then
   (cd "$S" && rmdir konsole 2>/dev/null); (cd "$C" && rmdir ghostty/themes ghostty alacritty/themes alacritty/framework-dots fastfetch/styles fastfetch fish/functions fish/conf.d fish btop/themes btop cava bat/themes bat delta lazygit eza micro/colorschemes micro nvim/colors nvim 2>/dev/null)
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
-rm -f "$HOME/.local/bin/framework-dots-accent" "$S/applications/framework-dots-accent.desktop"
-rm -f "$HOME/.local/bin/framework-dots-settings" "$S/applications/framework-dots-settings.desktop"
-rm -f "$HOME/.local/bin/framework-dots-mode" "$HOME/.local/bin/claude-usage" "$HOME/.local/bin/framework-dots-search" "$HOME/.local/bin/framework-dots-bookmarks" "$HOME/.local/bin/framework-dots-recent" "$HOME/.local/bin/framework-dots-picks" "$HOME/.local/bin/framework-dots-clipboard" "$HOME/.local/bin/framework-dots-rates" "$HOME/.local/bin/framework-dots-answer" "$HOME/.local/bin/framework-dots-battery-report" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/rates.json" "$HOME/.local/bin/framework-dots-symbols" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/symbols.json" "$S/framework-dots/search-picks.json" "$HOME/.local/bin/framework-dots-slack" "$HOME/.local/bin/framework-dots-contacts" "$HOME/.local/bin/framework-dots-dictate" "$HOME/.local/bin/framework-dots-fan-access" "$HOME/.local/bin/framework-dots-beat" "$HOME/.local/bin/framework-dots-doctor" "$HOME/.local/bin/framework-dots-touchpad" "$HOME/.local/bin/framework-dots-wallaccent" "$S/framework-dots/wallpaper-accent-last" "$C/framework-dots/wallpaper-accent" "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/bookmarks.json"
+for x in $TOOLS framework-dots-symbols; do rm -f "$HOME/.local/bin/$x"; done
+rm -f "$S/applications/framework-dots-accent.desktop" "$S/applications/framework-dots-settings.desktop" "$C/framework-dots/wallpaper-accent"
+for x in rates symbols bookmarks; do rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/$x.json"; done
 # Claude Code: the status line comes back out if the installer added it and it's still ours
-if [ -f "$state/claude-statusline" ] && command -v python3 >/dev/null; then
-  python3 -I - <<'P'
-import json, os, shutil
-p = os.path.realpath(os.path.expanduser("~/.claude/settings.json"))
-try: d = json.load(open(p))
-except Exception: raise SystemExit
-if d.get("statusLine") == {"type": "command", "command": "~/.local/bin/claude-usage --record"}:
-    del d["statusLine"]; t = p + ".fdtmp"
-    with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(d, f, indent=2); f.write("\n")
-    shutil.copymode(p, t); os.replace(t, p)
-P
-fi
+[ ! -f "$state/claude-statusline" ] || claude_line off
 if grep -qs 'claude-usage' "$HOME/.claude/settings.json"; then echo "Note: ~/.claude/settings.json still mentions claude-usage. Remove that statusLine yourself."; fi
-# Chromium-based browsers: on = use the system title bar (KWin's dotted one), off = their own again. Skips a browser that's open.
-chromium_frame() { local mode="$1"; shift; [ $# -gt 0 ] && command -v python3 >/dev/null || return 0; python3 -I - "$mode" "$@" <<'PYEOF'
-import json, os, shutil, sys
-mode, files = sys.argv[1], sys.argv[2:]
-for p in files:
-    try:
-        if os.path.lexists(os.path.join(os.path.dirname(os.path.dirname(p)), "SingletonLock")): print("open\t" + p); continue
-        j = json.load(open(p, encoding="utf-8")); b = j.setdefault("browser", {})
-        if mode == "on": b["custom_chrome_frame"] = False
-        elif b.get("custom_chrome_frame") is False: del b["custom_chrome_frame"]
-        else: continue
-        r = os.path.realpath(p); t = r + ".fdtmp"        # the file itself if it's a link, and as private as it was
-        with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f: json.dump(j, f, separators=(",", ":"))
-        shutil.copymode(r, t); os.replace(t, r); print("done\t" + p)
-    except (OSError, ValueError) as e: print("skip\t" + p)
-PYEOF
-}
+# Chromium-based browsers: their own title bar again
 if [ -s "$state/chromium" ]; then
   mapfile -t a < "$state/chromium"; r="$(chromium_frame off "${a[@]}")"
   if grep -q '^open' <<< "$r"; then echo "A Chromium-based browser is open, so it keeps the system title bar. Turn it off in its Settings > Appearance."; else echo "Chrome-type browsers draw their own title bar again."; fi
@@ -369,7 +312,7 @@ if [ -s "$state/floorp" ]; then
       b="$state/floorp-before/$(basename "$d")/$f"; [ ! -e "$b" ] || [ -e "$d/chrome/$f" ] || cp -a "$b" "$d/chrome/$f"
     done
     rmdir "$d/chrome" 2>/dev/null
-    if [ -f "$d/user.js" ]; then sed -i '/^\/\/ Dotware: lets Floorp read the theme in chrome\//{N;d}' "$d/user.js"; [ -s "$d/user.js" ] || rm -f "$d/user.js"; fi
+    if [ -f "$d/user.js" ]; then sed -i --follow-symlinks '/^\/\/ Dotware: lets Floorp read the theme in chrome\//{N;d}' "$d/user.js"; [ -s "$d/user.js" ] || rm -f "$d/user.js"; fi
   done < "$state/floorp"
   echo "Took the browser theme out (restart the browser to see it gone)."
 fi

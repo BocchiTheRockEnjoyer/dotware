@@ -1,557 +1,671 @@
-#!/usr/bin/env bash
-# Dotware settings. With no arguments it opens the Dot Settings window; the window (and you) can also use it
-# from a terminal:
-#   framework-dots-settings open [Power|Windows|Colours|Desktop|Dictation|Terminal|Shortcuts|Touchpad|Updates|Doctor]
-#   framework-dots-settings get                  every setting, one key=value per line
-#   framework-dots-settings set KEY VALUE        change one, e.g.  set glow off   set gap 14   set fx.desktops on
-#   framework-dots-settings update check|now     look for a newer version on GitHub, or install it
-#   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
-#   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
-#   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
-#   framework-dots-settings charge-apply         puts your battery charge limit back (the battery widget runs it after login)
-#   framework-dots-settings charge-once on|off|tick|status   charge to full this time, then the limit comes back by itself
-#   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
-# Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
-#       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
-#       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
-#       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
-#       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
-#       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  quiet focusdim (on|off: Do Not Disturb / dim the other windows during focus rounds)
-#       glow.fps (1-10: the settled glow's updates a second)  glow.beat (off|on|ac: the glow pulses to music; ac: only plugged in)
-#       charge (off|50-100: stop charging the battery at that percent)  speakers (an EasyEffects output preset's name)
-#       touchpad.click (light|medium|firm or 1-3)  touchpad.haptic (0-100 or off: the haptic touchpad's feel)
-#       alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
-#       doctor.notify (on|off: a notification after updating if something needs a look)
-#       w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
-# Everything it changes is a setting the installer already makes, so the uninstaller still undoes it.
-set -u
-S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}"; state="$S/framework-dots"
-DICT="$C/framework-dots/dictate"
+#!/usr/bin/env python3
+"""Dotware settings. With no arguments it opens the Dot Settings window; the window (and you) can also use it
+from a terminal:
+  framework-dots-settings open [Power|Windows|Colours|Desktop|Bar|Dictation|Terminal|Shortcuts|Touchpad|Updates|Doctor]
+  framework-dots-settings get                  every setting, one key=value per line
+  framework-dots-settings set KEY VALUE        change one, e.g.  set glow off   set gap 14   set fx.desktops on
+  framework-dots-settings update check|now     look for a newer version on GitHub, or install it
+  framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
+  framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
+  framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
+  framework-dots-settings charge-apply         puts your battery charge limit back (the battery widget runs it after login)
+  framework-dots-settings charge-once on|off|tick|status   charge to full this time, then the limit comes back by itself
+  framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
+Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
+      accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
+      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
+      wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
+      wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
+      power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  hz60 (on|off: 60 Hz on battery)
+      quiet focusdim (on|off: Do Not Disturb / dim the other windows during focus rounds)
+      glow.fps (1-10: the settled glow's updates a second)  glow.beat (off|on|ac: the glow pulses to music; ac: only plugged in)
+      charge (off|50-100: stop charging the battery at that percent)  speakers (an EasyEffects output preset's name)
+      touchpad.click (light|medium|firm or 1-3)  touchpad.haptic (0-100 or off: the haptic touchpad's feel)
+      alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
+      doctor.notify (on|off: a notification after updating if something needs a look)
+      w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
+Everything it changes is a setting the installer already makes, so the uninstaller still undoes it."""
+import filecmp, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+from subprocess import DEVNULL, PIPE
 
-kr() { kreadconfig6 --file kwinrc --group "$1" --key "$2" ${3:+--default "$3"}; }
-kw() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" "$3"; }
-kd() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" --delete; }
-# the dotted window buttons for GTK 4 apps, on or off with the title bars (the files are put there by the installer)
-gtk4buttons() { local f="$C/gtk-4.0/gtk.css"; mkdir -p "$C/gtk-4.0"; touch "$f" 2>/dev/null || true; [ -w "$f" ] || { echo "Left $f alone: it can't be written to." >&2; return 0; }; sed -i --follow-symlinks "/@import .dotware-buttons\.css.;/d" "$f"; [ "$1" = off ] || { awk -v i="@import 'dotware-buttons.css';" 'BEGIN{d=0} !d && !/^[[:space:]]*(@import|\/\*|$)/ {print i; d=1} {print} END{if(!d) print i}' "$f" > "$f.fdtmp" && cat "$f.fdtmp" > "$f"; rm -f "$f.fdtmp"; }; }
-bus() { busctl --user call org.kde.KWin "$@" >/dev/null 2>&1 || true; }
-onoff() { [ "$1" = true ] && echo on || echo off; }
-# KDE's own animations that each of ours stands in for (KDE's default first): switching ours off hands the job back to it
-kde_fx() { case "$1" in dissolve) echo "scale glide fade" ;; minimize) echo "squash magiclamp" ;; desktops) echo "slide fadedesktop" ;; maximize) echo maximize ;; esac; }
-dict_get() { local v; v="$(sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$DICT" 2>/dev/null | tail -1)"; echo "${v:-$2}"; }
-dict_set() {
-  mkdir -p "$(dirname "$DICT")"; touch "$DICT"
-  if grep -q "^[[:space:]]*$1[[:space:]]*=" "$DICT"; then sed -i --follow-symlinks "s|^[[:space:]]*$1[[:space:]]*=.*|$1=$2|" "$DICT"; else echo "$1=$2" >> "$DICT"; fi
+HOME = os.path.expanduser("~")
+S = os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share"
+C = os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config"
+STATE, CONF, BIN = S + "/framework-dots", C + "/framework-dots", HOME + "/.local/bin/"
+
+
+class Fail(Exception):
+    """it didn't work; the message says why"""
+
+
+class Bad(Exception):
+    """that key or value isn't one of ours"""
+
+
+# ---- small helpers ----
+def quiet(*cmd):
+    """runs a command, output thrown away; its exit code (127 when it isn't installed)"""
+    try: return subprocess.call(cmd, stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
+    except OSError: return 127
+
+def out(*cmd):
+    """what a command prints, without the last newline ("" when it fails to start)"""
+    try: return subprocess.run(cmd, stdin=DEVNULL, stdout=PIPE, stderr=DEVNULL).stdout.decode("utf-8", "replace").rstrip("\n")
+    except OSError: return ""
+
+def later(*cmd):
+    """starts a command that outlives this one"""
+    subprocess.Popen(cmd, stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL, start_new_session=True)
+
+def read(path, default=""):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f: return f.read().strip()
+    except OSError: return default
+
+def write(path, text):
+    """in place, so a link stays a link and the file keeps its permissions"""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f: f.write(text)
+
+def mark(path, there):
+    """a file that is a switch: there or not"""
+    if there: write(path, "")
+    elif os.path.lexists(path): os.remove(path)
+
+def has(path): return os.path.exists(path)
+def onoff(yes): return "on" if yes else "off"
+def js(v): return json.dumps(v)
+
+def pick(v, *allowed):
+    if v not in allowed: raise Bad
+    return v
+
+def is_on(v): return pick(v, "on", "off") == "on"
+
+def num(v, low, high):
+    if not re.fullmatch("[0-9]+", v) or not low <= int(v) <= high: raise Bad
+    return int(v)
+
+def kread(file, group, key, default=""):
+    return out("kreadconfig6", "--file", file, "--group", group, "--key", key, *(["--default", default] if default else []))
+
+def kr(group, key, default=""): return kread("kwinrc", group, key, default)
+def kw(group, key, value): quiet("kwriteconfig6", "--file", "kwinrc", "--group", group, "--key", key, str(value))
+def kd(group, key): quiet("kwriteconfig6", "--file", "kwinrc", "--group", group, "--key", key, "--delete")
+def kwin(*args): quiet("busctl", "--user", "call", "org.kde.KWin", *args)
+def reconfigure(): kwin("/KWin", "org.kde.KWin", "reconfigure")
+def kwin_effect(verb, name): kwin("/Effects", "org.kde.kwin.Effects", verb, "s", name)
+def units(*args): return quiet("systemctl", "--user", *args)
+def running(name): return quiet("pgrep", "-u", str(os.getuid()), "-x", name) == 0
+
+def is_light():
+    return kread("kdeglobals", "KDE", "LookAndFeelPackage") == kread("kdeglobals", "KDE", "DefaultLightLookAndFeel", "org.kde.breeze.desktop")
+
+def find_qml():
+    for q in ("qml6", "/usr/lib/qt6/bin/qml", "/usr/lib64/qt6/bin/qml", "/usr/libexec/qt6/qml",
+              "/usr/lib/x86_64-linux-gnu/qt6/bin/qml", "/usr/lib/aarch64-linux-gnu/qt6/bin/qml"):
+        if shutil.which(q): return shutil.which(q)
+
+
+# ---- Plasma scripts ----
+def plasma(script):
+    """runs a Plasma script; the lines it prints"""
+    for q in ("qdbus6", "qdbus-qt6", "/usr/lib/qt6/bin/qdbus"):
+        if shutil.which(q): return out(q, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", script).split("\n")
+    r = out("busctl", "--user", "--json=short", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", script)
+    try: return json.loads(r)["data"][0].split("\n")
+    except (ValueError, LookupError): return []
+
+# each(type or [types], f) runs f on every such widget on a bar or the desktop, with its General group selected, and
+# returns how many there were
+EACH = """function each(t, f) { var n = 0; panels().concat(desktops()).forEach(function (c) { [].concat(t).forEach(function (x) {
+  c.widgets(x).forEach(function (w) { w.currentConfigGroup = ["General"]; f(w); n++ }) }) }); return n };
+function off(v) { return v === false || v === "false" }
+function list(v) { return typeof v === "string" ? (v ? v.split(",") : []) : v || [] };"""
+BOARDS = ["local.dotboard", "local.dotcalendar", "local.dotmedia", "local.dotnotes", "local.dotvisual", "local.dotweather"]
+TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
+WALL = "framework.dots.wallpaper"
+WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True,
+                 "ShowWeather": False, "Lyrics": True}
+
+def widget_set(types, key, value, missing=None):
+    """one setting of every such widget"""
+    r = plasma(EACH + 'print("n=" + each(%s, function (w) { w.writeConfig(%s, %s); w.reloadConfig() }))' % (js(types), js(key), js(value)))
+    if missing and not any(re.match("n=[1-9]", l) for l in r): raise Fail(missing)
+
+def wall_set(key, value):
+    r = plasma('var n = 0; desktops().forEach(function (d) { if (d.wallpaperPlugin == %s) { d.currentConfigGroup = ["Wallpaper", %s, "General"];'
+               ' d.writeConfig(%s, %s); d.reloadConfig(); n++ } }); print("n=" + n)' % (js(WALL), js(WALL), js(key), js(value)))
+    if not any(re.match("n=[1-9]", l) for l in r): raise Fail("No desktop uses the moving dot wallpaper.")
+
+# Widget options Dot Settings can change ("w.WIDGET.KEY"): the default, and for numbers the lowest and highest. They're the
+# widget's own settings, so they go with it and the uninstaller needs to do nothing.
+WOPTS = {
+    "dotbatterypercent": {"showGraph": True, "showWeek": True, "showSleep": True, "showBusiest": True, "busiestCount": (5, 1, 10),
+                          "showHealth": True, "warnGlow": True, "warnLevel": (10, 1, 50), "trackSleep": True},
+    "dotnetwork": {"showBand": True, "showVpn": True},
+    "dotclock": {"showDate": True, "showHours": True, "showDays": True},
+    "dottimer": {"focusShort": (15, 1, 240), "focusMid": (25, 1, 240), "focusLong": (50, 1, 240), "breakMin": (5, 1, 60), "showWeek": True},
+    "dotcenter": {"tileWifi": True, "tileBluetooth": True, "tileQuiet": True, "tileNight": True, "tileDark": True},
+    "dotsysmon": {"showCpu": True, "showCores": True, "showMemory": True, "showGpu": True, "showDisk": True, "showStats": True,
+                  "showBusiest": True},
+    "dotlauncher": {"searchClip": True, "searchMoney": True, "searchAnswers": True, "searchQuit": True, "searchWindows": True,
+                    "searchTimers": True, "searchQuiet": True, "searchContacts": True, "recentEmpty": True, "siteRows": (3, 0, 3)},
 }
+
+def widget_option(name, v):
+    widget, _, key = name.partition(".")
+    opt = WOPTS.get(widget, {}).get(key)
+    if opt is None: raise Bad
+    widget_set("local." + widget, key, is_on(v) if opt is True else num(v, *opt[1:]), "That widget isn't on a bar or the desktop.")
+
+def plasma_get():
+    """everything only Plasma knows, in one script: the wallpaper (from the first desktop that has ours), Dense dots on the
+    boards, KDE's bell, the focus rounds' switches, and every widget option (from the first of each widget)"""
+    lines = plasma(EACH + """
+    var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", lit = 0, unlit = 0, bell = "on", quiet = "none", fdim = "none", seen = {};
+    function say(v, d) { if (v === undefined || v === null || v === "") v = d; return v === true || v === "true" ? "on" : off(v) ? "off" : v }
+    desktops().forEach(function (d) {
+      if (d.wallpaperPlugin == wall) { if (wp != "dots") { wp = "dots"; d.currentConfigGroup = ["Wallpaper", wall, "General"];
+        Object.keys(defaults).forEach(function (k) { o += "wp." + k + "=" + say(d.readConfig(k), defaults[k]) + "\\n" }) } }
+      else if (wp == "other" && d.wallpaperPlugin == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+        if (String(d.readConfig("Image")).indexOf("dot-matrix-blackhole") >= 0) wp = "picture" }
+    });
+    each(%s, function (w) { if (say(w.readConfig("dense"), false) == "on") lit++; else unlit++ });
+    each(%s, function (t) { if (list(t.readConfig("hiddenItems")).indexOf(%s) >= 0) bell = "off" });
+    each("local.dottimer", function (w) { quiet = off(w.readConfig("focusQuiet")) ? "off" : "on"; fdim = off(w.readConfig("focusDim")) ? "off" : "on" });
+    print("quiet=" + quiet + "\\nfocusdim=" + fdim + "\\nwallpaper=" + wp + "\\n" + o
+          + "dense=" + (lit && !unlit ? "on" : lit ? "mixed" : unlit ? "off" : "none") + "\\nbell=" + bell + "\\n");
+    each(Object.keys(opts).map(function (t) { return "local." + t }), function (w) {
+      var t = String(w.type).replace("local.", ""); if (seen[t]) return; seen[t] = 1;
+      Object.keys(opts[t]).forEach(function (k) { var d = opts[t][k]; print("w." + t + "." + k + "=" + say(w.readConfig(k), d === true ? d : d[0]) + "\\n") }) })
+    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(BOARDS), js(TRAY), js(KBELL)))
+    return dict(l.split("=", 1) for l in lines if "=" in l)
+
+
 # ---- battery charge limit: the kernel's charge_control_end_threshold (FD_BAT_DIR pretends a battery, for tests) ----
-charge_dir() {
-  local b
-  if [ -n "${FD_BAT_DIR:-}" ]; then echo "$FD_BAT_DIR"; return; fi
-  for b in /sys/class/power_supply/*; do
-    [ "$(cat "$b/type" 2>/dev/null)" = Battery ] && [ -e "$b/charge_control_end_threshold" ] && { echo "$b"; return; }
-  done
-}
-framework_bat() { [ -z "${FD_BAT_DIR:-}" ] && [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ]; }
-charge_state() {   # the limit now (a percent; 100 = none), "setup" (needs the password extra once), "firmware" (a Framework
-  local d; d="$(charge_dir)"                         # laptop: only its firmware setup's limit works) or "none" (can't here)
-  if framework_bat; then echo firmware                # (while charging to full once, the limit it goes back to)
-  elif [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] && [ -e "$C/framework-dots/charge-once" ] && [ -s "$C/framework-dots/charge" ]; then cat "$C/framework-dots/charge"
-  elif [ -n "$d" ]; then if [ -w "$d/charge_control_end_threshold" ]; then cat "$d/charge_control_end_threshold"; else echo setup; fi
-  else echo none; fi
-}
-charge_write() {   # $1 = percent (100 = no limit). Charging starts again 5 below it. Order matters: start may not pass end.
-  local d e s; d="$(charge_dir)"; [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] || return 1
-  e="$1"; s=$(( e >= 100 ? 0 : e - 5 ))
-  if [ -w "$d/charge_control_start_threshold" ] && [ "$e" -lt "$(cat "$d/charge_control_end_threshold")" ]; then
-    echo "$s" > "$d/charge_control_start_threshold" 2>/dev/null; echo "$e" > "$d/charge_control_end_threshold" || return 1
-  else
-    echo "$e" > "$d/charge_control_end_threshold" || return 1
-    [ ! -w "$d/charge_control_start_threshold" ] || echo "$s" > "$d/charge_control_start_threshold" 2>/dev/null
-  fi
-  return 0
-}
-charge_apply() {   # after login: the battery forgets the limit when it loses all power, so put the one you chose back
-  local want d; want="$(cat "$C/framework-dots/charge" 2>/dev/null)"; d="$(charge_dir)"
-  ! framework_bat || return 0
-  [ -n "$want" ] && [ -n "$d" ] && [ -w "$d/charge_control_end_threshold" ] || return 0
-  once_tick; [ ! -e "$C/framework-dots/charge-once" ] || return 0      # charging to full this time
-  [ "$(cat "$d/charge_control_end_threshold")" = "$want" ] || charge_write "$want"
-}
+LIMIT, ONCE = CONF + "/charge", CONF + "/charge-once"
+
+def battery_here(): return bool(glob.glob("/sys/class/power_supply/BAT*"))
+
+def charge_files():
+    """the battery's folder, and its end and start threshold files (None when it has no limit)"""
+    d = os.environ.get("FD_BAT_DIR") or next((b for b in sorted(glob.glob("/sys/class/power_supply/*"))
+                                              if read(b + "/type") == "Battery" and has(b + "/charge_control_end_threshold")), None)
+    return (d, d + "/charge_control_end_threshold", d + "/charge_control_start_threshold") if d else (None, None, None)
+
+def framework_battery(): return not os.environ.get("FD_BAT_DIR") and read("/sys/class/dmi/id/sys_vendor") == "Framework"
+
+def charge_state():
+    """the limit now (a percent; 100 = none; while charging to full once, the one it goes back to), "setup" (needs the
+    password extra once), "firmware" (a Framework laptop: only its firmware setup's limit works) or "none" (can't here)"""
+    if framework_battery(): return "firmware"
+    d, end, _ = charge_files()
+    if not d: return "none"
+    if not os.access(end, os.W_OK): return "setup"
+    return has(ONCE) and read(LIMIT) or read(end)
+
+def charge_write(percent):
+    """100 = no limit. Charging starts again 5 below it. Order matters: start may not pass end."""
+    d, end, start = charge_files()
+    if not d or not os.access(end, os.W_OK): return False
+    todo = [(end, percent)]
+    if os.access(start, os.W_OK):
+        todo.insert(0 if percent < int(read(end) or 0) else 1, (start, 0 if percent >= 100 else percent - 5))
+    for path, v in todo:
+        try:
+            with open(path, "w") as f: f.write("%d\n" % v)
+        except OSError:
+            if path == end: return False
+    return True
+
+def charge_apply():
+    """after login: the battery forgets the limit when it loses all power, so put the one you chose back"""
+    want = read(LIMIT); _, end, _ = charge_files()
+    if framework_battery() or not want.isdigit() or not end or not os.access(end, os.W_OK): return
+    once_tick()
+    if not has(ONCE) and read(end) != want and not charge_write(int(want)): raise Fail("Couldn't set the charge limit.")
+
 # Charge to full this time: the limit is lifted until the battery is full (or a day has passed), then put back.
 # The battery widget runs "charge-once tick" as the charge changes.
-once_on() {
-  local want; want="$(cat "$C/framework-dots/charge" 2>/dev/null)"
-  [ -n "$want" ] || { echo "There's no charge limit to lift." >&2; return 1; }
-  charge_write 100 || { echo "Couldn't lift the charge limit." >&2; return 1; }
-  date +%s > "$C/framework-dots/charge-once"
-}
-once_off() {
-  [ -e "$C/framework-dots/charge-once" ] || return 0
-  rm -f "$C/framework-dots/charge-once"
-  local want; want="$(cat "$C/framework-dots/charge" 2>/dev/null)"; [ -z "$want" ] || charge_write "$want"
-}
-once_tick() {
-  [ -e "$C/framework-dots/charge-once" ] || return 0
-  local d since cap st; d="$(charge_dir)"; since="$(cat "$C/framework-dots/charge-once" 2>/dev/null)"
-  cap="$(cat "$d/capacity" 2>/dev/null)"; st="$(cat "$d/status" 2>/dev/null)"
-  if [ "${cap:-0}" -ge 100 ] || [ "$st" = Full ] || [ $(( $(date +%s) - ${since:-0} )) -gt 86400 ]; then once_off; fi
-}
+def once_on():
+    if not read(LIMIT): raise Fail("There's no charge limit to lift.")
+    if not charge_write(100): raise Fail("Couldn't lift the charge limit.")
+    write(ONCE, "%d\n" % time.time())
+
+def once_off():
+    if not has(ONCE): return
+    os.remove(ONCE)
+    if read(LIMIT).isdigit() and not charge_write(int(read(LIMIT))): raise Fail("Couldn't put the charge limit back.")
+
+def once_tick():
+    if not has(ONCE): return
+    d, since = charge_files()[0] or "", read(ONCE)
+    if int(read(d + "/capacity") or 0) >= 100 or read(d + "/status") == "Full" or time.time() - int(since or 0) > 86400: once_off()
+
+def charge(v):
+    v = num("100" if v == "off" else v, 50, 100)
+    why = {"none": "This computer doesn't let programs set a charge limit.",
+           "setup": "The charge limit needs a one-time setup: framework-dots-settings extras install charge",
+           "firmware": "On a Framework laptop the charge limit is in the firmware setup: F2 while it starts, Advanced, Battery Charge Limit."}.get(charge_state())
+    if why: raise Fail(why)
+    mark(ONCE, False)
+    if not charge_write(v): raise Fail("Couldn't set the charge limit.")
+    if v >= 100: mark(LIMIT, False)
+    else: write(LIMIT, "%d\n" % v)
+
+
+# ---- small key=value files: dictation's settings and the touchpad's ----
+DICT, TOUCH = CONF + "/dictate", CONF + "/touchpad"
+
+def conf_get(path, key, default=""):
+    v = re.findall(r"^[ \t]*%s[ \t]*=[ \t]*(.*)$" % key, read(path), re.M)
+    return v and v[-1] or default
+
+def conf_set(path, key, value):
+    lines, line, there = read(path).splitlines(), "%s=%s" % (key, value), r"[ \t]*%s[ \t]*=" % key
+    if any(re.match(there, l) for l in lines): lines = [line if re.match(there, l) else l for l in lines]
+    else: lines.append(line)
+    write(path, "\n".join(lines) + "\n")
+
+
 # ---- touchpad: click force and haptic strength (framework-dots-touchpad). It can't report them back and forgets them
 #      without power, so your choice is kept here and set again after login and after waking ----
-TPF="$C/framework-dots/touchpad"
-tp() { "$HOME/.local/bin/framework-dots-touchpad" "$@"; }
-tp_state() { tp state 2>/dev/null || echo none; }
-tp_saved() { sed -n "s/^$1=//p" "$TPF" 2>/dev/null | tail -1; }
-tp_save() { mkdir -p "$C/framework-dots"; { grep -v "^$1=" "$TPF" 2>/dev/null; echo "$1=$2"; } > "$TPF.new" && mv "$TPF.new" "$TPF"; }
-tp_ready() {
-  case "$(tp_state)" in ok) return 0 ;;
-    setup) echo "The touchpad needs a one-time setup: framework-dots-settings extras install touchpad" >&2 ;;
-    *) echo "There's no haptic touchpad here." >&2 ;; esac
-  return 1
-}
-touchpad_apply() {
-  [ -s "$TPF" ] && [ "$(tp_state)" = ok ] || return 0
-  local v r=0
-  v="$(tp_saved click)"; [ -z "$v" ] || tp click "$v" >/dev/null || r=1
-  v="$(tp_saved haptic)"; [ -z "$v" ] || tp haptic "$v" >/dev/null || r=1
-  return $r
-}
+def touch_state(): return out(BIN + "framework-dots-touchpad", "state") or "none"
+
+def touchpad(key, value):
+    st = touch_state()
+    if st == "setup": raise Fail("The touchpad needs a one-time setup: framework-dots-settings extras install touchpad")
+    if st != "ok": raise Fail("There's no haptic touchpad here.")
+    if subprocess.call([BIN + "framework-dots-touchpad", key, str(value)]): raise Fail("")
+    conf_set(TOUCH, key, value)
+
+def touchpad_apply():
+    if not read(TOUCH) or touch_state() != "ok": return 0
+    saved = [(k, conf_get(TOUCH, k)) for k in ("click", "haptic")]
+    return int(any([subprocess.call([BIN + "framework-dots-touchpad", k, v], stdout=DEVNULL) for k, v in saved if v]))
+
+
 # ---- speakers: EasyEffects' output presets (the app's own, or the Flatpak) ----
-ee() { if command -v easyeffects >/dev/null; then easyeffects "$@"; else flatpak run com.github.wwmm.easyeffects "$@"; fi; }
-speakers() {   # only while EasyEffects runs: asking it otherwise would open its window
-  pgrep -u "$(id -u)" -x easyeffects >/dev/null || { echo "speakers="; return; }
-  echo "speakers=$(ee -a output 2>/dev/null | grep -v '^[[:space:]]*$' | tail -1)"
-  echo "speakers.list=$(ee -p 2>/dev/null | awk '/^Output presets:/ { on = 1; next } /^[[:space:]]*$/ { on = 0 } on { sub(/^[0-9]+\t/, ""); printf "%s%s", n++ ? "|" : "", $0 }')"
+def effects_app(): return ["easyeffects"] if shutil.which("easyeffects") else ["flatpak", "run", "com.github.wwmm.easyeffects"]
+
+def speakers():
+    """the preset playing now and all of them; nothing unless EasyEffects runs: asking it otherwise would open its window"""
+    if not running("easyeffects"): return "", None
+    now = [l for l in out(*effects_app(), "-a", "output").split("\n") if l.strip()]
+    names, on = [], False
+    for l in out(*effects_app(), "-p").split("\n"):
+        if l.startswith("Output presets:"): on = True
+        elif not l.strip(): on = False
+        elif on: names.append(re.sub(r"^[0-9]+\t", "", l))
+    return now[-1] if now else "", names
+
+def speaker_preset(v):
+    if not v: raise Bad
+    if v not in (speakers()[1] or []): raise Fail('No EasyEffects output preset called "%s" (or EasyEffects isn\'t running).' % v)
+    if quiet(*effects_app(), "-l", v): raise Fail("EasyEffects couldn't load that preset.")
+
+
+# ---- power ----
+AUTO, HZ60 = STATE + "/power-auto", STATE + "/power-hz"
+# what each mode sets: the glow's updates a second, the wallpaper's frames a second, and whether it pauses on battery
+MODES = {"laptop": (2, 20, "on"), "pc": (8, 60, "off")}
+
+def power_now(wall):
+    """which mode the settings match; wall is plasma_get()'s answer (the wallpaper only counts if it's ours)"""
+    for name, (glow, fps, pause) in MODES.items():
+        if kr("Script-framework_dots_glow", "Fps", "2") == str(glow) and \
+           ("wp.Fps" not in wall or (wall["wp.Fps"], wall["wp.PauseBattery"]) == (str(fps), pause)): return name
+    return "custom"
+
+def power_apply(mode):
+    glow, fps, pause = MODES[mode]
+    for key, v in (("glow.fps", str(glow)), ("wp.Fps", str(fps)), ("wp.PauseBattery", pause)):
+        try: change(key, v)
+        except Fail as e:
+            if key == "glow.fps": print(e, file=sys.stderr)          # (no moving wallpaper is fine)
+
+def plugged():
+    """the charger is in (or there's no battery); FD_AC=1|0 pretends, for tests"""
+    if os.environ.get("FD_AC"): return os.environ["FD_AC"] == "1"
+    return not battery_here() or any(read(d + "/type") == "Mains" and read(d + "/online") == "1" for d in glob.glob("/sys/class/power_supply/*"))
+
+def screen_rate(low):
+    """the built-in screen: 60 Hz, or its fastest, at the size it's at now"""
+    try: screens = json.loads(out("kscreen-doctor", "-j")).get("outputs", [])
+    except ValueError: return
+    for o in screens:
+        if not o.get("enabled") or not str(o.get("name", "")).startswith(("eDP", "LVDS", "DSI")): continue
+        cur = next((m for m in o.get("modes", []) if m["id"] == o.get("currentModeId")), None)
+        if not cur: continue
+        same = [m for m in o["modes"] if m["size"] == cur["size"]]
+        slow = [m for m in same if m["refreshRate"] >= 47]
+        best = min(slow, key=lambda m: abs(m["refreshRate"] - 60)) if low and slow else max(same, key=lambda m: m["refreshRate"])
+        if best["id"] != cur["id"]: quiet("kscreen-doctor", "output.%s.mode.%s" % (o["name"], best["id"]))
+
+def power_tick():
+    """60 Hz on battery; and Auto: Laptop on battery, PC plugged in. The battery widget runs it when the charger goes in or out."""
+    if has(HZ60): screen_rate(low=not plugged())
+    if has(AUTO):
+        want = "pc" if plugged() else "laptop"
+        if power_now(plasma_get()) != want: power_apply(want)
+
+def power(v):
+    pick(v, "laptop", "pc", "auto")
+    mark(AUTO, v == "auto")
+    if v == "auto": power_tick()
+    else: power_apply(v)
+
+def hz60(v):
+    was = has(HZ60); mark(HZ60, is_on(v))
+    if v == "on": screen_rate(low=not plugged())
+    elif was: screen_rate(low=False)
+
+
+# ---- windows: the glow and gaps scripts, the animations, Alt+Tab, the title bars ----
+# KDE's own animations that each of ours stands in for (KDE's default first): switching ours off hands the job back to it
+KDE_FX = {"dissolve": ("scale", "glide", "fade"), "minimize": ("squash", "magiclamp"), "maximize": ("maximize",), "desktops": ("slide", "fadedesktop")}
+
+def script(name, what):
+    n = "framework_dots_" + name
+    if not has(S + "/kwin/scripts/" + n): raise Fail("Dot %s isn't installed." % name.capitalize())
+    if what == "reload" and kr("Plugins", n + "Enabled", "false") != "true": return
+    if what != "reload": kw("Plugins", n + "Enabled", "true" if what == "on" else "false")
+    if what != "on": kwin("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", n)
+    if what == "reload": time.sleep(0.3)
+    if what != "off": kwin("/Scripting", "org.kde.kwin.Scripting", "start")
+
+def script_option(name, key, value):
+    kw("Script-framework_dots_" + name, key, value); script(name, "reload")
+
+def animation(name, on):
+    ours, theirs = "framework_dots_" + name, KDE_FX[name]
+    if on:
+        for x in theirs: kw("Plugins", x + "Enabled", "false"); kwin_effect("unloadEffect", x)
+    kw("Plugins", ours + "Enabled", "true" if on else "false"); kwin_effect("loadEffect" if on else "unloadEffect", ours)
+    if not on:
+        for x in theirs: kd("Plugins", x + "Enabled")
+        kwin_effect("loadEffect", theirs[0])
+
+def alttab(on):
+    kw("TabBox", "LayoutName", "framework_dots") if on else kd("TabBox", "LayoutName")
+    reconfigure()
+
+def titlebars(on):
+    g, theme = "org.kde.kdecoration2", "framework-dots-light" if is_light() else "framework-dots"
+    if on and not has(S + "/aurorae/themes/" + theme): raise Fail("The dotted title bars aren't installed.")
+    kw(g, "library", "org.kde.kwin.aurorae" if on else "org.kde.breeze"); kw(g, "theme", "__aurorae__svg__" + theme if on else "Breeze")
+    if on: kw(g, "BorderSize", "Tiny"); kw(g, "BorderSizeAuto", "false")
+    else: kd(g, "BorderSize"); kd(g, "BorderSizeAuto")
+    gtk4_buttons(on); reconfigure()
+
+def gtk4_buttons(on):
+    """the dotted window buttons for GTK 4 apps: one import line in your gtk.css (the installer puts the files there)"""
+    path = C + "/gtk-4.0/gtk.css"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        old = open(path, encoding="utf-8").read() if has(path) else ""
+        lines = [l for l in old.split("\n") if not re.search(r"@import .dotware-buttons\.css.;", l)]
+        if on:      # after your own imports and comments: CSS wants imports first
+            at = next((i for i, l in enumerate(lines) if not re.match(r"\s*(@import|/\*|$)", l)), len(lines) - (lines[-1] == ""))
+            lines.insert(at, "@import 'dotware-buttons.css';")
+        new = "\n".join(lines)
+        if on and not new.endswith("\n"): new += "\n"
+        with open(path, "a"): pass                     # can it be written to?
+        if new != old: write(path, new)
+    except (OSError, UnicodeDecodeError): print("Left %s alone: it can't be written to." % path, file=sys.stderr)
+
+
+# ---- desktop: the wallpaper, Dot Search, the accent colour, light and dark ----
+def wallpaper(v):
+    if pick(v, "dots", "picture") == "dots":
+        if "ok" not in plasma('desktops().forEach(function (d) { d.wallpaperPlugin = %s }); print("ok")' % js(WALL)): raise Fail("Plasma didn't answer.")
+        return
+    f = HOME + "/Pictures/Wallpapers/dot-matrix-blackhole%s.png" % ("-light" if is_light() else "")
+    if not has(f): raise Fail("The black hole picture isn't in ~/Pictures/Wallpapers.")
+    if quiet("plasma-apply-wallpaperimage", f): raise Fail("Plasma couldn't set the wallpaper.")
+
+def bell(on):
+    plasma(EACH + 'each(%s, function (t) { var h = list(t.readConfig("hiddenItems")).filter(function (i) { return i !== %s }); if (%s) h.push(%s);'
+           ' t.writeConfig("hiddenItems", h); t.reloadConfig() })' % (js(TRAY), js(KBELL), js(not on), js(KBELL)))
+
+KRUNNER = C + "/systemd/user/plasma-krunner.service.d"
+
+def search(on):
+    """typing on the desktop: Dot Search or KRunner. KRunner is started on demand as plasma-krunner.service; the extra file
+    makes that service run our helper instead"""
+    if on: write(KRUNNER + "/framework-dots-search.conf", "# Dotware: Dot Search stands in for KRunner. Delete this file to get KRunner back.\n"
+                 "[Service]\nExecStart=\nExecStart=/usr/bin/env python3 %h/.local/bin/framework-dots-search\n")
+    else:
+        mark(KRUNNER + "/framework-dots-search.conf", False)
+        try: os.rmdir(KRUNNER)
+        except OSError: pass
+    mark(STATE + "/desktop-search", on)
+    units("daemon-reload"); units("stop", "plasma-krunner.service")
+    if not os.environ.get("FD_TEST"): quiet("pkill", "-u", str(os.getuid()), "-x", "krunner")      # one started some other way still holds the name
+    if on:
+        time.sleep(1)
+        if units("start", "plasma-krunner.service"): raise Fail("Dot Search couldn't take over typing on the desktop.")
+
+def accent(v):
+    """with a full-screen cover (a loading wheel of dots) while KDE repaints everything"""
+    busy, q, cover = (os.environ.get("XDG_RUNTIME_DIR") or "/tmp") + "/framework-dots-accent-busy", find_qml(), STATE + "/settings/Loading.qml"
+    if q and has(cover) and not os.environ.get("FD_NO_COVER"):
+        write(busy, ""); later(q, cover, "--", busy, v); time.sleep(0.4)
+    # in its own session, so closing Dot Settings never stops the change halfway
+    r = subprocess.call([BIN + "framework-dots-accent", v], start_new_session=True)
+    # the last repaints (and Dot Settings reopening with the new colours) settle under the cover; it lifts by itself
+    if has(busy): later("sh", "-c", 'sleep 2.5; rm -f "$1"', "sh", busy)
+    if r: raise Fail("")
+
+def accent_wallpaper(on):
+    """match the accent to a wallpaper picture: a watcher recolours when the picture changes"""
+    if not on: return mark(CONF + "/wallpaper-accent", False)
+    write(CONF + "/wallpaper-accent", "on\n"); units("enable", "--now", "framework-dots-wallaccent.path")
+    subprocess.call([BIN + "framework-dots-wallaccent", "now"])
+
+def mode(v):
+    """what the bell's Dark/Light button does"""
+    key, kde = {"dark": ("DefaultDarkLookAndFeel", "org.kde.breezedark.desktop"), "light": ("DefaultLightLookAndFeel", "org.kde.breeze.desktop")}[pick(v, "dark", "light")]
+    if quiet("plasma-apply-lookandfeel", "-a", kread("kdeglobals", "KDE", key, kde)): raise Fail("Plasma couldn't switch.")
+
+
+# ---- fastfetch ----
+FF, FF_STYLES = C + "/fastfetch/config.jsonc", STATE + "/fastfetch-styles/"
+
+def fastfetch_now():
+    """the design in place: one of ours, "edited" (your own changes; left alone) or "none" """
+    if not has(FF): return "none"
+    return next((s for s in ("dots", "compact", "minimal") if has(FF_STYLES + s + ".jsonc") and filecmp.cmp(FF, FF_STYLES + s + ".jsonc", False)), "edited")
+
+def fastfetch(v):
+    src, sums = FF_STYLES + pick(v, "dots", "compact", "minimal") + ".jsonc", STATE + "/terminal.sha256"
+    if not has(src): raise Fail("The fastfetch designs aren't installed. Run the installer again.")
+    if fastfetch_now() == "edited": raise Fail("Your fastfetch config has your own changes, so it was left alone.")
+    os.makedirs(os.path.dirname(FF), exist_ok=True); shutil.copyfile(src, FF)
+    if has(sums):       # keep the uninstaller's list in step, so it still knows this file is ours
+        name = "  .config/fastfetch/config.jsonc"
+        keep = [l for l in read(sums).splitlines() if not l.endswith(name)]
+        write(sums, "\n".join(keep + [hashlib.sha256(open(FF, "rb").read()).hexdigest() + name]) + "\n")
+
+
+# ---- reading and changing settings ----
+def get():
+    glow, gaps = "Script-framework_dots_glow", "Script-framework_dots_gaps"
+    enabled = lambda x: onoff(kr("Plugins", "framework_dots_%sEnabled" % x, "false") == "true")
+    fan = next((h + "/pwm1" for h in glob.glob("/sys/class/hwmon/hwmon*") if read(h + "/name") == "cros_ec" and has(h + "/pwm1")), None)
+    colour = re.search("#[0-9a-fA-F]{6}", out(BIN + "framework-dots-accent", "show"))
+    from_plasma = plasma_get()
+    return {
+        "glow": enabled("glow"), "gaps": enabled("gaps"), "gap": kr(gaps, "Gap", "10"), "glow.fps": kr(glow, "Fps", "2"), "glow.beat": kr(glow, "Beat", "off"),
+        "charge": charge_state(), "touchpad": touch_state(), "touchpad.click": conf_get(TOUCH, "click"), "touchpad.haptic": conf_get(TOUCH, "haptic"),
+        **{"fx." + x: enabled(x) for x in KDE_FX},
+        "search": onoff(has(KRUNNER + "/framework-dots-search.conf")),
+        "accent": colour.group() if colour else "", "accent.wallpaper": onoff(read(CONF + "/wallpaper-accent") == "on"),
+        "dict": "yes" if os.access(BIN + "framework-dots-dictate", os.X_OK) else "no", "dict.whisper": "yes" if shutil.which("whisper-cli") else "no",
+        "dict.mode": conf_get(DICT, "mode", "accurate"), "dict.language": conf_get(DICT, "language", "auto"),
+        "dict.fan": conf_get(DICT, "fan", "40"), "dict.cool": conf_get(DICT, "cool", "no"),
+        "dict.fanaccess": "none" if not fan else "yes" if os.access(fan, os.W_OK) else "no",
+        "fastfetch": fastfetch_now(), "fastfetch.styles": "yes" if has(FF_STYLES + "dots.jsonc") else "no",
+        "mode": "light" if is_light() else "dark", "alttab": onoff(kr("TabBox", "LayoutName") == "framework_dots"),
+        "titlebars": onoff(kr("org.kde.kdecoration2", "theme").startswith("__aurorae__svg__framework-dots")),
+        **from_plasma,
+        "power": power_now(from_plasma), "power.auto": onoff(has(AUTO)), "hz60": onoff(has(HZ60)),
+        "doctor.notify": onoff(not has(STATE + "/off.doctor-notify")), "battery": "yes" if battery_here() else "no",
+    }
+
+TIMER_GONE = "The Focus Timer isn't on a bar or the desktop."
+KEYS = {
+    "glow": lambda v: script("glow", pick(v, "on", "off")),
+    "gaps": lambda v: script("gaps", pick(v, "on", "off")),
+    "gap": lambda v: script_option("gaps", "Gap", num(v, 0, 40)),
+    "glow.fps": lambda v: script_option("glow", "Fps", num(v, 1, 10)),
+    "glow.beat": lambda v: script_option("glow", "Beat", pick(v, "off", "on", "ac")),
+    "alttab": lambda v: alttab(is_on(v)),
+    "titlebars": lambda v: titlebars(is_on(v)),
+    "power": power, "hz60": hz60, "charge": charge, "speakers": speaker_preset,
+    "touchpad.click": lambda v: touchpad("click", num({"light": "1", "medium": "2", "firm": "3"}.get(v, v), 1, 3)),
+    "touchpad.haptic": lambda v: touchpad("haptic", num("0" if v == "off" else v, 0, 100)),
+    "search": lambda v: search(is_on(v)),
+    "accent": accent, "accent.wallpaper": lambda v: accent_wallpaper(is_on(v)), "mode": mode,
+    "wallpaper": wallpaper, "bell": lambda v: bell(is_on(v)),
+    "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
+    "quiet": lambda v: widget_set("local.dottimer", "focusQuiet", is_on(v), TIMER_GONE),
+    "focusdim": lambda v: widget_set("local.dottimer", "focusDim", is_on(v), TIMER_GONE),
+    "dict.mode": lambda v: conf_set(DICT, "mode", pick(v, "accurate", "live")),
+    "dict.language": lambda v: conf_set(DICT, "language", v if re.fullmatch("auto|[a-z]{2,3}", v) else pick(v)),
+    "dict.fan": lambda v: conf_set(DICT, "fan", v if v == "no" else num(v, 10, 100)),
+    "dict.cool": lambda v: conf_set(DICT, "cool", pick(v, "yes", "no")),
+    "fastfetch": fastfetch,
+    "doctor.notify": lambda v: mark(STATE + "/off.doctor-notify", not is_on(v)),
+    "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet")),
+    "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
+    "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
+    "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
+    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseBattery", "HearMusic", "ShowWeather", "Lyrics")},
+    **{"fx." + x: lambda v, x=x: animation(x, is_on(v)) for x in KDE_FX},
 }
 
-fan_dir() { local h; for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = cros_ec ] && [ -e "$h/pwm1" ] && { echo "$h"; return; }; done; }
-plasma() {   # runs a Plasma script and prints what it prints
-  local q; for q in qdbus6 qdbus-qt6 /usr/lib/qt6/bin/qdbus; do
-    if command -v "$q" >/dev/null; then "$q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1" 2>/dev/null; return; fi
-  done
-  busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$1" 2>/dev/null | sed 's/^s "//; s/"$//; s/\\n/\n/g'
-}
-WP='["Wallpaper", "framework.dots.wallpaper", "General"]'
-# Widget options Dot Settings can change ("w.WIDGET.KEY"): the widget, its setting, bool or the lowest-highest number, and
-# the default. They're the widget's own settings, so they go with it and the uninstaller needs to do nothing.
-WOPTS="dotbatterypercent showGraph bool true
-dotbatterypercent showWeek bool true
-dotbatterypercent showSleep bool true
-dotbatterypercent showBusiest bool true
-dotbatterypercent busiestCount 1-10 5
-dotbatterypercent showHealth bool true
-dotbatterypercent warnGlow bool true
-dotbatterypercent warnLevel 1-50 10
-dotbatterypercent trackSleep bool true
-dotnetwork showBand bool true
-dotnetwork showVpn bool true
-dotclock showDate bool true
-dotclock showHours bool true
-dotclock showDays bool true
-dottimer focusShort 1-240 15
-dottimer focusMid 1-240 25
-dottimer focusLong 1-240 50
-dottimer breakMin 1-60 5
-dottimer showWeek bool true
-dotcenter tileWifi bool true
-dotcenter tileBluetooth bool true
-dotcenter tileQuiet bool true
-dotcenter tileNight bool true
-dotcenter tileDark bool true
-dotsysmon showCpu bool true
-dotsysmon showCores bool true
-dotsysmon showMemory bool true
-dotsysmon showGpu bool true
-dotsysmon showDisk bool true
-dotsysmon showStats bool true
-dotsysmon showBusiest bool true
-dotlauncher searchClip bool true
-dotlauncher searchMoney bool true
-dotlauncher searchAnswers bool true
-dotlauncher searchQuit bool true
-dotlauncher searchWindows bool true
-dotlauncher searchTimers bool true
-dotlauncher searchQuiet bool true
-dotlauncher searchContacts bool true
-dotlauncher recentEmpty bool true
-dotlauncher siteRows 0-3 3"
-wopts_js() { awk 'BEGIN { printf "[" } { printf "%s[\"%s\",\"%s\",\"%s\",\"%s\"]", (NR > 1 ? "," : ""), $1, $2, $3, $4 } END { printf "]" }' <<< "$WOPTS"; }
-wget_() {   # every widget option, from the first of each widget on a bar or the desktop
-  plasma 'var opts = '"$(wopts_js)"', seen = {};
-    panels().concat(desktops()).forEach(function (c) { c.widgets().forEach(function (w) {
-      var t = String(w.type).replace(/^local\./, ""); if (seen[t]) return
-      var mine = opts.filter(function (o) { return o[0] == t }); if (!mine.length) return
-      seen[t] = 1; w.currentConfigGroup = ["General"]
-      mine.forEach(function (o) {
-        var v = w.readConfig(o[1]); if (v === undefined || v === null || v === "") v = o[3]
-        if (o[2] == "bool") v = v === true || v === "true" ? "on" : "off"
-        print("w." + t + "." + o[1] + "=" + v + "\n")
-      }) }) })' | grep '^w\.'
-}
-# Plasma-script helper: each(type or [types], f) runs f on every such widget on a bar or the desktop, with its General
-# group selected, and returns how many there were
-EACH='function each(t, f) { var n = 0; panels().concat(desktops()).forEach(function (c) { [].concat(t).forEach(function (x) {
-  c.widgets(x).forEach(function (w) { w.currentConfigGroup = ["General"]; f(w); n++ }) }) }); return n };'
-BOARDS='["local.dotboard", "local.dotcalendar", "local.dotmedia", "local.dotnotes", "local.dotvisual", "local.dotweather"]'
-is_light() { [ "$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage)" = "$(kreadconfig6 --file kdeglobals --group KDE --key DefaultLightLookAndFeel --default org.kde.breeze.desktop)" ]; }
-ff_now() {   # which fastfetch design is in place: one of ours, "edited" (your own changes; left alone) or "none"
-  local f="$C/fastfetch/config.jsonc" s
-  [ -e "$f" ] || { echo none; return; }
-  for s in dots compact minimal; do cmp -s "$f" "$state/fastfetch-styles/$s.jsonc" && { echo "$s"; return; }; done
-  echo edited
-}
+def change(key, v):
+    if key.startswith("w."): return widget_option(key[2:], v)
+    if key not in KEYS: raise Bad
+    KEYS[key](v)
+    # remember what's switched off, so the installer leaves it off when you update
+    if key in ("alttab", "titlebars") or key.startswith("fx."): mark(STATE + "/off." + key, v == "off")
 
-get() {
-  local tmp; tmp="$(mktemp)"
-  echo "glow=$(onoff "$(kr Plugins framework_dots_glowEnabled false)")"
-  echo "gaps=$(onoff "$(kr Plugins framework_dots_gapsEnabled false)")"
-  echo "gap=$(kr Script-framework_dots_gaps Gap 10)"
-  echo "glow.fps=$(kr Script-framework_dots_glow Fps 2)"
-  echo "glow.beat=$(kr Script-framework_dots_glow Beat off)"
-  echo "charge=$(charge_state)"
-  echo "touchpad=$(tp_state)"; echo "touchpad.click=$(tp_saved click)"; echo "touchpad.haptic=$(tp_saved haptic)"
-  for x in dissolve minimize maximize desktops; do echo "fx.$x=$(onoff "$(kr Plugins framework_dots_${x}Enabled false)")"; done
-  [ -e "$C/systemd/user/plasma-krunner.service.d/framework-dots-search.conf" ] && echo search=on || echo search=off
-  echo "accent=$("$HOME/.local/bin/framework-dots-accent" show 2>/dev/null | grep -o '#[0-9a-fA-F]\{6\}' | head -1)"
-  [ "$(cat "$C/framework-dots/wallpaper-accent" 2>/dev/null)" = on ] && echo accent.wallpaper=on || echo accent.wallpaper=off
-  [ -x "$HOME/.local/bin/framework-dots-dictate" ] && echo dict=yes || echo dict=no
-  command -v whisper-cli >/dev/null && echo dict.whisper=yes || echo dict.whisper=no
-  echo "dict.mode=$(dict_get mode accurate)"; echo "dict.language=$(dict_get language auto)"
-  echo "dict.fan=$(dict_get fan 40)"; echo "dict.cool=$(dict_get cool no)"
-  local h; h="$(fan_dir)"
-  if [ -z "$h" ]; then echo dict.fanaccess=none; elif [ -w "$h/pwm1" ]; then echo dict.fanaccess=yes; else echo dict.fanaccess=no; fi
-  echo "fastfetch=$(ff_now)"
-  [ -e "$state/fastfetch-styles/dots.jsonc" ] && echo fastfetch.styles=yes || echo fastfetch.styles=no
-  is_light && echo mode=light || echo mode=dark
-  [ "$(kr TabBox LayoutName)" = framework_dots ] && echo alttab=on || echo alttab=off
-  case "$(kr org.kde.kdecoration2 theme)" in __aurorae__svg__framework-dots*) echo titlebars=on ;; *) echo titlebars=off ;; esac
-  # from Plasma: the wallpaper (from the first desktop that has ours), Dense dots on the boards, and KDE's bell
-  plasma "$EACH"'var wp = "other", o = "", on = 0, off = 0, bell = "on";
-    desktops().forEach(function(d) {
-      if (d.wallpaperPlugin == "framework.dots.wallpaper") { if (wp != "dots") { wp = "dots"; d.currentConfigGroup = '"$WP"';
-        var def = { Pattern: "blackhole", Fps: 20, Speed: 100, Brightness: 100, PauseBattery: false, HearMusic: true, ShowWeather: false, Lyrics: true };
-        Object.keys(def).forEach(function(k) { var v = d.readConfig(k); if (v === undefined || v === null || v === "") v = def[k]; o += "wp." + k + "=" + (v === true || v === "true" ? "on" : v === false || v === "false" ? "off" : v) + "\n" }) } }
-      else if (wp == "other" && d.wallpaperPlugin == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; if (String(d.readConfig("Image")).indexOf("dot-matrix-blackhole") >= 0) wp = "picture" }
-    });
-    each('"$BOARDS"', function (w) { var v = w.readConfig("dense"); if (v === true || v === "true") on++; else off++ });
-    each("org.kde.plasma.systemtray", function (t) { var h = t.readConfig("hiddenItems") || []; if (typeof h === "string") h = h.split(","); if (h.indexOf("org.kde.plasma.notifications") >= 0) bell = "off" });
-    var quiet = "none", fdim = "none"; each("local.dottimer", function (w) { var v = w.readConfig("focusQuiet"); quiet = v === false || v === "false" ? "off" : "on"; v = w.readConfig("focusDim"); fdim = v === false || v === "false" ? "off" : "on" });
-    print("quiet=" + quiet + "\nfocusdim=" + fdim + "\n" + "wallpaper=" + wp + "\n" + o + "dense=" + (on && !off ? "on" : on ? "mixed" : off ? "off" : "none") + "\nbell=" + bell + "\n")' | grep '=' > "$tmp"
-  cat "$tmp"
-  # which power mode the settings match
-  local gf wf wb; gf="$(kr Script-framework_dots_glow Fps 2)"; wf="$(sed -n 's/^wp.Fps=//p' "$tmp")"; wb="$(sed -n 's/^wp.PauseBattery=//p' "$tmp")"
-  if [ "$gf" = 2 ] && { [ -z "$wf" ] || { [ "$wf" = 20 ] && [ "$wb" = on ]; }; }; then echo power=laptop
-  elif [ "$gf" = 8 ] && { [ -z "$wf" ] || { [ "$wf" = 60 ] && [ "$wb" = off ]; }; }; then echo power=pc
-  else echo power=custom; fi
-  [ -e "$state/power-auto" ] && echo power.auto=on || echo power.auto=off
-  [ -e "$state/power-hz" ] && echo hz60=on || echo hz60=off
-  [ -e "$state/off.doctor-notify" ] && echo doctor.notify=off || echo doctor.notify=on
-  wget_
-  ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && echo battery=yes || echo battery=no
-  rm -f "$tmp"
-}
-
-power_apply() {
-  case "$1" in
-    laptop) set_ glow.fps 2; set_ wp.Fps 20 2>/dev/null; set_ wp.PauseBattery on 2>/dev/null ;;
-    pc) set_ glow.fps 8; set_ wp.Fps 60 2>/dev/null; set_ wp.PauseBattery off 2>/dev/null ;;
-  esac
-  return 0
-}
-plugged() {   # 0 when the charger is in (or there's no battery); FD_AC=1|0 pretends, for tests
-  [ -z "${FD_AC:-}" ] || { [ "$FD_AC" = 1 ]; return; }
-  ls /sys/class/power_supply/BAT* >/dev/null 2>&1 || return 0
-  local d; for d in /sys/class/power_supply/*; do
-    [ "$(cat "$d/type" 2>/dev/null)" = Mains ] && [ "$(cat "$d/online" 2>/dev/null)" = 1 ] && return 0
-  done; return 1
-}
-hz_apply() {   # the built-in screen: 60 Hz ("low") or its fastest ("high"), at the size it's at now
-  command -v kscreen-doctor >/dev/null || return 0
-  kscreen-doctor -j 2>/dev/null | python3 -c '
-import json, sys
-want = sys.argv[1]
-for o in json.load(sys.stdin).get("outputs", []):
-    if not o.get("enabled") or not str(o.get("name", "")).startswith(("eDP", "LVDS", "DSI")):
-        continue
-    modes = o.get("modes", []); cur = next((m for m in modes if m["id"] == o.get("currentModeId")), None)
-    if not cur:
-        continue
-    same = [m for m in modes if m["size"] == cur["size"]]
-    low = [m for m in same if m["refreshRate"] >= 47]
-    pick = min(low, key=lambda m: abs(m["refreshRate"] - 60)) if want == "low" and low else max(same, key=lambda m: m["refreshRate"])
-    if pick["id"] != cur["id"]:
-        print("output.%s.mode.%s" % (o["name"], pick["id"]))
-' "$1" | while read -r a; do kscreen-doctor "$a" >/dev/null 2>&1; done
-}
-hz_tick() {   # 60 Hz on battery, the fastest plugged in (about half a watt on a Framework 13)
-  [ -e "$state/power-hz" ] || return 0
-  if plugged; then hz_apply high; else hz_apply low; fi
-}
-power_tick() {   # Auto: Laptop on battery, PC plugged in. The battery widget runs it when the charger goes in or out.
-  hz_tick
-  [ -e "$state/power-auto" ] || return 0
-  local want=laptop; ! plugged || want=pc
-  [ "$(get 2>/dev/null | sed -n 's/^power=//p')" = "$want" ] || power_apply "$want"
-}
-
-script() {   # $1 glow|gaps, $2 on|off|reload
-  local n="framework_dots_$1"
-  [ -e "$S/kwin/scripts/$n" ] || { echo "Dot ${1^} isn't installed." >&2; return 1; }
-  case "$2" in
-    on) kw Plugins "${n}Enabled" true; bus /Scripting org.kde.kwin.Scripting start ;;
-    off) kw Plugins "${n}Enabled" false; bus /Scripting org.kde.kwin.Scripting unloadScript s "$n" ;;
-    reload) [ "$(kr Plugins "${n}Enabled" false)" = true ] || return 0
-            bus /Scripting org.kde.kwin.Scripting unloadScript s "$n"; sleep 0.3; bus /Scripting org.kde.kwin.Scripting start ;;
-  esac
-}
-
-effect() {   # $1 dissolve|minimize|maximize|desktops, $2 on|off
-  local x
-  if [ "$2" = on ]; then
-    for x in $(kde_fx "$1"); do kw Plugins "${x}Enabled" false; bus /Effects org.kde.kwin.Effects unloadEffect s "$x"; done
-    kw Plugins "framework_dots_$1Enabled" true; bus /Effects org.kde.kwin.Effects loadEffect s "framework_dots_$1"
-  else
-    kw Plugins "framework_dots_$1Enabled" false; bus /Effects org.kde.kwin.Effects unloadEffect s "framework_dots_$1"
-    for x in $(kde_fx "$1"); do kd Plugins "${x}Enabled"; done
-    # shellcheck disable=SC2046  # kde_fx prints a list of effect names, one word each
-    set -- $(kde_fx "$1"); bus /Effects org.kde.kwin.Effects loadEffect s "$1"      # KDE's default for it (the first one) comes back
-  fi
-}
-
-search() {   # typing on the desktop: Dot Search (on) or KRunner (off); the same as the installer's question
-  local d="$C/systemd/user/plasma-krunner.service.d"
-  if [ "$1" = on ]; then
-    mkdir -p "$d"
-    printf '# Dotware: Dot Search stands in for KRunner. Delete this file to get KRunner back.\n[Service]\nExecStart=\nExecStart=/usr/bin/env python3 %%h/.local/bin/framework-dots-search\n' > "$d/framework-dots-search.conf"
-    touch "$state/desktop-search"
-  else
-    rm -f "$d/framework-dots-search.conf" "$state/desktop-search"; rmdir "$d" 2>/dev/null
-  fi
-  systemctl --user daemon-reload 2>/dev/null; systemctl --user stop plasma-krunner.service 2>/dev/null
-  [ -n "${FD_TEST:-}" ] || pkill -u "$(id -u)" -x krunner 2>/dev/null     # one started some other way still holds the name
-  [ "$1" = off ] || { sleep 1; systemctl --user start plasma-krunner.service 2>/dev/null; }
-  return 0
-}
-
-fastfetch() {
-  local f="$C/fastfetch/config.jsonc" src="$state/fastfetch-styles/$1.jsonc" m="$state/terminal.sha256" now
-  [ -e "$src" ] || { echo "The fastfetch designs aren't installed. Run the installer again." >&2; return 1; }
-  now="$(ff_now)"
-  [ "$now" != edited ] || { echo "Your fastfetch config has your own changes, so it was left alone." >&2; return 1; }
-  mkdir -p "$(dirname "$f")"; cp "$src" "$f"
-  # keep the uninstaller's list in step, so it still knows this file is ours
-  if [ -e "$m" ]; then grep -v '  \.config/fastfetch/config\.jsonc$' "$m" > "$m.new"; (cd "$HOME" && sha256sum .config/fastfetch/config.jsonc) >> "$m.new"; mv "$m.new" "$m"; fi
-}
-
-set_() {
-  local k="$1" v="${2:-}"
-  case "$k" in
-    glow|gaps) case "$v" in on|off) script "$k" "$v" ;; *) return 2 ;; esac ;;
-    gap) case "$v" in ''|*[!0-9]*) return 2 ;; esac; [ "$v" -le 40 ] || return 2
-         kw Script-framework_dots_gaps Gap "$v"; script gaps reload ;;
-    w.*) local t="${k#w.}" key line kind
-         key="${t#*.}"; t="${t%%.*}"
-         line="$(awk -v t="$t" -v k="$key" '$1 == t && $2 == k' <<< "$WOPTS")"; [ -n "$line" ] || return 2
-         kind="$(awk '{print $3}' <<< "$line")"
-         if [ "$kind" = bool ]; then case "$v" in on) v=true ;; off) v=false ;; *) return 2 ;; esac
-         else num "$v" "${kind%-*}" "${kind#*-}" || return 2; fi
-         plasma "$EACH"'print("n=" + each("local.'"$t"'", function (w) { w.writeConfig("'"$key"'", '"$v"'); w.reloadConfig() }))' | grep -q 'n=[1-9]' \
-           || { echo "That widget isn't on a bar or the desktop." >&2; return 1; } ;;
-    doctor.notify) case "$v" in on) rm -f "$state/off.doctor-notify" ;; off) mkdir -p "$state"; touch "$state/off.doctor-notify" ;; *) return 2 ;; esac ;;
-    hz60) case "$v" in
-            on) mkdir -p "$state"; touch "$state/power-hz"; hz_tick ;;
-            off) [ ! -e "$state/power-hz" ] || { rm -f "$state/power-hz"; hz_apply high; } ;;
-            *) return 2 ;;
-          esac ;;
-    power) case "$v" in   # the settings that cost battery, all at once
-             laptop|pc) rm -f "$state/power-auto"; power_apply "$v" ;;
-             auto) mkdir -p "$state"; touch "$state/power-auto"; power_tick ;;
-             *) return 2 ;;
-           esac ;;
-    quiet|focusdim) case "$v" in on|off)   # the Focus Timer turns on Do Not Disturb / dims the other windows for a focus round
-             local ck=focusQuiet; [ "$k" = quiet ] || ck=focusDim
-             plasma "$EACH"'print("n=" + each("local.dottimer", function (w) { w.writeConfig("'"$ck"'", '"$( [ "$v" = on ] && echo true || echo false )"'); w.reloadConfig() }))' | grep -q 'n=[1-9]' \
-               || { echo "The Focus Timer isn't on a bar or the desktop." >&2; return 1; } ;;
-           *) return 2 ;; esac ;;
-    glow.fps) num "$v" 1 10 || return 2; kw Script-framework_dots_glow Fps "$v"; script glow reload ;;
-    glow.beat) case "$v" in off|on|ac) kw Script-framework_dots_glow Beat "$v"; script glow reload ;; *) return 2 ;; esac ;;
-    charge) case "$v" in off) v=100 ;; esac; num "$v" 50 100 || return 2
-            case "$(charge_state)" in none) echo "This computer doesn't let programs set a charge limit." >&2; return 1 ;;
-                                      setup) echo "The charge limit needs a one-time setup: framework-dots-settings extras install charge" >&2; return 1 ;;
-                                      firmware) echo "On a Framework laptop the charge limit is in the firmware setup: F2 while it starts, Advanced, Battery Charge Limit." >&2; return 1 ;; esac
-            rm -f "$C/framework-dots/charge-once"
-            charge_write "$v" || { echo "Couldn't set the charge limit." >&2; return 1; }
-            mkdir -p "$C/framework-dots"; if [ "$v" -ge 100 ]; then rm -f "$C/framework-dots/charge"; else echo "$v" > "$C/framework-dots/charge"; fi ;;
-    touchpad.click) case "$v" in light) v=1 ;; medium) v=2 ;; firm) v=3 ;; esac; num "$v" 1 3 || return 2
-                    tp_ready && tp click "$v" && tp_save click "$v" ;;
-    touchpad.haptic) case "$v" in off) v=0 ;; esac; num "$v" 0 100 || return 2
-                     tp_ready && tp haptic "$v" && tp_save haptic "$v" ;;
-    speakers) [ -n "$v" ] || return 2
-              case "|$(speakers | sed -n 's/^speakers.list=//p')|" in *"|$v|"*) ee -l "$v" >/dev/null 2>&1 ;; *) echo "No EasyEffects output preset called \"$v\" (or EasyEffects isn't running)." >&2; return 1 ;; esac ;;
-    fx.dissolve|fx.minimize|fx.maximize|fx.desktops) case "$v" in on|off) effect "${k#fx.}" "$v" ;; *) return 2 ;; esac ;;
-    search) case "$v" in on|off) search "$v" ;; *) return 2 ;; esac ;;
-    accent) accent "$v" ;;
-    accent.wallpaper) case "$v" in   # match the accent to a wallpaper picture: a watcher recolours when the picture changes
-                        on) mkdir -p "$C/framework-dots"; echo on > "$C/framework-dots/wallpaper-accent"
-                            systemctl --user enable --now framework-dots-wallaccent.path >/dev/null 2>&1 || true
-                            "$HOME/.local/bin/framework-dots-wallaccent" now || true ;;
-                        off) rm -f "$C/framework-dots/wallpaper-accent" ;;
-                        *) return 2 ;; esac ;;
-    dict.mode) case "$v" in accurate|live) dict_set mode "$v" ;; *) return 2 ;; esac ;;
-    dict.language) case "$v" in auto|[a-z][a-z]|[a-z][a-z][a-z]) dict_set language "$v" ;; *) return 2 ;; esac ;;
-    dict.fan) case "$v" in no) ;; ''|*[!0-9]*) return 2 ;; *) [ "$v" -ge 10 ] && [ "$v" -le 100 ] || return 2 ;; esac; dict_set fan "$v" ;;
-    dict.cool) case "$v" in yes|no) dict_set cool "$v" ;; *) return 2 ;; esac ;;
-    fastfetch) case "$v" in dots|compact|minimal) fastfetch "$v" ;; *) return 2 ;; esac ;;
-    mode) case "$v" in dark|light) # what the bell's Dark/Light button does
-            local k=DefaultDarkLookAndFeel d=org.kde.breezedark.desktop; [ "$v" = dark ] || { k=DefaultLightLookAndFeel; d=org.kde.breeze.desktop; }
-            plasma-apply-lookandfeel -a "$(kreadconfig6 --file kdeglobals --group KDE --key $k --default $d)" >/dev/null 2>&1 ;; *) return 2 ;; esac ;;
-    wallpaper) case "$v" in dots|picture) wallpaper "$v" ;; *) return 2 ;; esac ;;
-    wp.Pattern) case "$v" in blackhole|swirl|dunes|dive|jet) wp_set Pattern "$v" ;; *) return 2 ;; esac ;;
-    wp.Fps) num "$v" 10 60 || return 2; wp_set Fps "$v" ;;
-    wp.Speed) num "$v" 25 200 || return 2; wp_set Speed "$v" ;;
-    wp.Brightness) num "$v" 40 250 || return 2; wp_set Brightness "$v" ;;
-    wp.PauseBattery|wp.HearMusic|wp.ShowWeather|wp.Lyrics) case "$v" in on|off) wp_set "${k#wp.}" "$v" ;; *) return 2 ;; esac ;;
-    dense) case "$v" in on|off)
-             plasma "$EACH"'each('"$BOARDS"', function (w) { w.writeConfig("dense", '"$([ "$v" = on ] && echo true || echo false)"'); w.reloadConfig() })' >/dev/null ;;
-           *) return 2 ;; esac ;;
-    alttab) case "$v" in on) kw TabBox LayoutName framework_dots ;; off) kd TabBox LayoutName ;; *) return 2 ;; esac; bus /KWin org.kde.KWin reconfigure ;;
-    titlebars) local g=org.kde.kdecoration2
-      case "$v" in
-        on) local t=__aurorae__svg__framework-dots; ! is_light || t=__aurorae__svg__framework-dots-light
-            [ -e "$S/aurorae/themes/${t#__aurorae__svg__}" ] || { echo "The dotted title bars aren't installed." >&2; return 1; }
-            kw $g library org.kde.kwin.aurorae; kw $g theme "$t"; kw $g BorderSize Tiny; kw $g BorderSizeAuto false; gtk4buttons on ;;
-        off) kw $g library org.kde.breeze; kw $g theme Breeze; kd $g BorderSize; kd $g BorderSizeAuto; gtk4buttons off ;;
-        *) return 2 ;;
-      esac; bus /KWin org.kde.KWin reconfigure ;;
-    bell) case "$v" in on|off)
-            plasma "$EACH"'each("org.kde.plasma.systemtray", function (t) {
-              var h = t.readConfig("hiddenItems") || []; if (typeof h === "string") h = h ? h.split(",") : []; var x = "org.kde.plasma.notifications";
-              h = h.filter(function(i) { return i !== x }); if ("'"$v"'" === "off") h.push(x); t.writeConfig("hiddenItems", h); t.reloadConfig() })' >/dev/null ;;
-          *) return 2 ;; esac ;;
-    *) return 2 ;;
-  esac
-}
-
-wallpaper() {
-  case "$1" in
-    dots) plasma 'desktops().forEach(function(d) { d.wallpaperPlugin = "framework.dots.wallpaper" }); print("ok")' | grep -q ok ;;
-    picture) local f="$HOME/Pictures/Wallpapers/dot-matrix-blackhole.png"; ! is_light || f="$HOME/Pictures/Wallpapers/dot-matrix-blackhole-light.png"
-             [ -e "$f" ] || { echo "The black hole picture isn't in ~/Pictures/Wallpapers." >&2; return 1; }
-             plasma-apply-wallpaperimage "$f" >/dev/null 2>&1 ;;
-  esac
-}
-wp_set() {   # one moving-wallpaper setting, on every desktop that has it
-  local v="$2"; case "$v" in on) v=true ;; off) v=false ;; *) v="\"$v\"" ;; esac
-  plasma 'var n = 0; desktops().forEach(function(d) { if (d.wallpaperPlugin == "framework.dots.wallpaper") { d.currentConfigGroup = '"$WP"'; d.writeConfig("'"$1"'", '"$v"'); d.reloadConfig(); n++ } }); print("n=" + n)' | grep -q 'n=[1-9]' \
-    || { echo "No desktop uses the moving dot wallpaper." >&2; return 1; }
-}
-num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
-
-accent() {   # with a full-screen cover (a loading wheel of dots) while KDE repaints everything
-  local busy="${XDG_RUNTIME_DIR:-/tmp}/framework-dots-accent-busy" q r
-  q="$(find_qml)"
-  if [ -n "$q" ] && [ -e "$state/settings/Loading.qml" ] && [ -z "${FD_NO_COVER:-}" ]; then
-    : > "$busy"; (setsid "$q" "$state/settings/Loading.qml" -- "$busy" "$1" >/dev/null 2>&1 &); sleep 0.4
-  fi
-  # in its own session, so closing Dot Settings never stops the change halfway
-  if command -v setsid >/dev/null; then setsid -w "$HOME/.local/bin/framework-dots-accent" "$1"; else "$HOME/.local/bin/framework-dots-accent" "$1"; fi; r=$?
-  # the last repaints (and Dot Settings reopening with the new colours) settle under the cover; it lifts by itself
-  if [ -e "$busy" ]; then ( sleep 2.5; rm -f "$busy" ) >/dev/null 2>&1 & fi
-  return $r
-}
 
 # ---- updates: the newest version on GitHub, against the one the installer noted ----
-REPO="${FD_REPO:-BocchiTheRockEnjoyer/dotware}"
-latest() {   # sha, date, title of the newest commit, one per line
-  curl -fsSL --max-time 20 -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/commits/main" 2>/dev/null | python3 -I -c '
-import json, sys
-try: d = json.load(sys.stdin); print(d["sha"]); print(d["commit"]["committer"]["date"]); print(d["commit"]["message"].splitlines()[0])
-except Exception: sys.exit(1)'
-}
-update_check() {
-  local l; l="$(latest)" || { echo "Couldn't reach GitHub." >&2; return 1; }
-  echo "update.latest=$(sed -n 1p <<<"$l")"; echo "update.date=$(sed -n 2p <<<"$l")"; echo "update.title=$(sed -n 3p <<<"$l")"
-  echo "update.installed=$(cat "$state/commit" 2>/dev/null || echo unknown)"
-}
-update_run() {   # downloads that exact version and runs its installer, which keeps the Dot Settings choices
-  local l sha tmp r
-  l="$(latest)" || { echo "Couldn't reach GitHub." >&2; return 1; }
-  sha="$(sed -n 1p <<<"$l")"; tmp="$(mktemp -d)"
-  if ! curl -fsSL --max-time 300 -o "$tmp/theme.tar.gz" "https://github.com/$REPO/archive/$sha.tar.gz" \
-     || ! mkdir "$tmp/theme" || ! tar -xzf "$tmp/theme.tar.gz" -C "$tmp/theme" --strip-components=1 || [ ! -f "$tmp/theme/install.sh" ]; then
-    rm -rf "${tmp:?}"; echo "The download failed. Nothing was changed." >&2; return 1
-  fi
-  FD_COMMIT="$sha" bash "$tmp/theme/install.sh" --yes > "$state/update.log" 2>&1 </dev/null; r=$?
-  rm -rf "${tmp:?}"
-  [ $r -eq 0 ] || { echo "The update stopped partway: see ~/.local/share/framework-dots/update.log" >&2; return 1; }
-  # once Plasma has settled, the Doctor looks everything over and speaks up only if something's wrong
-  [ -e "$state/off.doctor-notify" ] || setsid -f bash -c 'sleep 30; exec "$HOME/.local/bin/framework-dots-doctor" --notify' >/dev/null 2>&1 </dev/null || true
-  echo "update.installed=$sha"
-}
+REPO = os.environ.get("FD_REPO") or "BocchiTheRockEnjoyer/dotware"
 
-extras_check() { echo "extras.missing=$(bash "$state/system-extras.sh" --check 2>/dev/null)"; }
-glass_on() {   # what the installer does for the glass Dolphin, once Kvantum is installed
-  local k
-  if [ ! -e "$HOME/.local/bin/dolphin" ] || grep -qs 'Framework Dots: Dolphin opens in the glass' "$HOME/.local/bin/dolphin"; then
-    cp "$state/extras/dolphin" "$HOME/.local/bin/dolphin" && chmod +x "$HOME/.local/bin/dolphin"
-    mkdir -p "$C/systemd/user/plasma-dolphin.service.d"; cp "$state/extras/plasma-dolphin-kvantum.conf" "$C/systemd/user/plasma-dolphin.service.d/framework-dots-kvantum.conf"
-  fi
-  k="$C/Kvantum/kvantum.kvconfig"
-  if [ ! -e "$k" ] || grep -qsx 'theme=FrameworkDots\(Light\)\?' "$k"; then mkdir -p "$C/Kvantum"; printf '[General]\ntheme=FrameworkDots\n' > "$k"; touch "$state/kvantum"; fi
-  systemctl --user daemon-reload 2>/dev/null
-}
-extras_install() {   # the ticked extras, behind KDE's password prompt; then what they unlock is switched on
-  local x log r
-  [ $# -gt 0 ] || return 0
-  for x in "$@"; do case $x in dictation|typing|fan|glass|titlebars|charge|speakers|touchpad) ;; *) echo "Unknown extra: $x" >&2; return 2 ;; esac; done
-  [ -f "$state/system-extras.sh" ] || { echo "Update Dotware first: this copy doesn't have the extras helper." >&2; return 1; }
-  log="$(mktemp)"
-  read -r -a pk <<< "${FD_PKEXEC:-pkexec}"
-  "${pk[@]}" "$(command -v bash)" "$state/system-extras.sh" --user "$(id -un)" "$@" > "$log" 2>&1; r=$?
-  if [ $r -ne 0 ]; then
-    case $r in 126|127) echo "No password was given, so nothing changed." >&2 ;; *) tail -3 "$log" >&2 ;; esac
-    rm -f "$log"; return 1
-  fi
-  sed -n 's/^FDX installed //p' "$log" | tr ' ' '\n' | grep . >> "$state/extras-installed"
-  grep -v '^FDX' "$log"; rm -f "$log"
-  for x in "$@"; do
-    case $x in
-      glass) glass_on ;;
-      titlebars) [ -e "$state/off.titlebars" ] || set_ titlebars on >/dev/null ;;
-      dictation) systemctl --user restart framework-dots-dictate.service 2>/dev/null ;;
-      touchpad) touchpad_apply ;;
-    esac
-  done
-  return 0
-}
+def latest():
+    """the newest commit: its sha, date and title"""
+    try:
+        d = json.loads(out("curl", "-fsSL", "--max-time", "20", "-H", "Accept: application/vnd.github+json", "https://api.github.com/repos/%s/commits/main" % REPO))
+        return d["sha"], d["commit"]["committer"]["date"], d["commit"]["message"].splitlines()[0]
+    except (ValueError, LookupError, TypeError): raise Fail("Couldn't reach GitHub.")
 
-find_qml() {
-  local q; for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/bin/qml /usr/lib/aarch64-linux-gnu/qt6/bin/qml; do
-    if command -v "$q" >/dev/null 2>&1; then echo "$q"; return; fi
-  done
-}
+def update_check():
+    sha, date, title = latest()
+    print("update.latest=%s\nupdate.date=%s\nupdate.title=%s\nupdate.installed=%s" % (sha, date, title, read(STATE + "/commit") or "unknown"))
 
-case "${1:-}" in
-  get) get ;;
-  tick-power) power_tick ;;
-  charge-apply) charge_apply ;;
-  touchpad-apply) touchpad_apply ;;
-  charge) charge_state ;;
-  charge-once) case "${2:-}" in on) once_on ;; off) once_off ;; tick) once_tick ;; status) [ -e "$C/framework-dots/charge-once" ] && echo on || echo off ;;
-                 *) echo "Use: charge-once on | off | tick | status" >&2; exit 2 ;; esac; exit $? ;;
-  doctor) shift; exec "$HOME/.local/bin/framework-dots-doctor" "$@" ;;
-  speakers) speakers ;;
-  update) case "${2:-}" in check) update_check ;; now) update_run ;; *) echo "Use: update check | update now" >&2; exit 2 ;; esac; exit $? ;;
-  extras) case "${2:-}" in check) extras_check ;; install) shift 2; extras_install "$@" ;; *) echo "Use: extras check | extras install ITEM..." >&2; exit 2 ;; esac; exit $? ;;
-  set) shift; set_ "$@"; r=$?; [ $r -ne 2 ] || echo "Can't set that: $*" >&2
-       # remember what's switched off, so the installer leaves it off when you update
-       if [ $r -eq 0 ]; then case "$1" in alttab|titlebars|fx.*) mkdir -p "$state"; if [ "${2:-}" = off ]; then touch "$state/off.$1"; else rm -f "$state/off.$1"; fi ;; esac; fi
-       exit $r ;;
-  ""|open)
-    shift
-    q="$(find_qml)"
-    [ -n "$q" ] || { echo "Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu)." >&2
-                     notify-send -a "Dot Settings" "Dot Settings can't open" "It needs Qt's qml program (qt6-declarative)." 2>/dev/null; exit 1; }
-    QT_QUICK_CONTROLS_STYLE=org.kde.desktop exec "$q" "$state/settings/Main.qml" -- "$@" ;;
-  -h|--help|help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "Unknown: $1 (try --help)" >&2; exit 2 ;;
-esac
+def update_run():
+    """downloads that exact version and runs its installer, which keeps the Dot Settings choices"""
+    sha = latest()[0]
+    if not re.fullmatch("[0-9a-f]{40,64}", sha): raise Fail("GitHub's answer made no sense. Nothing was changed.")
+    with tempfile.TemporaryDirectory() as tmp:
+        tar, theme = tmp + "/theme.tar.gz", tmp + "/theme"; os.mkdir(theme)
+        if quiet("curl", "-fsSL", "--max-time", "300", "-o", tar, "https://github.com/%s/archive/%s.tar.gz" % (REPO, sha)) \
+           or quiet("tar", "-xzf", tar, "-C", theme, "--strip-components=1") or not has(theme + "/install.sh"):
+            raise Fail("The download failed. Nothing was changed.")
+        with open(STATE + "/update.log", "w") as log:
+            r = subprocess.call(["bash", theme + "/install.sh", "--yes"], env={**os.environ, "FD_COMMIT": sha}, stdin=DEVNULL, stdout=log, stderr=log)
+    if r: raise Fail("The update stopped partway: see ~/.local/share/framework-dots/update.log")
+    # once Plasma has settled, the Doctor looks everything over and speaks up only if something's wrong
+    if not has(STATE + "/off.doctor-notify"): later("sh", "-c", 'sleep 30; exec "$0" --notify', BIN + "framework-dots-doctor")
+    print("update.installed=" + sha)
+
+
+# ---- the extras that need your password (system-extras.sh) ----
+EXTRAS, HELPER = ("dictation", "typing", "fan", "glass", "titlebars", "charge", "speakers", "touchpad"), STATE + "/system-extras.sh"
+
+def glass():
+    """the glass Dolphin, once Kvantum is installed: Dolphin's own wrapper, and our Kvantum style if you haven't picked one"""
+    wrapper, theme = BIN + "dolphin", C + "/Kvantum/kvantum.kvconfig"
+    if not has(wrapper) or "Framework Dots: Dolphin opens in the glass" in read(wrapper):
+        shutil.copyfile(STATE + "/extras/dolphin", wrapper); os.chmod(wrapper, 0o755)
+        d = C + "/systemd/user/plasma-dolphin.service.d"; os.makedirs(d, exist_ok=True)
+        shutil.copyfile(STATE + "/extras/plasma-dolphin-kvantum.conf", d + "/framework-dots-kvantum.conf")
+    else: print("Kept your own: ~/.local/bin/dolphin (so Dolphin keeps its usual look)")
+    if not has(theme) or re.search(r"^theme=FrameworkDots(Light)?$", read(theme), re.M):
+        write(theme, "[General]\ntheme=FrameworkDots\n"); mark(STATE + "/kvantum", True)
+    units("daemon-reload")
+
+def extras_install(items):
+    """the ticked extras, behind KDE's password prompt; then what they unlock is switched on"""
+    for x in items:
+        if x not in EXTRAS: print("Unknown extra: " + x, file=sys.stderr); return 2
+    if not items: return 0
+    if not has(HELPER): raise Fail("Update Dotware first: this copy doesn't have the extras helper.")
+    ask = (os.environ.get("FD_PKEXEC") or "pkexec").split()
+    try: r = subprocess.run([*ask, shutil.which("bash"), HELPER, "--user", out("id", "-un"), *items], stdin=DEVNULL, stdout=PIPE, stderr=subprocess.STDOUT)
+    except OSError: raise Fail("No password was given, so nothing changed.")
+    log = r.stdout.decode("utf-8", "replace").splitlines()
+    if r.returncode: raise Fail("No password was given, so nothing changed." if r.returncode in (126, 127) else "\n".join(log[-3:]))
+    packages = [p for l in log if l.startswith("FDX installed ") for p in l[14:].split()]
+    if packages:
+        with open(STATE + "/extras-installed", "a") as f: f.write("\n".join(packages) + "\n")
+    for l in log:
+        if not l.startswith("FDX"): print(l)
+    for x in items:
+        if x == "glass": glass()
+        elif x == "titlebars" and not has(STATE + "/off.titlebars"):
+            try: change("titlebars", "on")
+            except Fail as e: print(e, file=sys.stderr)
+        elif x == "dictation": units("restart", "framework-dots-dictate.service")
+        elif x == "touchpad": touchpad_apply()
+    return 0
+
+
+def main(a):
+    cmd, arg = a[0] if a else "open", a[1] if len(a) > 1 else ""
+    if cmd == "get": print("\n".join("%s=%s" % kv for kv in get().items()))
+    elif cmd == "set":
+        try: change(arg, a[2] if len(a) > 2 else "")
+        except Bad: print("Can't set that: " + " ".join(a[1:]), file=sys.stderr); return 2
+    elif cmd == "tick-power": power_tick()
+    elif cmd == "charge": print(charge_state())
+    elif cmd == "charge-apply": charge_apply()
+    elif cmd == "charge-once" and arg == "status": print(onoff(has(ONCE)))
+    elif cmd == "charge-once" and arg in ("on", "off", "tick"): {"on": once_on, "off": once_off, "tick": once_tick}[arg]()
+    elif cmd == "charge-once": print("Use: charge-once on | off | tick | status", file=sys.stderr); return 2
+    elif cmd == "touchpad-apply": return touchpad_apply()
+    elif cmd == "speakers":
+        now, names = speakers(); print("speakers=" + now)
+        if names is not None: print("speakers.list=" + "|".join(names))
+    elif cmd == "doctor": os.execv(BIN + "framework-dots-doctor", ["framework-dots-doctor", *a[1:]])
+    elif cmd == "update" and arg == "check": update_check()
+    elif cmd == "update" and arg == "now": update_run()
+    elif cmd == "update": print("Use: update check | update now", file=sys.stderr); return 2
+    elif cmd == "extras" and arg == "check": print("extras.missing=" + (out("bash", HELPER, "--check") if has(HELPER) else ""))
+    elif cmd == "extras" and arg == "install": return extras_install(a[2:])
+    elif cmd == "extras": print("Use: extras check | extras install ITEM...", file=sys.stderr); return 2
+    # for the installer, which sets these two up the same way
+    elif cmd == "gtk4-buttons" and arg in ("on", "off"): gtk4_buttons(arg == "on")
+    elif cmd == "glass": glass()
+    elif cmd in ("", "open"):
+        q = find_qml()
+        if not q:
+            quiet("notify-send", "-a", "Dot Settings", "Dot Settings can't open", "It needs Qt's qml program (qt6-declarative).")
+            raise Fail("Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu).")
+        os.execve(q, [q, STATE + "/settings/Main.qml", "--", *a[1:]], {**os.environ, "QT_QUICK_CONTROLS_STYLE": "org.kde.desktop"})
+    elif cmd in ("-h", "--help", "help"): print(__doc__)
+    else: print("Unknown: %s (try --help)" % cmd, file=sys.stderr); return 2
+    return 0
+
+
+if __name__ == "__main__":
+    try: sys.exit(main(sys.argv[1:]))
+    except Fail as e:
+        if str(e): print(e, file=sys.stderr)
+        sys.exit(1)
+    except OSError as e: sys.exit("Dot Settings: %s" % e)
