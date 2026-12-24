@@ -23,8 +23,9 @@ PlasmoidItem {
     property var phone: null            // { id, name, type, near, charge (-1: unknown), charging, bars (-1: unknown) }
     property double rungAt: 0
     property bool ringFailed: false
-    // Linked over Bluetooth only, KDE Connect can go on giving an old battery reading, so then the board takes the one
-    // Bluetooth itself gives (it doesn't say whether the phone is charging, and may come in coarse steps)
+    // KDE Connect can get stuck on an old battery reading. Bluetooth gives one too, in coarse steps and without saying
+    // whether the phone is charging: the board takes that one when they're linked over Bluetooth only, or when the two are
+    // too far apart for the steps to explain
     readonly property string bus: "busctl --user --auto-start=no --json=short --timeout=3 "
     // one line per paired device: its id, then what each part of it says (a part that's switched off says nothing)
     readonly property string ask: "a=$(" + bus + "call org.kde.kdeconnect /modules/kdeconnect org.kde.kdeconnect.daemon devices bb false true 2>/dev/null) || { echo off; exit; }; "
@@ -53,8 +54,8 @@ PlasmoidItem {
         })
         all = all.filter(d => d.said.device.length === 3).map(d => {
             var s = d.said, b = s.battery.length === 2 ? s.battery : [-1, false]
-            var ways = s.way[0] || [], blue = ways.length > 0 && ways.every(w => /bluetooth/i.test(w)), own = blue && s.blue.length > 0
-            return { id: d.id, name: String(s.device[0]), type: s.device[1], near: s.device[2] === true, blue: blue,
+            var ways = s.way[0] || [], blue = ways.length > 0 && ways.every(w => /bluetooth/i.test(w)), far = s.blue.length > 0 && b[0] >= 0 && Math.abs(s.blue[0] - b[0]) > 25, own = far || (blue && s.blue.length > 0)
+            return { id: d.id, name: String(s.device[0]), type: s.device[1], near: s.device[2] === true, blue: blue, rough: far && !blue,
                      charge: own ? s.blue[0] : b[0], charging: !own && b[1] === true, bars: s.signal.length ? s.signal[0] : -1 }
         })
         var want = Plasmoid.configuration.device.trim().toLowerCase()
@@ -108,7 +109,7 @@ PlasmoidItem {
             var lit = Math.max(1, Math.round(p.charge / 100 * 60 * k))
             for (i = 0; i < 60 * k * k; i++) { var n = i % (60 * k); if (n < lit) put(2 * k + n, 31 * k + Math.floor(i / (60 * k)), low ? 4 : n < lit - k ? 1 : 2) }
         } else middle(p.near ? "NO BATTERY INFO" : "OUT OF REACH", 14 * k, 3)
-        if (known) text(low ? "LOW" : p.charging ? "CHARGING" : p.blue ? "BLUETOOTH" : "BATTERY", 2 * k, 25 * k, low ? 4 : 3)
+        if (known) text(low ? "LOW" : p.charging ? "CHARGING" : p.blue ? "BLUETOOTH" : p.rough ? "ROUGHLY" : "BATTERY", 2 * k, 25 * k, low ? 4 : 3)
         if (canRing) { var word = rungAt ? (ringFailed ? "ERROR" : "SENT") : "RING"; text(word, 62 * k - DotFont.width(font, word), 25 * k, over ? 1 : 2) }
         dots = t
     }
