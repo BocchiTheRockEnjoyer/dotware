@@ -804,7 +804,10 @@ def main(a):
         if not q:
             quiet("notify-send", "-a", "Dot Settings", "Dot Settings can't open", "It needs Qt's qml program (qt6-declarative).")
             raise Fail("Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu).")
-        os.execve(q, [q, STATE + "/settings/Main.qml", "--", *a[1:]], {**os.environ, "QT_QUICK_CONTROLS_STYLE": "org.kde.desktop"})
+        # qml gives its windows Qt's logo; without that Wayland protocol KWin uses the menu entry's icon
+        off = ",".join(filter(None, [os.environ.get("QT_WAYLAND_DISABLED_INTERFACES"), "xdg_toplevel_icon_manager_v1"]))
+        os.execve(q, [q, STATE + "/settings/Main.qml", "--", *a[1:]],
+                  {**os.environ, "QT_QUICK_CONTROLS_STYLE": "org.kde.desktop", "QT_WAYLAND_DISABLED_INTERFACES": off})
     elif cmd in ("-h", "--help", "help"): print(__doc__)
     else: print("Unknown: %s (try --help)" % cmd, file=sys.stderr); return 2
     return 0

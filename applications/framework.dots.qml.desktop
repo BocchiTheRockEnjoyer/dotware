@@ -1,0 +1,7 @@
+[Desktop Entry]
+# Not in the menus: KWin finds the icon for Dot Settings' title bar by the window's own name, which is this file's
+Type=Application
+Name=Dot Settings
+Exec=sh -c "exec \\"\\$HOME/.local/bin/framework-dots-settings\\""
+Icon=dotware
+NoDisplay=true

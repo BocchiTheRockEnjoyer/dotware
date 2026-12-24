@@ -237,7 +237,7 @@ if [ -L "$HOME/.icons/framework-dots" ]; then rm -f "$HOME/.icons/framework-dots
 rm -rf "$S/plasma/wallpapers/framework.dots.wallpaper"
 rm -rf "$S/icons/framework-dots" "$S/icons/nothing-dots" "$S/icons/nothing-dots-light" "$S/plasma/desktoptheme/breeze-rounded-dock" "$S/plasma/desktoptheme/breeze-rounded-dock-light"
 rm -rf "$S/plasma/look-and-feel/$D" "$S/plasma/look-and-feel/$L" "$S/fonts/fd-dots" "$S/fonts/newsreader" "$S/plasma-qml/org/kde/plasma/workspace/osd"
-rm -f "$S/icons/hicolor/scalable/apps"/framework-logo-dots*.svg
+rm -f "$S/icons/hicolor/scalable/apps"/framework-logo-dots*.svg "$S/icons/hicolor/scalable/apps/dotware.svg"
 rmdir -p "$S/plasma-qml/org/kde/plasma/workspace" 2>/dev/null
 rm -f "$S/color-schemes/FrameworkGraphite.colors" "$S/color-schemes/FrameworkGraphiteLight.colors"
 [ -e "$state/keep-space-mono" ] || rm -rf "$S/fonts/space-mono"
@@ -298,7 +298,7 @@ if [ -s "$state/terminal.sha256" ]; then
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
 for x in $TOOLS framework-dots-symbols; do rm -f "$HOME/.local/bin/$x"; done
-rm -f "$S/applications/framework-dots-accent.desktop" "$S/applications/framework-dots-settings.desktop" "$C/framework-dots/wallpaper-accent"
+rm -f "$S/applications/framework-dots-accent.desktop" "$S/applications/framework-dots-settings.desktop" "$S/applications/framework.dots.qml.desktop" "$C/framework-dots/wallpaper-accent"
 for x in rates symbols bookmarks; do rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/$x.json"; done
 # Claude Code: the status line comes back out if the installer added it and it's still ours
 [ ! -f "$state/claude-statusline" ] || claude_line off
