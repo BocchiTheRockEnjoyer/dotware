@@ -158,6 +158,7 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
 - **More boards:** right-click the desktop, choose **Add Widgets** and search for **Dot** (calendar, notes, visualiser,
   countdown, phone, and system: the last few minutes of processor, memory, temperature and network).
 - **Phone board:** shows the battery and signal of a phone paired in KDE Connect. Click **RING** on it to find the phone.
+  If it says **BLUETOOTH**, the two aren't linked over Wi-Fi: put them on the same network, or ringing may not get through.
   Every board has a **Dense dots** option in its settings, and Dot Settings → Desktop has one for the bar's meters and pop-ups.
 - **Move widgets:** right-click the desktop and choose **Enter Edit Mode**.
 - **Remove your old panel:** right-click it, choose **Show Panel Configuration**, then **Remove**.

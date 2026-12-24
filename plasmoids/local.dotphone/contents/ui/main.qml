@@ -22,28 +22,40 @@ PlasmoidItem {
     property string link: "wait"        // "wait", "off" (it isn't running), "none" (no phone paired), "ok"
     property var phone: null            // { id, name, type, near, charge (-1: unknown), charging, bars (-1: unknown) }
     property double rungAt: 0
+    property bool ringFailed: false
+    // Linked over Bluetooth only, KDE Connect can go on giving an old battery reading, so then the board takes the one
+    // Bluetooth itself gives (it doesn't say whether the phone is charging, and may come in coarse steps)
     readonly property string bus: "busctl --user --auto-start=no --json=short --timeout=3 "
     // one line per paired device: its id, then what each part of it says (a part that's switched off says nothing)
     readonly property string ask: "a=$(" + bus + "call org.kde.kdeconnect /modules/kdeconnect org.kde.kdeconnect.daemon devices bb false true 2>/dev/null) || { echo off; exit; }; "
         + "for i in $(printf %s \"$a\" | grep -oE '[0-9A-Za-z_]{16,}'); do p=/modules/kdeconnect/devices/$i; echo \"id $i\"; "
         + bus + "get-property org.kde.kdeconnect $p org.kde.kdeconnect.device name type isReachable 2>/dev/null; echo battery; "
         + bus + "get-property org.kde.kdeconnect $p/battery org.kde.kdeconnect.device.battery charge isCharging 2>/dev/null; echo signal; "
-        + bus + "get-property org.kde.kdeconnect $p/connectivity_report org.kde.kdeconnect.device.connectivity_report cellularNetworkStrength 2>/dev/null; done; true"
+        + bus + "get-property org.kde.kdeconnect $p/connectivity_report org.kde.kdeconnect.device.connectivity_report cellularNetworkStrength 2>/dev/null; echo way; "
+        + "w=$(" + bus + "get-property org.kde.kdeconnect $p org.kde.kdeconnect.device activeProviderNames reachableAddresses 2>/dev/null); printf '%s\\n' \"$w\"; echo blue; "
+        + "m=$(printf %s \"$w\" | grep -oE '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}' | head -1 | tr a-f: A-F_); "
+        + "[ -z \"$m\" ] || for h in hci0 hci1; do busctl --system --auto-start=no --json=short --timeout=3 get-property org.bluez /org/bluez/$h/dev_$m org.bluez.Battery1 Percentage 2>/dev/null && break; done; done; true"
     P5Support.DataSource {
         id: sh; engine: "executable"
-        onNewData: (src, d) => { disconnectSource(src); if (src === root.ask) root.heard(String(d.stdout || "")) }
+        onNewData: (src, d) => {
+            disconnectSource(src)
+            if (src === root.ask) root.heard(String(d.stdout || ""))
+            else if (d["exit code"] !== 0) { root.ringFailed = true; root.build() }
+        }
     }
     function heard(text) {
         if (text.trim() === "off") { link = "off"; phone = null; build(); return }
         var all = [], part = "", d = null
         text.split("\n").forEach(l => {
-            if (l.indexOf("id ") === 0) { d = { id: l.slice(3), said: { device: [], battery: [], signal: [] } }; all.push(d); part = "device" }
-            else if (l === "battery" || l === "signal") part = l
+            if (l.indexOf("id ") === 0) { d = { id: l.slice(3), said: { device: [], battery: [], signal: [], way: [], blue: [] } }; all.push(d); part = "device" }
+            else if (["battery", "signal", "way", "blue"].indexOf(l) >= 0) part = l
             else if (d && l) try { d.said[part].push(JSON.parse(l).data) } catch (e) {}
         })
         all = all.filter(d => d.said.device.length === 3).map(d => {
             var s = d.said, b = s.battery.length === 2 ? s.battery : [-1, false]
-            return { id: d.id, name: String(s.device[0]), type: s.device[1], near: s.device[2] === true, charge: b[0], charging: b[1] === true, bars: s.signal.length ? s.signal[0] : -1 }
+            var ways = s.way[0] || [], blue = ways.length > 0 && ways.every(w => /bluetooth/i.test(w)), own = blue && s.blue.length > 0
+            return { id: d.id, name: String(s.device[0]), type: s.device[1], near: s.device[2] === true, blue: blue,
+                     charge: own ? s.blue[0] : b[0], charging: !own && b[1] === true, bars: s.signal.length ? s.signal[0] : -1 }
         })
         var want = Plasmoid.configuration.device.trim().toLowerCase()
         if (want) all = all.filter(d => d.name.toLowerCase() === want)
@@ -56,7 +68,7 @@ PlasmoidItem {
     function ring() {
         if (!phone || !phone.near || !/^[0-9A-Za-z_]+$/.test(phone.id)) return
         sh.connectSource(bus + "call org.kde.kdeconnect /modules/kdeconnect/devices/" + phone.id + "/findmyphone org.kde.kdeconnect.device.findmyphone ring # " + Date.now())
-        rungAt = Date.now(); build(); calm.restart()
+        rungAt = Date.now(); ringFailed = false; build(); calm.restart()
     }
     Timer { id: calm; interval: 4000; onTriggered: { root.rungAt = 0; root.build() } }
     readonly property string settings: [Plasmoid.configuration.device, Plasmoid.configuration.showRing, dense].join("\n")
@@ -96,8 +108,8 @@ PlasmoidItem {
             var lit = Math.max(1, Math.round(p.charge / 100 * 60 * k))
             for (i = 0; i < 60 * k * k; i++) { var n = i % (60 * k); if (n < lit) put(2 * k + n, 31 * k + Math.floor(i / (60 * k)), low ? 4 : n < lit - k ? 1 : 2) }
         } else middle(p.near ? "NO BATTERY INFO" : "OUT OF REACH", 14 * k, 3)
-        if (known) text(low ? "LOW" : p.charging ? "CHARGING" : "BATTERY", 2 * k, 25 * k, low ? 4 : 3)
-        if (canRing) { var word = rungAt ? "RINGING" : "RING"; text(word, 62 * k - DotFont.width(font, word), 25 * k, over ? 1 : 2) }
+        if (known) text(low ? "LOW" : p.charging ? "CHARGING" : p.blue ? "BLUETOOTH" : "BATTERY", 2 * k, 25 * k, low ? 4 : 3)
+        if (canRing) { var word = rungAt ? (ringFailed ? "ERROR" : "SENT") : "RING"; text(word, 62 * k - DotFont.width(font, word), 25 * k, over ? 1 : 2) }
         dots = t
     }
 
