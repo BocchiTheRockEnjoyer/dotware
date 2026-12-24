@@ -10,7 +10,8 @@ d.addWidget("org.kde.plasma.marginsseparator");
 d.addWidget("local.dotlauncher");
 // The main screen's desktop (Plasma numbers the main screen 0); the first desktop if that can't be asked
 var desk = (typeof desktopForScreen === "function" && desktopForScreen(0)) || desktops()[0];
-if (desk) { desk.addWidget("local.dotboard", 64, 64, 416, 208); desk.addWidget("local.dotmedia", 64, 304, 464, 208);
+if (desk) { desk.currentConfigGroup = ["Wallpaper", "framework.dots.wallpaper", "General"]; desk.writeConfig("LyricsPlace", "beside")     // clear of these boards
+  desk.addWidget("local.dotboard", 64, 64, 416, 208); desk.addWidget("local.dotmedia", 64, 304, 464, 208);
   var g = screenGeometry(desk.screen), low = g && g.height < 840;   // beside the clock on short screens, so it stays clear of the dock
   desk.addWidget("local.dotweather", low ? 512 : 64, low ? 64 : 544, 416, 208);
   // (the lyrics are drawn by the moving wallpaper now, so they take no room here; the Dot Board Lyrics widget is still there to add)

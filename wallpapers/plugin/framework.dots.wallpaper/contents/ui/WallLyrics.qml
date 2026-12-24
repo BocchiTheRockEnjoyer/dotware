@@ -2,12 +2,12 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 
 // The lyrics, drawn by the wallpaper itself, so they take no room on the desktop (widgets can go anywhere). They sit in
-// the open space beside the boards (or in the middle), hidden until something plays. With Black hole → Disc they show
+// the middle (or the open space beside the boards), hidden until something plays. With Black hole → Disc they show
 // only once you've dived in: their dots rise out of the horizon as the disc comes up and drop back into it as you rise
 // out (gather.frag). A Dot Board Lyrics widget on the desktop takes over from these (main.qml leaves this out then).
 Item {
     id: wl
-    property string place: "beside"      // beside (the boards) or middle
+    property string place: "middle"      // middle, or beside (the boards the installer puts on the left)
     property int size: 100               // percent of 760 x 380
     property alias style: core.style
     property alias backOpacity: core.backOpacity
@@ -16,12 +16,12 @@ Item {
     property real disc: -1               // how much of the disc shows, 0..1, or -1 for the other patterns
     property real horizon: 0.68          // the disc's horizon, 0 top .. 1 bottom
 
-    // where the board goes: the same spot the installer used to put the lyrics widget
+    // where the board goes. In the middle it stays over the disc's horizon, when there is one
     readonly property real bw: Math.min(width - 48, 760 * size / 100)
     readonly property real bh: 380 * size / 100
     readonly property bool low: height < 840
     readonly property real bx: place === "middle" ? (width - bw) / 2 : Math.max(24, Math.min(width - bw - 24, low ? 528 : Math.max(528, 528 + (width - 528 - bw) / 2)))
-    readonly property real by: place === "middle" ? (height - bh) / 2 : low ? 300 : height * 0.2
+    readonly property real by: place === "middle" ? (following ? Math.max(24, Math.min(height * 0.2, height * horizon - bh)) : (height - bh) / 2) : low ? 300 : height * 0.2
 
     readonly property bool following: disc >= 0
     property real gone: core.idle ? 1 : 0

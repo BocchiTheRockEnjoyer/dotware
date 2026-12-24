@@ -53,7 +53,7 @@ Kirigami.FormLayout {
     QQC2.ComboBox {
         enabled: lyrics.checked
         textRole: "text"; valueRole: "value"
-        model: [{ text: "Beside the boards", value: "beside" }, { text: "In the middle", value: "middle" }]
+        model: [{ text: "In the middle", value: "middle" }, { text: "Beside boards on the left", value: "beside" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_LyricsPlace))
         onActivated: page.cfg_LyricsPlace = currentValue
     }
