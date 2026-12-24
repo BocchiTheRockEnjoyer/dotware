@@ -76,7 +76,7 @@ PlasmoidItem {
         [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."]
     ]
     readonly property string text: String(percent)
-    readonly property int bodyCols: 23      // always as wide as "100" needs: 17 dots of digits, and 3 a side for the gap and outline
+    readonly property int bodyCols: Math.max(2, text.length) * 6 - 1 + 6      // digits + gaps + padding and outline; one digit gets the room of two
     readonly property real pitch: 2
 
     // Outline dots light up left to right with the charge; digits stay bright.
