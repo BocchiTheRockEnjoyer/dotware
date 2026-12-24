@@ -45,19 +45,37 @@ def newest(files):
     return t
 
 def claude(now, day):
-    msgs = {}
     root = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
     files = glob.glob(os.path.join(root, "projects", "**", "*.jsonl"), recursive=True)
+    # The logs only grow, so today's counts and how far each file was read are kept: a run reads just the new lines
+    keep = os.path.join(cache, "today.json"); read = {}; msgs = {}; new = False
+    try:
+        s = json.load(open(keep))
+        if s["day"] == day and s["root"] == root: read, msgs = dict(s["read"]), dict(s["msgs"])
+    except Exception: pass
     for f in files:
         try:
-            if os.path.getmtime(f) < day: continue
-            for line in open(f, errors="ignore"):
-                if '"usage"' not in line: continue
-                try:
-                    d = json.loads(line); m = d["message"]; u = m["usage"]; t = stamp(d["timestamp"])
-                except Exception: continue
-                if t and t >= day: msgs[(m.get("id"), d.get("requestId"))] = u  # last entry per message wins
+            st = os.stat(f); at = read.get(f, 0)
+            if st.st_mtime < day or st.st_size == at: continue
+            with open(f, "rb") as fh:
+                if st.st_size < at: at = 0                    # it was rewritten
+                fh.seek(at)
+                for line in fh:
+                    if not line.endswith(b"\n"): break        # still being written
+                    at += len(line)
+                    if b'"usage"' not in line: continue
+                    try:
+                        d = json.loads(line); m = d["message"]; u = m["usage"]; t = stamp(d["timestamp"])
+                        if t and t >= day: msgs[f"{m.get('id')} {d.get('requestId')}"] = {k: v for k, v in u.items() if k.endswith("_tokens")}  # last entry per message wins
+                    except Exception: continue
+            if at != read.get(f): read[f] = at; new = True
         except OSError: continue
+    if new:
+        try:
+            os.makedirs(cache, exist_ok=True); tmp = f"{keep}.{os.getpid()}"
+            with open(tmp, "w") as fh: json.dump({"day": day, "root": root, "read": read, "msgs": msgs}, fh)
+            os.replace(tmp, keep)
+        except OSError: pass
     tot = lambda k: sum(int(u.get(k) or 0) for u in msgs.values())
     r = {"output": tot("output_tokens"), "input": tot("input_tokens") + tot("cache_creation_input_tokens"),
          "cached": tot("cache_read_input_tokens"), "limits": {}, "age": None, "last": newest(files)}

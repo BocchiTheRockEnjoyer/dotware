@@ -1,0 +1,2 @@
+# Left out of the archive get.sh downloads: the README's pictures, which the installer never uses
+/preview export-ignore

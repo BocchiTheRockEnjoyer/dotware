@@ -40,17 +40,19 @@ def cards(text):
     return re.findall(r"BEGIN:VCARD.*?END:VCARD", text, re.S | re.I) or [text]
 
 
-def ids(*flags):
+def ids(reachable):
+    """the paired devices, or only those in reach (kdeconnect-cli --list-devices takes 2 seconds, asking its service 5 ms)"""
     try:
-        r = subprocess.run(["kdeconnect-cli", *flags, "--id-only"], capture_output=True, text=True, timeout=3)
-        return r.stdout.split()
-    except (OSError, subprocess.SubprocessError):
+        r = subprocess.run(["busctl", "--user", "--json=short", "call", "org.kde.kdeconnect", "/modules/kdeconnect", "org.kde.kdeconnect.daemon",
+                            "devices", "bb", "true" if reachable else "false", "true"], capture_output=True, text=True, timeout=3)
+        return json.loads(r.stdout)["data"][0]
+    except (OSError, subprocess.SubprocessError, ValueError, LookupError):
         return []
 
 
 def main():
-    reachable = set(ids("--list-available"))
-    paired = ids("--list-devices")
+    reachable = set(ids(True))
+    paired = ids(False)
     phone = next((d for d in paired if d in reachable), paired[0] if paired else "")   # for exported contacts
     out, seen = [], set()
     for d in sorted(glob.glob(os.path.join(DATA, "kpeoplevcard", "kdeconnect-*"))):
