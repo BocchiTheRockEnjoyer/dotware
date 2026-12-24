@@ -2,14 +2,27 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.plasmoid
-import org.kde.plasma.components as PC
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.workspace.calendar as PlasmaCalendar
 
 PlasmoidItem {
     id: root
     readonly property string city: Plasmoid.configuration.city.trim()
     readonly property bool f: Plasmoid.configuration.fahrenheit
+    readonly property bool both: Plasmoid.configuration.bothUnits       // the one above first, then the other
+    function other(v) { return f ? (v - 32) * 5 / 9 : v * 9 / 5 + 32 }
+    function degrees(v) { return Math.round(v) + (both ? "/" + Math.round(other(v)) : "") + "°" }
+    readonly property color bg: Kirigami.Theme.backgroundColor
+    readonly property color rainBlue: 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b < 0.5 ? "#5aa9ff" : "#1f6fc4"
+    // the city's own time, in minutes after midnight
+    property int cityOffset: 0
+    readonly property int cityMinutes: Math.floor((now.getTime() / 1000 + cityOffset) / 60) % 1440
+    function minutes(t) { return Number(t.slice(11, 13)) * 60 + Number(t.slice(14, 16)) }
+    // the extra figures chosen in Dot Settings
+    readonly property var details: { var c = Plasmoid.configuration; return !cur || !today ? [] : [
+        c.showWind && ["Wind", Math.round(cur.wind_speed_10m) + " " + windUnit + " " + compass(cur.wind_direction_10m)],
+        c.showHumidity && ["Humidity", Math.round(cur.relative_humidity_2m) + "%"],
+        c.showUv && ["UV", Math.round(today.uv) + " " + uvWord(today.uv)],
+        c.showPressure && ["Pressure", Math.round(cur.surface_pressure) + " hPa"]].filter(x => x) }
     property var cur: null
     property date now: new Date()
     Timer { interval: 1000; repeat: true; running: true; onTriggered: { var d = new Date(); if (d.getMinutes() !== root.now.getMinutes() || d.getDate() !== root.now.getDate()) root.now = d } }
@@ -68,11 +81,12 @@ PlasmoidItem {
         get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(city), g => {
             if (!g.results || !g.results.length) { root.err = "City not found"; root.cur = null; return }
             var p = g.results[0]; root.place = p.name
-            get("https://api.open-meteo.com/v1/forecast?latitude=" + p.latitude + "&longitude=" + p.longitude + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,surface_pressure&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=13&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&minutely_15=precipitation&forecast_minutely_15=12&forecast_days=5&timezone=auto&temperature_unit=" + (root.f ? "fahrenheit" : "celsius") + "&wind_speed_unit=" + (root.f ? "mph" : "kmh"), w => {
+            get("https://api.open-meteo.com/v1/forecast?latitude=" + p.latitude + "&longitude=" + p.longitude + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,surface_pressure&hourly=temperature_2m,precipitation_probability&forecast_hours=13&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&minutely_15=precipitation&forecast_minutely_15=12&forecast_days=5&timezone=auto&temperature_unit=" + (root.f ? "fahrenheit" : "celsius") + "&wind_speed_unit=" + (root.f ? "mph" : "kmh"), w => {
                 root.cur = w.current; root.tries = 0
                 root.rain = root.rainAhead(w, Date.now()); root.tellRain()
-                root.today = { rise: w.daily.sunrise[0], set: w.daily.sunset[0], uv: w.daily.uv_index_max[0], hi: w.daily.temperature_2m_max[0], lo: w.daily.temperature_2m_min[0], rain: w.daily.precipitation_probability_max[0] }
-                root.hours = w.hourly.time.map((t, i) => ({ t: t, c: w.hourly.weather_code[i], d: w.hourly.is_day[i], v: w.hourly.temperature_2m[i], p: w.hourly.precipitation_probability[i] })).filter((x, i) => i % 2 === 0 && i > 0)
+                root.today = { rise: w.daily.sunrise[0], set: w.daily.sunset[0], uv: w.daily.uv_index_max[0] }
+                root.hours = w.hourly.time.map((t, i) => ({ t: t, v: w.hourly.temperature_2m[i], p: w.hourly.precipitation_probability[i] }))
+                root.cityOffset = w.utc_offset_seconds || 0
                 root.days = w.daily.time.map((t, i) => ({ d: t, c: w.daily.weather_code[i], hi: w.daily.temperature_2m_max[i], lo: w.daily.temperature_2m_min[i], p: w.daily.precipitation_probability_max[i] }))
             })
         })
@@ -118,7 +132,7 @@ PlasmoidItem {
     }
     readonly property bool rainSoon: !!rain && rain.end > now.getTime() && Plasmoid.configuration.rainAlert
     toolTipMainText: Qt.formatDate(now, Qt.locale(), Locale.LongFormat)
-    toolTipSubText: cur ? place + "  " + Math.round(cur.temperature_2m) + "°" : ""
+    toolTipSubText: cur ? place + "  " + degrees(cur.temperature_2m) : ""
 
     compactRepresentation: MouseArea {
         Layout.minimumWidth: row.implicitWidth + (drops.visible ? drops.width + 6 : 0) + Kirigami.Units.smallSpacing * 2
@@ -151,107 +165,78 @@ PlasmoidItem {
         }
     }
     fullRepresentation: Item {
-        Layout.preferredWidth: 820
-        Layout.preferredHeight: 580
-        Layout.minimumWidth: 800
-        Layout.minimumHeight: 580
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: 16
-            spacing: 24
-            ColumnLayout {
-                Layout.preferredWidth: 340
-                Layout.minimumWidth: 340
-                Layout.maximumWidth: 340
-                Layout.fillHeight: true
-                spacing: 12
-                PC.Label { text: !root.city ? "Right-click the clock and\nconfigure it to set your city." : root.err || root.place; horizontalAlignment: Text.AlignHCenter; Layout.alignment: Qt.AlignHCenter }
-                PC.Label {
-                    visible: root.rainSoon; Layout.alignment: Qt.AlignHCenter; color: Kirigami.Theme.highlightColor; font: Kirigami.Theme.smallFont
-                    text: !root.rain ? "" : (root.rain.snow ? "Snow" : "Rain") + (root.rain.now ? " now" : " from " + Qt.formatTime(new Date(root.rain.start), Qt.locale().timeFormat(Locale.ShortFormat)))
-                          + (root.rain.open ? "" : " until " + Qt.formatTime(new Date(root.rain.end), Qt.locale().timeFormat(Locale.ShortFormat)))
+        Layout.minimumWidth: page.implicitWidth + 48
+        Layout.minimumHeight: page.implicitHeight + 40
+        Layout.preferredWidth: Layout.minimumWidth
+        Layout.preferredHeight: Layout.minimumHeight
+        ColumnLayout {
+            id: page
+            anchors.centerIn: parent
+            spacing: 16
+            component Small: Text { color: Kirigami.Theme.textColor; font: Kirigami.Theme.smallFont }
+            component Dots: Text { color: Kirigami.Theme.textColor; font.family: "FD Dots"; font.capitalization: Font.AllUppercase }
+            RowLayout {
+                Layout.preferredWidth: 752
+                spacing: 16
+                ColumnLayout {
+                    spacing: 4
+                    Dots { text: Qt.locale().dayName(root.now.getDay()); font.pointSize: 28; Layout.fillWidth: true; elide: Text.ElideRight }
+                    // the long date, without the weekday that's above it
+                    Text { text: Qt.formatDate(root.now, Qt.locale().dateFormat(Locale.LongFormat).replace(/^d{3,4}[^dMy']*|[^dMy']*\bd{3,4}$/g, "")); color: Kirigami.Theme.textColor; opacity: 0.6; font: Kirigami.Theme.defaultFont }
                 }
-                RowLayout {
+                ColumnLayout {
                     visible: root.cur !== null
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: 18
-                    DotIcon { pitch: 6; color: Kirigami.Theme.highlightColor; rows: root.icons[root.cur ? root.kind(root.cur.weather_code, root.cur.is_day) : "cloud"] }
-                    ColumnLayout {
-                        spacing: 2
-                        Text { text: root.cur ? Math.round(root.cur.temperature_2m) + "°" : ""; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 42; color: Kirigami.Theme.textColor }
-                        PC.Label { text: root.cur ? root.words(root.cur.weather_code) : "" }
-                        PC.Label { text: root.cur ? "Feels like " + Math.round(root.cur.apparent_temperature) + "°" : ""; opacity: 0.6; font: Kirigami.Theme.smallFont }
+                    spacing: 2
+                    Text { Layout.alignment: Qt.AlignRight; text: root.cur ? root.words(root.cur.weather_code) : ""; color: Kirigami.Theme.textColor; font: Kirigami.Theme.defaultFont }
+                    Small { Layout.alignment: Qt.AlignRight; opacity: 0.6; text: root.cur ? root.place + ", feels " + root.degrees(root.cur.apparent_temperature) : "" }
+                    Small {
+                        visible: root.rainSoon || root.err !== ""; Layout.alignment: Qt.AlignRight; color: Kirigami.Theme.highlightColor
+                        text: root.err ? root.err : !root.rain ? "" : (root.rain.snow ? "Snow" : "Rain") + (root.rain.now ? " now" : " from " + Qt.formatTime(new Date(root.rain.start), Qt.locale().timeFormat(Locale.ShortFormat)))
+                              + (root.rain.open ? "" : " until " + Qt.formatTime(new Date(root.rain.end), Qt.locale().timeFormat(Locale.ShortFormat)))
                     }
                 }
-                Grid {
-                    visible: root.cur !== null && root.today !== null
-                    Layout.preferredWidth: 340
-                    Layout.topMargin: 6
-                    columns: 2; rowSpacing: 8
-                    Repeater {
-                        model: root.cur && root.today ? [
-                            ["High / low", Math.round(root.today.hi) + "° / " + Math.round(root.today.lo) + "°"],
-                            ["Rain chance", (root.today.rain ?? 0) + "%"],
-                            ["Humidity", Math.round(root.cur.relative_humidity_2m) + "%"],
-                            ["Wind", Math.round(root.cur.wind_speed_10m) + " " + root.windUnit + " " + root.compass(root.cur.wind_direction_10m)],
-                            ["UV", Math.round(root.today.uv) + " " + root.uvWord(root.today.uv)],
-                            ["Pressure", Math.round(root.cur.surface_pressure) + " hPa"],
-                            ["Sunrise", root.clockOf(root.today.rise)],
-                            ["Sunset", root.clockOf(root.today.set)]] : []
-                        ColumnLayout {
-                            required property var modelData
-                            spacing: 0
-                            width: 170
-                            PC.Label { Layout.leftMargin: 24; text: modelData[0]; opacity: 0.6; font: Kirigami.Theme.smallFont }
-                            PC.Label { Layout.leftMargin: 24; text: modelData[1] }
-                        }
-                    }
-                }
-                Item { Layout.fillHeight: true }
-                Row {
-                    visible: Plasmoid.configuration.showHours
-                    Layout.preferredWidth: 340
-                    Repeater {
-                        model: root.hours
-                        ColumnLayout {
-                            required property var modelData
-                            width: 340 / 6
-                            spacing: 4
-                            PC.Label { text: root.hourOf(modelData.t); opacity: 0.6; font: Kirigami.Theme.smallFont; Layout.alignment: Qt.AlignHCenter }
-                            DotIcon { rows: root.icons[root.kind(modelData.c, modelData.d)]; Layout.alignment: Qt.AlignHCenter }
-                            PC.Label { text: Math.round(modelData.v) + "°"; Layout.alignment: Qt.AlignHCenter }
-                            PC.Label { text: (modelData.p ?? 0) + "%"; color: (modelData.p ?? 0) >= 50 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor; opacity: (modelData.p ?? 0) >= 50 ? 1 : 0.5; font: Kirigami.Theme.smallFont; Layout.alignment: Qt.AlignHCenter }
-                        }
-                    }
-                }
-                Rectangle { visible: root.days.length > 0 && Plasmoid.configuration.showDays && Plasmoid.configuration.showHours; Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
-                Row {
-                    visible: Plasmoid.configuration.showDays
-                    Layout.preferredWidth: 340
-                    Repeater {
-                        model: root.days
-                        ColumnLayout {
-                            required property var modelData
-                            width: 340 / 5
-                            spacing: 4
-                            PC.Label { text: Qt.formatDate(new Date(modelData.d + "T12:00:00"), "ddd"); opacity: 0.6; font: Kirigami.Theme.smallFont; Layout.alignment: Qt.AlignHCenter }
-                            DotIcon { rows: root.icons[root.kind(modelData.c, 1)]; Layout.alignment: Qt.AlignHCenter }
-                            PC.Label { text: Math.round(modelData.hi) + "°"; Layout.alignment: Qt.AlignHCenter }
-                            PC.Label { text: Math.round(modelData.lo) + "°"; opacity: 0.6; Layout.alignment: Qt.AlignHCenter }
-                            PC.Label { text: (modelData.p ?? 0) + "%"; color: (modelData.p ?? 0) >= 50 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor; opacity: (modelData.p ?? 0) >= 50 ? 1 : 0.5; font: Kirigami.Theme.smallFont; Layout.alignment: Qt.AlignHCenter }
-                        }
-                    }
+                DotIcon { visible: root.cur !== null; pitch: 4; color: Kirigami.Theme.highlightColor; rows: root.icons[root.cur ? root.kind(root.cur.weather_code, root.cur.is_day) : "cloud"] }
+                Dots { visible: root.cur !== null; text: root.cur ? Math.round(root.cur.temperature_2m) + "°" : ""; font.pointSize: 34 }
+                ColumnLayout {
+                    visible: root.cur !== null && root.both
+                    spacing: 0
+                    // the main one's letter, and the other unit under it
+                    Dots { text: root.f ? "F" : "C"; font.pointSize: 17; opacity: 0.6 }
+                    Dots { text: root.cur ? Math.round(root.other(root.cur.temperature_2m)) + "°" + (root.f ? "C" : "F") : ""; font.pointSize: 17; opacity: 0.6 }
                 }
             }
-            Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
-            PlasmaCalendar.MonthView {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                today: root.now
-                borderOpacity: 0.12
-                firstDayOfWeek: Qt.locale().firstDayOfWeek
-                eventPluginsManager: PlasmaCalendar.EventPluginsManager {}
+            Sky { visible: root.cur !== null && root.today !== null && Plasmoid.configuration.showSun; r: root; Layout.preferredWidth: 752 }
+            RowLayout {
+                spacing: 32
+                Layout.alignment: Qt.AlignHCenter
+                Month { id: month; today: root.now; Layout.fillWidth: false; Layout.alignment: Qt.AlignTop }
+                Small {
+                    visible: root.cur === null
+                    Layout.preferredWidth: 370; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; opacity: 0.6
+                    text: !root.city ? "Right-click the clock and configure it to set your city." : root.err || "Getting the weather…"
+                }
+                ColumnLayout {
+                    visible: root.cur !== null && (Plasmoid.configuration.showHours || Plasmoid.configuration.showDays || root.details.length > 0)
+                    Layout.preferredWidth: 370
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 12
+                    Hours { visible: Plasmoid.configuration.showHours && root.hours.length > 1; r: root }
+                    Week { visible: Plasmoid.configuration.showDays && root.days.length > 0; r: root }
+                    Row {
+                        visible: root.details.length > 0
+                        Repeater {
+                            model: root.details
+                            Column {
+                                required property var modelData
+                                width: 370 / root.details.length
+                                Small { text: parent.modelData[0]; opacity: 0.6 }
+                                Text { text: parent.modelData[1]; color: Kirigami.Theme.textColor; font: Kirigami.Theme.defaultFont }
+                            }
+                        }
+                    }
+                }
             }
         }
+        Connections { target: root; function onExpandedChanged() { if (!root.expanded) month.ahead = 0 } }
     }
 }

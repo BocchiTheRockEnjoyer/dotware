@@ -113,7 +113,8 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
   each of its extras on or off (clipboard, money, quick answers, quit, windows, timers, quiet, contacts, recent files)
   and how many site searches it lists
 - **Bar:** what each pop-up shows. Battery: the graph, this week, last sleep, busiest now (and how many), health, the
-  low-battery glow and its level, and measuring sleep. Clock: the date in the bar, the hourly and five-day forecast.
+  low-battery glow and its level, and measuring sleep. Clock and weather: °C, °F or both, the date in the bar,
+  the sun's path, the hourly and five-day forecast, wind, humidity, UV and air pressure.
   Focus Timer: the three round lengths, the break and the week's tally. Wi-Fi: the band switch and VPN name.
   Notification center: each quick button. System monitor: each part. Only widgets you have are listed
 - **Dictation:** mode, language, staying cool and the fan

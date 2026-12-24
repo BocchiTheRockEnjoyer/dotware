@@ -918,10 +918,28 @@ QQC2.ApplicationWindow {
                         WSetting { wkey: "w.dotbatterypercent.warnGlow"; name: "Low battery glow"; about: "The window glow pulses red once when the battery runs low." }
                         WChoice { wkey: "w.dotbatterypercent.warnLevel"; values: [5, 10, 15, 20]; unit: "%"; name: "Low battery at"; about: "For the glow." ; enabled: app.on("w.dotbatterypercent.warnGlow") }
                         WSetting { wkey: "w.dotbatterypercent.trackSleep"; name: "Measure what sleeping costs"; about: "Notes the battery every 30 seconds to work out each sleep's cost, for <b>Last sleep</b> and the Doctor." }
-                        Heading { text: "CLOCK"; visible: app.loaded && app.s["w.dotclock.showDate"] !== undefined }
+                        Heading { text: "CLOCK AND WEATHER"; visible: app.loaded && (app.s.temps || "none") !== "none" }
+                        Setting {
+                            name: "Temperatures"
+                            about: "In the clock's pop-up and on the weather board. With both, the pop-up shows them side by side and the board takes turns."
+                            visible: app.loaded && (app.s.temps || "none") !== "none"
+                            QQC2.ComboBox {
+                                readonly property var values: ["c", "f", "both"]
+                                model: ["°C", "°F", "Both"]
+                                currentIndex: values.indexOf(app.s.temps)
+                                displayText: currentIndex < 0 ? "Mixed" : currentText
+                                enabled: app.busy === 0
+                                onActivated: i => app.set("temps", values[i])
+                            }
+                        }
                         WSetting { wkey: "w.dotclock.showDate"; name: "Date in the bar"; about: "Next to the time. 12 or 24 hours and the date's look come from Plasma's <b>Region &amp; Language</b>." }
-                        WSetting { wkey: "w.dotclock.showHours"; name: "Hourly forecast"; about: "In the pop-up." }
+                        WSetting { wkey: "w.dotclock.showSun"; name: "The sun's path"; about: "In the pop-up: sunrise, sunset and where the sun is now." }
+                        WSetting { wkey: "w.dotclock.showHours"; name: "Next 12 hours"; about: "In the pop-up: the temperature and the chance of rain." }
                         WSetting { wkey: "w.dotclock.showDays"; name: "Five-day forecast"; about: "In the pop-up." }
+                        WSetting { wkey: "w.dotclock.showWind"; name: "Wind"; about: "Speed and direction, in the pop-up." }
+                        WSetting { wkey: "w.dotclock.showHumidity"; name: "Humidity"; about: "In the pop-up." }
+                        WSetting { wkey: "w.dotclock.showUv"; name: "UV"; about: "Today's highest, in the pop-up." }
+                        WSetting { wkey: "w.dotclock.showPressure"; name: "Air pressure"; about: "In the pop-up." }
                         Heading { text: "FOCUS TIMER"; visible: app.loaded && app.s["w.dottimer.focusMid"] !== undefined }
                         WNumber { wkey: "w.dottimer.focusShort"; name: "Short round" }
                         WNumber { wkey: "w.dottimer.focusMid"; name: "Usual round"; about: "The one it starts with." }

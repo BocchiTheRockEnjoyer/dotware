@@ -5,6 +5,7 @@ import org.kde.kcmutils as KCM
 KCM.SimpleKCM {
     property alias cfg_city: city.text
     property alias cfg_fahrenheit: f.checked
+    property alias cfg_bothUnits: b.checked
     property alias cfg_animate: a.checked
     property alias cfg_grid: g.checked
     property alias cfg_dense: dn.checked
@@ -12,6 +13,7 @@ KCM.SimpleKCM {
     Kirigami.FormLayout {
         QQC2.TextField { id: city; Kirigami.FormData.label: "City:"; placeholderText: "City name" }
         QQC2.CheckBox { id: f; text: "Use °F" }
+        QQC2.CheckBox { id: b; text: "Take turns between °F and °C" }
         QQC2.CheckBox { id: a; text: "Animate the weather" }
         QQC2.CheckBox { id: dn; text: "Dense dots (four times as many, finer letters)" }
         QQC2.CheckBox { id: g; text: "Show unlit dots" }

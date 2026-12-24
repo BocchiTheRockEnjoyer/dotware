@@ -23,6 +23,13 @@ PlasmoidItem {
     onDenseChanged: Qt.callLater(draw)       // once the board has both its new width and height
     readonly property string city: Plasmoid.configuration.city.trim()
     readonly property bool f: Plasmoid.configuration.fahrenheit
+    // With both units the board takes turns, a letter under the degree mark saying which
+    readonly property bool both: Plasmoid.configuration.bothUnits
+    property bool swapped: false
+    onBothChanged: { swapped = false; draw() }
+    onSwappedChanged: draw()
+    Timer { interval: 6000; repeat: true; running: root.both && !!root.cur; onTriggered: root.swapped = !root.swapped }
+    function temp(v) { return Math.round(!swapped ? v : f ? (v - 32) * 5 / 9 : v * 9 / 5 + 32) }
     readonly property bool animate: Plasmoid.configuration.animate
 
     // ---- data ----
@@ -131,7 +138,7 @@ PlasmoidItem {
                 var d = days[i], x = u * (2 + Math.round(i * 12.25)), nm = new Date(d.d + "T12:00:00").toLocaleDateString(Qt.locale("en_US"), "ddd").slice(0, 2).toUpperCase()
                 word(nm, x + Math.round((11 * u - wide(nm)) / 2), 2 * u, i === 0 ? 2 : 1)
                 pic(kind(d.c, 1), x, 8 * u, u, true)
-                var hi = String(Math.round(d.hi)); word(hi, x + Math.max(0, Math.round((11 * u - wide(hi)) / 2)), 21 * u, 1)
+                var hi = String(temp(d.hi)); word(hi, x + Math.max(0, Math.round((11 * u - wide(hi)) / 2)), 21 * u, 1)
                 for (var b = 0; b < 11 * u; b++) for (var bb = 0; bb < u; bb++) put(x + b, 28 * u + bb, b < Math.round(d.p / 100 * 11 * u) ? 2 : 3)
             }
         } else {
@@ -140,14 +147,15 @@ PlasmoidItem {
             word(nm2, 3 * u, 2 * u, 1)
             if (wide(nm2) + wide(cond) + 9 * u <= cols) word(cond, cols - 3 * u - wide(cond), 2 * u, 2)
             pic(kind(cur.c, cur.d), 2 * u, 8 * u, 2 * u)
-            var s = String(Math.abs(Math.round(cur.t))), neg = Math.round(cur.t) < 0, step = (s.length > 2 ? 11 : 12) * u, z2 = 2 * u
+            var s = String(Math.abs(temp(cur.t))), neg = temp(cur.t) < 0, step = (s.length > 2 ? 11 : 12) * u, z2 = 2 * u
             var tw = s.length * step - 2 * u + 4 * u + (neg ? 6 * u : 0), tx = 27 * u + Math.max(0, Math.round((36 * u - tw) / 2))
             if (neg) { for (var n = 0; n < 8 * u * u; n++) put(tx + n % (4 * u), 14 * u + Math.floor(n / (4 * u)), 1); tx += 6 * u }
             for (var a = 0; a < s.length; a++) { var g = DotFont.big[Number(s[a])]; for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) if (g[r][c] === "#") for (var q = 0; q < z2 * z2; q++) put(tx + c * z2 + q % z2, 8 * u + r * z2 + Math.floor(q / z2), 1); tx += step }
             for (var w2 = 0; w2 < z2 * z2; w2++) put(tx + w2 % z2, 8 * u + Math.floor(w2 / z2), 2)
+            if (both) word(f !== swapped ? "F" : "C", tx, 16 * u, 2)
             var td = days[0]
             if (td) {
-                var hl = Math.round(td.hi) + "/" + Math.round(td.lo), pr = Math.round(td.p) + "%", gap = (wide(hl) > 19 * u ? 3 : 5) * u, total = wide(hl) + gap + wide(pr), bx = Math.min(27 * u + Math.max(0, Math.round((36 * u - total) / 2)), cols - 2 * u - total)
+                var hl = temp(td.hi) + "/" + temp(td.lo), pr = Math.round(td.p) + "%", gap = (wide(hl) > 19 * u ? 3 : 5) * u, total = wide(hl) + gap + wide(pr), bx = Math.min(27 * u + Math.max(0, Math.round((36 * u - total) / 2)), cols - 2 * u - total)
                 word(hl, bx, 24 * u, 3); word(pr, bx + wide(hl) + gap, 24 * u, td.p >= 50 ? 2 : 3)
             }
             if (err) for (var e = 0; e < u * u; e++) put(cols - 3 * u + e % u, rows - 3 * u + Math.floor(e / u), 2)      // last update failed

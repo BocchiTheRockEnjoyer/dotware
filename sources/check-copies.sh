@@ -17,7 +17,7 @@ groups=(
   "$P/local.dotmedia/contents/ui/CoverSampler.qml $P/local.dotplaying/contents/ui/CoverSampler.qml"
   "$P/local.dotboard/contents/ui/DotFont.js $P/local.dotcalendar/contents/ui/DotFont.js $P/local.dotcountdown/contents/ui/DotFont.js $P/local.dotsystem/contents/ui/DotFont.js $P/local.dotweather/contents/ui/DotFont.js"
   "$P/local.dotcalendar/contents/ui/BoardFace.qml $P/local.dotcountdown/contents/ui/BoardFace.qml $P/local.dotsystem/contents/ui/BoardFace.qml"
-  "$P/local.dotcalendar/contents/shaders/face.frag.qsb $P/local.dotcountdown/contents/shaders/face.frag.qsb $P/local.dotsystem/contents/shaders/face.frag.qsb"
+  "$P/local.dotcalendar/contents/shaders/face.frag.qsb $P/local.dotcountdown/contents/shaders/face.frag.qsb $P/local.dotsystem/contents/shaders/face.frag.qsb $P/local.dotclock/contents/shaders/face.frag.qsb"
 )
 sync=""; [ "${1:-}" = --sync ] && sync=1
 bad=0

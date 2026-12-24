@@ -19,7 +19,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
-      dense.bar (on|off: the bar's meters and pop-ups)
+      dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)
       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  hz60 (on|off: 60 Hz on battery)
       quiet focusdim (on|off: Do Not Disturb / dim the other windows during focus rounds)
       glow.fps (1-10: the settled glow's updates a second)  glow.beat (off|on|ac: the glow pulses to music; ac: only plugged in)
@@ -138,6 +138,13 @@ def widget_set(types, key, value, missing=None):
     r = plasma(EACH + 'print("n=" + each(%s, function (w) { w.writeConfig(%s, %s); w.reloadConfig() }))' % (js(types), js(key), js(value)))
     if missing and not any(re.match("n=[1-9]", l) for l in r): raise Fail(missing)
 
+WEATHER = ["local.dotclock", "local.dotweather"]
+def temps(v):
+    """°C, °F or both, on the clock and the weather board; "both" keeps the one you had as the main one"""
+    pick(v, "c", "f", "both")
+    if v != "both": widget_set(WEATHER, "fahrenheit", v == "f")
+    widget_set(WEATHER, "bothUnits", v == "both", "There's no clock or weather board.")
+
 def wall_set(key, value):
     r = plasma('var n = 0; desktops().forEach(function (d) { if (d.wallpaperPlugin == %s) { d.currentConfigGroup = ["Wallpaper", %s, "General"];'
                ' d.writeConfig(%s, %s); d.reloadConfig(); n++ } }); print("n=" + n)' % (js(WALL), js(WALL), js(key), js(value)))
@@ -149,7 +156,8 @@ WOPTS = {
     "dotbatterypercent": {"showGraph": True, "showWeek": True, "showSleep": True, "showBusiest": True, "busiestCount": (5, 1, 10),
                           "showHealth": True, "warnGlow": True, "warnLevel": (10, 1, 50), "trackSleep": True},
     "dotnetwork": {"showBand": True, "showVpn": True},
-    "dotclock": {"showDate": True, "showHours": True, "showDays": True},
+    "dotclock": {"showDate": True, "showSun": True, "showHours": True, "showDays": True, "showWind": False, "showHumidity": False,
+                 "showUv": False, "showPressure": False},
     "dottimer": {"focusShort": (15, 1, 240), "focusMid": (25, 1, 240), "focusLong": (50, 1, 240), "breakMin": (5, 1, 60), "showWeek": True},
     "dotcenter": {"tileWifi": True, "tileBluetooth": True, "tileQuiet": True, "tileNight": True, "tileDark": True},
     "dotsysmon": {"showCpu": True, "showCores": True, "showMemory": True, "showGpu": True, "showDisk": True, "showStats": True,
@@ -162,13 +170,13 @@ def widget_option(name, v):
     widget, _, key = name.partition(".")
     opt = WOPTS.get(widget, {}).get(key)
     if opt is None: raise Bad
-    widget_set("local." + widget, key, is_on(v) if opt is True else num(v, *opt[1:]), "That widget isn't on a bar or the desktop.")
+    widget_set("local." + widget, key, is_on(v) if isinstance(opt, bool) else num(v, *opt[1:]), "That widget isn't on a bar or the desktop.")
 
 def plasma_get():
     """everything only Plasma knows, in one script: the wallpaper (from the first desktop that has ours), Dense dots on the
     boards and in the bar, KDE's bell, the focus rounds' switches, and every widget option (from the first of each widget)"""
     lines = plasma(EACH + """
-    var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", bell = "on", quiet = "none", fdim = "none", seen = {};
+    var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", bell = "on", quiet = "none", fdim = "none", temps = "none", seen = {};
     function say(v, d) { if (v === undefined || v === null || v === "") v = d; return v === true || v === "true" ? "on" : off(v) ? "off" : v }
     desktops().forEach(function (d) {
       if (d.wallpaperPlugin == wall) { if (wp != "dots") { wp = "dots"; d.currentConfigGroup = ["Wallpaper", wall, "General"];
@@ -179,12 +187,13 @@ def plasma_get():
     function dense(types) { var lit = 0, n = each(types, function (w) { if (say(w.readConfig("dense"), false) == "on") lit++ }); return !n ? "none" : lit == n ? "on" : lit ? "mixed" : "off" }
     each(%s, function (t) { if (list(t.readConfig("hiddenItems")).indexOf(%s) >= 0) bell = "off" });
     each("local.dottimer", function (w) { quiet = off(w.readConfig("focusQuiet")) ? "off" : "on"; fdim = off(w.readConfig("focusDim")) ? "off" : "on" });
-    print("quiet=" + quiet + "\\nfocusdim=" + fdim + "\\nwallpaper=" + wp + "\\n" + o
+    each(%s, function (w) { var t = say(w.readConfig("bothUnits"), false) == "on" ? "both" : off(w.readConfig("fahrenheit")) ? "c" : "f"; temps = temps == "none" || temps == t ? t : "mixed" });
+    print("temps=" + temps + "\\nquiet=" + quiet + "\\nfocusdim=" + fdim + "\\nwallpaper=" + wp + "\\n" + o
           + "dense=" + dense(%s) + "\\ndense.bar=" + dense(%s) + "\\nbell=" + bell + "\\n");
     each(Object.keys(opts).map(function (t) { return "local." + t }), function (w) {
       var t = String(w.type).replace("local.", ""); if (seen[t]) return; seen[t] = 1;
-      Object.keys(opts[t]).forEach(function (k) { var d = opts[t][k]; print("w." + t + "." + k + "=" + say(w.readConfig(k), d === true ? d : d[0]) + "\\n") }) })
-    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(TRAY), js(KBELL), js(BOARDS), js(DENSE_BAR)))
+      Object.keys(opts[t]).forEach(function (k) { var d = opts[t][k]; print("w." + t + "." + k + "=" + say(w.readConfig(k), Array.isArray(d) ? d[0] : d) + "\\n") }) })
+    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(TRAY), js(KBELL), js(WEATHER), js(BOARDS), js(DENSE_BAR)))
     return dict(l.split("=", 1) for l in lines if "=" in l)
 
 
@@ -590,6 +599,7 @@ KEYS = {
     "wallpaper": wallpaper, "bell": lambda v: bell(is_on(v)),
     "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
     "dense.bar": lambda v: widget_set(DENSE_BAR, "dense", is_on(v)),
+    "temps": temps,
     "quiet": lambda v: widget_set("local.dottimer", "focusQuiet", is_on(v), TIMER_GONE),
     "focusdim": lambda v: widget_set("local.dottimer", "focusDim", is_on(v), TIMER_GONE),
     "dict.mode": lambda v: conf_set(DICT, "mode", pick(v, "accurate", "live")),
