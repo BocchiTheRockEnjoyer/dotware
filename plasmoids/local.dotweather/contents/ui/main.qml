@@ -18,8 +18,10 @@ PlasmoidItem {
 
     // "Dense dots" doubles the dots each way: the same pictures and digits in finer dots, and 5x7 letters
     readonly property bool dense: Plasmoid.configuration.dense
-    readonly property int cols: dense ? 128 : 64
-    readonly property int rows: dense ? 62 : 31
+    readonly property int cols: round ? 62 : dense ? 128 : 64
+    readonly property int rows: round || dense ? 62 : 31
+    readonly property bool round: look.round      // a circle: the picture and the temperature, the ring from the day's low to its high
+    onRoundChanged: Qt.callLater(draw)
     onDenseChanged: Qt.callLater(draw)       // once the board has both its new width and height
     readonly property string city: Plasmoid.configuration.city.trim()
     readonly property bool f: Plasmoid.configuration.fahrenheit
@@ -89,7 +91,7 @@ PlasmoidItem {
     // ---- drawing ----
     property bool week: false
     property int frame: 0
-    property var target: []     // 0 off, 1 ink, 2 accent, 3 dim
+    property var target: []     // 0 off, 1 ink, 2 accent, 3 dim, 5 faint
     property var changed: []
     signal repaint(bool all)
 
@@ -130,7 +132,13 @@ PlasmoidItem {
             }
         }
         function centre(str, y, s) { word(str, Math.round((cols - wide(str)) / 2), y, s) }
-        if (!cur) {
+        if (round) {
+            var small = DotFont.fine, mid = function (str, y, s) { DotFont.middle(put, small, str, y, s) }, day = days[0]
+            if (!cur) { pic(!city ? "partly" : err ? "cloud" : "sun", 20, 10, 2); mid(!city ? "SET CITY" : err ? "NO DATA" : "LOADING", 36, !city || !err ? 1 : 2) }
+            else if (week && day) { mid(plain(place), 12, 1); mid("H " + temp(day.hi) + "°", 23, 1); mid("L " + temp(day.lo) + "°", 33, 3); mid(Math.round(day.p) + "%", 44, day.p >= 50 ? 2 : 3) }
+            else { pic(kind(cur.c, cur.d), 20, 8, 2); DotFont.number(put, temp(cur.t) + "°", 34, 1, 2); if (both) mid(f !== swapped ? "F" : "C", 50, 2) }
+            DotFont.fill(put, cur && day && day.hi > day.lo ? Math.max(0.02, Math.min(1, (cur.t - day.lo) / (day.hi - day.lo))) : 0, 1)
+        } else if (!cur) {
             if (!city) { pic("partly", 26 * u, 4 * u, u); centre("SET YOUR CITY", 19 * u, 1); centre("RIGHT-CLICK", 25 * u, 3) }
             else { pic(err ? "cloud" : "sun", 26 * u, 5 * u, u); centre(err || "LOADING", 21 * u, err ? 2 : 3) }
         } else if (week && days.length) {
@@ -188,7 +196,7 @@ PlasmoidItem {
             scale: full.pitch > 0 ? full.live / full.pitch : 1
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
-            radius: full.pitch * (root.dense ? 4.4 : 2.2)
+            radius: root.round ? width / 2 : full.pitch * (root.dense ? 4.4 : 2.2)
             border.width: 1.5; border.color: look.edge
             color: look.boardColor(Plasmoid.configuration.backOpacity / 100)
             Accessible.role: Accessible.StaticText
@@ -202,8 +210,8 @@ PlasmoidItem {
                 transformOrigin: Item.TopLeft; scale: drawn.width > 0 ? parent.width / drawn.width : 1
                 Timer { id: gridSettle; interval: 150; onTriggered: grid.drawn = Qt.size(grid.parent.width, grid.parent.height) }
                 Connections { target: grid.parent; function onWidthChanged() { gridSettle.restart() } function onHeightChanged() { gridSettle.restart() } }
-                Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onDenseChanged() { Qt.callLater(grid.requestPaint) } }
-                visible: Plasmoid.configuration.grid
+                Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onDenseChanged() { Qt.callLater(grid.requestPaint) } function onRoundChanged() { Qt.callLater(grid.requestPaint) } }
+                visible: look.unlit && !root.round
                 onPaint: {
                     var c = getContext("2d"), p = full.pitch / scale; c.reset(); c.fillStyle = look.gridInk
                     for (var y = 1; y < root.rows - 1; y++) for (var x = 1; x < root.cols - 1; x++) { c.beginPath(); c.arc((x + 0.5) * p, (y + 0.5) * p, p * 0.38, 0, 6.2832); c.fill() }
@@ -221,9 +229,10 @@ PlasmoidItem {
                 Connections { target: lit.parent; function onWidthChanged() { litSettle.restart() } function onHeightChanged() { litSettle.restart() } }
                 property bool needAll: true
                 Connections { target: root; function onAccentChanged() { lit.needAll = true; lit.requestPaint() } }
+                Connections { target: look; function onFadedChanged() { lit.needAll = true; lit.requestPaint() } }
                 function dot(c, i, p) {
                     var s = root.target[i]; if (!s) return
-                    c.globalAlpha = s === 3 ? 0.42 : 1; c.fillStyle = s === 2 ? root.accent : look.ink
+                    c.globalAlpha = s === 3 ? look.faded : s === 5 ? 0.15 : 1; c.fillStyle = s === 2 ? root.accent : look.ink
                     c.beginPath(); c.arc((i % root.cols + 0.5) * p, (Math.floor(i / root.cols) + 0.5) * p, p * 0.42, 0, 6.2832); c.fill()
                 }
                 onPaint: {

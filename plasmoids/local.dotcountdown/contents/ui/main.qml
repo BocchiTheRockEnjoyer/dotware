@@ -14,9 +14,10 @@ PlasmoidItem {
 
     readonly property bool dense: Plasmoid.configuration.dense
     readonly property int k: dense ? 2 : 1
-    readonly property int cols: 64 * k
-    readonly property int rows: 34 * k
-    readonly property string settings: [Plasmoid.configuration.label, Plasmoid.configuration.date, Plasmoid.configuration.time, dense].join("\n")
+    readonly property bool round: Plasmoid.configuration.boardStyle === "round"
+    readonly property int cols: round ? 62 : 64 * k
+    readonly property int rows: round ? 62 : 34 * k
+    readonly property string settings: [Plasmoid.configuration.label, Plasmoid.configuration.date, Plasmoid.configuration.time, dense, round].join("\n")
     onSettingsChanged: Qt.callLater(build)
     property var dots: []
     // on each minute, and at least every 10 s (a timer stands still while the laptop sleeps); it redraws only if something changed
@@ -46,6 +47,17 @@ PlasmoidItem {
         var t = new Array(cols * rows).fill(0)
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
         function middle(str, y, s, size) { DotFont.write(put, font, str, Math.round((cols - DotFont.width(font, str, size)) / 2), y, s, size) }
+        if (round) {
+            var mid = function (str, y, s) { DotFont.middle(put, DotFont.fine, str, y, s) }
+            if (!w) { mid("SET A", 22, 1); mid("DATE", 32, 1) }
+            else {
+                mid(c.label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019]/g, "'").toUpperCase(), 13, 1)
+                if (w.big === "TODAY") DotFont.middle(put, DotFont.small, w.big, 26, 2, 2)
+                else DotFont.number(put, w.big, 24, 1, w.big.length > 4 && w.big.indexOf(":") < 0 ? 1 : 2)
+                mid(w.unit.join(" ").trim(), 43, 2)
+            }
+            DotFont.fill(put, w ? w.part : 0, 1); dots = t; return
+        }
         if (!w) { middle("SET A DATE", 11 * k, 1); middle("RIGHT-CLICK", 19 * k, 3); dots = t; return }
         // the name, without accents (the dot letters have none), cut to fit
         middle(c.label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019]/g, "'").toUpperCase().slice(0, Math.floor((60 * k + 1) / step)).trim(), 2 * k, 1)

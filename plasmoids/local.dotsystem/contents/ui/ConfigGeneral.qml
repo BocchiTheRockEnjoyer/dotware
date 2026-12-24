@@ -11,6 +11,7 @@ KCM.SimpleKCM {
     property alias cfg_every: e.value
     property alias cfg_grid: g.checked
     property alias cfg_dense: dn.checked
+    property alias cfg_boardStyle: st.value
     property alias cfg_backOpacity: o.value
     Kirigami.FormLayout {
         QQC2.CheckBox { id: c; text: "Processor"; Kirigami.FormData.label: "Show:" }
@@ -19,6 +20,7 @@ KCM.SimpleKCM {
         QQC2.CheckBox { id: gp; text: "Graphics" }
         QQC2.CheckBox { id: n; text: "Network" }
         QQC2.SpinBox { id: e; from: 1; to: 60; Kirigami.FormData.label: "A new column every (seconds):" }
+        StyleBox { id: st }
         QQC2.CheckBox { id: dn; text: "Dense dots (four times as many, finer letters)" }
         QQC2.CheckBox { id: g; text: "Show unlit dots" }
         QQC2.SpinBox { id: o; from: 0; to: 100; stepSize: 10; Kirigami.FormData.label: "Background %:" }

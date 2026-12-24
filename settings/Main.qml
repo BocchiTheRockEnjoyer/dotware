@@ -875,6 +875,19 @@ QQC2.ApplicationWindow {
                         }
                         Heading { text: "WIDGETS" }
                         Setting {
+                            name: "Board style"
+                            about: app.s.boards === "none" ? "There are no Dot Boards on the desktop." : (app.s.boards === "mixed" ? "Your boards have different styles now. " : "") + "Bare is only the lit dots, Paper is dark dots on a light card, and Round makes circles (notes and the visualiser stay cards). For one board, right-click it and choose <b>Configure</b>."
+                            enabled: app.loaded && app.s.boards !== "none"
+                            QQC2.ComboBox {
+                                readonly property var values: ["card", "bare", "paper", "round"]
+                                model: ["Card", "Bare", "Paper", "Round"]
+                                currentIndex: values.indexOf(app.s.boards || "card")
+                                displayText: currentIndex < 0 ? "Mixed" : currentText
+                                enabled: app.busy === 0
+                                onActivated: i => app.set("boards", values[i])
+                            }
+                        }
+                        Setting {
                             name: "Dense dots on every board"
                             about: app.s.dense === "none" ? "There are no Dot Boards on the desktop." : app.s.dense === "mixed" ? "On some boards now. Four times the dots: finer dots, digits and letters." : "Four times the dots: finer dots, digits and letters."
                             enabled: app.s.dense !== "none"

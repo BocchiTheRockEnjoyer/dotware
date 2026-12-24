@@ -4,6 +4,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.private.mpris as Mpris
+import "DotFont.js" as DotFont
 
 PlasmoidItem {
     readonly property color accent: Kirigami.Theme.highlightColor     // follows the colour scheme, no restart needed
@@ -14,9 +15,11 @@ PlasmoidItem {
     readonly property bool dark: look.dark      // kept here for the onDarkChanged handlers
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
-    readonly property int cols: 71          // same grid as Dot Board Clock
-    readonly property int art0: 2           // cover position and size, in cells
-    readonly property int artN: 27
+    // A round board is the cover with the song's progress round it; the title and buttons show while you point at it
+    readonly property bool round: look.round
+    readonly property int cols: round ? 31 : 71          // same grid as Dot Board Clock
+    readonly property int art0: round ? 3 : 2           // cover position and size, in cells
+    readonly property int artN: round ? 25 : 27
     readonly property int col0: art0 + artN + 3
     readonly property int span: cols - col0 - 2
     // "Dense dots": twice the dots each way on the board, the cover, the buttons, the meter and the track
@@ -86,6 +89,7 @@ PlasmoidItem {
             id: t
             textFormat: Text.PlainText
             elide: Text.ElideRight
+            horizontalAlignment: root.round ? Text.AlignHCenter : Text.AlignLeft
             width: mq.scrolling || back.running ? implicitWidth : mq.width
             onTextChanged: { back.stop(); x = 0; if (mq.scrolling) scroll.restart() }
         }
@@ -129,7 +133,7 @@ PlasmoidItem {
             scale: view.p > 0 ? view.live / view.p : 1
             anchors.centerIn: parent
             width: view.p * root.cols; height: view.p * root.rows
-            radius: view.p * 2.2
+            radius: root.round ? width / 2 : view.p * 2.2
             border.width: 1.5; border.color: look.edge
             color: look.boardColor(Plasmoid.configuration.backOpacity / 100)
             Canvas {
@@ -141,8 +145,8 @@ PlasmoidItem {
                 transformOrigin: Item.TopLeft; scale: drawn.width > 0 ? parent.width / drawn.width : 1
                 Timer { id: gridSettle; interval: 150; onTriggered: grid.drawn = Qt.size(grid.parent.width, grid.parent.height) }
                 Connections { target: grid.parent; function onWidthChanged() { gridSettle.restart() } function onHeightChanged() { gridSettle.restart() } }
-                Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onFineChanged() { grid.requestPaint() } }
-                visible: Plasmoid.configuration.grid
+                Connections { target: root; function onDarkChanged() { grid.requestPaint() } function onFineChanged() { grid.requestPaint() } function onRoundChanged() { Qt.callLater(grid.requestPaint) } }
+                visible: look.unlit && !root.round
                 onWidthChanged: requestPaint()
                 onPaint: {
                     var c = getContext("2d"), K = root.k, p = view.p / scale / K; c.reset(); c.fillStyle = look.gridInk
@@ -160,9 +164,9 @@ PlasmoidItem {
                 onWidthChanged: requestPaint()
                 NumberAnimation { id: appear; target: cover; property: "opacity"; to: 1; duration: 350 }
                 Connections { target: root; function onFineChanged() { probe.px = []; probe.done = ""; Qt.callLater(probe.fetch) } }
-                Connections { target: root; function onColourChanged() { cover.requestPaint() } function onDarkChanged() { cover.requestPaint() } function onAccentChanged() { cover.requestPaint() } }
+                Connections { target: root; function onColourChanged() { cover.requestPaint() } function onDarkChanged() { cover.requestPaint() } function onRoundChanged() { Qt.callLater(cover.requestPaint) } function onAccentChanged() { cover.requestPaint() } }
                 onPaint: {
-                    var c = getContext("2d"), n = root.coverDots, q = width / n, a = probe.px, cr = n * 0.07; c.reset()
+                    var c = getContext("2d"), n = root.coverDots, q = width / n, a = probe.px, cr = n * (root.round ? 0.5 : 0.07); c.reset()
                     if (a.length === n * n) {
                         var lo = 255, hi = 0, lum = a.map(v => { var l = 0.3 * v[0] + 0.59 * v[1] + 0.11 * v[2]; lo = Math.min(lo, l); hi = Math.max(hi, l); return l })
                         for (var i = 0; i < a.length; i++) {
@@ -174,28 +178,55 @@ PlasmoidItem {
                             c.beginPath(); c.arc((x + 0.5) * q, (y + 0.5) * q, q * (root.colour ? 0.47 : 0.2 + 0.28 * (root.dark ? b : 1 - b)), 0, 6.2832); c.fill()
                         }
                     } else {
-                        var K = root.k, p = view.p / K, note = ["....#######", "....#######", "....#.....#", "....#.....#", "....#.....#", "....#.....#", ".####..####", "#####.#####", "#####.#####", ".###...###."]
+                        var K = root.k, p = view.p / K, edge = Math.floor((root.artN - 11) / 2), half = root.artN * K / 2, note = ["....#######", "....#######", "....#.....#", "....#.....#", "....#.....#", "....#.....#", ".####..####", "#####.#####", "#####.#####", ".###...###."]
                         for (var gy = 0; gy < root.artN * K; gy++) for (var gx = 0; gx < root.artN * K; gx++) {
-                            var ny = Math.floor(gy / K) - 8, nx = Math.floor(gx / K) - 8
+                            if (root.round && Math.hypot(gx + 0.5 - half, gy + 0.5 - half) > half) continue
+                            var ny = Math.floor(gy / K) - edge, nx = Math.floor(gx / K) - edge
                             var on = ny >= 0 && ny < 10 && nx >= 0 && nx < 11 && note[ny][nx] === "#"
                             c.fillStyle = on ? root.accent : look.gridInk; c.beginPath(); c.arc((gx + 0.5) * p, (gy + 0.5) * p, p * (on ? 0.42 : 0.38), 0, 6.2832); c.fill()
                         }
                     }
                 }
             }
-            Marquee { x: view.p * root.col0; y: view.p * 1.8; width: view.p * root.span; text: root.track || "Nothing playing"; color: root.track ? look.ink : look.dim; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pixelSize: view.p * 3.9 }
-            Marquee { x: view.p * root.col0; y: view.p * 6.9; width: view.p * root.span; text: root.artist; color: look.dim; font.family: "Space Mono"; font.pixelSize: view.p * 2.1 }
+            // round: the ring, and what shows while you point at the board
+            Repeater {
+                model: root.round ? DotFont.ring : 0
+                Rectangle {
+                    required property var modelData
+                    readonly property real q: view.p / 2
+                    readonly property real part: root.length > 0 ? Math.min(1, root.pos / root.length) : 0
+                    x: (modelData[0] + 0.08) * q; y: (modelData[1] + 0.08) * q
+                    width: q * 0.84; height: width; radius: width / 2
+                    color: modelData[2] < part && modelData[2] > part - 0.012 ? Kirigami.Theme.highlightColor : look.ink
+                    opacity: modelData[2] < part ? 1 : 0.15
+                }
+            }
+            HoverHandler { id: hov; enabled: root.round }
+            readonly property bool pointed: hov.hovered || prev.containsMouse || play.containsMouse || next.containsMouse
+            property bool over: false
+            onPointedChanged: if (pointed) { away.stop(); over = true } else away.restart()
+            Timer { id: away; interval: 200; onTriggered: board.over = false }
+            readonly property bool words: !root.round || over        // the title and the buttons are showing
+            Rectangle {
+                visible: root.round && board.over
+                x: cover.x; y: cover.y; width: cover.width; height: width; radius: width / 2
+                color: look.dark ? Qt.rgba(0.047, 0.047, 0.047, 0.8) : Qt.rgba(0.89, 0.88, 0.86, 0.85)
+            }
+            Marquee { visible: board.words; x: view.p * (root.round ? 6.5 : root.col0); y: view.p * (root.round ? 7.5 : 1.8); width: view.p * (root.round ? 18 : root.span); text: root.track || "Nothing playing"; color: root.track ? look.ink : look.dim; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pixelSize: view.p * (root.round ? 2.6 : 3.9) }
+            Marquee { visible: board.words; x: view.p * (root.round ? 6.5 : root.col0); y: view.p * (root.round ? 20.5 : 6.9); width: view.p * (root.round ? 18 : root.span); text: root.artist; color: look.dim; font.family: "Space Mono"; font.pixelSize: view.p * 2.1 }
             Row {
-                x: view.p * root.col0 - 6; y: view.p * 15.5 - height / 2
+                visible: board.words
+                x: root.round ? (board.width - width) / 2 : view.p * root.col0 - 6; y: view.p * 15.5 - height / 2
                 spacing: view.p * 0.3
-                Glyph { pitch: view.p * 0.6; enabled: root.player?.canGoPrevious ?? false; onClicked: root.player.Previous()
+                Glyph { id: prev; pitch: view.p * 0.6; enabled: root.player?.canGoPrevious ?? false; onClicked: root.player.Previous()
                     rows7: ["#.....#", "#...###", "#..####", "#.#####", "#..####", "#...###", "#.....#"] }
-                Glyph { pitch: view.p * 0.6; enabled: root.track !== ""; tint: Kirigami.Theme.highlightColor; onClicked: root.player.PlayPause()
+                Glyph { id: play; pitch: view.p * 0.6; enabled: root.track !== ""; tint: Kirigami.Theme.highlightColor; onClicked: root.player.PlayPause()
                     rows7: root.playing ? ["##...##", "##...##", "##...##", "##...##", "##...##", "##...##", "##...##"] : ["##.....", "####...", "######.", "#######", "######.", "####...", "##....."] }
-                Glyph { pitch: view.p * 0.6; enabled: root.player?.canGoNext ?? false; onClicked: root.player.Next()
+                Glyph { id: next; pitch: view.p * 0.6; enabled: root.player?.canGoNext ?? false; onClicked: root.player.Next()
                     rows7: ["#.....#", "###...#", "####..#", "#####.#", "####..#", "###...#", "#.....#"] }
             }
             Row {    // level meter
+                visible: !root.round
                 x: view.p * (root.cols - 9); y: view.p * 13
                 Repeater {
                     model: 7
@@ -219,12 +250,13 @@ PlasmoidItem {
                     }
                 }
             }
-            Text { x: view.p * root.col0; y: view.p * 23.4 - height / 2; text: root.track ? root.fmt(root.pos) : ""; color: look.dim; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pixelSize: view.p * 2.4 }
-            Text { x: view.p * (root.cols - 2) - width; y: view.p * 23.4 - height / 2; text: root.length > 0 ? root.fmt(root.length) : ""; color: look.dim; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pixelSize: view.p * 2.4 }
+            Text { visible: !root.round; x: view.p * root.col0; y: view.p * 23.4 - height / 2; text: root.track ? root.fmt(root.pos) : ""; color: look.dim; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pixelSize: view.p * 2.4 }
+            Text { visible: !root.round; x: view.p * (root.cols - 2) - width; y: view.p * 23.4 - height / 2; text: root.length > 0 ? root.fmt(root.length) : ""; color: look.dim; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pixelSize: view.p * 2.4 }
             Item {    // progress, click to seek
                 id: prog
+                visible: !root.round
                 x: view.p * root.col0; y: view.p * 27; width: view.p * root.span; height: view.p
-                readonly property int n: root.span * root.k
+                readonly property int n: Math.max(0, root.span) * root.k
                 readonly property int lit: root.length > 0 ? Math.max(1, Math.round(Math.min(1, root.pos / root.length) * n)) : 0
                 Repeater {
                     model: prog.n * root.k

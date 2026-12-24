@@ -73,7 +73,7 @@ PlasmoidItem {
                 property real pitch: full.pitch
                 property real style: root.style
                 property real time: root.time
-                property real unlit: Plasmoid.configuration.grid ? 1 : 0
+                property real unlit: look.unlit ? 1 : 0
                 property color ink: look.ink
                 property color accent: Kirigami.Theme.highlightColor
                 property color gridInk: look.gridInk

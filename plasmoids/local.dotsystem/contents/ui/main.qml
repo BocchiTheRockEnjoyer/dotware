@@ -18,8 +18,10 @@ PlasmoidItem {
     readonly property int k: dense ? 2 : 1
     readonly property var strips: [["cpu", cfg.showCpu], ["mem", cfg.showMemory], ["temp", cfg.showTemp], ["gpu", cfg.showGpu], ["net", cfg.showNetwork]]
                                   .filter(s => s[1]).map(s => s[0])
-    readonly property int cols: 74 * k
-    readonly property int rows: (13 * Math.max(1, strips.length) + 2) * k
+    readonly property bool round: cfg.boardStyle === "round"
+    onRoundChanged: Qt.callLater(build)
+    readonly property int cols: round ? 62 : 74 * k
+    readonly property int rows: round ? 62 : (13 * Math.max(1, strips.length) + 2) * k
     readonly property int columns: 48 * k          // how many readings a strip shows
     property var past: []                          // the readings, oldest first: { cpu, mem, temp, gpu, down, up }
     property var dots: []
@@ -55,6 +57,19 @@ PlasmoidItem {
         function word(str, x, y, s) { DotFont.write(put, font, str, x, y, s) }
         // a column of n dots from row y, upwards or (way = 1) downwards, with its tip in the accent colour
         function column(x, y, n, way, hot) { for (var i = 0; i < n; i++) put(x, y + i * way, hot ? 4 : i >= n - k ? 2 : 3) }
+        if (round) {
+            // a circle: the first reading big and as the ring, the next one under it
+            var names = { cpu: "CPU", mem: "MEM", temp: "TEMP", gpu: "GPU", net: "NET" }, a = strips[0], b = strips[1]
+            var say = function (s) { return s === "net" ? rate(now ? now.down : -1) : !now || now[s] < 0 ? "-" : Math.round(now[s]) + (s === "temp" ? "°" : "%") }
+            var mid = function (str, y, s) { DotFont.middle(put, DotFont.fine, str, y, s) }, amount = now && a && a !== "net" ? Math.max(0, now[a]) : 0, hot = amount >= 85
+            if (a) {
+                mid(names[a], 13, 3)
+                if (a === "net") mid(say(a), 27, 1); else DotFont.number(put, say(a), 24, hot ? 4 : 1, 2)
+                if (b) mid((b === "temp" || b === "net" ? "" : names[b] + " ") + say(b), 43, 2)
+            }
+            DotFont.fill(put, Math.min(1, amount / 100), hot ? 4 : 1)
+            dots = t; return
+        }
         strips.forEach(function (s, i) {
             var y = (2 + 13 * i) * k, high = 11 * k, v = now ? now[s] : -1
             var text = s === "net" ? rate(now ? now.down : -1) : v < 0 ? "-" : Math.round(v) + (s === "temp" ? "°" : "%")

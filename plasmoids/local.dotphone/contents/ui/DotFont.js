@@ -62,3 +62,41 @@ function write(put, f, str, x, y, s, k) {
 
 // How many dots wide str is in font f
 function width(f, str, k) { return (str.length * (f.A[0].length + 1) - 1) * (k || 1) }
+
+// ---- the round boards: 62 dots across, with a ring along the edge ----
+// The ring's dots clockwise from the top: [x, y, how far round it is, 0..1]
+var N = 62, ring = []
+for (var ry = 0; ry < N; ry++) for (var rx = 0; rx < N; rx++) {
+    var far = Math.sqrt((rx - 30.5) * (rx - 30.5) + (ry - 30.5) * (ry - 30.5))
+    if (far >= 27.4 && far < 29.4) ring.push([rx, ry, (Math.atan2(rx - 30.5, 30.5 - ry) / (2 * Math.PI) + 1) % 1])
+}
+ring.sort(function (a, b) { return a[2] - b[2] })
+
+// Fills the ring up to part (0..1) with s; the rest is faint (5)
+function fill(put, part, s) { ring.forEach(function (d) { put(d[0], d[1], d[2] < part ? s : 5) }) }
+
+// Writes str in the middle of a round board: in the small letters if it's too long, then cut to what fits in the circle at that height
+function middle(put, f, str, y, s, k) {
+    k = k || 1
+    var off = Math.max(Math.abs(y - 30.5), Math.abs(y + f.A.length * k - 31.5)), room = 2 * Math.sqrt(Math.max(0, 26.5 * 26.5 - off * off))
+    if (f === fine && width(f, str, k) > room) { f = small; y++ }
+    str = str.slice(0, Math.floor((room / k + 1) / (f.A[0].length + 1))).trim()
+    write(put, f, str, Math.round((N - width(f, str, k)) / 2), y, s, k)
+}
+
+// Writes a number in the clock's digits, k dots to a pixel, in the middle of a round board; it can hold : - ° and %
+function number(put, str, y, s, k) {
+    var wide = function (c) { return c === ":" ? 2 : c === "-" ? 4 : c === "°" ? 2 : c === "%" ? 4 : 6 }, w = -1, i
+    for (i = 0; i < str.length; i++) w += wide(str[i])
+    var x = Math.round((N - w * k) / 2)
+    function box(px, py, c) { for (var q = 0; q < k * k; q++) put(x + px * k + q % k, y + py * k + Math.floor(q / k), c) }
+    for (i = 0; i < str.length; i++) {
+        var c = str[i]
+        if (c === ":") { box(0, 2, 2); box(0, 4, 2) }
+        else if (c === "-") { box(0, 3, s); box(1, 3, s); box(2, 3, s) }
+        else if (c === "°") box(0, 0, 2)
+        else if (c === "%") write(put, small, "%", x, y, s === 4 ? 4 : 2, Math.max(1, k - 1))
+        else { var g = big[Number(c)]; for (var r = 0; r < 7; r++) for (var o = 0; o < 5; o++) if (g[r][o] === "#") box(o, r, s) }
+        x += wide(c) * k
+    }
+}

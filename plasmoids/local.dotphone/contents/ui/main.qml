@@ -14,8 +14,9 @@ PlasmoidItem {
 
     readonly property bool dense: Plasmoid.configuration.dense
     readonly property int k: dense ? 2 : 1
-    readonly property int cols: 64 * k
-    readonly property int rows: 34 * k
+    readonly property bool round: Plasmoid.configuration.boardStyle === "round"
+    readonly property int cols: round ? 62 : 64 * k
+    readonly property int rows: round ? 62 : 34 * k
     property var dots: []
 
     // ---- KDE Connect ----
@@ -72,7 +73,7 @@ PlasmoidItem {
         rungAt = Date.now(); ringFailed = false; build(); calm.restart()
     }
     Timer { id: calm; interval: 4000; onTriggered: { root.rungAt = 0; root.build() } }
-    readonly property string settings: [Plasmoid.configuration.device, Plasmoid.configuration.showRing, dense].join("\n")
+    readonly property string settings: [Plasmoid.configuration.device, Plasmoid.configuration.showRing, dense, round].join("\n")
     onSettingsChanged: Qt.callLater(() => { root.build(); root.look() })
 
     // ---- the board ----
@@ -87,6 +88,17 @@ PlasmoidItem {
         function middle(str, y, s) { text(str, Math.round((cols - DotFont.width(font, str)) / 2), y, s) }
         function box(x, y, w, h, s) { for (var a = 0; a < h * k; a++) for (var b = 0; b < w * k; b++) put(x * k + b, y * k + a, s) }
         if (link === "wait") { dots = t; return }
+        if (round) {
+            // a circle: the name, the battery (the ring too, orange while it charges) and the button
+            var mid = function (str, y, s) { DotFont.middle(put, DotFont.fine, str, y, s) }, there = !!p && p.near && p.charge >= 0, red = there && p.charge <= 20 && !p.charging
+            mid(p ? p.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019]/g, "'").toUpperCase() : link === "off" ? "KDE" : "NO", p ? 13 : 18, 1)
+            if (there) DotFont.number(put, p.charge + (p.charge < 100 ? "%" : ""), 24, red ? 4 : 1, 2)
+            else if (p) { mid(p.near ? "NO INFO" : "OUT OF", 23, 3); if (!p.near) mid("REACH", 32, 3) }
+            else { mid(link === "off" ? "CONNECT" : "PHONE", 27, 1); mid(link === "off" ? "IS OFF" : "PAIRED", 36, 3) }
+            if (canRing) mid(rungAt ? (ringFailed ? "ERROR" : "SENT") : "RING", 43, over ? 1 : 2)
+            DotFont.fill(put, there ? Math.max(0.02, p.charge / 100) : 0, red ? 4 : there && p.charging ? 2 : 1)
+            dots = t; return
+        }
         if (!p) {
             middle(link === "off" ? "KDE CONNECT" : "NO PHONE", 11 * k, 1); middle(link === "off" ? "ISN'T RUNNING" : "PAIRED YET", 19 * k, 3)
             dots = t; return
@@ -126,7 +138,9 @@ PlasmoidItem {
         MouseArea {
             readonly property real p: face.pitch * root.k
             visible: root.canRing
-            x: full.width / 2 + p * 9; y: full.height / 2 + p * 6; width: p * 23; height: p * 8
+            readonly property real q: face.pitch
+            x: full.width / 2 + (root.round ? -q * 15 : p * 9); y: full.height / 2 + (root.round ? q * 10 : p * 6)
+            width: root.round ? q * 30 : p * 23; height: root.round ? q * 11 : p * 8
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             Accessible.role: Accessible.Button; Accessible.name: "Ring " + (root.phone ? root.phone.name : "your phone")
             onContainsMouseChanged: root.over = containsMouse

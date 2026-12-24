@@ -34,7 +34,7 @@ KRunner stays on **Alt+F2**.
 ## Looks
 
 A look is your whole setup under one name: light or dark, the accent colour, the wallpaper pattern with its speed and
-brightness, the glow, gaps, animations, title bars, dense dots, and what the bar's pop-ups show. **Dot Settings** →
+brightness, the glow, gaps, animations, title bars, the board style, dense dots, and what the bar's pop-ups show. **Dot Settings** →
 **Looks** has four to start with (Dotware, Tide, Phosphor and Quiet).
 
 - **Save yours:** set things up how you like, type a name and press **Save**. The same name again replaces it.

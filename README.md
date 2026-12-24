@@ -163,6 +163,7 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
   **ROUGHLY** means KDE Connect's battery reading is stuck, so it's Bluetooth's, which comes in coarse steps.
   If the phone only rings once you open it (Android 14 or newer), allow KDE Connect these in Android's settings: **Full
   screen notifications** and **Display over other apps** (both under **Special app access**), and background activity.
+  Every board can be a card, bare dots, paper or round (Dot Settings → Desktop → **Board style**, or each board's own settings).
   Every board has a **Dense dots** option in its settings, and Dot Settings → Desktop has one for the bar's meters and pop-ups.
 - **Move widgets:** right-click the desktop and choose **Enter Edit Mode**.
 - **Remove your old panel:** right-click it, choose **Show Panel Configuration**, then **Remove**.

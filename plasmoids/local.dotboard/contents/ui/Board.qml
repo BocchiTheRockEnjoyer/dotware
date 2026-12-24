@@ -5,21 +5,23 @@ import "DotFont.js" as DotFont
 
 // The Dot Board Clock's face. "Dense dots" (dense: true) is the same board with twice the dots each way: each digit
 // pixel is a 4x4 group of dots instead of 2x2, the date uses a 5x7 font instead of 3x5, and the seconds track is two
-// dots per second, two dots tall.
+// dots per second, two dots tall. round: true is a circle, with the seconds as a ring along its edge.
 Item {
     id: root
     property bool dense: false
+    property bool round: false
     readonly property int k: dense ? 2 : 1
     // what doesn't simply scale: where the date, the time and the track sit, and the grid's dot size
-    readonly property var face: dense ? { dateX: 5, dateY: 4, ampmRight: 16, timeY: 19, trackY: 56, gridDot: 0.36 }
+    readonly property var face: round ? { timeY: 24, trackY: 0, gridDot: 0 }
+                              : dense ? { dateX: 5, dateY: 4, ampmRight: 16, timeY: 19, trackY: 56, gridDot: 0.36 }
                                       : { dateX: 3, dateY: 2, ampmRight: 10, timeY: 10, trackY: 28, gridDot: 0.38 }
 
     BoardLook { id: look }      // the scheme-following board colours (BoardLook.qml)
 
     readonly property bool dark: look.dark      // kept here for the onDarkChanged handlers
 
-    readonly property int cols: 64 * k
-    readonly property int rows: 31 * k
+    readonly property int cols: round ? 62 : 64 * k
+    readonly property int rows: round ? 62 : 31 * k
     readonly property bool use24: Plasmoid.configuration.use24
     readonly property bool secs: Plasmoid.configuration.seconds
     onUse24Changed: tick()
@@ -44,8 +46,11 @@ Item {
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
         function word(str, x, y, s) { DotFont.write(put, font, str, x, y, s) }
         var en = Qt.locale("en_US")
-        word(d.toLocaleDateString(en, "ddd d MMM").toUpperCase(), face.dateX, face.dateY, 1)
-        if (!use24) word(d.getHours() < 12 ? "AM" : "PM", cols - face.ampmRight, face.dateY, 2)
+        if (round) {
+            DotFont.middle(put, DotFont.fine, d.toLocaleDateString(en, "ddd d").toUpperCase(), 13, 1)
+            DotFont.middle(put, DotFont.fine, use24 ? d.toLocaleDateString(en, "MMM").toUpperCase() : d.getHours() < 12 ? "AM" : "PM", 43, 2)
+        } else word(d.toLocaleDateString(en, "ddd d MMM").toUpperCase(), face.dateX, face.dateY, 1)
+        if (!use24 && !round) word(d.getHours() < 12 ? "AM" : "PM", cols - face.ampmRight, face.dateY, 2)
         // the time: digits 10k dots wide with 2k between them, and the colon (2k wide) in a 4k gap
         var h = use24 ? d.getHours() : (d.getHours() % 12 || 12), m = d.getMinutes(), px = 2 * k
         var hs = use24 ? String(h).padStart(2, "0") : String(h), ms = String(m).padStart(2, "0")
@@ -97,7 +102,7 @@ Item {
             scale: full.pitch > 0 ? full.live / full.pitch : 1
             anchors.centerIn: parent
             width: full.pitch * root.cols; height: full.pitch * root.rows
-            radius: full.pitch * 2.2 * root.k
+            radius: root.round ? width / 2 : full.pitch * 2.2 * root.k
             border.width: 1.5; border.color: look.edge
             color: look.boardColor(Plasmoid.configuration.backOpacity / 100)
             // Both canvases are drawn at the size they had when resizing stopped, and stretched to fit meanwhile
@@ -112,7 +117,7 @@ Item {
             Settled {
                 id: grid
                 Connections { target: root; function onDarkChanged() { grid.requestPaint() } }
-                visible: Plasmoid.configuration.grid
+                visible: look.unlit && !root.round
                 onPaint: {
                     var c = getContext("2d"), p = full.pitch / scale, e = root.k; c.reset(); c.fillStyle = look.gridInk
                     for (var y = e; y < root.rows - e; y++) for (var x = e; x < root.cols - e; x++) { c.beginPath(); c.arc((x + 0.5) * p, (y + 0.5) * p, p * root.face.gridDot, 0, 6.2832); c.fill() }
@@ -166,9 +171,15 @@ Item {
             }
             // the seconds track: k dots per second, k dots tall
             Repeater {
-                model: root.secs ? 60 * root.k * root.k : 0
+                model: root.secs && !root.round ? 60 * root.k * root.k : 0
                 Dot { required property int index; readonly property int s: Math.floor(index % (60 * root.k) / root.k)
                       col: 2 * root.k + index % (60 * root.k); row: root.face.trackY + Math.floor(index / (60 * root.k)); visible: s <= root.second; color: s === root.second ? root.accent : look.ink }
+            }
+            // on a round board, the same along the edge
+            Repeater {
+                model: root.secs && root.round ? DotFont.ring : 0
+                Dot { required property var modelData; readonly property int s: Math.min(59, Math.floor(modelData[2] * 60))
+                      col: modelData[0]; row: modelData[1]; opacity: s <= root.second ? 1 : 0.15; color: s === root.second ? root.accent : look.ink }
             }
         }
     }

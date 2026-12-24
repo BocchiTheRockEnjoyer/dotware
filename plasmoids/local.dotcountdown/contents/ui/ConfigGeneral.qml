@@ -11,6 +11,7 @@ KCM.SimpleKCM {
     property string cfg_since       // when the date was set (ms), where the track of dots starts
     property alias cfg_grid: g.checked
     property alias cfg_dense: dn.checked
+    property alias cfg_boardStyle: st.value
     property alias cfg_backOpacity: o.value
     function two(n) { return String(n).padStart(2, "0") }
     function changed() {
@@ -40,6 +41,7 @@ KCM.SimpleKCM {
             QQC2.Label { text: ":" }
             QQC2.SpinBox { id: mi; from: 0; to: 59; stepSize: 5; enabled: at.checked; editable: true; textFromValue: v => page.two(v); onValueModified: page.changed() }
         }
+        StyleBox { id: st }
         QQC2.CheckBox { id: dn; text: "Dense dots (four times as many, finer letters)" }
         QQC2.CheckBox { id: g; text: "Show unlit dots" }
         QQC2.SpinBox { id: o; from: 0; to: 100; stepSize: 10; Kirigami.FormData.label: "Background %:" }

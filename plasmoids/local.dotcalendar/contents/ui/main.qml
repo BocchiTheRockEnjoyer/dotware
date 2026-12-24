@@ -12,18 +12,21 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
 
     readonly property bool dense: Plasmoid.configuration.dense
-    readonly property int cols: dense ? 148 : 74
-    readonly property int rows: dense ? 104 : 52
+    readonly property bool round: Plasmoid.configuration.boardStyle === "round"
+    readonly property int cols: round ? 62 : dense ? 148 : 74
+    readonly property int rows: round ? 62 : dense ? 104 : 52
     readonly property bool monday: Plasmoid.configuration.mondayFirst
     property date today: new Date()
     property var dots: []          // what BoardFace draws: 0 off, 1 lit, 2 accent, 3 dim
     onMondayChanged: build()
+    onRoundChanged: Qt.callLater(build)
     onDenseChanged: Qt.callLater(build)    // after the board has both its new width and height
     onTodayChanged: build()
     // checks once a minute whether the day has changed
     Timer { interval: 60000; repeat: true; running: true; onTriggered: { var d = new Date(); if (d.getDate() !== root.today.getDate()) root.today = d } }
 
     function build() {
+        if (round) { buildRound(); return }
         if (dense) { buildDense(); return }
         var t = new Array(cols * rows).fill(0), d = today
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
@@ -41,6 +44,16 @@ PlasmoidItem {
             word(str, x, 15 + wk * 6, s)
             if (n === d.getDate()) { put(1 + col * 10, 17 + wk * 6, 2); put(11 + col * 10, 17 + wk * 6, 2) }    // a dot each side of today (there's no room under it)
         }
+        dots = t
+    }
+    // a circle: today's date, and how much of the month has gone along the edge
+    function buildRound() {
+        var t = new Array(cols * rows).fill(0), d = today, en = Qt.locale("en_US")
+        function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
+        DotFont.middle(put, DotFont.fine, d.toLocaleDateString(en, "MMM").toUpperCase(), 10, 2)
+        DotFont.number(put, String(d.getDate()), 21, 1, 3)
+        DotFont.middle(put, DotFont.fine, d.toLocaleDateString(en, "ddd").toUpperCase(), 45, 3)
+        DotFont.fill(put, d.getDate() / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), 1)
         dots = t
     }
     function buildDense() {

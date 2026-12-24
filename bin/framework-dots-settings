@@ -21,6 +21,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
+      boards (card|bare|paper|round: the style of every board)
       dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)
       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  hz60 (on|off: 60 Hz on battery)
       quiet focusdim (on|off: Do Not Disturb / dim the other windows during focus rounds)
@@ -187,15 +188,16 @@ def plasma_get():
         if (String(d.readConfig("Image")).indexOf("dot-matrix-blackhole") >= 0) wp = "picture" }
     });
     function dense(types) { var lit = 0, n = each(types, function (w) { if (say(w.readConfig("dense"), false) == "on") lit++ }); return !n ? "none" : lit == n ? "on" : lit ? "mixed" : "off" }
+    var boards = "none"; each(%s, function (w) { var t = say(w.readConfig("boardStyle"), "card"); boards = boards == "none" || boards == t ? t : "mixed" });
     each(%s, function (t) { if (list(t.readConfig("hiddenItems")).indexOf(%s) >= 0) bell = "off" });
     each("local.dottimer", function (w) { quiet = off(w.readConfig("focusQuiet")) ? "off" : "on"; fdim = off(w.readConfig("focusDim")) ? "off" : "on" });
     each(%s, function (w) { var t = say(w.readConfig("bothUnits"), false) == "on" ? "both" : off(w.readConfig("fahrenheit")) ? "c" : "f"; temps = temps == "none" || temps == t ? t : "mixed" });
     print("temps=" + temps + "\\nquiet=" + quiet + "\\nfocusdim=" + fdim + "\\nwallpaper=" + wp + "\\n" + o
-          + "dense=" + dense(%s) + "\\ndense.bar=" + dense(%s) + "\\nbell=" + bell + "\\n");
+          + "boards=" + boards + "\\ndense=" + dense(%s) + "\\ndense.bar=" + dense(%s) + "\\nbell=" + bell + "\\n");
     each(Object.keys(opts).map(function (t) { return "local." + t }), function (w) {
       var t = String(w.type).replace("local.", ""); if (seen[t]) return; seen[t] = 1;
       Object.keys(opts[t]).forEach(function (k) { var d = opts[t][k]; print("w." + t + "." + k + "=" + say(w.readConfig(k), Array.isArray(d) ? d[0] : d) + "\\n") }) })
-    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(TRAY), js(KBELL), js(WEATHER), js(BOARDS), js(DENSE_BAR)))
+    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(BOARDS), js(TRAY), js(KBELL), js(WEATHER), js(BOARDS), js(DENSE_BAR)))
     return dict(l.split("=", 1) for l in lines if "=" in l)
 
 
@@ -601,6 +603,7 @@ KEYS = {
     "search": lambda v: search(is_on(v)),
     "accent": accent, "accent.wallpaper": lambda v: accent_wallpaper(is_on(v)), "mode": mode, "mode.auto": mode_auto,
     "wallpaper": wallpaper, "bell": lambda v: bell(is_on(v)),
+    "boards": lambda v: widget_set(BOARDS, "boardStyle", pick(v, "card", "bare", "paper", "round"), "There are no Dot Boards on the desktop."),
     "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
     "dense.bar": lambda v: widget_set(DENSE_BAR, "dense", is_on(v)),
     "temps": temps,
@@ -633,7 +636,7 @@ def change(key, v):
 # changes how things look (LOOK_KEYS), and using one sets each through change(), so a shared file can't do anything else.
 LOOKS, READY, BEFORE = CONF + "/looks", STATE + "/looks", STATE + "/look-before.json"
 LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.Lyrics",
-             "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "dense", "dense.bar"] \
+             "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
           + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile"))]
 
 def look_read(path):
