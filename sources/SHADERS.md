@@ -12,6 +12,5 @@ still compiles, without any error, and quietly drops whatever it's missing.
 | `lyrics/*.frag` | `plasmoids/local.dotlyrics/contents/ui/` | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
 | `boards/vis.frag` | `plasmoids/local.dotvisual/contents/shaders/` | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
 | `boards/face.frag` | `plasmoids/local.dotcalendar/contents/shaders/face.frag.qsb` (then `sources/check-copies.sh --sync`) | `--glsl "100 es,120,150"` |
-| `settings/loading.frag` | `settings/loading.frag.qsb` | `--glsl "100 es,120,150"` |
 
 Example: `qsb --glsl "300 es,330" --hlsl 50 --msl 12 -o wallpapers/plugin/framework.dots.wallpaper/contents/shaders/field.frag.qsb sources/wallpaper/field.frag`

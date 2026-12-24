@@ -65,8 +65,6 @@ QQC2.ApplicationWindow {
         run(tool + " look " + verb + (name ? " " + quote(name) : ""), (code, out, err) => {
             busy--
             message = err.trim() || (code !== 0 ? "That didn't work." : "")
-            // a new accent: this window comes back in the right colours, as on the Colours page
-            if (/^changed=(.* )?accent( |$)/m.test(out)) { run("setsid " + tool + " open Looks >/dev/null 2>&1 &", () => reopened.start()); return }
             refresh(); loadLooks(); if (done && code === 0) done(out.trim())
         })
     }
@@ -148,9 +146,6 @@ QQC2.ApplicationWindow {
         run(tool + " set " + key + " '" + String(value).replace(/'/g, "") + "'", (code, out, err) => {
             busy--
             if (code !== 0) message = err.trim() || "That didn't work."
-            // KDE's palette in this window stays one colour behind, so after a new accent the window reopens itself
-            // (on this page, still under the loading cover) with the right colours
-            if (key === "accent" && code === 0) { run("setsid " + tool + " open Colours >/dev/null 2>&1 &", () => reopened.start()); return }
             refresh(); if (done) done(code)
         })
     }
@@ -671,7 +666,7 @@ QQC2.ApplicationWindow {
                     Page {
                         title: "Colours"
                         Heading { text: "ACCENT COLOUR" }
-                        Hint { text: "Recolours the icons, widgets, windows, terminal looks, wallpapers and Floorp theme within a few seconds. Open apps like Floorp and btop need reopening." }
+                        Hint { text: "Recolours the icons, widgets, windows, terminal looks, wallpapers and Floorp theme. Open apps like Floorp and btop need reopening." }
                         Flow {
                             Layout.fillWidth: true; Layout.topMargin: 6; spacing: 10
                             Repeater {

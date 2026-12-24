@@ -451,15 +451,8 @@ def search(on):
         if units("start", "plasma-krunner.service"): raise Fail("Dot Search couldn't take over typing on the desktop.")
 
 def accent(v):
-    """with a full-screen cover (a loading wheel of dots) while KDE repaints everything"""
-    busy, q, cover = (os.environ.get("XDG_RUNTIME_DIR") or "/tmp") + "/framework-dots-accent-busy", find_qml(), STATE + "/settings/Loading.qml"
-    if q and has(cover) and not os.environ.get("FD_NO_COVER"):
-        write(busy, ""); later(q, cover, "--", busy, v); time.sleep(0.4)
     # in its own session, so closing Dot Settings never stops the change halfway
-    r = subprocess.call([BIN + "framework-dots-accent", v], start_new_session=True)
-    # the last repaints (and Dot Settings reopening with the new colours) settle under the cover; it lifts by itself
-    if has(busy): later("sh", "-c", 'sleep 2.5; rm -f "$1"', "sh", busy)
-    if r: raise Fail("")
+    if subprocess.call([BIN + "framework-dots-accent", v], start_new_session=True): raise Fail("")
 
 def accent_wallpaper(on):
     """match the accent to a wallpaper picture: a watcher recolours when the picture changes"""
@@ -471,6 +464,9 @@ def mode(v):
     """what the bell's Dark/Light button does"""
     key, kde = {"dark": ("DefaultDarkLookAndFeel", "org.kde.breezedark.desktop"), "light": ("DefaultLightLookAndFeel", "org.kde.breeze.desktop")}[pick(v, "dark", "light")]
     if quiet("plasma-apply-lookandfeel", "-a", kread("kdeglobals", "KDE", key, kde)): raise Fail("Plasma couldn't switch.")
+    # this window stays one switch behind until it reads KDE's settings again and is told a second time (see framework-dots-accent)
+    quiet("busctl", "--user", "emit", "/KIconLoader", "org.kde.KIconLoader", "iconChanged", "i", "0")
+    quiet("busctl", "--user", "emit", "/KGlobalSettings", "org.kde.KGlobalSettings", "notifyChange", "ii", "0", "0")
     if has(AUTO_WAS): mode_auto("off")       # picking one yourself ends the switching by itself, so its times go back too
 
 # Light by day and dark by night: Plasma's own switch (6.5 and later), which waits until you've been idle for a few
