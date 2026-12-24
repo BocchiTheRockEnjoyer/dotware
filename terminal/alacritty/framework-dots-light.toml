@@ -1,6 +1,6 @@
 # Dotware colours for Alacritty (light). framework-dots.toml is a copy of the one matching KDE's mode.
 [colors.primary]
-background = "#d7d7d7"
+background = "#e8e8e8"
 foreground = "#252525"
 
 [colors.cursor]
@@ -19,10 +19,10 @@ yellow = "#815000"
 blue = "#31537a"
 magenta = "#763a58"
 cyan = "#24625e"
-white = "#5a5a5a"
+white = "#4c4c4c"
 
 [colors.bright]
-black = "#646464"
+black = "#5a5a5a"
 red = "#b62d2d"
 green = "#427a2d"
 yellow = "#9b6100"

@@ -1,5 +1,5 @@
 # Dotware colours for Ghostty (light)
-background = #d7d7d7
+background = #e8e8e8
 foreground = #252525
 cursor-color = #f3531a
 cursor-text = #141414
@@ -13,8 +13,8 @@ palette = 3=#815000
 palette = 4=#31537a
 palette = 5=#763a58
 palette = 6=#24625e
-palette = 7=#5a5a5a
-palette = 8=#646464
+palette = 7=#4c4c4c
+palette = 8=#5a5a5a
 palette = 9=#b62d2d
 palette = 10=#427a2d
 palette = 11=#9b6100
