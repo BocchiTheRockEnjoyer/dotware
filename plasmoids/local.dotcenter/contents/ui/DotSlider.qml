@@ -11,6 +11,9 @@ Item {
     readonly property real shown: dragValue >= 0 ? dragValue : value
     signal moved(real v)
     signal glyphClicked()
+    // one step per wheel notch: a touchpad sends many tiny scrolls, which add up to a notch here
+    property real scrolled120: 0
+    function notches(w) { scrolled120 += w.angleDelta.y * (w.inverted ? -1 : 1); var n = Math.trunc(scrolled120 / 120); scrolled120 -= n * 120; return n }
     implicitHeight: 26
     DotIcon {
         id: icon
@@ -45,7 +48,7 @@ Item {
             onPositionChanged: m => { if (pressed) { s.dragValue = at(m.x); s.moved(s.dragValue) } }
             onReleased: hold.restart()
             onCanceled: s.dragValue = -1
-            onWheel: w => s.moved(Math.max(s.minimum, Math.min(1, s.value + (w.angleDelta.y > 0 ? 0.05 : -0.05))))
+            onWheel: w => { var n = s.notches(w); if (n) s.moved(Math.max(s.minimum, Math.min(1, s.value + n * 0.05))) }
         }
         Timer { id: hold; interval: 500; onTriggered: s.dragValue = -1 }   // until the system reports back
     }

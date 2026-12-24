@@ -176,7 +176,7 @@ PlasmoidItem {
                         checkable: true
                         checked: root.band.pinned === modelData
                         enabled: !root.bandBusy
-                        onClicked: if (root.band.pinned !== modelData) root.setBand(modelData); else checked = true
+                        onClicked: { checked = Qt.binding(() => root.band.pinned === modelData); if (root.band.pinned !== modelData) root.setBand(modelData) }
                         PC.ToolTip.text: modelData === "" ? "Let the network pick" : modelData === "2.4" ? "Slower, reaches further" : modelData === "5" ? "Faster, shorter reach" : "Fastest, shortest reach"
                         PC.ToolTip.visible: hovered; PC.ToolTip.delay: Kirigami.Units.toolTipDelay
                     }

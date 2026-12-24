@@ -20,7 +20,7 @@ Item {
     readonly property real bw: Math.min(width - 48, 760 * size / 100)
     readonly property real bh: 380 * size / 100
     readonly property bool low: height < 840
-    readonly property real bx: place === "middle" ? (width - bw) / 2 : low ? 528 : Math.max(528, 528 + (width - 528 - bw) / 2)
+    readonly property real bx: place === "middle" ? (width - bw) / 2 : Math.max(24, Math.min(width - bw - 24, low ? 528 : Math.max(528, 528 + (width - 528 - bw) / 2)))
     readonly property real by: place === "middle" ? (height - bh) / 2 : low ? 300 : height * 0.2
 
     readonly property bool following: disc >= 0

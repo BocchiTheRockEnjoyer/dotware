@@ -23,7 +23,7 @@ Item {
     readonly property bool use24: Plasmoid.configuration.use24
     readonly property bool secs: Plasmoid.configuration.seconds
     onUse24Changed: tick()
-    onSecsChanged: tick()
+    onSecsChanged: { tick(); clock.interval = 10; clock.restart() }
 
     // Dot states: 0 off, 1 white, 2 orange
     property var target: []
@@ -71,14 +71,15 @@ Item {
     }
     Timer { id: fade; interval: 60; repeat: true; onTriggered: root.step() }
     // Re-aligns to the start of each second (or minute when the track is off); the board itself only changes once a minute
-    property int lastMinute: -1
+    property int lastMinute: -1         // counted from Sunday midnight, so waking up at the same minute of another hour still counts
     Timer {
         id: clock
         running: true; repeat: false; interval: 10
         onTriggered: {
-            var n = new Date()
-            if (n.getMinutes() !== root.lastMinute || root.target.length === 0) { root.lastMinute = n.getMinutes(); root.tick() } else root.second = n.getSeconds()
-            interval = (root.secs ? 1000 : (60 - n.getSeconds()) * 1000) - n.getMilliseconds() + 5; start()
+            var n = new Date(), minute = n.getDay() * 1440 + n.getHours() * 60 + n.getMinutes()
+            if (minute !== root.lastMinute || root.target.length === 0) { root.lastMinute = minute; root.tick() } else root.second = n.getSeconds()
+            // (without the seconds, still at least every 10 s: a timer stands still while the laptop sleeps)
+            interval = (root.secs ? 1000 : Math.min(10, 60 - n.getSeconds()) * 1000) - n.getMilliseconds() + 5; start()
         }
     }
 

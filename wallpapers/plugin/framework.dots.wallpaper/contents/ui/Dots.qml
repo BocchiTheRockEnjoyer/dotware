@@ -75,6 +75,8 @@ Item {
     readonly property int gw: Math.ceil(width * dpr / pitch)
     readonly property int gh: Math.ceil(height * dpr / pitch)
     property real time: 3
+    // the others jump to a new spot when their clock starts over, so it runs as long as the numbers stay exact (almost 2 hours)
+    readonly property real lap: 6553.6
     // The weather where you are (from Dot Board Weather): 0 none, 1 rain, 2 snow; how heavy; storms flash now and then
     property int weather: 0
     property real wet: 0
@@ -110,13 +112,13 @@ Item {
             var hurry = 1 + 1.8 * root.gale + 1.6 * root.ear * root.lvl     // the dunes run faster with music
             if (root.storm && root.flash < 0.02 && Math.random() < dt / 9) root.flash = 1      // about every 9 s
             root.flash *= Math.exp(-dt * (root.flash > 0.6 ? 4 : 9))
-            root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes || root.jet ? hurry : 1)) % 655.36     // repeats seamlessly, keeps the numbers small
+            root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes || root.jet ? hurry : 1)) % (root.dunes || root.jet ? root.lap : 655.36)     // the hole and the swirl repeat seamlessly there
             if (root.diving) {
                 var held = (n - root.musicSince) / 1000
                 if (root.music && held >= root.diveIn) root.diveWant = true
                 if (!root.music && held >= root.diveOut) root.diveWant = false
                 root.dive = Math.max(0, Math.min(1, root.dive + (root.diveWant ? dt : -dt) / root.diveTime))
-                root.time2 = (root.time2 + dt * root.speed * hurry) % 655.36
+                root.time2 = (root.time2 + dt * root.speed * hurry) % root.lap
             }
             // one new frame, only when the timer says so; while diving, only the pictures that can be seen
             if (!root.diving || root.sand < 1) feedback.scheduleUpdate()

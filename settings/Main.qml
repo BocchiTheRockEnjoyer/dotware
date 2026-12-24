@@ -496,7 +496,7 @@ QQC2.ApplicationWindow {
                         }
                         Setting {
                             name: "Gaps between tiled windows"
-                            about: "For windows you tile with Super + arrow keys, so the glow has room. Tiles you set up yourself with Super+T keep their own padding."
+                            about: "For windows you tile with Super + arrow keys, so the glow has room. Tiles you set up yourself with Super+Shift+T keep their own padding."
                             Toggle { key: "gaps" }
                         }
                         Setting {

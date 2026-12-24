@@ -31,7 +31,7 @@ PlasmoidItem {
     function v4(a, i) { return Qt.vector4d(a[i], a[i + 1], a[i + 2], a[i + 3]) }
     Timer {
         interval: 90; repeat: true
-        running: root.playing || root.levels.some(v => v > 0.01)
+        running: root.playing || root.levels.some(v => v > 0.01) || root.peaks.some(v => v > 0.01)
         onTriggered: {
             root.time += 0.09; root.tick++
             var lv = root.levels.slice(), pk = root.peaks.slice(), tg = root.targets

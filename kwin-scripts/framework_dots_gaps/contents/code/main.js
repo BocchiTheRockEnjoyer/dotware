@@ -1,5 +1,5 @@
 // Gaps for quick tiles (Super + arrow keys). They have no padding of their own; this gives them some. Your custom
-// tiles (Super+T) keep the padding you set for them in the tile editor.
+// tiles (Super+Shift+T) keep the padding you set for them in the tile editor.
 var gap = readConfig("Gap", 10);
 function custom(t, w) {
     var top = t; while (top.parent) top = top.parent;

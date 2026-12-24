@@ -159,6 +159,10 @@ PlasmoidItem {
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.nextVis() }
     }
 
+    // one step per wheel notch: a touchpad sends many tiny scrolls, which add up to a notch here
+    property real scrolled120: 0
+    function notches(w) { scrolled120 += w.angleDelta.y * (w.inverted ? -1 : 1); var n = Math.trunc(scrolled120 / 120); scrolled120 -= n * 120; return n }
+
     compactRepresentation: MouseArea {
         Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: Layout.minimumWidth
@@ -224,7 +228,7 @@ PlasmoidItem {
                 }
             }
         }
-        onWheel: w => root.player?.changeVolume(w.angleDelta.y > 0 ? 0.05 : -0.05, true)
+        onWheel: w => { var n = root.notches(w); if (n) root.player?.changeVolume(n * 0.05, true) }
     }
 
     component Glyph: MouseArea {
@@ -269,7 +273,7 @@ PlasmoidItem {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             onClicked: m => dts.picked(m.x / width)
-            onWheel: w => dts.scrolled(w.angleDelta.y > 0 ? 1 : -1)
+            onWheel: w => { var n = root.notches(w); if (n) dts.scrolled(n) }
         }
     }
 
