@@ -171,6 +171,7 @@ PlasmoidItem {
         Layout.preferredHeight: Layout.minimumHeight
         ColumnLayout {
             id: page
+            readonly property int half: 360         // the calendar and the forecast each, with 32 between
             anchors.centerIn: parent
             spacing: 16
             component Small: Text { color: Kirigami.Theme.textColor; font: Kirigami.Theme.smallFont }
@@ -209,28 +210,32 @@ PlasmoidItem {
             RowLayout {
                 spacing: 32
                 Layout.alignment: Qt.AlignHCenter
-                Month { id: month; today: root.now; Layout.fillWidth: false; Layout.alignment: Qt.AlignTop }
+                Month { id: month; today: root.now; wide: page.half; tall: forecast.visible ? forecast.implicitHeight : 0; Layout.fillWidth: false; Layout.alignment: Qt.AlignTop }
                 Small {
                     visible: root.cur === null
-                    Layout.preferredWidth: 370; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; opacity: 0.6
+                    Layout.preferredWidth: page.half; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; opacity: 0.6
                     text: !root.city ? "Right-click the clock and configure it to set your city." : root.err || "Getting the weather…"
                 }
                 ColumnLayout {
+                    id: forecast
                     visible: root.cur !== null && (Plasmoid.configuration.showHours || Plasmoid.configuration.showDays || root.details.length > 0)
-                    Layout.preferredWidth: 370
+                    Layout.preferredWidth: page.half
                     Layout.alignment: Qt.AlignTop
                     spacing: 12
                     Hours { visible: Plasmoid.configuration.showHours && root.hours.length > 1; r: root }
-                    Week { visible: Plasmoid.configuration.showDays && root.days.length > 0; r: root }
+                    Week { visible: Plasmoid.configuration.showDays && root.days.length > 0; r: root; Layout.preferredWidth: page.half }
+                    // the extra figures, spread evenly however many there are
                     Row {
                         visible: root.details.length > 0
                         Repeater {
                             model: root.details
                             Column {
+                                id: detail
                                 required property var modelData
-                                width: 370 / root.details.length
-                                Small { text: parent.modelData[0]; opacity: 0.6 }
-                                Text { text: parent.modelData[1]; color: Kirigami.Theme.textColor; font: Kirigami.Theme.defaultFont }
+                                width: page.half / root.details.length
+                                spacing: 2
+                                Small { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: detail.modelData[0]; opacity: 0.6 }
+                                Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: detail.modelData[1]; color: Kirigami.Theme.textColor; font: Kirigami.Theme.defaultFont }
                             }
                         }
                     }

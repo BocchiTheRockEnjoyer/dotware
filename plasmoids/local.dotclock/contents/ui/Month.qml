@@ -10,7 +10,10 @@ ColumnLayout {
     readonly property date first: new Date(today.getFullYear(), today.getMonth() + ahead, 1, 12)
     readonly property int weekStart: Qt.locale().firstDayOfWeek % 7
     readonly property int before: (first.getDay() - weekStart + 7) % 7
-    readonly property int cell: 50
+    property int wide: 360
+    property int tall: 0                    // the days stretch to this height, to end level with what's beside them
+    readonly property real cell: wide / 7
+    readonly property int line: Math.max(40, Math.min(56, Math.floor((tall - head.height - spacing - 26) / 6)))
     spacing: 8
     component Dots: Text { font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 17; color: Kirigami.Theme.textColor }
     component Arrow: Dots {
@@ -28,7 +31,8 @@ ColumnLayout {
         TapHandler { onTapped: month.ahead += arrow.by }
     }
     RowLayout {
-        Layout.preferredWidth: month.cell * 7
+        id: head
+        Layout.preferredWidth: month.wide
         spacing: 0
         Row {
             spacing: 12
@@ -59,10 +63,10 @@ ColumnLayout {
                 required property int index
                 readonly property date date: new Date(month.first.getFullYear(), month.first.getMonth(), 1 - month.before + index, 12)
                 readonly property bool isToday: date.toDateString() === month.today.toDateString()
-                width: month.cell; height: 38
-                Rectangle { anchors.centerIn: parent; width: 36; height: 36; radius: 8; visible: day.isToday; color: Kirigami.Theme.highlightColor }
+                width: month.cell; height: month.line
+                Rectangle { anchors.centerIn: parent; width: Math.min(month.cell, month.line) - 4; height: width; radius: 9; visible: day.isToday; color: Kirigami.Theme.highlightColor }
                 Dots {
-                    anchors.centerIn: parent; font.pointSize: 13; text: day.date.getDate()
+                    anchors.centerIn: parent; font.pointSize: 15; text: day.date.getDate()
                     color: day.isToday ? "#141414" : Kirigami.Theme.textColor
                     opacity: day.isToday ? 1 : day.date.getMonth() !== month.first.getMonth() ? 0.25 : day.date.getDay() % 6 === 0 ? 0.6 : 1
                 }

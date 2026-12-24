@@ -16,7 +16,7 @@ Item {
     }
     DotFace {
         id: dots
-        y: 20; cols: 92; rows: 14
+        y: 20; cols: 90; rows: 14
         dep: [hours.list, hours.r.rainBlue, k]
         draw: put => {
             if (hours.list.length < 2) return
