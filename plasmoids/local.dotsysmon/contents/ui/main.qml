@@ -1,11 +1,13 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQml
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PC
 import org.kde.kirigami as Kirigami
 import org.kde.ksysguard.sensors as Sensors
 import org.kde.plasma.plasma5support as P5Support
+import "Cores.js" as Cores
 
 PlasmoidItem {
     id: root
@@ -45,15 +47,18 @@ PlasmoidItem {
     }
     fullRepresentation: Item {
         id: view
-        Layout.preferredWidth: col.implicitWidth + 20
-        Layout.preferredHeight: col.implicitHeight + 20
+        Layout.preferredWidth: wide + 32
+        Layout.preferredHeight: col.implicitHeight + 32
         Layout.minimumWidth: Layout.preferredWidth
         Layout.minimumHeight: Layout.preferredHeight
         Layout.maximumWidth: Layout.preferredWidth
         Layout.maximumHeight: Layout.preferredHeight
         // Everything below is measured only while the pop-up is open
         readonly property bool live: root.expanded || Plasmoid.formFactor === PlasmaCore.Types.Planar
-        readonly property int cores: coreCount.value > 0 ? Math.min(32, Math.round(Number(coreCount.value))) : 0
+        readonly property var conf: Plasmoid.configuration
+        // the layout, from Dot Settings
+        readonly property string look: ["dials", "skyline", "chip", "small"].indexOf(conf.layout) >= 0 ? conf.layout : "tiles"
+        readonly property real wide: 268
         function has(q) { return q.value !== undefined && q.value !== null && q.value !== "" && !isNaN(Number(q.value)) }
         function gb(v) { return (v / 1073741824).toFixed(v > 107374182400 ? 0 : 1) }
         function rate(v) { return v >= 1048576 ? (v / 1048576).toFixed(1) + " MB/s" : Math.round(v / 1024) + " KB/s" }
@@ -61,7 +66,6 @@ PlasmoidItem {
         component S: Sensors.Sensor { enabled: view.live; updateRateLimit: 2000 }
         S { id: gpu; sensorId: "gpu/all/usage" }
         S { id: freq; sensorId: "cpu/all/averageFrequency" }
-        S { id: coreCount; sensorId: "cpu/all/coreCount" }
         S { id: memUsed; sensorId: "memory/physical/used" }
         S { id: memTotal; sensorId: "memory/physical/total" }
         S { id: diskPct; sensorId: "disk/all/usedPercent"; updateRateLimit: 10000 }
@@ -93,89 +97,247 @@ PlasmoidItem {
             }
         }
 
-        component Row1: ColumnLayout {
-            property string t
-            property string sub
-            property real v
-            spacing: 3
-            RowLayout {
-                PC.Label { text: t }
-                PC.Label { text: sub; opacity: 0.55; font: Kirigami.Theme.smallFont; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
-                Text { text: Math.round(v) + "%"; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 46 }
+        // The cores, asked once: which threads share a core, and which cores are the efficient ones. Then a load for each thread.
+        property var cores: []
+        property var loads: ({})
+        property int tick: 0
+        P5Support.DataSource {
+            engine: "executable"
+            connectedSources: view.live && !view.cores.length ? ["for c in /sys/devices/system/cpu/cpu[0-9]*; do [ \"$(cat $c/online 2>/dev/null)\" = 0 ] && continue; t=$(cat $c/topology/thread_siblings_list 2>/dev/null); f=$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null); echo \"C ${c##*cpu} ${t:--} ${f:-0}\"; done; cat /sys/devices/cpu_atom/cpus /sys/devices/cpu_lowpower/cpus 2>/dev/null | sed 's/^/A /'"] : []
+            onNewData: (src, d) => { var l = Cores.parse(d.stdout); if (l.length) view.cores = l }
+        }
+        Instantiator {
+            model: view.cores.reduce((all, c) => all.concat(c.threads), [])
+            Sensors.Sensor {
+                required property int modelData
+                sensorId: "cpu/cpu" + modelData + "/usage"; enabled: view.live && view.conf.showCores; updateRateLimit: 2000
+                onValueChanged: { view.loads[modelData] = root.n(this); gather.start() }
             }
-            DotBar { cols: 34; rows: 2; pitch: 8; value: v / 100; hot: v >= 85 }
+        }
+        Timer { id: gather; interval: 60; onTriggered: view.tick++ }       // they arrive one by one: draw them together
+        readonly property var columns: { tick; return Cores.columns(cores, loads, 48) }
+
+        // The four meters and the small numbers, by name, so the lists stay the same while the readings change
+        readonly property var meters: ["cpu", "memory", "gpu", "disk"].filter(m => m === "cpu" ? conf.showCpu : m === "memory" ? conf.showMemory
+            : m === "gpu" ? conf.showGpu && (!gpuGone || has(gpu)) : conf.showDisk && has(diskPct))
+        readonly property var stats: !conf.showStats ? [] : ["down", "up", "power", "fan", "uptime"].filter(q => q === "power" ? watts !== "" : q === "fan" ? has(fan) : q === "uptime" ? has(upt) : true)
+        readonly property var names: ({ cpu: "CPU", memory: "Memory", gpu: "GPU", disk: "Disk", down: "Down", up: "Up", power: "Power", fan: "Fan", uptime: "Uptime" })
+        function pct(m) { return root.n(m === "cpu" ? cpu : m === "memory" ? mem : m === "gpu" ? gpu : diskPct) }
+        function more(m) { return m === "cpu" ? degrees : m === "memory" && has(memUsed) ? gb(root.n(memUsed)) + " GB" : m === "disk" && has(diskUsed) ? gb(root.n(diskUsed)) + " GB" : "" }
+        function whole(m) { return m === "memory" && has(memTotal) ? gb(root.n(memUsed)) + " of " + gb(root.n(memTotal)) + " GB" : m === "disk" && has(diskTotal) ? gb(root.n(diskUsed)) + " of " + gb(root.n(diskTotal)) + " GB" : "" }
+        function stat(q) { return q === "down" ? rate(root.n(down)) : q === "up" ? rate(root.n(up)) : q === "power" ? watts : q === "fan" ? Math.round(root.n(fan)) + " rpm" : dur(root.n(upt)) }
+        readonly property string ghz: has(freq) ? (root.n(freq) / 1000).toFixed(1) + " GHz" : ""
+        readonly property string degrees: has(temp) ? Math.round(root.n(temp)) + "\u00b0C" : ""
+        readonly property string mood: root.n(temp) >= 85 ? "Running hot" : root.n(mem) >= 90 ? "Memory nearly full" : root.n(diskPct) >= 95 ? "Disk nearly full"
+            : root.n(cpu) >= 70 ? "Very busy" : root.n(cpu) >= 35 ? "Working" : "All calm"
+
+        component Small: PC.Label { opacity: 0.6; font: Kirigami.Theme.smallFont; elide: Text.ElideRight; textFormat: Text.PlainText }
+        component Big: Text { font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor }
+        component Box: Rectangle { radius: 10; color: Qt.alpha(Kirigami.Theme.textColor, 0.06) }
+        component Line: Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
+        // a meter on one line: its name, a thin bar and the percent
+        component Thin: RowLayout {
+            required property string modelData
+            spacing: 8; width: view.wide
+            HoverHandler { id: over }
+            PC.ToolTip.text: view.whole(modelData); PC.ToolTip.visible: over.hovered && PC.ToolTip.text !== ""; PC.ToolTip.delay: 600
+            PC.Label { text: view.names[modelData]; Layout.preferredWidth: 54 }
+            DotBar { cols: 22; rows: 1; pitch: 7; value: view.pct(modelData) / 100; hot: view.pct(modelData) >= 85 }
+            Big { text: Math.round(view.pct(modelData)) + "%"; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
+        }
+        // the small numbers, a tile each: up to three in a row
+        component Stats: Flow {
+            id: flow
+            readonly property int count: view.stats.length
+            visible: count > 0
+            Layout.preferredWidth: view.wide; spacing: 6
+            Repeater {
+                model: view.stats
+                Box {
+                    required property string modelData
+                    required property int index
+                    readonly property int inRow: flow.count === 4 ? 2 : flow.count === 5 ? (index < 3 ? 3 : 2) : flow.count
+                    width: Math.floor((view.wide - 6 * (inRow - 1)) / inRow); height: 42
+                    Small { text: view.names[modelData]; anchors.horizontalCenter: parent.horizontalCenter; y: 4 }
+                    PC.Label { text: view.stat(modelData); y: 19; width: parent.width - 8; x: 4; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPointSize: 6 }
+                }
+            }
+        }
+        // the busiest programs, always four lines, so nothing moves when the list arrives
+        component Busiest: Column {
+            id: busy
+            property bool bars: false
+            property real room: view.wide
+            Layout.preferredWidth: room; spacing: 2
+            Item { width: busy.room; height: head.height + 2; Small { id: head; text: "Busiest" } Small { text: "% of one core"; anchors.right: parent.right; opacity: 0.4 } }
+            Repeater {
+                model: 4
+                RowLayout {
+                    required property int index
+                    readonly property var app: view.apps[index]
+                    width: busy.room; spacing: 6
+                    PC.Label { text: app ? app.n : index === 0 && view.apps.length === 0 ? "Measuring\u2026" : " "; opacity: app ? 1 : 0.4; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.fillWidth: true; Layout.preferredWidth: 60 }
+                    DotBar { visible: busy.bars; opacity: app ? 1 : 0; cols: 15; rows: 1; pitch: 7; value: app ? app.c / Math.max(1, view.apps[0].c) : 0 }
+                    PC.Label { text: app ? app.c + "%" : ""; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 42 }
+                }
+            }
         }
 
-        ColumnLayout {
-            id: col
-            anchors.centerIn: parent
-            spacing: 10
-            Row1 { visible: Plasmoid.configuration.showCpu; t: "CPU"; v: root.n(cpu); sub: (view.has(freq) ? (root.n(freq) / 1000).toFixed(1) + " GHz  " : "") + Math.round(root.n(temp)) + "°C" }
-            Row {    // one column of dots per core
-                visible: view.cores > 0 && Plasmoid.configuration.showCores
-                Layout.alignment: Qt.AlignHCenter
-                Repeater {
-                    model: view.cores
-                    Item {
-                        id: cr
-                        required property int index
-                        width: 272 / view.cores; height: 30
-                        Sensors.Sensor { id: cs; sensorId: "cpu/cpu" + cr.index + "/usage"; enabled: view.live; updateRateLimit: 2000 }
-                        readonly property real u: root.n(cs)
-                        readonly property int k: Plasmoid.configuration.dense ? 2 : 1
-                        readonly property int lit: u < 3 ? 0 : Math.max(1, Math.round(u / 20 * k))
-                        Repeater {
-                            model: 5 * cr.k * cr.k
-                            Rectangle {
-                                required property int index
-                                readonly property int row: Math.floor(index / cr.k)
-                                x: cr.width / 2 - 3 + (index % cr.k + 0.5) * 6 / cr.k - width / 2
-                                y: row * 6 / cr.k; width: 5 / cr.k; height: width; radius: width / 2
-                                color: cr.u >= 85 ? root.warn : cr.lit > 0 && row >= 5 * cr.k - cr.lit && row < 5 * cr.k - cr.lit + cr.k ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                                opacity: row >= 5 * cr.k - cr.lit ? 1 : 0.15
+        Loader { id: col; anchors.centerIn: parent; sourceComponent: ({ tiles: tiles, dials: dials, skyline: skyline, chip: chipView, small: small })[view.look] }
+
+        // Tiles: everything in its own box
+        Component {
+            id: tiles
+            ColumnLayout {
+                spacing: 6
+                Flow {
+                    visible: view.meters.length > 0
+                    Layout.preferredWidth: view.wide; spacing: 6
+                    Repeater {
+                        model: view.meters
+                        Box {
+                            required property string modelData
+                            required property int index
+                            // an odd one at the end gets the whole row
+                            readonly property bool full: index === view.meters.length - 1 && index % 2 === 0
+                            readonly property real v: view.pct(modelData)
+                            width: full ? view.wide : (view.wide - 6) / 2; height: 80
+                            HoverHandler { id: over }
+                            PC.ToolTip.text: view.whole(modelData); PC.ToolTip.visible: over.hovered && PC.ToolTip.text !== ""; PC.ToolTip.delay: 600
+                            Small { text: view.names[modelData]; x: 12; y: 8 }
+                            Small { text: view.more(modelData); anchors { right: parent.right; rightMargin: 12 } y: 8 }
+                            Big { text: Math.round(parent.v) + "%"; font.pointSize: 22; x: 12; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: 3 }
+                            DotBar { x: 12; y: 65; cols: Math.floor((parent.width - 24) / 6); rows: 1; pitch: 6; value: parent.v / 100; hot: parent.v >= 85 }
+                        }
+                    }
+                }
+                Box {
+                    visible: view.conf.showCores && view.cores.length > 0
+                    Layout.preferredWidth: view.wide; implicitHeight: 66
+                    Small { text: "Cores"; x: 12; y: 8 }
+                    Small { text: view.ghz; anchors { right: parent.right; rightMargin: 12 } y: 8 }
+                    Columns { x: 8; y: 28; width: parent.width - 16; values: view.columns; warn: root.warn }
+                }
+                Stats {}
+                Box {
+                    visible: view.conf.showBusiest
+                    Layout.preferredWidth: view.wide; implicitHeight: list.implicitHeight + 18
+                    Busiest { id: list; x: 12; y: 8; bars: true; room: view.wide - 24 }
+                }
+            }
+        }
+
+        // Dials: a ring for each
+        Component {
+            id: dials
+            ColumnLayout {
+                spacing: 12
+                Grid {
+                    visible: view.meters.length > 0
+                    Layout.alignment: Qt.AlignHCenter
+                    columns: 2; rowSpacing: 10
+                    Repeater {
+                        model: view.meters
+                        Column {
+                            required property string modelData
+                            width: view.wide / 2; spacing: 4
+                            Ring {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                value: view.pct(modelData) / 100
+                                Big { anchors.centerIn: parent; text: Math.round(view.pct(modelData)); font.pointSize: 19 }
+                            }
+                            Row {
+                                anchors.horizontalCenter: parent.horizontalCenter; spacing: 6
+                                PC.Label { id: dialName; text: view.names[modelData] }
+                                Small { text: view.more(modelData); visible: text !== ""; anchors.baseline: dialName.baseline }
                             }
                         }
                     }
                 }
+                Stats {}
+                Busiest { visible: view.conf.showBusiest }
             }
-            Row1 { visible: Plasmoid.configuration.showMemory; t: "Memory"; v: root.n(mem); sub: view.has(memTotal) ? view.gb(root.n(memUsed)) + " / " + view.gb(root.n(memTotal)) + " GB" : "" }
-            Row1 { t: "GPU"; v: root.n(gpu); visible: Plasmoid.configuration.showGpu && (!view.gpuGone || view.has(gpu)) }
-            Row1 { t: "Disk"; v: root.n(diskPct); sub: view.has(diskTotal) ? view.gb(root.n(diskUsed)) + " / " + view.gb(root.n(diskTotal)) + " GB" : ""; visible: Plasmoid.configuration.showDisk && view.has(diskPct) }
-            Rectangle {
-                readonly property bool above: Plasmoid.configuration.showCpu || Plasmoid.configuration.showCores || Plasmoid.configuration.showMemory || Plasmoid.configuration.showGpu || Plasmoid.configuration.showDisk
-                visible: above && (Plasmoid.configuration.showStats || Plasmoid.configuration.showBusiest)
-                Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12
-            }
-            Grid {
-                visible: Plasmoid.configuration.showStats
-                columns: 2; rowSpacing: 5
-                Repeater {
-                    model: ["Download", "Upload", "Power", "Fan", "Uptime"]    // fixed, so readings update the text in place
-                    Column {
-                        required property string modelData
-                        readonly property string value: modelData === "Download" ? view.rate(root.n(down)) : modelData === "Upload" ? view.rate(root.n(up))
-                            : modelData === "Power" ? view.watts : modelData === "Fan" ? (view.has(fan) ? Math.round(root.n(fan)) + " rpm" : "")
-                            : (view.has(upt) ? view.dur(root.n(upt)) : "")
-                        visible: value !== ""
-                        width: 136
-                        PC.Label { text: modelData; opacity: 0.55; font: Kirigami.Theme.smallFont }
-                        PC.Label { text: parent.value }
+        }
+
+        // Skyline: how it's doing in words, and tall cores
+        Component {
+            id: skyline
+            ColumnLayout {
+                spacing: 12
+                RowLayout {
+                    Layout.preferredWidth: view.wide
+                    Big { text: view.has(temp) ? Math.round(root.n(temp)) + "\u00b0" : ""; visible: text !== ""; font.pointSize: 40; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor }
+                    ColumnLayout {
+                        spacing: 1; Layout.fillWidth: true
+                        PC.Label { text: view.mood; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight }
+                        Small { text: view.apps.length ? view.apps[0].n + " is busiest" : " "; visible: view.conf.showBusiest; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
+                        Small { text: view.ghz; visible: text !== ""; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
                     }
                 }
-            }
-            Rectangle { visible: Plasmoid.configuration.showStats && Plasmoid.configuration.showBusiest; Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.12 }
-            ColumnLayout {
-                visible: Plasmoid.configuration.showBusiest
-                spacing: 1
-                PC.Label { text: "Busiest (% of one core)"; opacity: 0.55; font: Kirigami.Theme.smallFont }
-                Repeater {
-                    model: 4             // always four lines, so nothing moves when the list arrives
-                    RowLayout {
-                        required property int index
-                        readonly property var app: view.apps[index]
-                        PC.Label { text: app ? app.n : (index === 0 && view.apps.length === 0 ? "Measuring…" : " "); opacity: app ? 1 : 0.4; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.preferredWidth: 220 }
-                        PC.Label { text: app ? app.c + "%" : ""; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 46 }
+                Columns { visible: view.conf.showCores && view.cores.length > 0; rows: 14; pitch: 7.4; Layout.preferredWidth: view.wide; values: view.columns; warn: root.warn }
+                Row {
+                    visible: view.meters.length > 0
+                    spacing: 6
+                    Repeater {
+                        model: view.meters
+                        Box {
+                            required property string modelData
+                            width: (view.wide - 6 * (view.meters.length - 1)) / view.meters.length; height: 56
+                            Big { text: Math.round(view.pct(modelData)); font.pointSize: 17; anchors.horizontalCenter: parent.horizontalCenter; y: 5; color: view.pct(modelData) >= 85 ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
+                            Small { text: view.names[modelData]; anchors.horizontalCenter: parent.horizontalCenter; y: 36 }
+                        }
                     }
+                }
+                Stats {}
+                Busiest { visible: view.conf.showBusiest }
+            }
+        }
+
+        // Chip: the processor from above
+        Component {
+            id: chipView
+            ColumnLayout {
+                spacing: 10
+                Chip { visible: view.conf.showCores; Layout.alignment: Qt.AlignHCenter; cores: view.cores; loads: view.loads; tick: view.tick }
+                RowLayout {
+                    visible: view.conf.showCpu
+                    Layout.preferredWidth: view.wide; spacing: 12
+                    Big { text: Math.round(root.n(cpu)) + "%"; font.pointSize: 22 }
+                    ColumnLayout {
+                        spacing: 0; Layout.fillWidth: true
+                        Small { text: "Processor"; Layout.fillWidth: true }
+                        PC.Label { text: view.ghz; visible: text !== "" }
+                    }
+                    Big { text: Math.round(root.n(temp)) + "\u00b0"; visible: view.has(temp); font.pointSize: 22; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor }
+                }
+                Column {
+                    visible: view.meters.some(m => m !== "cpu")
+                    spacing: 3
+                    Repeater { model: view.meters.filter(m => m !== "cpu"); Thin {} }
+                }
+                Stats {}
+                Busiest { visible: view.conf.showBusiest }
+            }
+        }
+
+        // Small: only what you need
+        Component {
+            id: small
+            ColumnLayout {
+                spacing: 8
+                Column { visible: view.meters.length > 0; spacing: 3; Repeater { model: view.meters; Thin {} } }
+                Line { visible: view.meters.length > 0 && (view.conf.showStats || view.conf.showBusiest) }
+                RowLayout {
+                    visible: view.conf.showStats
+                    Layout.preferredWidth: view.wide
+                    PC.Label { text: [view.degrees, view.watts.replace(/ (in|out)$/, "")].filter(t => t).join(" \u00b7 "); Layout.fillWidth: true }
+                    PC.Label { text: "\u2193 " + view.rate(root.n(down)) }
+                }
+                RowLayout {
+                    visible: view.conf.showBusiest
+                    Layout.preferredWidth: view.wide
+                    Small { text: "Busiest"; Layout.fillWidth: true }
+                    PC.Label { text: view.apps.length ? view.apps[0].n + " " + view.apps[0].c + "%" : "Measuring\u2026"; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.maximumWidth: 190 }
                 }
             }
         }

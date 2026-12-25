@@ -165,7 +165,7 @@ WOPTS = {
                  "layout": ["candle", "dial", "hourglass", "big", "small"]},
     "dotcenter": {"tileWifi": True, "tileBluetooth": True, "tileQuiet": True, "tileNight": True, "tileDark": True},
     "dotsysmon": {"showCpu": True, "showCores": True, "showMemory": True, "showGpu": True, "showDisk": True, "showStats": True,
-                  "showBusiest": True},
+                  "showBusiest": True, "layout": ["tiles", "dials", "chip", "skyline", "small"]},
     "dotlauncher": {"searchClip": True, "searchMoney": True, "searchAnswers": True, "searchQuit": True, "searchWindows": True,
                     "searchTimers": True, "searchQuiet": True, "searchContacts": True, "searchLooks": True, "recentEmpty": True, "siteRows": (3, 0, 3)},
 }

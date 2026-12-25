@@ -120,7 +120,7 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
   low-battery glow and its level, and measuring sleep. Clock and weather: °C, °F or both, the date in the bar,
   the sun's path, the hourly and seven-day forecast, wind, humidity, UV and air pressure.
   Focus Timer: the pop-up's layout (Candle, Dial, Hourglass, Big time or Small), the three round lengths, the break and the week's tally. Wi-Fi: the band switch and VPN name.
-  Notification center: each quick button. System monitor: each part. Only widgets you have are listed
+  Notification center: each quick button. System monitor: the pop-up's layout (Tiles, Dials, Chip, Skyline or Small) and each part. Only widgets you have are listed
 - **Dictation:** mode, language, staying cool and the fan
 - **Terminal:** the fastfetch design
 - **Touchpad:** click force and haptic strength (Framework Laptop 13 Pro's haptic touchpad)

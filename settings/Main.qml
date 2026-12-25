@@ -1005,8 +1005,9 @@ QQC2.ApplicationWindow {
                         WSetting { wkey: "w.dotcenter.tileNight"; name: "Night button"; about: "Night Light." }
                         WSetting { wkey: "w.dotcenter.tileDark"; name: "Dark button"; about: "Light and dark mode." }
                         Heading { text: "SYSTEM MONITOR"; visible: app.loaded && app.s["w.dotsysmon.showCpu"] !== undefined }
+                        WChoice { wkey: "w.dotsysmon.layout"; name: "Pop-up layout"; about: "Chip draws your own processor, with a block for each core. Small keeps to the main numbers."; values: ["tiles", "dials", "chip", "skyline", "small"]; names: ["Tiles", "Dials", "Chip", "Skyline", "Small"] }
                         WSetting { wkey: "w.dotsysmon.showCpu"; name: "Processor" }
-                        WSetting { wkey: "w.dotsysmon.showCores"; name: "Each core"; about: "A column of dots per core." }
+                        WSetting { wkey: "w.dotsysmon.showCores"; name: "Each core"; about: "In Tiles, Chip and Skyline." }
                         WSetting { wkey: "w.dotsysmon.showMemory"; name: "Memory" }
                         WSetting { wkey: "w.dotsysmon.showGpu"; name: "Graphics" }
                         WSetting { wkey: "w.dotsysmon.showDisk"; name: "Disk" }
