@@ -17,9 +17,9 @@ groups=(
   "$P/local.dotboard/contents/ui/StyleBox.qml $(for w in dotcalendar dotcountdown dotmedia dotnotes dotphone dotsystem dotvisual dotweather; do printf "%s " "$P/local.$w/contents/ui/StyleBox.qml"; done)"
   "$P/local.dotmedia/contents/ui/CoverSampler.qml $P/local.dotplaying/contents/ui/CoverSampler.qml"
   "$P/local.dotsysmon/contents/ui/Cores.js $P/local.dotsystem/contents/ui/Cores.js"
-  "$P/local.dotboard/contents/ui/DotFont.js $P/local.dotcalendar/contents/ui/DotFont.js $P/local.dotcountdown/contents/ui/DotFont.js $P/local.dotphone/contents/ui/DotFont.js $P/local.dotsystem/contents/ui/DotFont.js $P/local.dotweather/contents/ui/DotFont.js $P/local.dotmedia/contents/ui/DotFont.js"
-  "$P/local.dotcalendar/contents/ui/BoardFace.qml $P/local.dotcountdown/contents/ui/BoardFace.qml $P/local.dotphone/contents/ui/BoardFace.qml $P/local.dotsystem/contents/ui/BoardFace.qml"
-  "$P/local.dotcalendar/contents/shaders/face.frag.qsb $P/local.dotcountdown/contents/shaders/face.frag.qsb $P/local.dotphone/contents/shaders/face.frag.qsb $P/local.dotsystem/contents/shaders/face.frag.qsb $P/local.dotclock/contents/shaders/face.frag.qsb"
+  "$P/local.dotboard/contents/ui/DotFont.js $P/local.dotcalendar/contents/ui/DotFont.js $P/local.dotcountdown/contents/ui/DotFont.js $P/local.dotphone/contents/ui/DotFont.js $P/local.dotsystem/contents/ui/DotFont.js $P/local.dotweather/contents/ui/DotFont.js $P/local.dotmedia/contents/ui/DotFont.js $P/local.dotnotes/contents/ui/DotFont.js"
+  "$P/local.dotcalendar/contents/ui/BoardFace.qml $P/local.dotcountdown/contents/ui/BoardFace.qml $P/local.dotphone/contents/ui/BoardFace.qml $P/local.dotsystem/contents/ui/BoardFace.qml $P/local.dotnotes/contents/ui/BoardFace.qml"
+  "$P/local.dotcalendar/contents/shaders/face.frag.qsb $P/local.dotcountdown/contents/shaders/face.frag.qsb $P/local.dotphone/contents/shaders/face.frag.qsb $P/local.dotsystem/contents/shaders/face.frag.qsb $P/local.dotclock/contents/shaders/face.frag.qsb $P/local.dotnotes/contents/shaders/face.frag.qsb"
 )
 sync=""; [ "${1:-}" = --sync ] && sync=1
 bad=0

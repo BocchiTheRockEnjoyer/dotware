@@ -89,7 +89,7 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 <tr><td width="50%" align="center" valign="top"><img src="preview/boards.png" width="100%" alt="Clock and music boards"><br><sub>Clock and music boards</sub></td><td width="50%" align="center" valign="top"><img src="preview/battery.png" width="100%" alt="Battery, dark and light"><br><sub>Battery, dark and light</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/timer.png" width="100%" alt="Focus timer"><br><sub>Focus timer</sub></td><td width="50%" align="center" valign="top"><img src="preview/popups.png" width="100%" alt="Notifications"><br><sub>Notifications</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/weather-board.png" width="100%" alt="Weather board"><br><sub>Weather board</sub></td><td width="50%" align="center" valign="top"><img src="preview/icons.png" width="100%" alt="Icons"><br><sub>Icons</sub></td></tr>
-<tr><td colspan="2" align="center" valign="top"><img src="preview/boards-more.png" width="100%" alt="Calendar, notes and visualiser boards"><br><sub>Calendar, notes and visualiser boards</sub></td></tr>
+<tr><td colspan="2" align="center" valign="top"><img src="preview/boards-more.png" width="100%" alt="Calendar and notes boards"><br><sub>Calendar and notes boards</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/boards-new.png" width="100%" alt="System and countdown boards"><br><sub>System and countdown boards</sub></td><td width="50%" align="center" valign="top"><img src="preview/looks.png" width="100%" alt="Looks in Dot Settings"><br><sub>Looks in Dot Settings</sub></td></tr>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/shortcuts.png" width="100%" alt="Keyboard shortcuts"><br><sub>Keyboard shortcuts</sub></td></tr>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/alttab.png" width="100%" alt="Alt+Tab window cards"><br><sub>Alt+Tab window cards</sub></td></tr>
@@ -159,6 +159,8 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
   countdown, phone and system).
 - **System board:** a city with a building for each processor core, whose windows light up as it works; the cars are your
   network traffic. Its settings have four more layouts: right-click it and choose **Configure**.
+- **Notes board:** a checklist, one note to a line. Click a note to tick it and the pencil to write; right-click to remove the
+  ticked ones. Its settings also have a receipt, sticky notes, a garden and plain text.
 - **Phone board:** shows the battery and signal of a phone paired in KDE Connect. Click **RING** on it to find the phone.
   Its settings have five layouts: right-click it and choose **Configure**.
   If it says **BLUETOOTH**, the two aren't linked over Wi-Fi: put them on the same network, with any VPN
