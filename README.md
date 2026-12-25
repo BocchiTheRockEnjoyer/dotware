@@ -43,13 +43,18 @@ You need **KDE Plasma 6** ([how to check](#will-it-work-on-my-computer)). Open a
 curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/dotware/main/get.sh | bash
 ```
 
-You get one page of choices. Type a number and press Enter to tick or untick it, then press Enter on its own to install.
-Nothing changes until then, and only the extras marked **Needs your password once** ask for your password.
+A window opens with a live picture of your desktop, which changes as you pick: a ready-made look or your own colour and
+wallpaper, light or dark windows, the app menu, which widgets you want and how they look, and your city for the weather.
+Nothing changes until you press **Install**, and only the extras ask for your password.
 
-<img src="preview/installer.png" width="640" alt="The installer's page of choices in a terminal: desktop, terminal, apps, and extras that need a password">
+<img src="preview/installer.png" width="100%" alt="The installer's window: a live picture of the desktop on the left, and ready-made looks, accent colours, wallpapers and light or dark windows to pick from on the right">
+
+Prefer the terminal? Add `-s -- --text` to the end of the command. You get the same choices as a numbered page there, and
+also when the window can't open (it needs `qt6-declarative`, or `qml-qt6` on Debian and Ubuntu).
 
 There's no need to log out afterwards: everything reloads by itself. Your old settings are saved first, and
-[one command undoes it all](#uninstall). To update, run the same command again, or use **Dot Settings** → **Updates**.
+[one command undoes it all](#uninstall). To update, run the same command again, or use **Dot Settings** → **Updates**. An
+update keeps the style you have.
 
 ## Features
 
@@ -294,7 +299,7 @@ cd dotware
 ./install.sh
 ```
 
-`./install.sh --help` lists options for installing without the choices page (for example `--yes --glow --extras`).
+`./install.sh --help` lists options for installing without any questions (for example `--yes --layout --look Tide --glow`).
 
 ### How does light mode work?
 

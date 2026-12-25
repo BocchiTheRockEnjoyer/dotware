@@ -22,7 +22,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
       boards (card|bare|paper|round: the style of every board)
-      dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)
+      dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)  city (for both)
       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  hz60 (on|off: 60 Hz on battery)
       quiet focusdim (on|off: Do Not Disturb / dim the other windows during focus rounds)
       glow.fps (1-10: the settled glow's updates a second)  glow.beat (off|on|ac: the glow pulses to music; ac: only plugged in)
@@ -636,6 +636,7 @@ KEYS = {
     "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
     "dense.bar": lambda v: widget_set(DENSE_BAR, "dense", is_on(v)),
     "temps": temps, "appmenu": appmenu,
+    "city": lambda v: widget_set(WEATHER, "city", " ".join(v.split())[:80], "There's no clock or weather board."),
     "quiet": lambda v: widget_set("local.dottimer", "focusQuiet", is_on(v), TIMER_GONE),
     "focusdim": lambda v: widget_set("local.dottimer", "focusDim", is_on(v), TIMER_GONE),
     "dict.mode": lambda v: conf_set(DICT, "mode", pick(v, "accurate", "live")),
