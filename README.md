@@ -158,6 +158,7 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
 - **More boards:** right-click the desktop, choose **Add Widgets** and search for **Dot** (calendar, notes, visualiser,
   countdown, phone, and system: the last few minutes of processor, memory, temperature and network).
 - **Phone board:** shows the battery and signal of a phone paired in KDE Connect. Click **RING** on it to find the phone.
+  Its settings have five layouts: right-click it and choose **Configure**.
   If it says **BLUETOOTH**, the two aren't linked over Wi-Fi: put them on the same network, with any VPN
   on the phone off (or allowing local devices), or ringing may not get through.
   **ROUGHLY** means KDE Connect's battery reading is stuck, so it's Bluetooth's, which comes in coarse steps.
