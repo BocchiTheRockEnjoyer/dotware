@@ -34,14 +34,15 @@ KRunner stays on **Alt+F2**.
 ## Looks
 
 A look is your whole setup under one name: light or dark, the accent colour, the wallpaper pattern with its speed and
-brightness, the glow, gaps, animations, title bars, the board style, dense dots, and what the bar's pop-ups show. **Dot Settings** →
+brightness, the glow, gaps, animations, title bars, the board style, dense dots, the layouts of the boards and pop-ups, and what the bar's pop-ups show. **Dot Settings** →
 **Looks** has four to start with (Dotware, Tide, Phosphor and Quiet).
 
 - **Save yours:** set things up how you like, type a name and press **Save**. The same name again replaces it.
 - **Switch:** click one, or type `look` and its name in Dot Search. **Undo** goes back to how things were before.
 - **Share:** each look is a small file in `~/.config/framework-dots/looks`. Send one to somebody, or press **Add…** for one
   you were given. A look can only change the settings above, so a file from somebody else can't do anything more.
-- What a look leaves alone: power settings, Dot Search, dictation, wallpaper pictures of your own, and which widgets you have.
+- What a look leaves alone: power settings, Dot Search, dictation, wallpaper pictures of your own, and which widgets you have. Two of
+  the same board with different layouts keep them too.
 - From a terminal: `framework-dots-settings look save Work`, `look use Work`, `look undo`, `look list`.
 
 The uninstaller puts your saved looks in its backup folder.

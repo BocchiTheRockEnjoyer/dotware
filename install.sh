@@ -549,8 +549,10 @@ if [ "$ready" = 1 ]; then
   sleep 4
   if [ "$layout" = y ]; then
     ids="$(plasma "$(cat "$here/layout.js")" | sed -n 's/.*FDIDS \([0-9]* [0-9]*\).*/\1/p' || true)"
-    case "$ids" in *[0-9]*) echo "$ids" >> "$state/panels"; echo "Added the bar, dock and widgets." ;; *) echo "The bar and dock may not have been added. Run this installer again to retry." ;; esac
+    case "$ids" in *[0-9]*) echo "$ids" >> "$state/panels"; echo "Added the bar, dock and widgets."; touch "$state/appmenu" ;; *) echo "The bar and dock may not have been added. Run this installer again to retry." ;; esac
   fi
+  # Once: Dot Menu takes the place of KDE's app menu in our bar. Dot Settings → Bar switches back, and that choice stays.
+  if [ ! -e "$state/appmenu" ]; then settings set appmenu dot >/dev/null 2>&1 || true; touch "$state/appmenu"; fi
   # Once: the lyrics moved into the moving wallpaper, which takes no room on the desktop. The board the installer used
   # to place is taken off (anyone can add it back from Add Widgets, and the wallpaper's own lyrics then step aside).
   if [ ! -e "$state/lyrics-in-wallpaper" ]; then

@@ -12,7 +12,7 @@ TOOLS="claude-usage framework-dots-mode framework-dots-accent framework-dots-sea
   framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings
   framework-dots-doctor framework-dots-beat framework-dots-touchpad framework-dots-wallaccent"
 # our Plasma widgets, without the "local." in front (dotdense: an old one, now a setting of dotboard)
-WIDGETS="dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotweather
+WIDGETS="dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotmenu dotweather
   dotcalendar dotcountdown dotnotes dotphone dotsystem dotvisual dotlyrics dotdense dotnetwork dotdictate claudeusage"
 # our window animations, and KDE's own that each stands in for (KDE's default first)
 ANIMATIONS="dissolve minimize desktops maximize"

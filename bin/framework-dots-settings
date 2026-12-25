@@ -30,6 +30,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       touchpad.click (light|medium|firm or 1-3)  touchpad.haptic (0-100 or off: the haptic touchpad's feel)
       alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
       doctor.notify (on|off: a notification after updating if something needs a look)
+      appmenu (dot|kde: which app menu is in the bar)
       w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
 Everything it changes is a setting the installer already makes, so the uninstaller still undoes it."""
 import fcntl, filecmp, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
@@ -168,7 +169,25 @@ WOPTS = {
                   "showBusiest": True, "layout": ["tiles", "dials", "chip", "skyline", "small"]},
     "dotlauncher": {"searchClip": True, "searchMoney": True, "searchAnswers": True, "searchQuit": True, "searchWindows": True,
                     "searchTimers": True, "searchQuiet": True, "searchContacts": True, "searchLooks": True, "recentEmpty": True, "siteRows": (3, 0, 3)},
+    "dotmenu": {"layout": ["rail", "search", "index", "lists", "small"], "showUser": True, "showRecent": True},
+    "dotweather": {"layout": ["classic", "hours", "strip", "range", "scene", "week", "words", "tiles"]},
+    "dotnotes": {"layout": ["list", "receipt", "sticky", "garden", "plain"]},
+    "dotsystem": {"layout": ["city", "numbers", "dials", "chip", "small"]},
+    "dotphone": {"layout": ["classic", "phone", "dial", "list", "split"]},
 }
+
+MENUS = {"dot": "local.dotmenu", "kde": "org.kde.plasma.kickoff"}
+def appmenu(v):
+    """the app menu in Dotware's bar: Dot Menu or KDE's own, each in the other's place with its icon and shortcut"""
+    new = MENUS[pick(v, *MENUS)]; old = MENUS["kde" if v == "dot" else "dot"]
+    r = plasma("""var n = 0; panels().forEach(function (p) { if (!p.widgets("local.dotdesktops").length && !p.widgets("local.dotclock").length) return;
+      if (p.widgets(%s).length) { n++; return }
+      p.widgets(%s).slice(0, 1).forEach(function (w) { w.currentConfigGroup = ["General"];
+        var i = w.index, key = w.globalShortcut, icon = w.readConfig("icon") || "framework-logo-dots14-symbolic"; w.globalShortcut = ""; w.remove();
+        var m = p.addWidget(%s); m.currentConfigGroup = ["General"]; m.writeConfig("icon", icon); m.reloadConfig();
+        m.index = i; if (key) m.globalShortcut = key; n++ }) }); print("n=" + n)""" % (js(new), js(old), js(new)))
+    if not any(re.match("n=[1-9]", l) for l in r): raise Fail("Dotware's bar has no app menu to swap. On another panel: right-click its app menu, Show Alternatives.")
+    mark(STATE + "/appmenu", True)
 
 def widget_option(name, v):
     widget, _, key = name.partition(".")
@@ -182,7 +201,8 @@ def widget_option(name, v):
 
 def plasma_get():
     """everything only Plasma knows, in one script: the wallpaper (from the first desktop that has ours), Dense dots on the
-    boards and in the bar, KDE's bell, the focus rounds' switches, and every widget option (from the first of each widget)"""
+    boards and in the bar, KDE's bell, the focus rounds' switches, and every widget option (from the first of
+    each widget; a choice is "mixed" when two of a widget differ)"""
     lines = plasma(EACH + """
     var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", bell = "on", quiet = "none", fdim = "none", temps = "none", seen = {};
     function say(v, d) { if (v === undefined || v === null || v === "") v = d; return v === true || v === "true" ? "on" : off(v) ? "off" : v }
@@ -194,14 +214,18 @@ def plasma_get():
     });
     function dense(types) { var lit = 0, n = each(types, function (w) { if (say(w.readConfig("dense"), false) == "on") lit++ }); return !n ? "none" : lit == n ? "on" : lit ? "mixed" : "off" }
     var boards = "none"; each(%s, function (w) { var t = say(w.readConfig("boardStyle"), "card"); boards = boards == "none" || boards == t ? t : "mixed" });
+    panels().forEach(function (p) { if (!p.widgets("local.dotdesktops").length && !p.widgets("local.dotclock").length) return;
+      if (p.widgets("local.dotmenu").length) seen.appmenu = "dot"; else if (p.widgets("org.kde.plasma.kickoff").length) seen.appmenu = "kde" });
     each(%s, function (t) { if (list(t.readConfig("hiddenItems")).indexOf(%s) >= 0) bell = "off" });
     each("local.dottimer", function (w) { quiet = off(w.readConfig("focusQuiet")) ? "off" : "on"; fdim = off(w.readConfig("focusDim")) ? "off" : "on" });
     each(%s, function (w) { var t = say(w.readConfig("bothUnits"), false) == "on" ? "both" : off(w.readConfig("fahrenheit")) ? "c" : "f"; temps = temps == "none" || temps == t ? t : "mixed" });
     print("temps=" + temps + "\\nquiet=" + quiet + "\\nfocusdim=" + fdim + "\\nwallpaper=" + wp + "\\n" + o
           + "boards=" + boards + "\\ndense=" + dense(%s) + "\\ndense.bar=" + dense(%s) + "\\nbell=" + bell + "\\n");
     each(Object.keys(opts).map(function (t) { return "local." + t }), function (w) {
-      var t = String(w.type).replace("local.", ""); if (seen[t]) return; seen[t] = 1;
-      Object.keys(opts[t]).forEach(function (k) { var d = opts[t][k]; print("w." + t + "." + k + "=" + say(w.readConfig(k), Array.isArray(d) ? d[0] : d) + "\\n") }) })
+      var t = String(w.type).replace("local.", "");
+      Object.keys(opts[t]).forEach(function (k) { var d = opts[t][k], n = "w." + t + "." + k, v = say(w.readConfig(k), Array.isArray(d) ? d[0] : d);
+        if (seen[n] === undefined) seen[n] = v; else if (Array.isArray(d) && seen[n] != v) seen[n] = "mixed" }) });
+    Object.keys(seen).forEach(function (n) { print(n + "=" + seen[n] + "\\n") })
     """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(BOARDS), js(TRAY), js(KBELL), js(WEATHER), js(BOARDS), js(DENSE_BAR)))
     return dict(l.split("=", 1) for l in lines if "=" in l)
 
@@ -611,7 +635,7 @@ KEYS = {
     "boards": lambda v: widget_set(BOARDS, "boardStyle", pick(v, "card", "bare", "paper", "round"), "There are no Dot Boards on the desktop."),
     "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
     "dense.bar": lambda v: widget_set(DENSE_BAR, "dense", is_on(v)),
-    "temps": temps,
+    "temps": temps, "appmenu": appmenu,
     "quiet": lambda v: widget_set("local.dottimer", "focusQuiet", is_on(v), TIMER_GONE),
     "focusdim": lambda v: widget_set("local.dottimer", "focusDim", is_on(v), TIMER_GONE),
     "dict.mode": lambda v: conf_set(DICT, "mode", pick(v, "accurate", "live")),
@@ -642,7 +666,7 @@ def change(key, v):
 LOOKS, READY, BEFORE = CONF + "/looks", STATE + "/looks", STATE + "/look-before.json"
 LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.Lyrics",
              "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
-          + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile"))]
+          + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile")) or k == "layout"]
 
 def look_read(path):
     """a look's settings, or None if the file isn't a look"""
@@ -680,7 +704,7 @@ def look_use(d, undo=False):
     if now["mode.auto"] not in ("off", "none"): d = {k: v for k, v in d.items() if k != "mode"}     # the time of day decides
     # a pattern can only be set once the moving wallpaper is there, so the order is LOOK_KEYS'
     todo = [k for k in LOOK_KEYS if k in d and d[k].lower() != now.get(k, "").lower() and (now.get(k) != "none")
-            and not (k.startswith("w.") and k not in now)]
+            and not (k.startswith("w.") and now.get(k, "mixed") == "mixed")]    # not there, or two with a layout each: left alone
     if not d.get("wallpaper", now["wallpaper"]) == "dots": todo = [k for k in todo if not k.startswith("wp.")]
     for k in todo:
         try: change(k, d[k])

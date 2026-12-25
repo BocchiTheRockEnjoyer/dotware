@@ -269,7 +269,7 @@ QQC2.ApplicationWindow {
         QQC2.ComboBox {
             model: wc.names.length ? wc.names : wc.values.map(v => v + wc.unit)
             currentIndex: wc.values.findIndex(v => String(v) === String(app.s[wc.wkey]))
-            displayText: currentIndex < 0 ? (app.s[wc.wkey] || "") + wc.unit : currentText
+            displayText: currentIndex >= 0 ? currentText : app.s[wc.wkey] === "mixed" ? "Mixed" : (app.s[wc.wkey] || "") + wc.unit
             enabled: app.busy === 0
             onActivated: i => app.set(wc.wkey, wc.values[i])
         }
@@ -416,7 +416,7 @@ QQC2.ApplicationWindow {
                     // ---------------- Looks ----------------
                     Page {
                         title: "Looks"
-                        Hint { text: "A look is your whole setup under one name: the colours, wallpaper, glow, gaps, animations, boards and what the bar shows. Pick one to switch to it, or type <tt>look</tt> in Dot Search." }
+                        Hint { text: "A look is your whole setup under one name: the colours, wallpaper, glow, gaps, animations, boards, layouts and what the bar shows. Pick one to switch to it, or type <tt>look</tt> in Dot Search." }
                         Flow {
                             Layout.fillWidth: true; Layout.topMargin: 6; spacing: 12
                             Repeater {
@@ -888,6 +888,10 @@ QQC2.ApplicationWindow {
                                 onActivated: i => app.set("boards", values[i])
                             }
                         }
+                        WChoice { wkey: "w.dotweather.layout"; name: "Weather board"; about: "Its layout. Clicking the board shows the days ahead."; values: ["classic", "hours", "strip", "range", "scene", "week", "words", "tiles"]; names: ["Classic", "Hours", "Strip", "Range", "Scene", "Week", "Words", "Tiles"] }
+                        WChoice { wkey: "w.dotnotes.layout"; name: "Notes board"; about: "Its layout. Plain is just your text, with nothing to tick."; values: ["list", "receipt", "sticky", "garden", "plain"]; names: ["Checklist", "Receipt", "Sticky notes", "Garden", "Plain"] }
+                        WChoice { wkey: "w.dotsystem.layout"; name: "System board"; about: "Its layout. City and Chip draw your own processor."; values: ["city", "numbers", "dials", "chip", "small"]; names: ["City", "Numbers", "Dials", "Chip", "Small"] }
+                        WChoice { wkey: "w.dotphone.layout"; name: "Phone board"; about: "Its layout. Split has one big Ring button."; values: ["classic", "phone", "dial", "list", "split"]; names: ["Classic", "Phone", "Dial", "List", "Split"] }
                         Setting {
                             name: "Dense dots on every board"
                             about: app.s.dense === "none" ? "There are no Dot Boards on the desktop." : app.s.dense === "mixed" ? "On some boards now. Four times the dots: finer dots, digits and letters." : "Four times the dots: finer dots, digits and letters."
@@ -956,6 +960,11 @@ QQC2.ApplicationWindow {
                     Page {
                         title: "Bar"
                         Hint { text: "What the pop-ups in the bar show. Anything a pop-up or a widget's own <b>Configure</b> already changes stays there. A section shows only when its widget is on a bar or the desktop." }
+                        Heading { text: "APP MENU"; visible: app.loaded && app.s.appmenu !== undefined }
+                        WChoice { wkey: "appmenu"; name: "Menu"; about: "What the first button in the bar and the Super key open. KDE's own is always there to go back to."; values: ["dot", "kde"]; names: ["Dot Menu", "KDE's own"] }
+                        WChoice { wkey: "w.dotmenu.layout"; name: "Layout"; about: "Rail has the categories down the side, Search first your recent apps, and Index every app from A to Z."; values: ["rail", "search", "index", "lists", "small"]; names: ["Rail", "Search first", "Index", "Two lists", "Small"] }
+                        WSetting { wkey: "w.dotmenu.showUser"; name: "Your picture and name"; about: "Who's logged in. Clicking it opens your account settings." }
+                        WSetting { wkey: "w.dotmenu.showRecent"; name: "Recent apps"; about: "In Rail and Search first." }
                         Heading { text: "BATTERY"; visible: app.loaded && app.s["w.dotbatterypercent.showGraph"] !== undefined }
                         WChoice { wkey: "w.dotbatterypercent.layout"; name: "Pop-up layout"; about: "Dial leaves out the graph. Small has only the charge and the buttons."; values: ["tiles", "cell", "dial", "small"]; names: ["Tiles", "Cell", "Dial", "Small"] }
                         WSetting { wkey: "w.dotbatterypercent.showGraph"; name: "Charge graph"; about: "The last 24 hours." }

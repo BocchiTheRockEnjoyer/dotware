@@ -8,7 +8,7 @@ set -u
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 P=plasmoids
 groups=(
-  "$P/local.dotbatterypercent/contents/ui/DotIcon.qml $P/local.dotcenter/contents/ui/DotIcon.qml $P/local.dotclock/contents/ui/DotIcon.qml $P/local.dotdictate/contents/ui/DotIcon.qml $P/local.dotkeys/contents/ui/DotIcon.qml $P/local.dotlauncher/contents/ui/DotIcon.qml $P/local.dotplaying/contents/ui/DotIcon.qml $P/local.dottimer/contents/ui/DotIcon.qml"
+  "$P/local.dotbatterypercent/contents/ui/DotIcon.qml $P/local.dotcenter/contents/ui/DotIcon.qml $P/local.dotclock/contents/ui/DotIcon.qml $P/local.dotdictate/contents/ui/DotIcon.qml $P/local.dotkeys/contents/ui/DotIcon.qml $P/local.dotlauncher/contents/ui/DotIcon.qml $P/local.dotmenu/contents/ui/DotIcon.qml $P/local.dotplaying/contents/ui/DotIcon.qml $P/local.dottimer/contents/ui/DotIcon.qml"
   "$P/local.dotbatterypercent/contents/ui/DotBar.qml $P/local.dotsysmon/contents/ui/DotBar.qml $P/local.dottimer/contents/ui/DotBar.qml"
   "$P/local.dotcenter/contents/ui/Tile.qml $P/local.dotdictate/contents/ui/Tile.qml"
   "$P/local.dotmedia/contents/ui/ArtCache.qml $P/local.dotplaying/contents/ui/ArtCache.qml"

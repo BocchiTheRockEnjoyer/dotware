@@ -55,7 +55,7 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 
 - **Look:** dotted icons, pointer, title bars, splash screen and fonts, in dark and light, in any accent colour. The
   dotted window buttons reach GTK 4 apps, Firefox-based browsers and Chrome-based ones too
-- **Top bar:** workspaces, music with a visualiser and speaker presets, clock and weather, focus timer, battery with a
+- **Top bar:** an app menu in five layouts, workspaces, music with a visualiser and speaker presets, clock and weather, focus timer, battery with a
   24-hour graph and a charge limit, Wi-Fi, notification center, dictation, and Claude Code and Codex usage
 - **Dock and launcher:** a floating dotted dock and a full-screen app launcher
 - **Desktop boards:** clock, music player, weather, calendar, notes, a countdown, your phone's battery (with a
@@ -79,6 +79,7 @@ There's no need to log out afterwards: everything reloads by itself. Your old se
 <summary><b>More screenshots</b> (widgets shown with Dense dots on, demo notifications and London weather)</summary>
 
 <table>
+<tr><td colspan="2" align="center" valign="top"><img src="preview/menu.png" width="100%" alt="The app menu in three of its layouts: Rail, Search first and Index"><br><sub>App menu: Rail, Search first and Index</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/swirl.png" width="100%" alt="Swirl wallpaper"><br><sub>Swirl wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/dunes.png" width="100%" alt="Dunes wallpaper"><br><sub>Dunes wallpaper</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/life.png" width="100%" alt="Life wallpaper"><br><sub>Life wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/phone.png" width="100%" alt="Phone board"><br><sub>Phone board</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/lyrics.png" width="100%" alt="Lyrics in dots"><br><sub>Lyrics in dots</sub></td><td width="50%" align="center" valign="top"><img src="preview/lyrics-serif.png" width="100%" alt="Lyrics in serif italic"><br><sub>Lyrics in serif italic</sub></td></tr>
@@ -113,10 +114,10 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
   a watt, half an hour a charge)
 - **Windows:** the glow, gaps for tiled windows, each animation, Alt+Tab cards and title bars
 - **Colours:** light or dark mode (or switching by itself at sunrise and sunset), and the accent colour (or match it to your wallpaper picture)
-- **Desktop:** the wallpaper and its pattern, speed and brightness; focus-round quiet and dimming; Dot Search options,
+- **Desktop:** the wallpaper and its pattern, speed and brightness; the boards' style and the layouts of the weather, notes, system and phone boards; focus-round quiet and dimming; Dot Search options,
   each of its extras on or off (clipboard, money, quick answers, quit, windows, timers, quiet, contacts, recent files)
   and how many site searches it lists
-- **Bar:** what each pop-up shows. Battery: the pop-up's layout (Tiles, Cell, Dial or Small), the graph, this week, last sleep, busiest now (and how many), health, the
+- **Bar:** the app menu (Dot Menu in five layouts, or KDE's own) and what each pop-up shows. Battery: the pop-up's layout (Tiles, Cell, Dial or Small), the graph, this week, last sleep, busiest now (and how many), health, the
   low-battery glow and its level, and measuring sleep. Clock and weather: °C, °F or both, the date in the bar,
   the sun's path, the hourly and seven-day forecast, wind, humidity, UV and air pressure.
   Focus Timer: the pop-up's layout (Candle, Dial, Hourglass, Big time or Small), the three round lengths, the break and the week's tally. Wi-Fi: the band switch and VPN name.
@@ -151,6 +152,8 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
   Dot Settings. Under the timer, a column of dots a day tallies your rounds for the week, with your streak. Its
   **Today** tab is screen time: the apps you used most today, counted while the screen is unlocked and kept on your
   computer (untick it there to stop counting).
+- **App menu:** the first button in the bar, or the **Super** key. Type to search, or use the arrow keys; right-click an app
+  to add it to your favorites. It has five layouts, and **Dot Settings** → **Bar** also switches back to KDE's own menu.
 - **App launcher:** the nine dots in the dock. Start typing to search; Esc closes.
 - **Lyrics:** while a song plays, the moving wallpaper shows its words in time. Change their spot, size and lettering
   in the wallpaper's settings. To place them anywhere, or on another wallpaper, add the **Dot Board Lyrics** widget

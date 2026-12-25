@@ -103,6 +103,9 @@ if [ -z "${FD_TEST:-}" ]; then
     e = e.filter(function(x) { return x !== "local.dotnetwork" && x !== "local.dotdictate" }); if (back.indexOf(t.id) >= 0 && e.indexOf("org.kde.plasma.networkmanagement") < 0) e.push("org.kde.plasma.networkmanagement");
     t.writeConfig("extraItems", e); t.reloadConfig() }) })' >/dev/null
   # ---- bar, dock and widgets ----
+  # KDE's app menu back wherever ours is, in the same place and with the same shortcut
+  plasma 'panels().forEach(function(p) { p.widgets("local.dotmenu").forEach(function(w) { var i = w.index, key = w.globalShortcut; w.globalShortcut = ""; w.remove();
+    var n = p.addWidget("org.kde.plasma.kickoff"); n.index = i; if (key) n.globalShortcut = key }) })' >/dev/null
   # first free Alt+Space from the launcher, so KRunner can have it back
   plasma 'panels().forEach(function(p) { p.widgets("local.dotlauncher").forEach(function(w) { if (w.globalShortcut == "Alt+Space") w.globalShortcut = "" }) })' >/dev/null
   ids="$(tr -cs '0-9' ',' < "$state/panels" 2>/dev/null | sed 's/^,*//; s/,*$//')"
