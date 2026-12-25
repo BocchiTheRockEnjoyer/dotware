@@ -1,6 +1,7 @@
 .pragma library
 // The processor's cores as Linux lists them, and where each goes on the chip. Works for any number of cores, for two (or
-// more) threads a core, and for processors that mix fast and efficient cores.
+// more) threads a core, and for processors that mix fast and efficient cores. Shared by the system pop-up and the system
+// board (the master is the pop-up's; sources/check-copies.sh keeps the copies matched).
 
 // a list like "4-7,12" as numbers
 function ids(s) {
@@ -8,6 +9,9 @@ function ids(s) {
     String(s || "").split(",").forEach(function (p) { var m = p.match(/^(\d+)(?:-(\d+))?$/); if (m) for (var i = +m[1]; i <= +(m[2] || m[1]); i++) out.push(i) })
     return out
 }
+
+// The command that lists them, for parse()
+var ask = "for c in /sys/devices/system/cpu/cpu[0-9]*; do [ \"$(cat $c/online 2>/dev/null)\" = 0 ] && continue; t=$(cat $c/topology/thread_siblings_list 2>/dev/null); f=$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null); echo \"C ${c##*cpu} ${t:--} ${f:-0}\"; done; cat /sys/devices/cpu_atom/cpus /sys/devices/cpu_lowpower/cpus 2>/dev/null | sed 's/^/A /'"
 
 // Lines of "C cpu threads-of-this-core top-speed", and "A cpus" for the ones Intel calls efficient.
 // Back: [{ threads: [cpu, ...], big }]

@@ -103,7 +103,7 @@ PlasmoidItem {
         property int tick: 0
         P5Support.DataSource {
             engine: "executable"
-            connectedSources: view.live && !view.cores.length ? ["for c in /sys/devices/system/cpu/cpu[0-9]*; do [ \"$(cat $c/online 2>/dev/null)\" = 0 ] && continue; t=$(cat $c/topology/thread_siblings_list 2>/dev/null); f=$(cat $c/cpufreq/cpuinfo_max_freq 2>/dev/null); echo \"C ${c##*cpu} ${t:--} ${f:-0}\"; done; cat /sys/devices/cpu_atom/cpus /sys/devices/cpu_lowpower/cpus 2>/dev/null | sed 's/^/A /'"] : []
+            connectedSources: view.live && !view.cores.length ? [Cores.ask] : []
             onNewData: (src, d) => { var l = Cores.parse(d.stdout); if (l.length) view.cores = l }
         }
         Instantiator {

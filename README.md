@@ -156,7 +156,9 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
   in the wallpaper's settings. To place them anywhere, or on another wallpaper, add the **Dot Board Lyrics** widget
   instead (click a line there to jump to it); the wallpaper's own lyrics step aside while it's there.
 - **More boards:** right-click the desktop, choose **Add Widgets** and search for **Dot** (calendar, notes, visualiser,
-  countdown, phone, and system: the last few minutes of processor, memory, temperature and network).
+  countdown, phone and system).
+- **System board:** a city with a building for each processor core, whose windows light up as it works; the cars are your
+  network traffic. Its settings have four more layouts: right-click it and choose **Configure**.
 - **Phone board:** shows the battery and signal of a phone paired in KDE Connect. Click **RING** on it to find the phone.
   Its settings have five layouts: right-click it and choose **Configure**.
   If it says **BLUETOOTH**, the two aren't linked over Wi-Fi: put them on the same network, with any VPN

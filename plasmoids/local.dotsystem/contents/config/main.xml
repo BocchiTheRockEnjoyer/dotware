@@ -7,7 +7,10 @@
     <entry name="showTemp" type="Bool"><default>true</default></entry>
     <entry name="showGpu" type="Bool"><default>false</default></entry>
     <entry name="showNetwork" type="Bool"><default>true</default></entry>
+    <!-- city, numbers, dials, chip or small -->
+    <entry name="layout" type="String"><default>city</default></entry>
     <entry name="every" type="Int"><default>3</default></entry>
+    <!-- not used by this board, which always has fine dots; Dot Settings sets it on every board -->
     <entry name="dense" type="Bool"><default>false</default></entry>
     <entry name="boardStyle" type="String"><default>card</default></entry>
     <entry name="grid" type="Bool"><default>true</default></entry>
