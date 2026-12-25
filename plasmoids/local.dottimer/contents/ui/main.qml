@@ -271,6 +271,15 @@ PlasmoidItem {
         Layout.preferredHeight: col.implicitHeight + 24
         Layout.minimumWidth: Layout.preferredWidth
         Layout.minimumHeight: Layout.preferredHeight
+        Layout.maximumWidth: Layout.preferredWidth
+        Layout.maximumHeight: Layout.preferredHeight
+
+        // the pop-up's layout, from Dot Settings; a stopwatch has nothing to burn down, so with a candle or an hourglass it gets the big time
+        readonly property string look: ["dial", "hourglass", "big", "small"].indexOf(Plasmoid.configuration.layout) >= 0 ? Plasmoid.configuration.layout : "candle"
+        readonly property bool small: look === "small"
+        readonly property real wide: Math.max(264, tabs.implicitWidth)
+        function until(end) { return "until " + Qt.formatTime(new Date(end), Qt.locale().timeFormat(Locale.ShortFormat)) }
+        id: full
 
         component BigTime: Text { font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 30; color: Kirigami.Theme.textColor; Layout.alignment: Qt.AlignHCenter }
         component Caption: PC.Label { opacity: 0.6; Layout.alignment: Qt.AlignHCenter }
@@ -278,10 +287,11 @@ PlasmoidItem {
         ColumnLayout {
             id: col
             anchors.centerIn: parent
-            spacing: 10
+            spacing: 14
 
             // Tabs: the open one is full strength with accent dots under it; a dot beside a name means it's running
             RowLayout {
+                id: tabs
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 18
                 Repeater {
@@ -308,48 +318,54 @@ PlasmoidItem {
                 }
             }
 
-            // the pages, each centred; the box is as big as the biggest so switching tabs doesn't resize the popup
+            // The pages, each centred. The box is as big as the biggest, so switching tabs doesn't resize the pop-up
+            // (except Small, which only grows for Today).
             Item {
                 Layout.alignment: Qt.AlignHCenter
-                implicitWidth: Math.max(p0.implicitWidth, p1.implicitWidth, p2.implicitWidth, p3.implicitWidth)
-                implicitHeight: Math.max(p0.implicitHeight, p1.implicitHeight, p2.implicitHeight, p3.implicitHeight)
+                implicitWidth: Math.max(full.wide, p3.implicitWidth)
+                implicitHeight: Math.max(p0.implicitHeight, p1.implicitHeight, p2.implicitHeight, full.small && root.tab !== 3 ? 0 : p3.implicitHeight)
 
                 // Focus
                 ColumnLayout {
-                    id: p0; visible: root.tab === 0; anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top
-                    spacing: 8
-                    Caption { text: (root.fBreak ? "Break" : "Work") + (root.fActive && !root.fRunning ? " · paused" : "") }
-                    BigTime { text: root.fmt(root.fLeft) }
-                    DotBar { cols: 26; rows: 4; pitch: 8; value: 1 - root.fLeft / root.fTotal; Layout.alignment: Qt.AlignHCenter }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        PC.Button { text: root.fRunning ? "Pause" : root.fActive ? "Resume" : "Start"; onClicked: root.fToggle() }
-                        PC.Button { text: "Reset"; enabled: root.fActive; onClicked: root.fSet(root.fMinutes, root.fBreak) }
+                    id: p0; visible: root.tab === 0; width: full.wide; anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 10
+                    Face {
+                        Layout.fillWidth: true
+                        look: full.look; time: root.fmt(root.fLeft); share: root.fLeft / root.fTotal
+                        title: root.fBreak ? "Break" : "Work"; note: root.fRunning ? full.until(root.fEnd) : root.fActive ? "paused" : ""
+                        running: root.fRunning; active: root.fActive; moving: running && root.expanded && root.tab === 0
+                        onPressed: root.fToggle()
+                        onSecondPressed: root.fSet(root.fMinutes, root.fBreak)
                     }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        Repeater {
-                            model: root.lengths
-                            PC.ToolButton { required property int modelData; text: modelData + " min"; checked: !root.fBreak && root.fMinutes === modelData; onClicked: root.fSet(modelData, false) }
-                        }
-                        PC.ToolButton { text: "Break " + root.breakLen; checked: root.fBreak && root.fMinutes === root.breakLen; onClicked: root.fSet(root.breakLen, true) }
+                    Lengths {
+                        Layout.fillWidth: true
+                        names: root.lengths.concat("Break"); locked: root.fRunning
+                        current: root.fBreak ? 3 : root.lengths.indexOf(root.fMinutes)
+                        onPicked: i => i === 3 ? root.fSet(root.breakLen, true) : root.fSet(root.lengths[i], false)
                     }
-                    // the week's rounds: a column of dots a day (one per round, up to six), today in the accent colour
+                    // the week's rounds: a column of dots a day (one per round, up to six), today in the accent colour; as numbers under the dial
                     Row {
-                        visible: Plasmoid.configuration.showWeek
-                        Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 4
-                        spacing: 12
+                        visible: Plasmoid.configuration.showWeek && !full.small
+                        Layout.topMargin: 4
                         Repeater {
                             model: root.week
                             Column {
+                                id: weekday
                                 required property var modelData
+                                width: full.wide / 7
                                 spacing: 3
+                                PC.Label {
+                                    visible: full.look === "dial"
+                                    text: weekday.modelData.n || "\u00b7"; opacity: weekday.modelData.n ? 1 : 0.35
+                                    color: weekday.modelData.today && weekday.modelData.n ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                }
                                 Repeater {
-                                    model: 6
+                                    model: full.look === "dial" ? 0 : 6
                                     Grid {
                                         id: round
                                         required property int index
-                                        readonly property bool lit: 5 - index < modelData.n
+                                        readonly property bool lit: 5 - index < weekday.modelData.n
                                         columns: Plasmoid.configuration.dense ? 2 : 1; spacing: 0.75
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         opacity: lit ? 1 : 0.15
@@ -357,69 +373,59 @@ PlasmoidItem {
                                             model: round.columns * round.columns
                                             Rectangle {
                                                 width: round.columns === 2 ? 2.125 : 5; height: width; radius: width / 2
-                                                color: round.lit && modelData.today ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                                color: round.lit && weekday.modelData.today ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                                             }
                                         }
                                     }
                                 }
                                 PC.Label {
-                                    text: modelData.letter; font: Kirigami.Theme.smallFont
+                                    text: weekday.modelData.letter; font: Kirigami.Theme.smallFont
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    opacity: modelData.today ? 0.9 : 0.45
+                                    opacity: weekday.modelData.today ? 0.9 : 0.45
                                 }
                             }
                         }
                     }
-                    Caption { visible: Plasmoid.configuration.showWeek; text: root.tally; font: Kirigami.Theme.smallFont }
+                    Caption { visible: Plasmoid.configuration.showWeek && !full.small; text: root.tally; font: Kirigami.Theme.smallFont }
                 }
 
                 // Timer
                 ColumnLayout {
-                    id: p1; visible: root.tab === 1; anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top
-                    spacing: 8
-                    Caption { text: (root.tLabel ? root.tLabel + " \u00b7 " : "") + (root.tRunning ? "Ends at " + Qt.formatTime(new Date(root.tEnd), Qt.locale().timeFormat(Locale.ShortFormat)) : root.tActive ? "Paused" : "Set a time") }
-                    BigTime { text: root.fmt(root.tLeft) }
-                    DotBar { cols: 26; rows: 4; pitch: 8; value: 1 - root.tLeft / root.tTotal; Layout.alignment: Qt.AlignHCenter }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        PC.Button { text: root.tRunning ? "Pause" : root.tActive ? "Resume" : "Start"; onClicked: root.tToggle() }
-                        PC.Button { text: "Reset"; enabled: root.tActive; onClicked: root.tSet(root.tMinutes) }
+                    id: p1; visible: root.tab === 1; width: full.wide; anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 10
+                    Face {
+                        Layout.fillWidth: true
+                        look: full.look; time: root.fmt(root.tLeft); share: root.tLeft / root.tTotal
+                        title: root.tLabel || "Timer"; note: root.tRunning ? full.until(root.tEnd) : root.tActive ? "paused" : ""
+                        running: root.tRunning; active: root.tActive; moving: running && root.expanded && root.tab === 1
+                        onPressed: root.tToggle()
+                        onSecondPressed: root.tSet(root.tMinutes)
                     }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        PC.ToolButton { text: "−"; enabled: !root.tActive && root.tMinutes > 1; onClicked: root.tSet(Math.ceil(root.tMinutes) - 1); PC.ToolTip.text: "1 minute less"; PC.ToolTip.visible: hovered; PC.ToolTip.delay: 600 }
-                        Repeater {
-                            model: [5, 10, 30, 60]
-                            PC.ToolButton { required property int modelData; text: modelData < 60 ? modelData + " min" : "1 h"; checked: root.tMinutes === modelData; onClicked: root.tSet(modelData) }
-                        }
-                        PC.ToolButton { text: "+"; enabled: !root.tActive; onClicked: root.tSet(Math.floor(root.tMinutes) + 1); PC.ToolTip.text: "1 minute more"; PC.ToolTip.visible: hovered; PC.ToolTip.delay: 600 }
+                    Lengths {
+                        id: picks
+                        readonly property var minutes: [5, 10, 30, 60]
+                        Layout.fillWidth: true
+                        names: ["\u2212", "5", "10", "30", "1h", "+"]; locked: root.tRunning
+                        current: { var i = minutes.indexOf(root.tMinutes); return i < 0 ? -1 : i + 1 }
+                        off: (root.tActive || root.tMinutes <= 1 ? [0] : []).concat(root.tActive || root.tMinutes >= 600 ? [5] : [])
+                        onPicked: i => root.tSet(i === 0 ? Math.ceil(root.tMinutes) - 1 : i === 5 ? Math.floor(root.tMinutes) + 1 : minutes[i - 1])
                     }
                 }
 
-                // Stopwatch: the bar sweeps once a minute
+                // Stopwatch: the ring or the line fills once a minute
                 ColumnLayout {
-                    id: p2; visible: root.tab === 2; anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top
-                    spacing: 8
-                    Caption { text: !root.sActive ? "Ready" : (root.laps.length ? "Lap " + (root.laps.length + 1) : "Running") + (root.sRunning ? "" : " · paused") }
-                    Row {
-                        Layout.alignment: Qt.AlignHCenter
-                        readonly property bool tenths: root.sElapsed < 3600000
-                        BigTime { id: watchMain; text: root.fmtWatch(root.sElapsed, false) }
-                        Item {
-                            visible: parent.tenths; width: 12; height: watchMain.height
-                            Rectangle { width: 5; height: 5; radius: 2.5; color: Kirigami.Theme.textColor; x: 3; y: watchMain.baselineOffset - height }
-                        }
-                        BigTime { visible: parent.tenths; text: Math.floor(root.sElapsed / 100) % 10; opacity: 0.55 }
-                    }
-                    DotBar { cols: 26; rows: 4; pitch: 8; value: (root.sElapsed % 60000) / 60000; Layout.alignment: Qt.AlignHCenter }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        PC.Button { text: root.sRunning ? "Pause" : root.sActive ? "Resume" : "Start"; onClicked: root.sToggle() }
-                        PC.Button {
-                            text: root.sRunning ? "Lap" : "Reset"
-                            enabled: root.sActive
-                            onClicked: root.sRunning ? root.sLap() : root.sReset()
-                        }
+                    id: p2; visible: root.tab === 2; width: full.wide; anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 10
+                    Face {
+                        Layout.fillWidth: true
+                        look: full.look === "dial" || full.small ? full.look : "big"
+                        time: root.fmtWatch(root.sElapsed, false); tenths: root.sElapsed < 3600000 ? String(Math.floor(root.sElapsed / 100) % 10) : ""
+                        share: (root.sElapsed % 60000) / 60000
+                        title: root.laps.length ? "Lap " + (root.laps.length + 1) : "Stopwatch"; note: root.sActive && !root.sRunning ? "paused" : ""
+                        running: root.sRunning; active: root.sActive
+                        second: root.sRunning ? "Lap" : "Reset"
+                        onPressed: root.sToggle()
+                        onSecondPressed: root.sRunning ? root.sLap() : root.sReset()
                     }
                     // newest three laps: number, that lap's time, running total
                     GridLayout {

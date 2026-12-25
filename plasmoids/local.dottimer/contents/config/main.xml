@@ -27,6 +27,8 @@
     <entry name="focusMid" type="Int"><default>25</default></entry>
     <entry name="focusLong" type="Int"><default>50</default></entry>
     <entry name="breakMin" type="Int"><default>5</default></entry>
+    <!-- the pop-up's layout (set from Dot Settings): candle, dial, hourglass, big or small -->
+    <entry name="layout" type="String"><default>candle</default></entry>
     <entry name="showWeek" type="Bool"><default>true</default></entry>
     <!-- "Dense dots": four finer dots for each on the meters, graphs and pictures (set from Dot Settings) -->
     <entry name="dense" type="Bool"><default>false</default></entry>

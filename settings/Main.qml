@@ -263,11 +263,12 @@ QQC2.ApplicationWindow {
         id: wc
         property string wkey
         property var values: []
+        property var names: []        // what to call them, if not the value itself
         property string unit: ""
         visible: app.loaded && app.s[wkey] !== undefined
         QQC2.ComboBox {
-            model: wc.values.map(v => v + wc.unit)
-            currentIndex: wc.values.indexOf(Number(app.s[wc.wkey]))
+            model: wc.names.length ? wc.names : wc.values.map(v => v + wc.unit)
+            currentIndex: wc.values.findIndex(v => String(v) === String(app.s[wc.wkey]))
             displayText: currentIndex < 0 ? (app.s[wc.wkey] || "") + wc.unit : currentText
             enabled: app.busy === 0
             onActivated: i => app.set(wc.wkey, wc.values[i])
@@ -988,11 +989,12 @@ QQC2.ApplicationWindow {
                         WSetting { wkey: "w.dotclock.showUv"; name: "UV"; about: "Today's highest, in the pop-up." }
                         WSetting { wkey: "w.dotclock.showPressure"; name: "Air pressure"; about: "In the pop-up." }
                         Heading { text: "FOCUS TIMER"; visible: app.loaded && app.s["w.dottimer.focusMid"] !== undefined }
+                        WChoice { wkey: "w.dottimer.layout"; name: "Pop-up layout"; about: "Big time and Small leave out the picture. Small also leaves out the week."; values: ["candle", "dial", "hourglass", "big", "small"]; names: ["Candle", "Dial", "Hourglass", "Big time", "Small"] }
                         WNumber { wkey: "w.dottimer.focusShort"; name: "Short round" }
                         WNumber { wkey: "w.dottimer.focusMid"; name: "Usual round"; about: "The one it starts with." }
                         WNumber { wkey: "w.dottimer.focusLong"; name: "Long round" }
                         WNumber { wkey: "w.dottimer.breakMin"; to: 60; name: "Break" }
-                        WSetting { wkey: "w.dottimer.showWeek"; name: "The week's rounds"; about: "A column of dots a day, and your streak." }
+                        WSetting { wkey: "w.dottimer.showWeek"; name: "The week's rounds"; about: "How many you finished each day, and your streak." }
                         Heading { text: "WI-FI"; visible: app.loaded && app.s["w.dotnetwork.showBand"] !== undefined }
                         WSetting { wkey: "w.dotnetwork.showBand"; name: "Band switch"; about: "2.4, 5 or 6 GHz, when your network has more than one." }
                         WSetting { wkey: "w.dotnetwork.showVpn"; name: "VPN name"; about: "At the top while one is connected." }
