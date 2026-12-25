@@ -72,7 +72,7 @@ Item {
         }
         changed = changed.concat(ch)
         if (ch.length) repaint()
-        if (!busy) fade.stop()
+        if (!busy) { fade.stop(); changed = []; repaint() }      // once more from scratch: the faded dots' soft edges leave a trace
     }
     Timer { id: fade; interval: 60; repeat: true; onTriggered: root.step() }
     // Re-aligns to the start of each second (or minute when the track is off); the board itself only changes once a minute

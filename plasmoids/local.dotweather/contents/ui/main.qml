@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import "DotFont.js" as DotFont
+import "Layouts.js" as Layouts
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
 
@@ -17,7 +18,10 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
 
     // "Dense dots" doubles the dots each way: the same pictures and digits in finer dots, and 5x7 letters
-    readonly property bool dense: Plasmoid.configuration.dense
+    readonly property bool dense: Plasmoid.configuration.dense || layout !== "classic"
+    // "classic", or one of Layouts.js', always in fine dots; a round board has its own
+    readonly property string layout: ["hours", "strip", "range", "scene", "week", "words", "tiles"].indexOf(Plasmoid.configuration.layout) >= 0 && !look.round ? Plasmoid.configuration.layout : "classic"
+    onLayoutChanged: Qt.callLater(draw)
     readonly property int cols: round ? 62 : dense ? 128 : 64
     readonly property int rows: round || dense ? 62 : 31
     readonly property bool round: look.round      // a circle: the picture and the temperature, the ring from the day's low to its high
@@ -37,6 +41,7 @@ PlasmoidItem {
     // ---- data ----
     property var cur: null
     property var days: []
+    property var hours: []      // this hour and the next twelve: { t, c, h (0-23, there), day }
     property string place: ""
     property string err: ""
     property int req: 0
@@ -67,21 +72,23 @@ PlasmoidItem {
     function failed(why) { err = why; tries++; last = Date.now() - 1800000 + Math.min(600000, 30000 * tries); draw() }
     function refresh() {
         req++; err = ""; last = Date.now()
-        if (!city) { cur = null; days = []; draw(); return }
+        if (!city) { cur = null; days = []; hours = []; draw(); return }
         get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(city), g => {
             if (!g.results || !g.results.length) { root.cur = null; root.err = "CITY NOT FOUND"; root.draw(); return }
             var p = g.results[0]
-            get("https://api.open-meteo.com/v1/forecast?latitude=" + p.latitude + "&longitude=" + p.longitude + "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=5&timezone=auto&temperature_unit=" + (root.f ? "fahrenheit" : "celsius"), w => {
+            get("https://api.open-meteo.com/v1/forecast?latitude=" + p.latitude + "&longitude=" + p.longitude + "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&forecast_hours=13&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=5&timezone=auto&temperature_unit=" + (root.f ? "fahrenheit" : "celsius"), w => {
                 root.place = p.name; root.tries = 0
                 root.cur = { t: w.current.temperature_2m, c: w.current.weather_code, d: w.current.is_day }
                 root.days = w.daily.time.map((t, i) => ({ d: t, c: w.daily.weather_code[i], hi: w.daily.temperature_2m_max[i], lo: w.daily.temperature_2m_min[i], p: w.daily.precipitation_probability_max[i] || 0 }))
+                var hr = w.hourly
+                root.hours = hr && hr.time ? hr.time.map((t, i) => ({ t: hr.temperature_2m[i], c: hr.weather_code[i], h: Number(t.slice(11, 13)), day: hr.is_day[i] })).filter(x => x.t !== null && x.c !== null) : []
                 root.draw()
                 // for the wallpaper's rain and snow: the weather code, day or night, and when
                 fetcher.connectSource("mkdir -p \"$HOME/.cache/framework-dots\" && printf '%s %s %s\\n' " + (Number(root.cur.c) || 0) + " " + (Number(root.cur.d) || 0) + " " + Math.floor(Date.now() / 1000) + " > \"$HOME/.cache/framework-dots/weather\"")
             })
         })
     }
-    function newPlace() { cur = null; days = []; tries = 0; refresh() }
+    function newPlace() { cur = null; days = []; hours = []; tries = 0; refresh() }
     onCityChanged: newPlace()
     onFChanged: newPlace()
     Component.onCompleted: refresh()
@@ -91,7 +98,7 @@ PlasmoidItem {
     // ---- drawing ----
     property bool week: false
     property int frame: 0
-    property var target: []     // 0 off, 1 ink, 2 accent, 3 dim, 5 faint
+    property var target: []     // 0 off, 1 ink, 2 accent, 3 dim, 5 faint, 6 quiet, 7 soft
     property var changed: []
     signal repaint(bool all)
 
@@ -107,9 +114,13 @@ PlasmoidItem {
         storm: ["....###....", "..##...#...", ".#......##.", "#.........#", "#.........#", ".#########.", ".....xx....", "....xx.....", "...xxxxx...", ".....xx....", "....xx....."] })
     function kind(c, day) { return c <= 1 ? (day === 0 ? "moon" : "sun") : c === 2 ? (day === 0 ? "cloud" : "partly") : c === 3 ? "cloud" : c <= 48 ? "fog" : c >= 95 ? "storm" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "snow" : "rain" }
     function words(c) { return c === 0 ? "CLEAR" : c === 1 ? "FAIR" : c === 2 ? "CLOUDY" : c === 3 ? "OVERCAST" : c <= 48 ? "FOG" : c <= 57 ? "DRIZZLE" : c <= 67 ? "RAIN" : c <= 77 ? "SNOW" : c <= 82 ? "SHOWERS" : c <= 86 ? "SNOW" : "STORM" }
+    readonly property bool twelve: /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))
+    function stamp(h) { return twelve ? (h % 12 || 12) + (h < 12 ? "AM" : "PM") : h + ":00" }
     function plain(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase() }
 
-    function draw() {
+    // moved: only the picture moved, so just the dots that changed are drawn again. That leaves a trace of their soft edges,
+    // so anything new, and every tenth second or so of moving, is drawn from scratch.
+    function draw(moved) {
         // u: grid dots per dot of the normal board's layout (2 when dense)
         var t = new Array(cols * rows).fill(0), fr = frame, move = animate, u = dense ? 2 : 1
         function put(x, y, s) { if (x >= 0 && y >= 0 && x < cols && y < rows) t[y * cols + x] = s }
@@ -149,6 +160,12 @@ PlasmoidItem {
                 var hi = String(temp(d.hi)); word(hi, x + Math.max(0, Math.round((11 * u - wide(hi)) / 2)), 21 * u, 1)
                 for (var b = 0; b < 11 * u; b++) for (var bb = 0; bb < u; bb++) put(x + b, 28 * u + bb, b < Math.round(d.p / 100 * 11 * u) ? 2 : 3)
             }
+        } else if (layout !== "classic" && days.length) {
+            var dayOf = q => ({ hi: temp(q.hi), lo: temp(q.lo), p: Math.round(q.p), c: q.c, name: new Date(q.d + "T12:00:00").toLocaleDateString(Qt.locale("en_US"), "ddd").slice(0, 2).toUpperCase() })
+            Layouts.draw(layout, put, pic, { name: plain(place), words: words(cur.c), kind: kind(cur.c, cur.d), t: temp(cur.t), unit: both ? (f !== swapped ? "F" : "C") : "",
+                day: dayOf(days[0]), days: days.slice(1).map(dayOf), hours: hours.map(q => ({ t: temp(q.t), c: q.c, h: q.h, day: q.day })),
+                kindOf: kind, wet: c => c > 48, stamp: stamp, frame: move ? fr : 0 })
+            if (err) for (var e2 = 0; e2 < 4; e2++) put(cols - 6 + e2 % 2, rows - 6 + (e2 >> 1), 2)      // last update failed
         } else {
             // A long name takes the whole line; the picture already says what the weather is
             var nm2 = plain(place).slice(0, dense ? 20 : 15).trim(), cond = words(cur.c)
@@ -172,10 +189,10 @@ PlasmoidItem {
         if (target.length !== t.length) { target = t; repaint(true); return }
         for (var i2 = 0; i2 < t.length; i2++) if (t[i2] !== target[i2]) ch.push(i2)
         if (!ch.length) return
-        target = t; changed = changed.concat(ch); repaint(false)
+        target = t; changed = changed.concat(ch); repaint(moved !== true || frame % 40 === 0)
     }
-    readonly property bool moving: animate && !!cur && !week && ["sun", "rain", "snow", "storm"].indexOf(kind(cur.c, cur.d)) >= 0
-    Timer { interval: 260; repeat: true; running: root.moving; onTriggered: { root.frame = (root.frame + 1) % 840; root.draw() } }
+    readonly property bool moving: animate && !!cur && !week && ["sun", "rain", "snow", "storm"].concat(layout === "scene" ? ["partly", "moon"] : []).indexOf(kind(cur.c, cur.d)) >= 0
+    Timer { interval: 260; repeat: true; running: root.moving; onTriggered: { root.frame = (root.frame + 1) % 840; root.draw(true) } }
     onWeekChanged: draw()
     onAnimateChanged: draw()
 
@@ -232,7 +249,7 @@ PlasmoidItem {
                 Connections { target: look; function onFadedChanged() { lit.needAll = true; lit.requestPaint() } }
                 function dot(c, i, p) {
                     var s = root.target[i]; if (!s) return
-                    c.globalAlpha = s === 3 ? look.faded : s === 5 ? 0.15 : 1; c.fillStyle = s === 2 ? root.accent : look.ink
+                    c.globalAlpha = s === 3 ? look.faded : s === 5 ? 0.15 : s === 6 ? 0.28 : s === 7 ? 0.7 : 1; c.fillStyle = s === 2 ? root.accent : look.ink
                     c.beginPath(); c.arc((i % root.cols + 0.5) * p, (Math.floor(i / root.cols) + 0.5) * p, p * 0.42, 0, 6.2832); c.fill()
                 }
                 onPaint: {

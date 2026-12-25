@@ -135,7 +135,7 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
 
 ### The bar and desktop
 
-- **Weather:** right-click the clock, choose **Configure** and type your city. Do the same for the weather board.
+- **Weather:** right-click the clock, choose **Configure** and type your city. Do the same for the weather board, which also has eight layouts there.
   When rain is coming in the next hour, the clock tells you once ("Rain in about 20 min") and shows falling dots
   next to the time until it's over (untick it in the same place).
 - **Battery:** click it for a 24-hour charge graph, your average draw on battery this week (and how long a charge
