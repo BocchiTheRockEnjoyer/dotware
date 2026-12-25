@@ -6,6 +6,7 @@ Grid {
     required property var menu
     property var source: null
     property bool tile: false
+    property bool big: false
     property bool letters: false
     property bool notes: false              // show each one's description
     property int limit: 0                   // only the first few, 0 for all
@@ -26,7 +27,7 @@ Grid {
             visible: !grid.limit || index < grid.limit
             width: grid.cell; height: app.y + app.height
             Text { visible: slot.first; x: 4; anchors.verticalCenter: app.verticalCenter; text: slot.letter; font.family: "FD Dots"; font.pixelSize: 32; color: grid.menu.accent }
-            App { id: app; y: slot.first && slot.index > 0 ? 8 : 0; x: grid.letters ? 40 : 0; width: grid.cell - x; menu: grid.menu; source: grid.source; row: slot.index; entry: slot.model; tile: grid.tile; note: grid.notes ? String(slot.model.description || "") : "" }
+            App { id: app; y: slot.first && slot.index > 0 ? 8 : 0; x: grid.letters ? 40 : 0; width: grid.cell - x; menu: grid.menu; source: grid.source; row: slot.index; entry: slot.model; tile: grid.tile; big: grid.big; note: grid.notes ? String(slot.model.description || "") : "" }
         }
     }
 }

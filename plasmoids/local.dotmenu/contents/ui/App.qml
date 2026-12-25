@@ -10,11 +10,12 @@ Item {
     required property int row
     required property var entry             // the model's own row: display, decoration, favoriteId, ...
     property bool tile: false
+    property bool big: false                // a roomier row
     property string note: ""                // small, at the right end of a row
     readonly property bool isApp: true      // how the arrow keys find these (Menu.qml)
     readonly property bool on: menu.at === app
     readonly property string label: String(entry.display || "")
-    width: tile ? 104 : 200; height: tile ? 104 : 36
+    width: tile ? 104 : 200; height: tile ? 108 : big ? 46 : 36
     Accessible.role: Accessible.Button; Accessible.name: label; Accessible.onPressAction: app.run()
     function run() { if (source.trigger(row, "", null)) menu.done() }
     Rectangle {
@@ -25,21 +26,24 @@ Item {
     }
     Item {
         id: pic
-        readonly property int size: app.tile ? 44 : 24
+        readonly property int size: app.tile ? 48 : app.big ? 32 : 24
         width: size; height: size
-        x: app.tile ? (app.width - size) / 2 : 9; y: app.tile ? 11 : (app.height - size) / 2
+        x: app.tile ? (app.width - size) / 2 : 9; y: app.tile ? 12 : (app.height - size) / 2
         scale: mouse.pressed ? 0.92 : 1
-        Kirigami.Icon { id: icon; anchors.fill: parent; source: app.entry.decoration; animated: false }
-        // an app without an icon gets its first letter
+        // not rounded down to a standard size, which left the icons small in their tiles
+        Kirigami.Icon { id: icon; anchors.fill: parent; source: app.entry.decoration; animated: false; roundToIconSize: false; visible: valid }
+        // an app without an icon borrows the one of an app with the same name (browsers add such entries for themselves)
+        Kirigami.Icon { id: twin; anchors.fill: parent; source: icon.valid ? "" : app.menu.iconOf(app.label); animated: false; roundToIconSize: false; visible: !icon.valid && valid }
+        // or gets its first letter
         Rectangle {
-            anchors.fill: parent; visible: !icon.valid; radius: 6; color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
+            anchors.fill: parent; visible: !icon.valid && !twin.valid; radius: 6; color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
             Text { anchors.centerIn: parent; text: app.label.charAt(0); font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pixelSize: pic.size * 0.7; color: Kirigami.Theme.textColor }
         }
     }
     PC.Label {
         visible: app.tile
-        anchors { left: parent.left; right: parent.right; top: pic.bottom; margins: 5 }
-        text: app.label; textFormat: Text.PlainText; font.pixelSize: 11; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 0.9
+        anchors { left: parent.left; right: parent.right; top: pic.bottom; margins: 4; topMargin: 6 }
+        text: app.label; textFormat: Text.PlainText; font.pixelSize: 12; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 0.9
     }
     PC.Label {
         visible: !app.tile

@@ -42,6 +42,6 @@ Item {
         Apps { menu: rail.menu; source: rail.on ? rail.on.model : null; tile: true; columns: 5; cell: Math.floor(page.inner / 5) }
         Item { width: 1; height: 4; visible: recent.visible }
         Title { menu: rail.menu; text: "Recent"; visible: recent.visible }
-        Apps { id: recent; visible: rail.group === 0 && rail.menu.cfg.showRecent && count > 0; menu: rail.menu; source: rail.menu.owner.recent; limit: 8; columns: 2; cell: Math.floor(page.inner / 2) }
+        Apps { id: recent; visible: rail.group === 0 && rail.menu.cfg.showRecent && count > 0; menu: rail.menu; source: rail.menu.owner.recent; limit: 8; big: true; columns: 2; cell: Math.floor(page.inner / 2) }
     }
 }

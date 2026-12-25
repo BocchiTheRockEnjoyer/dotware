@@ -12,7 +12,7 @@ Item {
     readonly property var cfg: owner.cfg
     readonly property color accent: Kirigami.Theme.highlightColor
     readonly property string layout: ["search", "index", "lists", "small"].indexOf(cfg.layout) >= 0 ? cfg.layout : "rail"
-    readonly property var size: ({ rail: [640, 560], search: [560, 580], index: [440, 600], lists: [620, 560], small: [330, Math.max(420, Math.min(600, 166 + 36 * (favs ? favs.count : 0)))] })[layout]
+    readonly property var size: ({ rail: [600, favs && favs.count > 5 ? 604 : 560], search: [560, 610], index: [440, 600], lists: [620, 560], small: [330, Math.max(420, Math.min(600, 166 + 36 * (favs ? favs.count : 0)))] })[layout]
     readonly property var favs: owner.apps.favoritesModel
     property var all: null                  // every app
     property var groups: []                 // [{ name, icon, model }]: favorites, all apps, the categories, places
@@ -31,6 +31,11 @@ Item {
         }
         g.push({ name: "Places", icon: "compass-symbolic", model: owner.places })
         groups = g
+    }
+    // the icon of an app with this name that has one
+    function iconOf(name) {
+        for (var i = 0; all && i < all.count; i++) { var x = all.index(i, 0); if (all.data(x, Qt.DisplayRole) === name) { var d = all.data(x, Qt.DecorationRole); if (d && String(d) !== "") return d } }
+        return ""
     }
     function done() { owner.expanded = false }
     function open() {
