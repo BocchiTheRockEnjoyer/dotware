@@ -10,7 +10,7 @@ P=plasmoids
 groups=(
   "$P/local.dotbatterypercent/contents/ui/DotIcon.qml $P/local.dotcenter/contents/ui/DotIcon.qml $P/local.dotclock/contents/ui/DotIcon.qml $P/local.dotdictate/contents/ui/DotIcon.qml $P/local.dotkeys/contents/ui/DotIcon.qml $P/local.dotlauncher/contents/ui/DotIcon.qml $P/local.dotplaying/contents/ui/DotIcon.qml $P/local.dottimer/contents/ui/DotIcon.qml"
   "$P/local.dotbatterypercent/contents/ui/DotBar.qml $P/local.dotsysmon/contents/ui/DotBar.qml $P/local.dottimer/contents/ui/DotBar.qml"
-  "$P/local.dotbatterypercent/contents/ui/Tile.qml $P/local.dotcenter/contents/ui/Tile.qml $P/local.dotdictate/contents/ui/Tile.qml"
+  "$P/local.dotcenter/contents/ui/Tile.qml $P/local.dotdictate/contents/ui/Tile.qml"
   "$P/local.dotmedia/contents/ui/ArtCache.qml $P/local.dotplaying/contents/ui/ArtCache.qml"
   "$P/local.dotlyrics/contents/ui/Lyrics.qml wallpapers/plugin/framework.dots.wallpaper/contents/ui/Lyrics.qml"
   "$P/local.dotboard/contents/ui/BoardLook.qml $(for w in dotcalendar dotcountdown dotmedia dotnotes dotphone dotplaying dotsystem dotvisual dotweather; do printf "%s " "$P/local.$w/contents/ui/BoardLook.qml"; done)"

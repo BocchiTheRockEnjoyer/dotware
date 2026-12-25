@@ -957,12 +957,13 @@ QQC2.ApplicationWindow {
                         title: "Bar"
                         Hint { text: "What the pop-ups in the bar show. Anything a pop-up or a widget's own <b>Configure</b> already changes stays there. A section shows only when its widget is on a bar or the desktop." }
                         Heading { text: "BATTERY"; visible: app.loaded && app.s["w.dotbatterypercent.showGraph"] !== undefined }
+                        WChoice { wkey: "w.dotbatterypercent.layout"; name: "Pop-up layout"; about: "Dial leaves out the graph. Small has only the charge and the buttons."; values: ["tiles", "cell", "dial", "small"]; names: ["Tiles", "Cell", "Dial", "Small"] }
                         WSetting { wkey: "w.dotbatterypercent.showGraph"; name: "Charge graph"; about: "The last 24 hours." }
                         WSetting { wkey: "w.dotbatterypercent.showWeek"; name: "This week"; about: "Your average draw on battery, and how long a charge lasts at it." }
                         WSetting { wkey: "w.dotbatterypercent.showSleep"; name: "Last sleep"; about: "What the last sleep cost." }
                         WSetting { wkey: "w.dotbatterypercent.showBusiest"; name: "Busiest now"; about: "What's using the processor; click it for more." }
                         WChoice { wkey: "w.dotbatterypercent.busiestCount"; values: [3, 5, 8]; name: "How many busiest"; about: "When you open the list."; enabled: app.on("w.dotbatterypercent.showBusiest") }
-                        WSetting { wkey: "w.dotbatterypercent.showHealth"; name: "Health and cycles"; about: "At the bottom." }
+                        WSetting { wkey: "w.dotbatterypercent.showHealth"; name: "Health and cycles"; about: "What a full charge still holds, and how many you've used." }
                         WSetting { wkey: "w.dotbatterypercent.warnGlow"; name: "Low battery glow"; about: "The window glow pulses red once when the battery runs low." }
                         WChoice { wkey: "w.dotbatterypercent.warnLevel"; values: [5, 10, 15, 20]; unit: "%"; name: "Low battery at"; about: "For the glow." ; enabled: app.on("w.dotbatterypercent.warnGlow") }
                         WSetting { wkey: "w.dotbatterypercent.trackSleep"; name: "Measure what sleeping costs"; about: "Notes the battery every 30 seconds to work out each sleep's cost, for <b>Last sleep</b> and the Doctor." }

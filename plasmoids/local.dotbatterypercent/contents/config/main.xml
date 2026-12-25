@@ -7,6 +7,8 @@
     <!-- the last sleeps, newest last: [ended (ms), hours, watts, percent lost, share of it in hardware sleep (0-1, or -1)] -->
     <entry name="sleepLog" type="String"><default>[]</default></entry>
     <!-- what the pop-up shows, the low-battery warning and sleep tracking (set from Dot Settings) -->
+    <!-- the pop-up's layout (set from Dot Settings): tiles, cell, dial or small -->
+    <entry name="layout" type="String"><default>tiles</default></entry>
     <entry name="showGraph" type="Bool"><default>true</default></entry>
     <entry name="showWeek" type="Bool"><default>true</default></entry>
     <entry name="showSleep" type="Bool"><default>true</default></entry>

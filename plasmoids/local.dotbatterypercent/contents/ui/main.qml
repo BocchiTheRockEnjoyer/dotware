@@ -46,6 +46,8 @@ PlasmoidItem {
     readonly property string batState: { var b = (bat && bat["Sources"] || [])[0]; return b && batSource.data[b] ? batSource.data[b]["State"] || "" : "" }
     readonly property bool acPlugged: !!source.data["AC Adapter"] && source.data["AC Adapter"]["Plugged in"] === true
     readonly property bool charging: batState === "Charging" || batState === "FullyCharged" || (batState === "NoCharge" && acPlugged) || (batState === "" && acPlugged)
+    // plugged in, but nothing goes in: held at a charge limit
+    readonly property bool held: batState === "NoCharge" && charging && percent < 99
     readonly property bool low: percent <= 20 && !charging
     // 10%: tell the window glow once per discharge (it pulses red)
     readonly property bool veryLow: present && percent <= Math.max(1, Plasmoid.configuration.warnLevel) && !charging
@@ -103,7 +105,7 @@ PlasmoidItem {
     readonly property color waveColor: "#5ec26a"
     property real wave: -10            // column at the front of the wave
     property real waveT: 0
-    readonly property bool waving: present && charging && percent < 100
+    readonly property bool waving: present && charging && !held && percent < 100
     Timer {
         interval: 50; repeat: true; running: root.waving
         onTriggered: {
@@ -152,10 +154,13 @@ PlasmoidItem {
     }
     function setProfile(p) { profile = p; profileHold = Date.now() + 8000; sh.run("powerprofilesctl set " + p); later.restart() }
     // "13.8 minutes" -> "14 min", "1.2 hours" -> "1 h 12 min"
+    function minutes(t) {
+        var m = /([\d.]+)\s*(\w+)/.exec(t || ""); if (!m) return 0
+        var n = parseFloat(m[1])
+        return Math.max(1, Math.round(/^h/.test(m[2]) ? n * 60 : /^d/.test(m[2]) ? n * 1440 : /^s/.test(m[2]) ? n / 60 : n))
+    }
     function fmtTime(t) {
-        var m = /([\d.]+)\s*(\w+)/.exec(t || ""); if (!m) return ""
-        var n = parseFloat(m[1]), mins = /^h/.test(m[2]) ? n * 60 : /^d/.test(m[2]) ? n * 1440 : /^s/.test(m[2]) ? n / 60 : n
-        mins = Math.max(1, Math.round(mins))
+        var mins = minutes(t); if (!mins) return ""
         var h = Math.floor(mins / 60), r = mins % 60
         return h ? h + " h" + (r ? " " + r + " min" : "") : r + " min"
     }
@@ -321,116 +326,152 @@ PlasmoidItem {
         }
     }
     fullRepresentation: Item {
-        // In the tray the pop-up is the tray's size, wider than this asks for, so the column fills it, keeping the same
+        id: view
+        // In the tray the pop-up is the tray's size, wider than this asks for, so everything fills it, keeping the same
         // margin all round, instead of sitting in the middle with wide sides.
-        readonly property real pad: 26
-        Layout.preferredWidth: 300 + 2 * pad
+        readonly property real pad: 20
+        readonly property real wide: Math.max(312, width - 2 * pad)
+        Layout.preferredWidth: 312 + 2 * pad
         Layout.preferredHeight: col.implicitHeight + 2 * pad
         Layout.minimumWidth: Layout.preferredWidth
         Layout.minimumHeight: Layout.preferredHeight
         Layout.maximumWidth: Layout.preferredWidth
         Layout.maximumHeight: Layout.preferredHeight
-        ColumnLayout {
-            id: col
-            anchors.centerIn: parent
-            width: Math.max(300, parent.width - 2 * parent.pad)
-            spacing: 12
-            RowLayout {
-                spacing: 12
-                Text { text: root.percent + "%"; font.family: "FD Dots"; font.pointSize: 26; color: root.low ? root.warn : root.ink; Layout.alignment: Qt.AlignVCenter }
-                ColumnLayout {
-                    spacing: 2; Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter
-                    PC.Label {
-                        Layout.fillWidth: true; horizontalAlignment: Text.AlignRight
-                        text: (root.charging ? (root.percent >= 99 ? "Charged" : "Charging") : "On battery") + (root.watts && !(root.charging && root.percent >= 99) ? " · " + root.watts : "")
-                    }
-                    PC.Label {
-                        Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; opacity: 0.6; font: Kirigami.Theme.smallFont
-                        text: root.charging ? (root.info["time to full"] && root.percent < 99 ? root.fmtTime(root.info["time to full"]) + " to full" : "")
-                                            : (root.info["time to empty"] ? root.fmtTime(root.info["time to empty"]) + " to empty" : "")
-                    }
+        readonly property var conf: Plasmoid.configuration
+        // the layout, from Dot Settings
+        readonly property string look: ["cell", "dial", "small"].indexOf(conf.layout) >= 0 ? conf.layout : "tiles"
+
+        // how it's doing, in words
+        readonly property bool filling: root.waving
+        readonly property color green: root.dark ? root.waveColor : "#2f8a3c"
+        readonly property string doing: !root.charging ? "On battery" : root.percent >= 99 ? "Charged" : root.held ? "Plugged in" : "Charging"
+        readonly property string speed: root.watts && !root.held && !(root.charging && root.percent >= 99) ? root.watts : ""
+        readonly property string stateLine: doing + (speed ? " \u00b7 " + speed : "")
+        readonly property string span: root.charging ? (filling && root.percent < 99 ? root.info["time to full"] || "" : "") : root.info["time to empty"] || ""
+        readonly property string remaining: span ? root.fmtTime(span) + (root.charging ? " to full" : " left") : root.held ? "Held at " + root.percent + "%" : ""
+        readonly property string until: span ? (root.charging ? "at " : "until ") + Qt.formatTime(new Date(Date.now() + root.minutes(span) * 60000), Qt.locale().timeFormat(Locale.ShortFormat)) : ""
+
+        // the small numbers, by name; ones with nothing to say are left out
+        readonly property var nap: root.lastSleep
+        readonly property string cycles: root.info["charge-cycles"] && root.info["charge-cycles"] !== "N/A" ? root.info["charge-cycles"] : ""
+        readonly property var stats: ["week", "charge", "sleep", "health", "cycles"].filter(q => q === "week" ? conf.showWeek : q === "charge" ? conf.showWeek && !!root.report.hours
+            : q === "sleep" ? conf.showSleep && !!nap : conf.showHealth && (q === "health" ? !!root.info["capacity"] : cycles !== ""))
+        readonly property var names: ({ week: "This week", charge: "A charge", sleep: "Last sleep", health: "Health", cycles: "Cycles" })
+        function stat(q) {
+            return q === "week" ? (root.report.watts ? root.report.watts + " W" : root.report.busiest ? "Not yet" : "\u2026") : q === "charge" ? "~" + Math.round(root.report.hours || 0) + " h"
+                 : q === "sleep" ? (nap ? "\u2212" + nap[3] + "%" : "") : q === "health" ? Math.round(parseFloat(root.info["capacity"]) || 0) + "%" : cycles
+        }
+        function about(q) {
+            return q === "week" ? "Your average draw on battery over the last seven days" : q === "charge" ? "How long a full charge lasts at that"
+                 : q === "sleep" && nap ? root.fmtTime(nap[1] + " hours") + " asleep, " + nap[2] + " W" + (nap[4] >= 0 && nap[4] < 0.5 ? ", light sleep" : "")
+                 : q === "health" ? "What a full charge holds now, compared with new" : q === "cycles" ? "Full charges so far" : ""
+        }
+
+        component Small: PC.Label { opacity: 0.6; font: Kirigami.Theme.smallFont; elide: Text.ElideRight; textFormat: Text.PlainText }
+        component Big: Text { text: root.percent + "%"; font.family: "FD Dots"; font.pointSize: 30; color: root.low ? root.warn : root.ink }
+        component Box: Rectangle { radius: 10; color: Qt.alpha(Kirigami.Theme.textColor, 0.06); Layout.fillWidth: true }
+        component Charge: DotBar { rows: 1; pitch: 6; value: root.percent / 100; hot: root.charging || root.low; hotColor: root.low ? root.warn : view.green }
+        component Stats: Flow {
+            id: flow
+            property var list: view.stats
+            visible: list.length > 0
+            Layout.fillWidth: true; Layout.preferredWidth: view.wide; spacing: 6
+            Repeater {
+                model: flow.list
+                Rectangle {
+                    required property string modelData
+                    required property int index
+                    readonly property int n: flow.list.length
+                    readonly property int inRow: n === 4 ? 2 : n === 5 ? (index < 3 ? 3 : 2) : n
+                    radius: 10; color: Qt.alpha(Kirigami.Theme.textColor, 0.06)
+                    width: Math.floor((flow.width - 6 * (inRow - 1)) / inRow); height: 42
+                    HoverHandler { id: over }
+                    PC.ToolTip.text: view.about(modelData); PC.ToolTip.visible: over.hovered && PC.ToolTip.text !== ""; PC.ToolTip.delay: 600
+                    Small { text: view.names[modelData]; anchors.horizontalCenter: parent.horizontalCenter; y: 4 }
+                    PC.Label { text: view.stat(modelData); y: 19; width: parent.width - 8; x: 4; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPointSize: 6 }
                 }
             }
+        }
+        component Graph: Box {
+            visible: view.conf.showGraph
+            implicitHeight: past.implicitHeight + 36
+            Small { text: "Last 24 hours"; x: 12; y: 7 }
             History {
-                visible: Plasmoid.configuration.showGraph
-                opacity: root.history.length > 0 ? 1 : 0       // keeps its space while loading, so the popup doesn't change size
-                Layout.alignment: Qt.AlignHCenter
-                columns: root.history; start: root.histStart; rows: root.dense ? 40 : 20; pitch: (col.width - axisW) / root.histCols
-                ink: root.ink; accent: Kirigami.Theme.highlightColor
+                id: past; x: 12; y: 27
+                opacity: root.history.length > 0 ? 1 : 0       // keeps its space while loading, so the pop-up doesn't change size
+                columns: root.history; start: root.histStart; rows: root.dense ? 30 : 15; pitch: (parent.width - 24) / root.histCols
+                ink: root.ink; accent: Kirigami.Theme.highlightColor; green: view.green; charging: root.charging
             }
-            // the week in one short line, and what's busiest now: the top one, click for the top five as dot bars
-            ColumnLayout {
-                visible: Plasmoid.configuration.showWeek || (Plasmoid.configuration.showSleep && !!root.lastSleep) || Plasmoid.configuration.showBusiest
-                spacing: 2; Layout.fillWidth: true
-                PC.Label {
-                    visible: Plasmoid.configuration.showWeek
-                    Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont; opacity: 0.7
-                    text: "This week: " + (root.report.watts ? root.report.watts + " W" + (root.report.hours ? " \u00b7 ~" + Math.round(root.report.hours) + " h a charge" : "")
-                                                            : root.report.busiest ? "not enough yet" : "\u2026")
-                }
-                PC.Label {
-                    visible: !!root.lastSleep && Plasmoid.configuration.showSleep
-                    Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont; opacity: 0.7
-                    text: !root.lastSleep ? "" : "Last sleep: " + root.fmtTime(root.lastSleep[1] + " hours") + " \u00b7 \u2212" + root.lastSleep[3] + "% \u00b7 " + root.lastSleep[2] + " W"
-                          + (root.lastSleep[4] >= 0 && root.lastSleep[4] < 0.5 ? " \u00b7 light" : "")
-                }
-                MouseArea {
-                    id: busy
-                    visible: Plasmoid.configuration.showBusiest
-                    property bool open: false
-                    readonly property var list: root.report.busiest || []
-                    Layout.fillWidth: true; implicitHeight: busyRow.implicitHeight
-                    enabled: list.length > 1; hoverEnabled: true; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: open = !open
-                    Connections { target: root; function onExpandedChanged() { busy.open = false } }
-                    Accessible.role: Accessible.Button; Accessible.name: "Busiest now"
-                    RowLayout {
-                        id: busyRow; anchors { left: parent.left; right: parent.right }
-                        spacing: 6
-                        PC.Label {
-                            Layout.fillWidth: true; elide: Text.ElideRight; font: Kirigami.Theme.smallFont
-                            opacity: busy.containsMouse ? 0.9 : 0.55
-                            text: busy.open ? "Busiest now" : "Busiest now: " + (!root.report.busiest ? "\u2026" : busy.list.length ? busy.list[0][0] + " " + busy.list[0][1] + "%" : "nothing much")
-                        }
-                        Kirigami.Icon {
-                            visible: busy.enabled; source: "go-down-symbolic"; opacity: busy.containsMouse ? 0.9 : 0.55
-                            Layout.preferredWidth: Kirigami.Units.iconSizes.small; Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                            rotation: busy.open ? 180 : 0
-                            Behavior on rotation { NumberAnimation { duration: Kirigami.Units.shortDuration } }
-                        }
+        }
+        // what's busiest now: a few, and the rest with a click
+        component Busiest: Box {
+            id: busy
+            property int few: 3
+            property bool open: false
+            readonly property var list: root.report.busiest || []
+            readonly property bool more: list.length > few
+            readonly property int count: open ? list.length : Math.min(few, view.conf.busiestCount)     // the same while it's loading, so nothing moves
+            visible: view.conf.showBusiest
+            implicitHeight: lines.implicitHeight + 16
+            Connections { target: root; function onExpandedChanged() { busy.open = false } }
+            HoverHandler { id: on; cursorShape: busy.more ? Qt.PointingHandCursor : Qt.ArrowCursor }
+            TapHandler { enabled: busy.more; onTapped: busy.open = !busy.open }
+            activeFocusOnTab: more
+            border.width: activeFocus ? 2 : 0; border.color: Kirigami.Theme.highlightColor
+            Keys.onSpacePressed: if (more) open = !open
+            Keys.onReturnPressed: if (more) open = !open
+            Accessible.role: Accessible.Button; Accessible.name: "Busiest now"
+            Column {
+                id: lines
+                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 12; rightMargin: 12; topMargin: 7 }
+                spacing: 2
+                RowLayout {
+                    width: parent.width; spacing: 4
+                    Small { text: "Busiest now"; Layout.fillWidth: true }
+                    Small { text: "% of one core"; opacity: 0.4 }
+                    Kirigami.Icon {
+                        visible: busy.more; source: "go-down-symbolic"; opacity: on.hovered ? 0.9 : 0.55; rotation: busy.open ? 180 : 0
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small; Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                        Behavior on rotation { NumberAnimation { duration: Kirigami.Units.shortDuration } }
                     }
                 }
                 Repeater {
-                    model: busy.open && busy.visible ? busy.list : []
+                    model: busy.count
                     RowLayout {
-                        required property var modelData
-                        Layout.fillWidth: true; Layout.topMargin: 3; spacing: 10
-                        PC.Label { text: modelData[0]; elide: Text.ElideRight; Layout.fillWidth: true; font: Kirigami.Theme.smallFont; opacity: 0.75 }
-                        DotBar { cols: 14; rows: 1; pitch: 8; value: modelData[1] / Math.max(1, busy.list[0][1]); Layout.alignment: Qt.AlignVCenter }
-                        PC.Label { text: modelData[1] + "%"; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight; font: Kirigami.Theme.smallFont; opacity: 0.6 }
+                        required property int index
+                        readonly property var app: busy.list[index]
+                        width: lines.width; spacing: 8
+                        PC.Label { text: app ? app[0] : index > 0 ? " " : root.report.busiest ? "Nothing much" : "\u2026"; opacity: app ? 1 : 0.5; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.fillWidth: true; Layout.preferredWidth: 60 }
+                        DotBar { opacity: app ? 1 : 0; cols: 17; rows: 1; pitch: 7; value: app ? app[1] / Math.max(1, busy.list[0][1]) : 0 }
+                        PC.Label { text: app ? app[1] + "%" : ""; Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight }
                     }
                 }
             }
-            RowLayout {
-                visible: root.profile !== ""
-                spacing: 8; Layout.fillWidth: true
-                Repeater {
-                    model: [["power-saver", "Saver", [".....#.....", "....###....", "...#####...", "..#######..", "..#######..", ".#########.", ".#########.", ".#########.", "..#######..", "...#####...", "..........."]],
-                            ["balanced", "Balanced", ["...........", ".####.####.", ".#.......#.", ".#.......#.", ".####.####.", "...........", ".####.####.", ".#.......#.", ".#.......#.", ".####.####.", "..........."]],
-                            ["performance", "Fast", ["......##...", ".....##....", "....##.....", "...######..", "......##...", ".....##....", "....##.....", "...##......", "..##.......", ".##........", "..........."]]]
-                    Tile { required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: modelData[1]; glyph: modelData[2]; active: root.profile === modelData[0]; onClicked: root.setProfile(modelData[0]) }
-                }
-                Tile { visible: root.canAwake; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Awake"; glyph: root.cup; active: root.awake; onClicked: root.setAwake(!root.awake) }
+        }
+        component Modes: RowLayout {
+            visible: root.profile !== "" || root.canAwake
+            spacing: 6; Layout.fillWidth: true
+            Repeater {
+                model: root.profile === "" ? [] : [["power-saver", "Saver", [".....#.....", "....###....", "...#####...", "..#######..", "..#######..", ".#########.", ".#########.", ".#########.", "..#######..", "...#####...", "..........."]],
+                        ["balanced", "Balanced", ["...........", ".####.####.", ".#.......#.", ".#.......#.", ".####.####.", "...........", ".####.####.", ".#.......#.", ".#.......#.", ".####.####.", "..........."]],
+                        ["performance", "Fast", ["......##...", ".....##....", "....##.....", "...######..", "......##...", ".....##....", "....##.....", "...##......", "..##.......", ".##........", "..........."]]]
+                Mode { required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; text: modelData[1]; glyph: modelData[2]; on: root.profile === modelData[0]; onClicked: root.setProfile(modelData[0]) }
             }
-            // the charge limit: stop at 80% (or what Dot Settings set), so a laptop that's mostly plugged in lasts longer
+            Mode { visible: root.canAwake; Layout.fillWidth: true; Layout.preferredWidth: 1; text: "Awake"; glyph: root.cup; on: root.awake; onClicked: root.setAwake(!root.awake) }
+        }
+        // the charge limit: stop at 80% (or what Dot Settings set), so a laptop that's mostly plugged in lasts longer
+        component Limit: Box {
+            visible: root.charge !== "" && root.charge !== "none" && root.charge !== "firmware"     // (a Framework: the firmware setup has it)
+            implicitHeight: limit.implicitHeight + 18
             RowLayout {
-                visible: root.charge !== "" && root.charge !== "none" && root.charge !== "firmware"     // (a Framework: the firmware setup has it)
-                spacing: 12; Layout.fillWidth: true
+                id: limit
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 12; rightMargin: 10 }
+                spacing: 12
                 ColumnLayout {
-                    spacing: 2; Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter
+                    spacing: 2; Layout.fillWidth: true
                     PC.Label { text: "Stop charging at " + (root.chargeAt || 80) + "%"; Layout.fillWidth: true }
-                    PC.Label {
-                        Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
+                    Small {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; elide: Text.ElideNone
                         text: root.charge === "setup" ? "Needs your password once" : root.once ? "Charging to full this time, then back to " + root.chargeAt + "%" : "Keeps the battery healthier"
                     }
                     PC.Label {
@@ -447,20 +488,97 @@ PlasmoidItem {
                     text: "Set up"
                     onClicked: { sh.run(root.tool + " extras install charge >/dev/null 2>&1; true"); setupCheck.restart() }
                 }
-                PC.Switch {
-                    Layout.alignment: Qt.AlignVCenter | Qt.AlignRight; Layout.rightMargin: -4      // its knob lines up with the graph's edge
-                    visible: root.charge !== "setup"
-                    checked: root.chargeAt > 0
-                    onToggled: root.setCharge(checked)
+                PC.Switch { visible: root.charge !== "setup"; checked: root.chargeAt > 0; onToggled: root.setCharge(checked) }
+            }
+        }
+        // after the password prompt: look again a few times
+        Timer { id: setupCheck; interval: 4000; repeat: true; property int n: 0; onTriggered: { if (++n > 8 || root.charge !== "setup") { stop(); n = 0 } later.restart() } }
+
+        Loader { id: col; x: (view.width - width) / 2; y: (view.height - height) / 2; width: view.wide; sourceComponent: ({ tiles: tiles, cell: cell, dial: dial, small: small })[view.look] }
+
+        // The percent, how it's doing and the time, over a thin line: the top of Tiles and Small
+        component Head: ColumnLayout {
+            spacing: 8
+            RowLayout {
+                spacing: 12
+                Big {}
+                ColumnLayout {
+                    spacing: 1; Layout.fillWidth: true
+                    PC.Label { text: view.stateLine; color: view.filling ? view.green : Kirigami.Theme.textColor; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight }
+                    Small { text: view.remaining || " "; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
+                    Small { text: view.until; visible: text !== ""; opacity: 0.45; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
                 }
             }
-            // after the password prompt: look again a few times
-            Timer { id: setupCheck; interval: 4000; repeat: true; property int n: 0; onTriggered: { if (++n > 8 || root.charge !== "setup") { stop(); n = 0 } later.restart() } }
-            PC.Label {
-                visible: Plasmoid.configuration.showHealth
-                Layout.fillWidth: true; opacity: 0.55; font: Kirigami.Theme.smallFont; wrapMode: Text.Wrap
-                text: [root.info["capacity"] ? "health " + Math.round(parseFloat(root.info["capacity"])) + "%" : "",
-                       root.info["charge-cycles"] && root.info["charge-cycles"] !== "N/A" ? root.info["charge-cycles"] + " cycles" : ""].filter(x => x).join(" · ")
+            Charge { id: line; cols: Math.floor(parent.width / 6) }
+        }
+
+        // Tiles: everything in its own box
+        Component {
+            id: tiles
+            ColumnLayout {
+                spacing: 6
+                Box { implicitHeight: head.implicitHeight + 20; Head { id: head; x: 12; y: 8; width: parent.width - 24 } }
+                Graph {}
+                Stats {}
+                Busiest {}
+                Modes {}
+                Limit {}
+            }
+        }
+
+        // Cell: a big battery
+        Component {
+            id: cell
+            ColumnLayout {
+                spacing: 6
+                RowLayout {
+                    spacing: 18; Layout.bottomMargin: 8; Layout.leftMargin: 4
+                    Gauge { look: "cell"; value: root.percent / 100; charging: root.charging; moving: view.filling && root.expanded; low: root.low; green: view.green; warn: root.warn }
+                    ColumnLayout {
+                        spacing: 1; Layout.fillWidth: true
+                        Big { font.pointSize: 34 }
+                        PC.Label { text: view.stateLine; color: view.filling ? view.green : Kirigami.Theme.textColor; Layout.fillWidth: true; elide: Text.ElideRight }
+                        PC.Label { text: view.remaining; visible: text !== ""; opacity: 0.75; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Small { text: view.until; visible: text !== ""; Layout.fillWidth: true }
+                    }
+                }
+                Graph {}
+                Modes {}
+                Stats {}
+                Busiest { few: 2 }
+                Limit {}
+            }
+        }
+
+        // Dial: a ring
+        Component {
+            id: dial
+            ColumnLayout {
+                spacing: 6
+                Gauge {
+                    look: "dial"; Layout.alignment: Qt.AlignHCenter
+                    value: root.percent / 100; charging: root.charging; moving: view.filling && root.expanded; low: root.low; green: view.green; warn: root.warn
+                    Big { id: inner; anchors.centerIn: parent; font.pointSize: 27 }
+                    Small { text: view.doing; opacity: view.filling ? 1 : 0.6; color: view.filling ? view.green : Kirigami.Theme.textColor; anchors { horizontalCenter: parent.horizontalCenter; bottom: inner.top } }
+                    Small { text: view.speed; anchors { horizontalCenter: parent.horizontalCenter; top: inner.bottom } }
+                }
+                PC.Label { text: view.remaining || " "; Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 4 }
+                Small { text: view.until || " "; Layout.alignment: Qt.AlignHCenter; Layout.topMargin: -5; Layout.bottomMargin: 4 }
+                Modes {}
+                Stats {}
+                Busiest {}
+                Limit {}
+            }
+        }
+
+        // Small: only what you need
+        Component {
+            id: small
+            ColumnLayout {
+                spacing: 12
+                Head { Layout.fillWidth: true }
+                Modes {}
+                Limit {}
             }
         }
     }
