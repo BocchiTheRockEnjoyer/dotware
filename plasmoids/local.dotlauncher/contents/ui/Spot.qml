@@ -208,7 +208,7 @@ Kicker.DashboardWindow {
         property var row: null
         readonly property var glyph: row && spot.glyphs[row.label] || null
         height: width
-        Kirigami.Icon { anchors.fill: parent; visible: !ri.glyph; source: ri.row && !ri.glyph ? spot.iconOf(ri.row) : ""; fallback: "text-x-generic" }
+        Kirigami.Icon { anchors.fill: parent; roundToIconSize: false; visible: !ri.glyph; source: ri.row && !ri.glyph ? spot.iconOf(ri.row) : ""; fallback: "text-x-generic" }
         DotIcon { anchors.centerIn: parent; visible: !!ri.glyph; rows: ri.glyph || []; pitch: ri.width / 11; color: page.ink }
     }
     function iconOf(r) { return r.icon || icons[r.label] || "edit-find-symbolic" }
@@ -1236,7 +1236,7 @@ Kicker.DashboardWindow {
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; color: page.ink
                 }
                 RowIcon {
-                    anchors.centerIn: parent; width: Math.min(96, parent.height * 0.6)
+                    anchors.centerIn: parent; width: Math.round(Math.min(200, parent.height * 0.62, parent.width * 0.62))
                     visible: card.plain && !!card.r && !card.r.eq; row: visible ? card.r : null
                 }
             }
