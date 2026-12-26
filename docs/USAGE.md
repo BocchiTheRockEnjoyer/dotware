@@ -1,6 +1,35 @@
 # Using Dotware
 
-The longer guides for Dotware's bigger features. For installing, see the [README](../README.md).
+Tips and longer guides for Dotware's features. For installing, see the [README](../README.md).
+
+## The bar and desktop
+
+- **Weather:** right-click the clock, choose **Configure** and type your city. Do the same for the weather board. When rain is coming
+  in the next hour, the clock tells you once and shows falling dots next to the time until it's over.
+- **Battery:** **Charge to full this time** lifts the 80% limit until the battery is full, then puts it back by itself. On a Framework
+  laptop the switch isn't there: its controller only obeys the firmware setup's limit (press F2 while it starts, then **Advanced** →
+  **Battery Charge Limit**).
+- **Wi-Fi:** when your network has more than one band, the bottom of its pop-up switches it: 2.4 GHz reaches further, 5 and 6 GHz are
+  faster. If the band you pick won't connect, it goes back to Auto.
+- **Cup** (next to the battery): keeps the computer awake while it's lit.
+- **Bell:** middle-click it for quiet mode.
+- **Focus timer:** during a round, Do Not Disturb is on and other windows dim a little. Its **Today** tab is screen time, kept on your
+  computer.
+- **App menu:** right-click an app to add it to your favorites. **Dot Settings** → **Bar** has its five layouts, and KDE's own menu.
+- **More boards:** right-click the desktop, choose **Add Widgets** and search for **Dot**. Right-click a board and choose **Configure**
+  for its layouts, its style (card, bare dots, paper or round) and **Dense dots**.
+- **System board:** a city with a building for each processor core, whose windows light up as it works. The cars are your network
+  traffic.
+- **Notes board:** a checklist, one note to a line. Click a note to tick it and the pencil to write; right-click to remove the ticked
+  ones.
+- **Phone board:** needs a phone paired in KDE Connect. Click **RING** to find it.
+  - **BLUETOOTH** means the two aren't linked over Wi-Fi, so ringing may not get through. Put them on the same network, with any VPN on
+    the phone off (or allowing local devices).
+  - **ROUGHLY** means KDE Connect's battery reading is stuck, so it's Bluetooth's, which comes in coarse steps.
+  - If the phone only rings once you open it (Android 14 or newer), allow KDE Connect **Full screen notifications** and **Display over
+    other apps** (both under **Special app access** in Android's settings), and background activity.
+- **Doctor** (in Dot Settings): checks every part is installed and running. It also tells you if the laptop never reaches real hardware
+  sleep, which an HDMI or DisplayPort card often stops.
 
 ## Dot Search
 
@@ -113,6 +142,9 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Life:** Conway's Game of Life: dots that are born, spread and die by simple rules, with new ones landing on the beat
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
+
+**Lyrics:** change their spot, size and lettering in the wallpaper's settings. To place them anywhere, or on another wallpaper, add the
+**Dot Board Lyrics** widget (click a line there to jump to it). The wallpaper's own lyrics step aside while it's there.
 
 It pauses when windows cover the desktop. Prefer a still picture? Pick `dot-matrix-blackhole.png` from
 **Pictures → Wallpapers** (there's a light one too).
