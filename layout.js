@@ -1,10 +1,11 @@
 // Adds a top bar, a dock and desktop widgets; existing panels are left alone. The installer puts `want` (bar and dock: true
 // or false; inbar: which of the bar's optional parts; boards: a list like ["clock", "music"]; at: the bar's edge, top or bottom; screen: 0 is
-// the main one; alone: the panels that are there now are about to go) and installer/place.js before this.
+// the main one; gone: the edges whose panels are about to go; apps: what's pinned
+// to the dock) and installer/place.js before this.
 var ids = [], spots = [];
 // The dock goes at the bottom, or on the left or right if something is there already
 var used = {}, sides = 0;
-panels().forEach(function(p) { if (p.screen != want.screen || want.alone && !p.widgets("local.dotdesktops").length && !p.widgets("local.dotlauncher").length) return;
+panels().forEach(function(p) { if (p.screen != want.screen || want.gone.indexOf(p.location) >= 0 && !p.widgets("local.dotdesktops").length && !p.widgets("local.dotlauncher").length) return;
   used[p.location] = true; if (p.location == "left" || p.location == "right") sides += p.height + 16 });
 if (want.bar) used[want.at] = true;
 var side = ["bottom", "left", "right"].filter(function(x) { return !used[x] })[0] || "left";
@@ -21,7 +22,7 @@ ids.push(t.id);
 }
 if (want.dock) {
 var d = new Panel("org.kde.panel"); d.location = side; d.height = 60; d.lengthMode = "fit"; d.alignment = "center"; d.floating = true; d.hiding = "dodgewindows"; d.opacity = "translucent";
-var k2 = d.addWidget("org.kde.plasma.icontasks"); k2.currentConfigGroup = ["General"]; k2.writeConfig("launchers", ["preferred://filemanager", "preferred://browser", "applications:systemsettings.desktop"]); k2.reloadConfig();
+var k2 = d.addWidget("org.kde.plasma.icontasks"); k2.currentConfigGroup = ["General"]; k2.writeConfig("launchers", want.apps.map(function(a) { return { files: "preferred://filemanager", browser: "preferred://browser" }[a] || "applications:" + a + ".desktop" })); k2.reloadConfig();
 d.addWidget("org.kde.plasma.marginsseparator");
 d.addWidget("local.dotlauncher");
 ids.push(d.id);

@@ -13,6 +13,7 @@
 #       touchpad    lets Dot Settings set a haptic touchpad's click force and haptic strength (one udev rule: the
 #                   desktop session's user may use the touchpad's raw device, like a game controller's)
 #       speakers    installs EasyEffects and the LSP plugins it uses, for the Framework Laptop 13 Pro speaker preset
+#       fastfetch   installs fastfetch, which shows your computer's details in the terminal
 #   system-extras.sh --remove-rules          (as root) takes the udev rules (and an older version's kernel option) out again. Packages stay: other apps may use them.
 # FD_EXTRAS_DRY=1 prints what it would do instead of doing it; FD_EXTRAS_MISSING="a b" pretends those are missing (tests).
 set -u
@@ -51,6 +52,7 @@ if [ "${1:-}" = --check ]; then
     k=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && k=1; done
     [ -n "$k" ] || m="$m glass"
     [ -n "$(find /usr/lib /usr/lib64 -name 'org.kde.kwin.aurorae.so' 2>/dev/null | head -1)" ] || m="$m titlebars"
+    command -v fastfetch >/dev/null || m="$m fastfetch"
   fi
   echo "${m# }"; exit 0
 fi
@@ -68,7 +70,7 @@ user="" want=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --user) user="${2:-}"; shift ;;
-    dictation|typing|fan|glass|titlebars|charge|speakers|touchpad) want="$want $1" ;;
+    dictation|typing|fan|glass|titlebars|charge|speakers|touchpad|fastfetch) want="$want $1" ;;
     *) echo "Unknown: $1"; exit 2 ;;
   esac
   shift
@@ -89,6 +91,7 @@ cands() {
     apt-get:kvantum) echo "qt6-style-kvantum qt-style-kvantum" ;;
     *:aurorae) echo "aurorae kwin-aurorae" ;;
     *:easyeffects) echo "easyeffects" ;;
+    *:fastfetch) echo "fastfetch" ;;
     *:lsp) echo "lsp-plugins-lv2 lsp-plugins" ;;
   esac
 }
@@ -99,12 +102,13 @@ avail() {
 }
 pkgs="" none=""
 add() { local c; for c in $(cands "$1"); do if avail "$c"; then pkgs="$pkgs $c"; return; fi; done; none="$none $2"; }
-if has dictation || has glass || has titlebars || has speakers; then
+if has dictation || has glass || has titlebars || has speakers || has fastfetch; then
   if [ -z "$pm" ]; then echo "No package manager this knows (pacman, dnf, zypper or apt), so no packages were installed."
   else
     if has dictation; then command -v whisper-cli >/dev/null || add whisper whisper.cpp; command -v ydotool >/dev/null || add ydotool ydotool; command -v wl-copy >/dev/null || add clipboard wl-clipboard; fi
     if has glass; then add kvantum Kvantum; fi
     if has titlebars; then add aurorae Aurorae; fi
+    if has fastfetch; then add fastfetch fastfetch; fi
     if has speakers; then
       command -v easyeffects >/dev/null || add easyeffects EasyEffects
       [ -n "$(ls -d /usr/lib/lv2/lsp-plugins*.lv2 /usr/lib64/lv2/lsp-plugins*.lv2 /usr/lib/*-linux-gnu/lv2/lsp-plugins*.lv2 2>/dev/null)" ] || add lsp "LSP plugins"

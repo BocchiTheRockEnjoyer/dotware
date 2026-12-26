@@ -10,10 +10,11 @@
 #   --screen 1|2|...             which screen the new bar, dock and widgets go on
 #   --clear-widgets              takes off the desktop widgets you have now; uninstalling puts them back
 #   --in-bar=LIST                what the new bar has besides the menu, workspaces and clock: shortcuts meters music timer claude battery, or none
-#   --replace-panel              takes off the panels on the bar's screen; uninstalling puts them back
+#   --dock-apps=LIST             the apps pinned to the new dock: files, browser, or a menu entry's name like org.kde.kate
+#   --replace-panel              takes off the panels on the bar's screen; uninstalling puts them back. --replace-panel=top,left: only those
 #   --wallpaper blackhole|swirl|dunes|dive|life|still|none   (all but the last two move; dots is the black hole)
 #   --look Dotware|Phosphor|Quiet|Tide   a ready-made look: accent colour, wallpaper and glow
-#   --mode dark|light|sun        light or dark windows (sun: light by day, dark by night)
+#   --mode dark|light|sun|07:00-19:00   light or dark windows (sun: light by day, dark by night; or light between two times)
 #   --accent COLOUR              #rrggbb, or orange red pink purple blue cyan green lime yellow white, or wallpaper (match yours)
 #   --menu rail|search|index|lists|small|kde   the app menu in the bar
 #   --keep=icons,fonts,pointer   leaves these as you have them
@@ -23,6 +24,7 @@
 #   --no-lyrics, --no-wallpaper-music   no song lyrics on the wallpaper; it doesn't move to music
 #   --board-style card|bare|paper|round   the look of the desktop widgets
 #   --city NAME, --temps c|f|both   for the weather (your city is sent to open-meteo.com)
+#   --clock 12|24                a 12 or 24-hour clock (otherwise as KDE has it)
 #   --gaps PIXELS                space around windows tiled with Super+arrows (0: none)
 #   --power laptop|pc|auto       easy on the battery, smoothest, or whichever fits the charger
 #   --kitty / --no-kitty         use (or don't use) the kitty terminal colours
@@ -37,16 +39,16 @@
 #   --speakers / --no-speakers   an EasyEffects sound preset for the Framework Laptop 13 Pro's speakers (only on that laptop)
 #   --extras / --no-extras       the extras that need your password once: dictation's packages, letting it type and start
 #                                a Framework fan, Kvantum for the glass Dolphin, Aurorae for the title bars, EasyEffects
-#                                for the speaker preset (only what's missing)
+#                                for the speaker preset, fastfetch for the terminal (only what's missing)
 set -euo pipefail
 
-yes=0 bar="" dock="" boards="" wall="" kitty="" ghostty="" term="" ff="" dsearch="" glow="" floorp="" chromium="" claude="" speakers="" extras="" look="" mode="" color="" menu="" bstyle="" city="" temps="" gap="" power="" inbar="" oldpanel="" own="" barat="" screen="" anims="" lyrics="" hear="" speed="" bright="" size="" oldwidgets="" nscreens=9 text="${FD_TEXT:-}"
-usage() { sed -n '2,40s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+yes=0 bar="" dock="" boards="" wall="" kitty="" ghostty="" term="" ff="" dsearch="" glow="" floorp="" chromium="" claude="" speakers="" extras="" look="" mode="" color="" menu="" bstyle="" city="" temps="" gap="" power="" inbar="" oldpanel="" own="" barat="" screen="" anims="" lyrics="" hear="" speed="" bright="" size="" oldwidgets="" dockapps="" clock="" day="" night="" nscreens=9 text="${FD_TEXT:-}"
+usage() { sed -n '2,42s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 # ---- the choices with more than two answers: what each can be ----
 usual="clock,music,weather"      # the widgets --layout and --widgets add; without them, a new desktop starts empty
 options() { case "$1" in
-  look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun" ;; wall) echo "blackhole swirl dunes dive life still none" ;; ff) echo "dots compact minimal" ;;
-  menu) echo "rail search index lists small kde" ;; bstyle) echo "card bare paper round" ;; temps) echo "c f both" ;; gap) echo "0 6 10 16" ;; power) echo "laptop pc auto" ;;
+  look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun times" ;; wall) echo "blackhole swirl dunes dive life still none" ;; ff) echo "dots compact minimal" ;;
+  menu) echo "rail search index lists small kde" ;; bstyle) echo "card bare paper round" ;; temps) echo "c f both" ;; clock) echo "12 24" ;; oldpanel) echo "top bottom left right" ;; gap) echo "0 6 10 16" ;; power) echo "laptop pc auto" ;;
   color) echo "#f3531a #ff3b3b #ff4fa3 #a970ff #4c8dff #22d3ee #39d353 #39ff14 #ffd60a #f2f2f2 wallpaper" ;;
   barat) echo "top bottom" ;; screen) seq -s ' ' "$nscreens" ;; size) echo "normal large larger" ;; speed) echo "50 100 150" ;; bright) echo "70 100 140" ;;
   own) echo "icons fonts pointer" ;; anims) echo "dissolve minimize maximize desktops" ;;
@@ -59,7 +61,9 @@ fits() {      # can choice $1 be $2?
     color) [[ "$2" =~ ^#[0-9a-f]{6}$ || "$2" = wallpaper ]] ;;
     city) [ "${#2}" -le 80 ] && [[ ! "$2" =~ [[:cntrl:]] ]] ;;
     speed) [[ "$2" =~ ^[0-9]{2,3}$ ]] && [ "$2" -ge 25 ] && [ "$2" -le 200 ] ;; bright) [[ "$2" =~ ^[0-9]{2,3}$ ]] && [ "$2" -ge 40 ] && [ "$2" -le 250 ] ;;
-    boards|inbar|own|anims) [ "$2" != none ] || return 0; [ -n "$2" ] || return 1; for x in ${2//,/ }; do case " $(options "$1") " in *" $x "*) ;; *) return 1 ;; esac; done ;;
+    day|night) [[ "$2" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] ;;
+    dockapps) [ "${#2}" -le 900 ] && [[ "$2" =~ ^[A-Za-z0-9._@+-]+(,[A-Za-z0-9._@+-]+)*$ ]] ;;
+    boards|inbar|own|anims|oldpanel) [ "$2" != none ] || return 0; [ -n "$2" ] || return 1; for x in ${2//,/ }; do case " $(options "$1") " in *" $x "*) ;; *) return 1 ;; esac; done ;;
     *) case " $(options "$1") " in *" $2 "*) [ -n "$2" ] ;; *) return 1 ;; esac ;;
   esac
 }
@@ -70,7 +74,9 @@ while [ $# -gt 0 ]; do
     --text) text=y ;;
     --layout) bar=y dock=y boards="$usual" ;; --no-layout) bar=n dock=n boards=none ;;
     --bar) bar=y ;; --no-bar) bar=n ;; --dock) dock=y ;; --no-dock) dock=n ;; --widgets) boards="$usual" ;; --widgets=*) boards="${1#*=}"; fits boards "$boards" || bad --widgets "names like clock,weather (see --help)" ;; --no-widgets) boards=none ;;
-    --in-bar=*) inbar="${1#*=}"; fits inbar "$inbar" || bad --in-bar "names like meters,music (see --help)" ;; --replace-panel) oldpanel=y ;;
+    --in-bar=*) inbar="${1#*=}"; fits inbar "$inbar" || bad --in-bar "names like meters,music (see --help)" ;; --replace-panel) oldpanel="top,bottom,left,right" ;;
+    --replace-panel=*) oldpanel="${1#*=}"; fits oldpanel "$oldpanel" || bad --replace-panel "names from: $(options oldpanel)" ;;
+    --dock-apps=*) dockapps="${1#*=}"; fits dockapps "$dockapps" || bad --dock-apps "names like files,browser,org.kde.kate" ;;
     --bar-at) barat="${2:-}"; fits barat "$barat" || bad "$1" "$(options barat)"; shift ;;
     --screen) screen="${2:-}"; fits screen "$screen" || bad "$1" "the number of a screen, like 2"; shift ;;
     --clear-widgets) oldwidgets=y ;; --keep-widgets) oldwidgets=n ;;
@@ -93,12 +99,14 @@ while [ $# -gt 0 ]; do
     --extras) extras=y ;; --no-extras) extras=n ;;
     --wallpaper) wall="${2:-}"; case "$wall" in moving|dots) wall=blackhole ;; esac; fits wall "$wall" || bad "$1" "$(options wall)"; shift ;;
     --look) look="${2:-}"; look="${look^}"; fits look "$look" || bad "$1" "$(options look)"; shift ;;
-    --mode) mode="${2:-}"; fits mode "$mode" || bad "$1" "$(options mode)"; shift ;;
+    --mode) mode="${2:-}"; case "$mode" in *-*) day="${mode%-*}" night="${mode#*-}" mode=times; fits day "$day" && fits night "$night" && [[ "$day" < "$night" ]] || bad "$1" "two times, like 07:00-19:00" ;; esac
+      fits mode "$mode" || bad "$1" "dark, light, sun, or two times like 07:00-19:00"; shift ;;
     --accent) color="$(hex "${2:-}")"; fits color "$color" || bad "$1" "a colour like blue or #39ff14"; shift ;;
     --menu) menu="${2:-}"; fits menu "$menu" || bad "$1" "$(options menu)"; shift ;;
     --board-style) bstyle="${2:-}"; fits bstyle "$bstyle" || bad "$1" "$(options bstyle)"; shift ;;
     --city) city="${2:-}"; [ -n "$city" ] && fits city "$city" || bad "$1" "the name of a city"; shift ;;
     --temps) temps="${2:-}"; fits temps "$temps" || bad "$1" "$(options temps)"; shift ;;
+    --clock) clock="${2:-}"; fits clock "$clock" || bad "$1" "$(options clock)"; shift ;;
     --gaps) gap="${2:-}"; case "$gap" in [0-9]|[123][0-9]|40) ;; *) bad "$1" "a number from 0 to 40" ;; esac; shift ;;
     --power) power="${2:-}"; fits power "$power" || bad "$1" "$(options power)"; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -141,10 +149,10 @@ cat <<'T'
 
 T
 # what's there already isn't added again
-has_bar=0 has_dock=0 has_boards="" was_city="" others=0 screens="" nold=0 edges="" shapes=""
+has_bar=0 has_dock=0 has_boards="" was_city="" others=0 screens="" nold=0 edges="" shapes="" pins="" barscreen=""
 foreign="var mine = [$(printf '"local.%s",' $WIDGETS)]; function theirs(d) { return d.widgets().filter(function(w) { return mine.indexOf(w.type) < 0 }) }"      # the desktop widgets that aren't ours
 if [ -z "${FD_TEST:-}" ]; then
-  there="$(plasma "$(cat "$here/installer/panels.js"); $foreign"' var o = "FDN"; function has(cs, t) { return cs.some(function(c) { return c.widgets("local." + t).length > 0 }) }
+  there="$(plasma "$(cat "$here/installer/panels.js" "$here/installer/pins.js"); $foreign"' var o = "FDN"; function has(cs, t) { return cs.some(function(c) { return c.widgets("local." + t).length > 0 }) }
     if (has(panels(), "dotdesktops")) o += " bar"; if (has(panels(), "dotlauncher")) o += " dock";
     [["dotkeys", "shortcuts"], ["dotsysmon", "meters"], ["dotplaying", "music"], ["dottimer", "timer"], ["claudeusage", "claude"], ["dotbatterypercent", "battery"]].forEach(function(b) { if (has(panels(), b[0])) o += " b-" + b[1] });
     if (panels().some(function(p) { return !p.widgets("local.dotdesktops").length && !p.widgets("local.dotlauncher").length })) o += " others";
@@ -152,13 +160,14 @@ if [ -z "${FD_TEST:-}" ]; then
       .forEach(function(b) { if (has(desktops(), b[0])) o += " w-" + b[1] });
     var old = 0; desktops().forEach(function(d) { old += theirs(d).length }); o += " old:" + old; for (var i = 0; i < screenCount; i++) { var g = screenGeometry(i); o += " scr:" + g.x + "," + g.y }
     panels().forEach(function(p) { var bar = p.widgets("local.dotdesktops").length, dock = p.widgets("local.dotlauncher").length;
-      if (bar && p.location == "bottom") o += " barbottom"; if (dock) o += " dockat:" + p.location; if (bar || dock || p.screen < 0) return;
-      o += " pan:" + shape(p) });
+      if (bar && p.location == "bottom") o += " barbottom"; if (bar) o += " barscreen:" + (p.screen + 1); if (dock) o += " dockat:" + p.location; if (bar || dock || p.screen < 0) return;
+      o += " pan:" + shape(p); p.widgets().forEach(function(w) { if (/icontasks|taskmanager/.test(w.type)) { w.currentConfigGroup = ["General"]; o += " pins:" + pinned(w).join(",") } }) });
     var city = ""; panels().concat(desktops()).forEach(function(c) { ["local.dotclock", "local.dotweather"].forEach(function(t) { c.widgets(t).forEach(function(w) {
       w.currentConfigGroup = ["General"]; city = city || String(w.readConfig("city") || "").replace(/[|\n]/g, " ") }) }) }); print(o + " |" + city + "|")' || true)"
   case "$there" in *FDN*"|"*"|"*) was_city="${there#*|}"; was_city="${was_city%%|*}"; there="${there%%|*}" ;; *) there="" ;; esac
   case "$there" in *" others"*) others=1 ;; esac
   nold="$(sed -n 's/.* old:\([0-9]*\).*/\1/p' <<< "$there")"; nold="${nold:-0}"; shapes="$(grep -o 'pan:[^ ]*' <<< "$there" | sed 's/pan://' | paste -sd';' - || true)"
+  pins="$(grep -o 'pins:[^ ]*' <<< "$there" | sed 's/pins://; /^$/d' | paste -sd, - || true)"; barscreen="$(sed -n 's/.* barscreen:\([0-9]*\).*/\1/p' <<< "$there")"
   edges="$(tr ';' '\n' <<< "$shapes" | cut -d/ -f1,2 | paste -sd, -)"      # like 1/bottom,2/left
   # what each screen is called: "Laptop", or the socket it's plugged into
   screens="$(python3 -I - "$(grep -o 'scr:[0-9,-]*' <<< "$there" | sed 's/scr://' | tr '\n' ' ' || true)" "$(kscreen-doctor -j 2>/dev/null || true)" <<'P'
@@ -178,18 +187,19 @@ P
 fi
 nscreens="$(tr '|' '\n' <<< "${screens:-1}" | wc -l)"
 if [ -n "$screen" ] && [ "$screen" -gt "$nscreens" ]; then echo "There's no screen $screen, so the first one is used."; screen=1; fi
-[ -n "$screen" ] || screen=1
+[ -n "$screen" ] || screen="${barscreen:-1}"
+[ "$screen" != 0 ] || screen=1
 # What's set now, for an update, so it keeps what you had: only what you change is set. A new install starts from the defaults.
 now=""; [ ! -d "$state/original" ] || now="$("$HOME/.local/bin/framework-dots-settings" get 2>/dev/null || true)"
 cur() { sed -n "s/^$1=//p" <<< "$now" | head -1; }
-was_mode=dark was_color="#f3531a" was_wall=none was_menu=rail was_bstyle=card was_temps=f was_gap=0 was_power=none was_size=normal was_speed=100 was_bright=100 was_lyrics=y was_hear=y was_anims="dissolve,minimize,maximize,desktops"
+was_clock=auto was_day=07:00 was_night=19:00 was_mode=dark was_color="#f3531a" was_wall=none was_menu=rail was_bstyle=card was_temps=f was_gap=0 was_power=none was_size=normal was_speed=100 was_bright=100 was_lyrics=y was_hear=y was_anims="dissolve,minimize,maximize,desktops"
 if [ -n "$now" ]; then
   case "$(cur fastfetch)" in dots|compact|minimal) [ -n "$ff" ] || ff="$(cur fastfetch)" ;; esac
-  was_mode="$(cur mode)"; case "$(cur mode.auto)" in sun) was_mode=sun ;; off|none|"") ;; *) was_mode="times" ;; esac
+  was_mode="$(cur mode)"; case "$(cur mode.auto)" in sun) was_mode=sun ;; off|none|"") ;; *) was_mode="times" was_day="$(cur mode.auto)"; was_night="${was_day#*-}" was_day="${was_day%-*}" ;; esac
   was_color="$(cur accent)"; was_color="${was_color,,}"; [ "$(cur accent.wallpaper)" != on ] || was_color=wallpaper
   case "$(cur wallpaper)" in dots) was_wall="$(cur wp.Pattern)" ;; picture) was_wall=still ;; esac
   was_menu="$(cur w.dotmenu.layout)"; [ "$(cur appmenu)" != kde ] || was_menu=kde
-  was_bstyle="$(cur boards)"; was_temps="$(cur temps)"; was_power="$(cur power)"; [ "$(cur power.auto)" != on ] || was_power=auto
+  was_bstyle="$(cur boards)"; was_temps="$(cur temps)" was_clock="$(cur clock)"; was_power="$(cur power)"; [ "$(cur power.auto)" != on ] || was_power=auto
   [ "$(cur gaps)" != on ] || was_gap="$(cur gap)"
   was_size="$(cur size)" was_speed="$(cur wp.Speed)" was_bright="$(cur wp.Brightness)"
   [ "$(cur wp.Lyrics)" != off ] || was_lyrics=n; [ "$(cur wp.HearMusic)" != off ] || was_hear=n
@@ -221,6 +231,11 @@ cbrowsers="$(printf '%s\n' "$cprofiles" | while read -r d; do case "$d" in */chr
 # Claude Code: only if it's here and has no status line of its own yet
 claude_ok=0
 if [ -d "$HOME/.claude" ] && claude_line check; then claude_ok=1; fi
+# the terminal programs there are looks for, and which of them are here
+programs="fastfetch fish btop cava bat delta lazygit fzf eza micro nvim"
+here_now="$(for x in $programs; do if command -v "$x" >/dev/null || { [ "$x" = bat ] && command -v batcat >/dev/null; }; then echo "$x"; fi; done | paste -sd' ' -)"
+# the apps in the menu, for the new dock
+apps=""; [ "$has_dock$dock" != 0n ] && [ "$has_dock" = 0 ] && apps="$(python3 -I "$here/installer/apps.py" ${pins//,/ } 2>/dev/null || true)"
 missing="$(bash "$here/system-extras.sh" --check 2>/dev/null || true)"
 # Framework Laptop 13 Pro: a tuned EasyEffects preset for its side-firing speakers (audio/README.md)
 fwpro=0
@@ -254,7 +269,12 @@ if [ -n "$now" ]; then
   [ -n "$speakers" ] || speakers="$(had [ -s "$state/speakers" ])"
   [ -n "$dsearch" ] || dsearch="$(had [ -e "$state/desktop-search" ])"
 fi
-[ -n "$oldpanel" ] || oldpanel=n
+[ -n "$oldpanel" ] || oldpanel=none
+# the new dock starts with what's pinned to your taskbar, if you've made it your own; otherwise with these three
+if [ -z "$dockapps" ]; then dockapps="files,browser,systemsettings"; if [ "$yes" = 0 ] && grep -qvxE 'files|browser|systemsettings|org\.kde\.discover' <<< "$(tr ',' '\n' <<< "${pins:-files}")"; then dockapps="$(tr ',' '\n' <<< "$pins" | awk '!seen[$0]++' | head -12 | paste -sd, -)"; fi; fi
+[ -n "$day" ] || day="$was_day"; [ -n "$night" ] || night="$was_night"
+case "$(locale t_fmt 2>/dev/null)" in *%[rIlp]*) kdeclock=12 ;; *) kdeclock=24 ;; esac
+case "$was_clock" in 12|24) ;; *) was_clock=$kdeclock ;; esac; [ -n "$clock" ] || clock="$was_clock"
 # a new install starts with an empty desktop, unless you'd rather keep the widgets you have. An update, or one without questions, leaves them.
 if [ -z "$oldwidgets" ]; then oldwidgets=n; if [ -z "$now" ] && [ "$yes" = 0 ]; then oldwidgets=y; fi; fi
 [ "$nold" != 0 ] || oldwidgets=n
@@ -268,9 +288,9 @@ add=y; [ ! -s "$state/panels" ] || add=n
 [ -n "$ghostty" ] || ghostty=y; command -v ghostty >/dev/null || ghostty=n
 [ -n "$ff" ] || ff=dots
 # a new install: the black hole, your part of the world's degrees, and on a laptop whichever mode fits the charger
+if [ -z "$now" ] || [ "$was_temps" = none ]; then [ -n "$temps" ] || { temps=c; [ "$(locale measurement 2>/dev/null | head -1)" != 2 ] || temps=f; }; fi
 if [ -z "$now" ]; then
   [ -n "$wall" ] || wall=blackhole
-  [ -n "$temps" ] || { temps=c; [ "$(locale measurement 2>/dev/null | head -1)" != 2 ] || temps=f; }
   [ -n "$power" ] || { power=pc; ! ls -d /sys/class/power_supply/BAT* >/dev/null 2>&1 || power=auto; }
 fi
 [ -n "$wall" ] || wall="$was_wall"; [ -n "$mode" ] || mode="$was_mode"; [ -n "$menu" ] || menu="$was_menu"; [ -n "$bstyle" ] || bstyle="$was_bstyle"
@@ -291,22 +311,51 @@ if [ -z "$kitty" ]; then kitty=n; if command -v kitty >/dev/null && [ ! -e "$C/k
 [ -n "$chromium" ] || chromium=y; [ -n "$cprofiles" ] || chromium=n
 [ -n "$claude" ] || claude=y; [ "$claude_ok" = 1 ] || claude=n
 [ -n "$speakers" ] || speakers=y; [ "$fwpro" = 1 ] || speakers=n
-x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n
+x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n x_fastfetch=n
 for x in $missing; do if [ "$extras" != n ]; then eval "x_$x=y"; else eval "x_$x=n"; fi; done
 # without EasyEffects, the speaker preset moves to the password list (it installs EasyEffects first)
 if [ "$speakers" = y ] && [ -z "$ee" ]; then speakers=n; [ "$extras" = n ] || x_speakers=y; fi
-if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n; fi
+if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n x_fastfetch=n; fi
 
 # The new bar can't go where a panel you're keeping is: it takes the other edge, or stays off if both are taken. Says so in $moved.
 barwant="$barat" moved=""
-taken() { case ",$edges," in *",$screen/$1,"*) return 0 ;; esac; return 1; }
+held() { local e; for e in $(options oldpanel); do ! at "$e" || echo "$e"; done; }      # the edges your panels are on, on this screen
+at() { case ",$edges," in *",$screen/$1,"*) return 0 ;; esac; return 1; }
+taken() { at "$1" || return 1; case ",$oldpanel," in *",$1,"*) return 1 ;; esac; }
 settle_bar() {
-  local other=bottom; [ "$barwant" = top ] || other=top
+  local other=bottom x asked="$oldpanel"; [ "$barwant" = top ] || other=top
+  oldpanel="$(for x in $(held); do case ",$oldpanel," in *",$x,"*) echo "$x" ;; esac; done | paste -sd, -)"; oldpanel="${oldpanel:-none}"
   moved=""; barat="$barwant"
-  if [ "$bar$oldpanel" != yn ] || ! taken "$barwant"; then return 0; fi
-  if ! taken "$other"; then barat="$other"; moved="Your old panel is at the $barwant of the screen, so the new bar goes at the $other. To have it at the $barwant, take off the old panel"
-  else bar=n; moved="You have panels at the top and the bottom of the screen already, so the new bar is left out. To have it, take off the old panels"; fi
+  if [ "$asked" != none ] && [ "$oldpanel" = none ]; then echo "Note: there's no panel of yours to take off there$([ "$nscreens" = 1 ] || echo ", on the screen the new parts go on")."; fi
+  if [ "$bar" = y ] && taken "$barwant"; then
+    if ! taken "$other"; then barat="$other"; moved="Your old panel is at the $barwant of the screen, so the new bar goes at the $other. To have it at the $barwant, take off the old panel"
+    else bar=n; moved="You have panels at the top and the bottom of the screen already, so the new bar is left out. To have it, take off one of them"; fi
+  fi
+  if [ "$has_bar$bar" = 0n ] && [ "$oldpanel" != none ] && [ "$oldpanel" = "$(held | paste -sd, -)" ]; then
+    oldpanel=none; moved="${moved:+$moved. }Without the bar you'd have no clock or tray left, so your old panels stay"; fi
 }
+
+# ---- keyboard shortcuts ----
+# Each key Dotware uses, what for, and what has it now if that's something else (it keeps it: none is ever taken over). "dock": only with the dock.
+shorts=""
+if [ -z "${FD_TEST:-}" ]; then
+  short() {      # KEYCODE KEYS WHAT-FOR WHOSE-IT-MAY-BE [PART]
+    local h app what
+    h="$(ga actionList '(ai)' 4 "$1" 0 0 0 | sed -n 's/^as [0-9]* "\([^"]*\)" "\([^"]*\)" "\([^"]*\)" "\([^"]*\)".*/\1|\2|\3|\4/p' || true)"
+    if [ -z "$h" ] || [[ "$h" =~ ^($4)\| ]]; then h=""; else what="${h##*|}"; h="${h%|*}"; app="${h##*|}"; if [ "$app" = "$what" ]; then h="$app"; else h="$app: $what"; fi; fi
+    printf '%s\t%s\t%s\t%s\n' "$2" "$3" "${5:-}" "$h"
+  }
+  terminal=""; for t in com.mitchellh.ghostty kitty org.kde.konsole; do for d in "$S/applications" /usr/share/applications /usr/local/share/applications; do [ -z "$terminal" ] && [ -f "$d/$t.desktop" ] && terminal="$t.desktop"; done; done
+  shorts="$(
+    short 16777250 Super "Opens the app menu" 'plasmashell\|activate application launcher'
+    short 134217760 Alt+Space "Dot Search" "org.kde.krunner.desktop\|_launch$([ ! -e "$state/alt-space" ] || echo '|plasmashell\|activate widget [0-9]*')" dock
+    [ -z "$terminal" ] || short 268435540 Super+T "Opens a terminal" "kwin\|Edit Tiles|$terminal\|_launch"
+    short 301989972 Super+Shift+T "Edits KDE's window tiles" 'kwin\|Edit Tiles'
+    short 268435528 Super+H "Dictation" 'framework-dots-dictate\|dictate'
+    short 285212690 Super+arrows "Puts the window on one half" 'kwin\|Window Quick Tile Left'
+    short 150994945 Alt+Tab "Switches windows" 'kwin\|Walk Through Windows'
+  )"
+fi
 
 # ---- a look at the computer first ----
 # what could get in the way: "ok", "warn" or "stop" (it can't be installed like this), what it is, and what that means
@@ -340,7 +389,8 @@ choices() {
     n=0; keys=()
     section "STYLE"
     line look "Ready-made look (sets the accent colour, wallpaper and glow)" "$look"
-    line mode "Windows: dark, light, or by the sun (light by day)" "$mode"
+    line mode "Windows: dark, light, by the sun (light by day), or light between two times" "$mode"
+    if [ "$mode" = times ] || [ -n "$gdir" ]; then line day "  Light from" "$day"; line night "  Dark from" "$night"; fi
     line color "Accent colour" "$color"
     line wall "Wallpaper (all but still move; none keeps yours)" "$wall"
     if [ "$wall" != none ] && [ "$wall" != still ] || [ -n "$gdir" ]; then
@@ -351,8 +401,11 @@ choices() {
     section DESKTOP
     if [ "$has_bar" = 1 ]; then note "Top bar: already there"; else line bar "Top bar" "$bar"; if [ "$bar" = y ] || [ -n "$gdir" ]; then line barat "  Where it goes" "$barat"; line inbar "  In it, besides the menu, workspaces and clock" "$inbar"; fi; fi
     if [ "$has_bar$bar" != 0n ] || [ -n "$gdir" ]; then line menu "App menu in the bar" "$menu"; fi
-    if [ "$has_dock" = 1 ]; then note "Dock: already there"; else line dock "Dock, with the app launcher" "$dock"; fi
-    if [ "$others" = 1 ] && { [ "$has_bar$bar" != 0n ] || [ -n "$gdir" ] || { taken top && taken bottom; }; }; then line oldpanel "Take off the panel you have now (uninstalling puts it back)" "$oldpanel"; fi
+    if [ "$has_dock" = 1 ]; then note "Dock: already there"; else line dock "Dock, with the app launcher" "$dock"; if [ "$dock" = y ] || [ -n "$gdir" ]; then line dockapps "  Apps in it" "$dockapps"; fi; fi
+    x="$(held | paste -sd' ' -)"
+    if [ -n "$gdir" ]; then [ "$others" = 0 ] || line oldpanel "" "$oldpanel"
+    elif [[ "$x" = *" "* ]]; then line oldpanel "Take off panels you have now (${x// /, }; uninstalling puts them back)" "$oldpanel"
+    elif [ -n "$x" ] && [ "$has_bar$bar" != 0n ]; then line oldpanel "Take off the panel you have now (uninstalling puts it back)" "$([ "$oldpanel" = none ] && echo n || echo y)"; fi
     if [ "$nscreens" -gt 1 ] && { [ "$has_bar$has_dock" != 11 ] || [ -z "$has_boards" ]; }; then line screen "Screen for the new parts ($(tr '|' '\n' <<< "$screens" | cat -n | awk '{ printf "%s%s is %s", (NR > 1 ? ", " : ""), $1, $2 }'))" "$screen"; fi
     line dsearch "Dot Search opens when you type on the desktop (instead of KRunner)" "$dsearch"
     line glow "Window glow: dots that follow the window you're using (about half a watt)" "$glow"
@@ -365,8 +418,10 @@ choices() {
     if [ "$boards" != none ] || [ -n "$has_boards$gdir" ]; then line bstyle "Widget style" "$bstyle"; fi
     line city "City for the weather (sent to open-meteo.com)" "$city"
     line temps "Degrees" "$temps"
+    line clock "Clock, in hours" "$clock"
     section TERMINAL
     line term "Terminal looks: fastfetch, fish, btop and 8 more (yours are never replaced)" "$term"
+    note "Here now: ${here_now:-none of them}"
     if [ "$term" = y ] || [ -n "$gdir" ]; then line ff "  Fastfetch design" "$ff"; fi
     ! command -v ghostty >/dev/null || line ghostty "Ghostty colours (one line added to your config)" "$ghostty"
     ! command -v kitty >/dev/null || line kitty "kitty colours (replaces kitty.conf)" "$kitty"
@@ -386,6 +441,7 @@ choices() {
           glass) line x_glass "Glass Dolphin: install Kvantum" "$x_glass" ;;
           titlebars) line x_titlebars "Dotted title bars: install KDE's Aurorae engine" "$x_titlebars" ;;
           charge) line x_charge "Battery charge limit: stop charging at 80% from the battery pop-up (a udev rule)" "$x_charge" ;;
+          fastfetch) if [ "$term" = y ] || [ -n "$gdir" ]; then line x_fastfetch "fastfetch: install it, to show your computer's details in the terminal" "$x_fastfetch"; fi ;;
           touchpad) line x_touchpad "Haptic touchpad: set its click force and haptic strength in Dot Settings (a udev rule)" "$x_touchpad" ;;
         esac
       done
@@ -417,7 +473,8 @@ window() {      # shows the choices and reads the answer into them; fails if the
   line() { printf '%s\t%s\t%s\n' "$1" "$3" "$2" >> "$gdir/choices"; keys+=("$1"); }
   section() { :; }; note() { :; }
   choices
-  printf 'info.%s\t%s\n' browsers "$browsers" chromium "$cbrowsers" bar "$has_bar" dock "$has_dock" boards "$has_boards" autosun "$(ls -d /usr/lib/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib64/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib/*-linux-gnu/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so 2>/dev/null | wc -l)" inbar "$(grep -o 'b-[a-z]*' <<< "$there" | sed 's/b-//' | paste -sd, - || true)" others "$others" oldwidgets "$nold" screens "$screens" panels "$shapes" barbottom "$(grep -c ' barbottom' <<< "$there" || true)" dockat "$(grep -o 'dockat:[a-z]*' <<< "$there" | head -1 | cut -d: -f2 || true)" fresh "$([ -d "$state/original" ] && echo n || echo y)" >> "$gdir/choices"
+  printf 'info.%s\t%s\n' browsers "$browsers" chromium "$cbrowsers" bar "$has_bar" dock "$has_dock" boards "$has_boards" autosun "$(ls -d /usr/lib/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib64/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib/*-linux-gnu/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so 2>/dev/null | wc -l)" inbar "$(grep -o 'b-[a-z]*' <<< "$there" | sed 's/b-//' | paste -sd, - || true)" others "$others" oldwidgets "$nold" screens "$screens" panels "$shapes" barbottom "$(grep -c ' barbottom' <<< "$there" || true)" dockat "$(grep -o 'dockat:[a-z]*' <<< "$there" | head -1 | cut -d: -f2 || true)" programs "$here_now" fresh "$([ -d "$state/original" ] && echo n || echo y)" >> "$gdir/choices"
+  { sed 's/^/app\t/' <<< "$apps"; sed 's/^/key\t/' <<< "$shorts"; } | grep -P '^\w+\t.' >> "$gdir/choices" || true
   { sed 's/^/check\t/' <<< "$checks"; [ -z "$news" ] || sed 's/^/news\t/' <<< "$news"; } >> "$gdir/choices"
   window_open "$qml" || return 1
   echo "  The choices are in the window that just opened. To have them here instead, press Ctrl+C and run this again with --text."
@@ -452,6 +509,7 @@ if [ "$yes" = 0 ] && [ -z "$qml" ]; then
   note() { echo "            $1"; }
   if [ -n "$stop" ]; then echo "$stop Nothing was changed."; exit 1; fi
   sed -n 's/^warn\t\(.*\)\t\(.*\)/  Note: \1. \2/p' <<< "$checks"
+  awk -F'\t' '$4 != "" { printf "  Note: %s is used by \"%s\", which keeps it. (Dotware: %s)\n", $1, $4, $2 }' <<< "$shorts"
   case "$news" in "") ;; same) echo "  You have the newest version already. Installing it again repairs Dotware's own files." ;; *) echo; echo "  WHAT'S NEW"; sed 's/^/    - /' <<< "$news"; echo ;; esac
   while :; do
     echo "  The theme itself: always"
@@ -464,15 +522,19 @@ if [ "$yes" = 0 ] && [ -z "$qml" ]; then
       case "$i" in ''|*[!0-9]*) echo "  \"$i\" isn't one of the numbers."; continue ;; esac
       [ "$i" -ge 1 ] && [ "$i" -le "$n" ] || { echo "  There's no $i."; continue; }
       k="${keys[$((i - 1))]}"
-      case "$k" in
-        city|boards|inbar|own|anims)      # these are typed
-          if [ "$k" = city ]; then printf '  City: '; else printf '  Which ones? %s, or none: ' "$(options "$k" | sed 's/ /, /g')"; fi
+      x="$k"; if [ "$k" = oldpanel ] && [ "$(held | wc -l)" = 1 ]; then x=one; fi
+      case "$x" in
+        one) if [ "$oldpanel" = none ]; then oldpanel="$(held)"; else oldpanel=none; fi ;;
+        city|boards|inbar|own|anims|oldpanel|dockapps|day|night)      # these are typed
+          if [ "$k" = city ]; then printf '  City: '; elif [ "$k" = day ] || [ "$k" = night ]; then printf '  What time, like 07:30? '
+          elif [ "$k" = dockapps ]; then cut -f1 <<< "$apps" | paste -sd' ' - | fold -s -w 76 | sed 's/^/    /'; printf '  Which of these, in order? '
+          elif [ "$k" = oldpanel ]; then printf '  Which ones? %s, or none: ' "$(held | paste -sd, - | sed 's/,/, /g')"; else printf '  Which ones? %s, or none: ' "$(options "$k" | sed 's/ /, /g')"; fi
           read -r v || v=""; if [ "$k" != city ]; then v="$(echo ${v//,/ } | tr ' ' ',')"; fi
-          if fits "$k" "$v"; then printf -v "$k" '%s' "$v"; else echo "  That wasn't one of them."; fi ;;
+          if fits "$k" "$v"; then printf -v "$k" '%s' "$v"; else echo "  That wasn't one of them."; fi
+          if [ "$k" = oldpanel ] && [ "$oldpanel" != none ] && [ "$has_bar" = 0 ] && at top && at bottom && ! { taken top && taken bottom; }; then bar=y; fi ;;
         *) v="$(options "$k") $(options "$k")"      # the next one, and round again
           case " $v " in *" ${!k} "*) v="${v#*"${!k}" }" ;; esac; printf -v "$k" '%s' "${v%% *}"
-          case "$k" in look) use_look all ;; color|wall|speed|bright|hear) look=none ;; glow) if [ "$glow" = y ] && [ "$gap" = 0 ]; then gap=10; fi ;; barat) barwant="$barat" ;;
-            oldpanel) if [ "$oldpanel" = y ] && [ "$has_bar" = 0 ] && taken top && taken bottom; then bar=y; fi ;; esac ;;
+          case "$k" in look) use_look all ;; color|wall|speed|bright|hear) look=none ;; glow) if [ "$glow" = y ] && [ "$gap" = 0 ]; then gap=10; fi ;; barat) barwant="$barat" ;; esac ;;
       esac
     done
     echo
@@ -480,11 +542,19 @@ if [ "$yes" = 0 ] && [ -z "$qml" ]; then
 fi
 [ -z "$qml" ] || barwant="$barat"
 settle_bar; [ -z "$moved" ] || echo "Note: $moved$([ "$yes" = 0 ] || echo " (--replace-panel)")."
+[[ "$day" < "$night" ]] || { day=07:00 night=19:00; [ "$mode" != times ] || echo "Light has to come before dark in the day, so it's light from 07:00 to 19:00."; }
+# only apps that are here
+if [ "$dock" = y ] && [ "$dockapps" != none ] && [ -n "$apps" ]; then
+  x="$(tr ',' '\n' <<< "$dockapps" | grep -vxF -f <(cut -f1 <<< "$apps") | paste -sd, - | sed 's/,/, /g' || true)"
+  dockapps="$(tr ',' '\n' <<< "$dockapps" | grep -xF -f <(cut -f1 <<< "$apps") | paste -sd, - || true)"; dockapps="${dockapps:-none}"
+  [ -z "$x" ] || echo "Not on this computer, so not in the dock: $x."
+fi
+[ "$term" = y ] || x_fastfetch=n
 # Dot Search on the desktop needs the dock's launcher
 [ "$dock" = y ] || [ "$has_dock" = 1 ] || dsearch=n
 
 # ---- the extras that need a password: before the files, so the checks below find what they installed ----
-xtra=""; for x in dictation typing fan glass titlebars charge speakers touchpad; do v="x_$x"; [ "${!v}" != y ] || xtra="$xtra $x"; done
+xtra=""; for x in dictation typing fan glass titlebars charge speakers touchpad fastfetch; do v="x_$x"; [ "${!v}" != y ] || xtra="$xtra $x"; done
 if [ -n "$xtra" ]; then
   echo "Setting up the extras you picked ($(echo $xtra | sed 's/ /, /g')). This asks for your password once."
   step 4 "Setting up the extras: enter your password when KDE asks"
@@ -505,10 +575,10 @@ step 12 "Saving your current settings"
 conf="kdeglobals kwinrc breezerc dolphinrc ksplashrc plasmarc kcminputrc kitty/kitty.conf plasmashellrc plasma-org.kde.plasma.desktop-appletsrc kdedefaults"
 save() { local f; for f in $conf; do if [ -e "$C/$f" ]; then mkdir -p "$1/$(dirname "$f")"; cp -a "$C/$f" "$1/$f"; fi; done; }
 bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$bak" "$state"; save "$bak"
-cp "$here/uninstall.sh" "$here/common.sh" "$state/"
+cp "$here/uninstall.sh" "$here/common.sh" "$here/installer/pins.js" "$state/"
 # and its window: the installer's own, with the pictures it needs. The fonts and the wallpaper it shows are the installed ones.
 rm -rf "$state/installer"; mkdir -p "$state/installer/pictures" "$state/wallpapers"
-cp "$here"/installer/{Install.qml,place.js,tint.frag.qsb,dots.frag.qsb} "$here/icons/hicolor/dotware.svg" "$state/installer/"; cp "$here"/installer/pictures/{w-*,bar,dock,dock-left}.png "$here"/installer/pictures/{pat-*,bare-still}.jpg "$state/installer/pictures/"
+cp "$here"/installer/{Install.qml,place.js,tint.frag.qsb,dots.frag.qsb} "$here/icons/hicolor/dotware.svg" "$state/installer/"; cp "$here"/installer/pictures/{w-*,bar,bar24,dock,dock-left}.png "$here"/installer/pictures/{pat-*,bare-still}.jpg "$state/installer/pictures/"
 ln -sfn "$S/fonts" "$state/fonts"; ln -sfn "$S/plasma/wallpapers" "$state/wallpapers/plugin"
 # for Dot Settings: the password extras, and what the glass Dolphin needs once Kvantum is there
 cp "$here/system-extras.sh" "$state/system-extras.sh"; mkdir -p "$state/extras"; cp "$here/kvantum/dolphin" "$here/kvantum/plasma-dolphin-kvantum.conf" "$state/extras/"
@@ -884,11 +954,11 @@ busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 |
 # Super+T opens a terminal, and Edit Tiles moves to Super+Shift+T. Only if they're still KDE's defaults and the key is free.
 tiles='4 kwin "Edit Tiles" KWin "Toggle Tiles Editor"'
 # Once: a key you've changed or taken off since stays that way.
-if [ ! -e "$state/edit-tiles-moved" ] && [ "$(eval ga shortcutKeys as $tiles)" = "a(ai) 1 4 268435540 0 0 0" ]; then
+if [ ! -e "$state/edit-tiles-moved" ] && [ "$(eval ga shortcutKeys as $tiles)" = "a(ai) 1 4 268435540 0 0 0" ] && [ "$(ga actionList '(ai)' 4 301989972 0 0 0)" = "as 0" ]; then
   eval ga setForeignShortcutKeys "'asa(ai)'" $tiles 1 4 301989972 0 0 0 >/dev/null && touch "$state/edit-tiles-moved"
 fi
 if [ ! -e "$state/terminal-shortcut" ] && [ "$(ga actionList '(ai)' 4 268435540 0 0 0)" = "as 0" ]; then
-  term=""; for t in com.mitchellh.ghostty kitty org.kde.konsole; do for d in "$S/applications" /usr/share/applications /usr/local/share/applications; do [ -z "$term" ] && [ -f "$d/$t.desktop" ] && term="$t.desktop"; done; done
+  term="$terminal"
   if [ -n "$term" ]; then
     ga doRegister as 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" >/dev/null
     ga setForeignShortcutKeys 'asa(ai)' 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" 1 4 268435540 0 0 0 >/dev/null && echo "$term" > "$state/terminal-shortcut"
@@ -934,7 +1004,7 @@ if [ "$ready" = 1 ]; then
   sleep 4
   if [ -n "$parts" ]; then
     yn() { if [ "$1" = y ]; then echo true; else echo false; fi; }
-    out="$(plasma "var want = { at: \"$barat\", screen: $((screen - 1)), alone: $(yn "$oldpanel"), bar: $(yn "$bar"), dock: $(yn "$dock"), inbar: [$([ "$inbar" = none ] || sed 's/[a-z]*/"&"/g' <<< "$inbar")], boards: [$([ "$boards" = none ] || sed 's/[a-z]*/"&"/g' <<< "$boards")] };
+    out="$(plasma "var want = { at: \"$barat\", screen: $((screen - 1)), gone: [$([ "$oldpanel" = none ] || sed 's/[a-z]*/"&"/g' <<< "$oldpanel")], apps: [$([ "$dockapps" = none ] || sed 's/[^,]\{1,\}/"&"/g' <<< "$dockapps")], bar: $(yn "$bar"), dock: $(yn "$dock"), inbar: [$([ "$inbar" = none ] || sed 's/[a-z]*/"&"/g' <<< "$inbar")], boards: [$([ "$boards" = none ] || sed 's/[a-z]*/"&"/g' <<< "$boards")] };
 $(cat "$here/installer/place.js")
 $(cat "$here/layout.js")" || true)"
     ids="$(sed -n 's/.*FDIDS \(ok[0-9 ]*\)\..*/\1/p' <<< "$out")" spots="$(sed -n 's/.*FDSPOTS \([0-9.,:= ]*\) END.*/\1/p' <<< "$out")"
@@ -1024,10 +1094,12 @@ $(cat "$here/taskbar.js")" || true)" in
   fi
   if [ "$has_boards$boards" != none ] && [ "$bstyle" != "$was_bstyle" ]; then st boards "$bstyle"; fi
   case "$has_bar$bar,$has_boards,$boards" in 0n,*weather*|1*|0y*)
-    [ "$city" = "$was_city" ] || st city "$city"; [ "$temps" = "$was_temps" ] || st temps "$temps" ;; esac
+    { [ "$city" = "$was_city" ] && [ -z "${parts:+$city}" ]; } || st city "$city"; { [ "$temps" = "$was_temps" ] && [ -z "$parts" ]; } || st temps "$temps" ;; esac      # (what was just added has neither)
+  if [ "$clock" != "$was_clock" ] || [ -n "$parts" ]; then st clock "$([ "$clock" = "$kdeclock" ] && echo auto || echo "$clock")"; fi
   [ "$power" = "$was_power" ] || st power "$power"
   # Light or dark. (An update stays in the one it was in, and the terminals' colours follow.)
-  if [ "$mode" != "$was_mode" ]; then st mode.auto off; st "$([ "$mode" = sun ] && echo mode.auto || echo mode)" "$mode"
+  if [ "$mode" != "$was_mode" ] || { [ "$mode" = times ] && [ "$day-$night" != "$was_day-$was_night" ]; }; then st mode.auto off
+    case "$mode" in sun) st mode.auto sun ;; times) st mode.auto "$day-$night" ;; *) st mode "$mode" ;; esac
   elif [ "$(cur mode)" = light ]; then timeout 20 "$HOME/.local/bin/framework-dots-mode" >/dev/null 2>&1 || true; fi
 elif [ -n "$parts" ]; then
   echo "The taskbar took too long to come back, so these weren't added: $parts. Your style wasn't set either. Log in again and rerun this."
@@ -1048,15 +1120,14 @@ else rm -f "$state/commit"; fi
 if [ "$ready" = 1 ]; then
   move="" old="" oldw=""
   if [ "$screen" != 1 ]; then for x in ${ids#ok}; do move="$move @$((screen - 1)):$x"; done; fi
-  if [ "$oldpanel" = y ]; then
-    on='panels().filter(function(p) { return p.widgets("local.dotdesktops").length > 0 }).map(function(p) { return p.screen })'; [ "$bar" != y ] || on="[$((screen - 1))]"
-    old="$(plasma "var ours = $on;"' print("FDO " + panels().filter(function(p) { return ours.indexOf(p.screen) >= 0 && !p.widgets("local.dotdesktops").length && !p.widgets("local.dotlauncher").length }).map(function(p) { return p.id }).join(" ") + ".")' | sed -n 's/.*FDO \([0-9 ]*\)\..*/\1/p' || true)"
-    [ -n "$old" ] || echo "Kept your old panel, because it's on another screen."
+  if [ "$oldpanel" != none ]; then
+    on='panels().filter(function(p) { return p.widgets("local.dotdesktops").length > 0 }).map(function(p) { return p.screen })'; [ "$has_bar" = 1 ] || on="[$((screen - 1))]"
+    old="$(plasma "var ours = $on, go = \",$oldpanel,\";"' print("FDO " + panels().filter(function(p) { return ours.indexOf(p.screen) >= 0 && go.indexOf("," + p.location + ",") >= 0 && !p.widgets("local.dotdesktops").length && !p.widgets("local.dotlauncher").length }).map(function(p) { return p.id }).join(" ") + ".")' | sed -n 's/.*FDO \([0-9 ]*\)\..*/\1/p' || true)"
   fi
   [ "$oldwidgets" != y ] || oldw="$(plasma "$foreign"' var o = "FDO"; desktops().forEach(function(d) { theirs(d).forEach(function(w) { o += " " + d.id + "." + w.id }) }); print(o + " END")' | sed -n 's/.*FDO \([0-9. ]*\) END.*/\1/p' || true)"
   if [ -n "$move$old$oldw${spots// /}" ]; then
     trayrestart="" again=1      # this restarts it too
-    had="${old:+your old panel}"; [ -z "$oldw" ] || had="${had:+$had and }the desktop widgets you had"
+    had="${old:+your old panel}"; [[ ! "$old" =~ [0-9]\ [0-9] ]] || had="your old panels"; [ -z "$oldw" ] || had="${had:+$had and }the desktop widgets you had"
     # shellcheck disable=SC2086  # one word for each
     if panels_do off $move $old $oldw $spots; then [ -z "$had" ] || echo "Took off $had. Uninstalling puts everything back."
     else
@@ -1072,7 +1143,7 @@ if [ -n "${again:-}" ] && shell_ready; then sleep 2; fi      # the command below
 if [ -z "$gdir" ] && [ -n "$fresh" ] && [ "$ready" = 1 ] && [ "${FD_TOUR:-}" != no ]; then setsid "$HOME/.local/bin/framework-dots-settings" tour >/dev/null 2>&1 < /dev/null & fi
 echo
 echo "Done. Everything is reloaded; reopen any apps that are open to see the new fonts and colours in them."
-if [ "$others$oldpanel" = 1n ] && [ "$bar$dock" != nn ]; then echo "To remove your old panel: right-click it, choose Show Panel Configuration, then Remove."; fi
+if [ "$others$oldpanel" = 1none ] && [ "$bar$dock" != nn ]; then echo "To remove your old panel: right-click it, choose Show Panel Configuration, then Remove."; fi
 same="$(settings setup 2>/dev/null)"
 if [ -n "$same" ]; then [ -z "$gdir" ] || printf '%s\n' "$same" > "$gdir/setup"; echo "To get this same setup on another computer (it leaves out your city):"; echo "  $same"; fi
 echo "To undo everything:  bash ~/.local/share/framework-dots/uninstall.sh"

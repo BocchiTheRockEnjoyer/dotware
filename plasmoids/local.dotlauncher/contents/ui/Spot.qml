@@ -33,6 +33,7 @@ import org.kde.taskmanager as TaskManager
 // typing on the desktop: whatever was typed is waiting in ~/.cache/framework-dots/search when it opens.
 Kicker.DashboardWindow {
     id: spot
+    readonly property string hm: ({ "12": "h:mm AP", "24": "HH:mm" })[Plasmoid.configuration.hours] || Qt.locale().timeFormat(Locale.ShortFormat)      // 12 or 24 hours (Dot Settings), or as KDE has it
     required property var owner
     signal done()
     backgroundColor: "transparent"
@@ -297,7 +298,7 @@ Kicker.DashboardWindow {
     }
     // ---- quiet: Do Not Disturb for a while ----
     function timeText(d) {
-        var t = Qt.formatTime(d, Qt.locale().timeFormat(Locale.ShortFormat)), now = new Date()
+        var t = Qt.formatTime(d, hm), now = new Date()
         return d.toDateString() === now.toDateString() ? t : d.getTime() - now.getTime() < 2 * 86400000 ? "tomorrow " + t : Qt.formatDate(d, "ddd") + " " + t
     }
     readonly property bool quietNow: { var t = nm.notificationsInhibitedUntil; return !!t && !isNaN(t.getTime()) && t.getTime() > Date.now() }
@@ -357,7 +358,7 @@ Kicker.DashboardWindow {
         var a = answers[key]; if (!a) return []
         function row(title, sub, say, copy) { return { answer: true, title: title, sub: sub || "", say: " \u2192 " + say, copyText: copy === undefined ? title : copy, verb: "Copy", label: "SYSTEM", lead: "", eq: true } }
         if (key === "ip") return (a.addrs || []).length ? a.addrs.map(x => row(x[1], (x[2] ? x[2] + " \u00b7 " : "") + x[0], x[1])) : [row("Not connected", "", "not connected", "")]
-        if (key === "uptime") { var since = new Date(Date.now() - a.up * 1000); return [row("Up " + span(a.up), "since " + since.toLocaleString(Qt.locale(), Locale.ShortFormat), "up " + span(a.up))] }
+        if (key === "uptime") { var since = new Date(Date.now() - a.up * 1000); return [row("Up " + span(a.up), "since " + since.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + " " + Qt.formatTime(since, hm), "up " + span(a.up))] }
         if (key === "disk") return (a.disks || []).map(x => row(gb(x[2] - x[1]) + " free of " + gb(x[2]), x[0] + " \u00b7 " + Math.round(x[1] / x[2] * 100) + "% used", gb(x[2] - x[1]) + " free" + (a.disks.length > 1 ? " on " + x[0] : "")))
         if (key === "battery") {
             if (a.pct === undefined) return [row("No battery", "", "no battery", "")]

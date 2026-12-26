@@ -115,6 +115,7 @@ QQC2.ApplicationWindow {
         titlebars: ["Dotted title bars", "Installs KDE's Aurorae engine, and switches the dotted title bars on."],
         charge: ["Battery charge limit", "A udev rule, so the battery pop-up can stop charging at 80%. On a Framework laptop, also a kernel option that turns on the kernel's standard charge limit."],
         speakers: ["EasyEffects", "Installs EasyEffects, for speaker presets."],
+        fastfetch: ["fastfetch", "Installs the program that shows your computer's details in the terminal."],
         touchpad: ["Haptic touchpad", "A udev rule, so Dot Settings can set the touchpad's click force and haptic strength."]
     })
     function checkExtras() {
@@ -1002,7 +1003,20 @@ QQC2.ApplicationWindow {
                                 onActivated: i => app.set("temps", values[i])
                             }
                         }
-                        WSetting { wkey: "w.dotclock.showDate"; name: "Date in the bar"; about: "Next to the time. 12 or 24 hours and the date's look come from Plasma's <b>Region &amp; Language</b>." }
+                        Setting {
+                            name: "Clock"
+                            about: "12 or 24 hours, in the bar, the widgets, the pop-ups and Dot Search. <b>Same as KDE</b> follows Plasma's <b>Region &amp; Language</b>."
+                            visible: app.loaded && (app.s.clock || "none") !== "none"
+                            QQC2.ComboBox {
+                                readonly property var values: ["auto", "12", "24"]
+                                model: ["Same as KDE", "12-hour", "24-hour"]
+                                currentIndex: values.indexOf(app.s.clock)
+                                displayText: currentIndex < 0 ? "Mixed" : currentText
+                                enabled: app.busy === 0
+                                onActivated: i => app.set("clock", values[i])
+                            }
+                        }
+                        WSetting { wkey: "w.dotclock.showDate"; name: "Date in the bar"; about: "Next to the time. The date's look comes from Plasma's <b>Region &amp; Language</b>." }
                         WSetting { wkey: "w.dotclock.showSun"; name: "The sun's path"; about: "In the pop-up: sunrise, sunset and where the sun is now." }
                         WSetting { wkey: "w.dotclock.showHours"; name: "Next 12 hours"; about: "In the pop-up: the temperature and the chance of rain." }
                         WSetting { wkey: "w.dotclock.showDays"; name: "Seven-day forecast"; about: "In the pop-up." }

@@ -4,27 +4,27 @@
   "logo": { "type": "file", "source": "~/.config/fastfetch/framework-dots.txt", "color": { "1": "38;2;243;83;26" }, "padding": { "top": 1, "left": 2, "right": 4 } },
   "display": {
     "separator": " ",
+    "brightColor": false,
     "color": { "keys": "90" },
     "key": { "width": 11 },
     "percent": { "type": 3, "color": { "green": "39", "yellow": "39", "red": "31" } },
-    "bar": { "width": 24, "char": { "elapsed": "●", "total": "●" }, "border": { "left": "", "right": "" }, "color": { "elapsed": "38;2;243;83;26", "total": "2;90" } }
+    "bar": { "width": 20, "char": { "elapsed": "●", "total": "●" }, "border": { "left": "", "right": "" }, "color": { "elapsed": "38;2;243;83;26", "total": "2;90" } }
   },
   "modules": [
     "break",
-    { "type": "title", "color": { "user": "1;38;2;243;83;26", "at": "90", "host": "1" } },
+    { "type": "host", "key": " ", "format": "\u001b[1;38;2;243;83;26m{vendor}\u001b[0;1m {name}" },
     "break",
-    { "type": "host", "key": "machine", "format": "{name:-28}" },
+    { "type": "cpu", "key": "cpu", "format": "{name}" },
+    { "type": "gpu", "key": "gpu", "format": "{name}" },
+    { "type": "memory", "key": "memory", "format": "{used} of {total}" },
+    { "type": "disk", "key": "storage", "folders": "/", "format": "{size-used} of {size-total}" },
+    { "type": "display", "key": "display", "format": "{width}x{height}, {refresh-rate} Hz" },
+    "break",
     { "type": "os", "key": "system", "format": "{pretty-name}" },
     { "type": "kernel", "key": "kernel", "format": "{release}" },
     { "type": "de", "key": "desktop", "format": "{pretty-name} {version}" },
-    { "type": "cpu", "key": "cpu", "format": "{name}" },
-    { "type": "gpu", "key": "gpu", "format": "{name}" },
     { "type": "packages", "key": "packages" },
     { "type": "uptime", "key": "uptime" },
-    "break",
-    { "type": "memory", "key": "memory", "format": "{percentage-bar}  {percentage}" },
-    { "type": "disk", "key": "disk", "folders": "/", "format": "{size-percentage-bar}  {size-percentage}" },
-    { "type": "battery", "key": "battery", "format": "{capacity-bar}  {capacity}" },
-    "break"
+    { "type": "battery", "key": "battery", "format": "{capacity-bar}  {capacity}" }
   ]
 }

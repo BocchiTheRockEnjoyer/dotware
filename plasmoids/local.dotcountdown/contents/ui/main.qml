@@ -9,6 +9,7 @@ import "DotFont.js" as DotFont
 // day the date was set.
 PlasmoidItem {
     id: root
+    readonly property string hm: ({ "12": "h:mm AP", "24": "HH:mm" })[Plasmoid.configuration.hours] || Qt.locale().timeFormat(Locale.ShortFormat)      // 12 or 24 hours (Dot Settings), or as KDE has it
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: fullRepresentation
 
@@ -78,7 +79,7 @@ PlasmoidItem {
             if (unitW) { DotFont.write(put, font, w.unit[0], x + k, y + k, 2); DotFont.write(put, font, w.unit[1], x + k, y + 14 * k - font.A.length, 2) }
         }
         var when = w.goal.toLocaleDateString(en, "ddd d MMM"), year = w.goal.getFullYear()
-        when += c.time ? " " + Qt.formatTime(w.goal, Qt.locale().timeFormat(Locale.ShortFormat)) : year !== new Date().getFullYear() ? " " + year : ""
+        when += c.time ? " " + Qt.formatTime(w.goal, root.hm) : year !== new Date().getFullYear() ? " " + year : ""
         when = when.replace(/[\u202f\u00a0]/g, " ").toUpperCase()
         if (DotFont.width(font, when) > 60 * k) when = when.slice(4)       // no room for the day of the week
         middle(when, 25 * k, 3)

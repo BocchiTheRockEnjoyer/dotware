@@ -44,8 +44,9 @@ curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/dotware/main/g
 ```
 
 A window opens with a live picture of your desktop, which changes as you pick: a ready-made look or your own colour and
-wallpaper, light or dark windows, how big everything is, where the bar goes and what's in it, the app menu, and which
-widgets you want. You can keep your own icons, fonts and pointer.
+wallpaper, light or dark windows (or both, by the sun or at set times), how big everything is, where the bar goes and
+what's in it, the app menu, the apps in the dock, which widgets you want, and a 12 or 24-hour clock. You can keep your own
+icons, fonts and pointer. It also shows Dotware's shortcuts, and which of them something else is using already.
 
 Your desktop starts empty. Widgets you have now are taken off unless you untick that, and uninstalling puts them back.
 Nothing changes until you press **Install**, and only the extras ask for your password.
@@ -55,7 +56,8 @@ Nothing changes until you press **Install**, and only the extras ask for your pa
 Prefer the terminal? Add `-s -- --text` to the end of the command. You get the same choices as a numbered page there, and
 also when the window can't open (it needs `qt6-declarative`, or `qml-qt6` on Debian and Ubuntu).
 
-Your own panels stay unless you tick **Take off my old panel**, and then uninstalling puts them back as they were.
+Your own panels stay unless you tick **Take off my old panel**. If you have more than one, you pick which. Uninstalling puts
+them back as they were.
 
 There's no need to log out afterwards: everything reloads by itself. Your old settings are saved first. If you don't like
 it, press **Put it all back** on the last page, or [uninstall it](#uninstall) later. To update, run the same command again, or use **Dot Settings** → **Updates**. It shows
@@ -132,7 +134,7 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
   each of its extras on or off (clipboard, money, quick answers, quit, windows, timers, quiet, contacts, recent files)
   and how many site searches it lists
 - **Bar:** the app menu (Dot Menu in five layouts, or KDE's own) and what each pop-up shows. Battery: the pop-up's layout (Tiles, Cell, Dial or Small), the graph, this week, last sleep, busiest now (and how many), health, the
-  low-battery glow and its level, and measuring sleep. Clock and weather: °C, °F or both, the date in the bar,
+  low-battery glow and its level, and measuring sleep. Clock and weather: °C, °F or both, 12 or 24 hours, the date in the bar,
   the sun's path, the hourly and seven-day forecast, wind, humidity, UV and air pressure.
   Focus Timer: the pop-up's layout (Candle, Dial, Hourglass, Big time or Small), the three round lengths, the break and the week's tally. Wi-Fi: the band switch and VPN name.
   Notification center: each quick button. System monitor: the pop-up's layout (Tiles, Dials, Chip, Skyline or Small) and each part. Only widgets you have are listed
@@ -145,7 +147,7 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
   It also checks that your charge limit is in force, and what sleeping costs: if the laptop never reaches real
   hardware sleep (an HDMI or DisplayPort card often stops it), it says so
 
-Anything Plasma, a pop-up or a widget's own **Configure** already changes (shortcuts, fonts, 12 or 24 hours, your city,
+Anything Plasma, a pop-up or a widget's own **Configure** already changes (shortcuts, fonts, your city,
 hiding things from the bar) stays there; Dot Settings has buttons that open the right page.
 
 ### The bar and desktop
@@ -351,6 +353,7 @@ Things the installer can do with your password, if your computer is missing them
   limit on there anyway; running this extra once takes that back out.)
 - **Haptic touchpad:** a rule that lets Dot Settings set the touchpad's click force and haptic strength without
   `sudo` (Dotware sets them again after login and waking, since the touchpad forgets them)
+- **fastfetch:** installs it, for the terminal looks
 - **Framework 13 Pro speakers:** installs EasyEffects, for the speaker preset (see [audio](audio/README.md))
 
 Skipped them? **Dot Settings** → **Updates** → **Extras**.

@@ -151,6 +151,13 @@ def temps(v):
     if v != "both": widget_set(WEATHER, "fahrenheit", v == "f")
     widget_set(WEATHER, "bothUnits", v == "both", "There's no clock or weather board.")
 
+CLOCKS = ["local.dotclock", "local.dotweather", "local.dotbatterypercent", "local.dottimer", "local.dotcountdown", "local.dotlauncher"]
+def clock(v):
+    """12 or 24 hours wherever a time is shown; auto: the way KDE has it. The clock board has a switch of its own, from before."""
+    pick(v, "auto", "12", "24")
+    widget_set(CLOCKS, "hours", "" if v == "auto" else v)
+    widget_set("local.dotboard", "use24", not re.search("%[rIlp]", out("locale", "t_fmt")) if v == "auto" else v == "24")
+
 def wall_set(key, value):
     r = plasma('var n = 0; desktops().forEach(function (d) { if (d.wallpaperPlugin == %s) { d.currentConfigGroup = ["Wallpaper", %s, "General"];'
                ' d.writeConfig(%s, %s); d.reloadConfig(); n++ } }); print("n=" + n)' % (js(WALL), js(WALL), js(key), js(value)))
@@ -206,7 +213,7 @@ def plasma_get():
     boards and in the bar, KDE's bell, the focus rounds' switches, and every widget option (from the first of
     each widget; a choice is "mixed" when two of a widget differ)"""
     lines = plasma(EACH + """
-    var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", bell = "on", quiet = "none", fdim = "none", temps = "none", seen = {};
+    var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", bell = "on", quiet = "none", fdim = "none", temps = "none", clock = "none", seen = {};
     function say(v, d) { if (v === undefined || v === null || v === "") v = d; return v === true || v === "true" ? "on" : off(v) ? "off" : v }
     desktops().forEach(function (d) {
       if (d.wallpaperPlugin == wall) { if (wp != "dots") { wp = "dots"; d.currentConfigGroup = ["Wallpaper", wall, "General"];
@@ -221,14 +228,16 @@ def plasma_get():
     each(%s, function (t) { if (list(t.readConfig("hiddenItems")).indexOf(%s) >= 0) bell = "off" });
     each("local.dottimer", function (w) { quiet = off(w.readConfig("focusQuiet")) ? "off" : "on"; fdim = off(w.readConfig("focusDim")) ? "off" : "on" });
     each(%s, function (w) { var t = say(w.readConfig("bothUnits"), false) == "on" ? "both" : off(w.readConfig("fahrenheit")) ? "c" : "f"; temps = temps == "none" || temps == t ? t : "mixed" });
-    print("temps=" + temps + "\\nquiet=" + quiet + "\\nfocusdim=" + fdim + "\\nwallpaper=" + wp + "\\n" + o
+    each(%s, function (w) { var t = String(w.readConfig("hours") || "auto"); clock = clock == "none" || clock == t ? t : "mixed" });
+    each("local.dotboard", function (w) { var t = say(w.readConfig("use24"), false) == "on" ? "24" : "12"; if (clock == "none") clock = t; else if (clock != "auto" && clock != t) clock = "mixed" });
+    print("clock=" + clock + "\\ntemps=" + temps + "\\nquiet=" + quiet + "\\nfocusdim=" + fdim + "\\nwallpaper=" + wp + "\\n" + o
           + "boards=" + boards + "\\ndense=" + dense(%s) + "\\ndense.bar=" + dense(%s) + "\\nbell=" + bell + "\\n");
     each(Object.keys(opts).map(function (t) { return "local." + t }), function (w) {
       var t = String(w.type).replace("local.", "");
       Object.keys(opts[t]).forEach(function (k) { var d = opts[t][k], n = "w." + t + "." + k, v = say(w.readConfig(k), Array.isArray(d) ? d[0] : d);
         if (seen[n] === undefined) seen[n] = v; else if (Array.isArray(d) && seen[n] != v) seen[n] = "mixed" }) });
     Object.keys(seen).forEach(function (n) { print(n + "=" + seen[n] + "\\n") })
-    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(BOARDS), js(TRAY), js(KBELL), js(WEATHER), js(BOARDS), js(DENSE_BAR)))
+    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(BOARDS), js(TRAY), js(KBELL), js(WEATHER), js(CLOCKS), js(BOARDS), js(DENSE_BAR)))
     return dict(l.split("=", 1) for l in lines if "=" in l)
 
 
@@ -701,7 +710,7 @@ KEYS = {
     "boards": lambda v: widget_set(BOARDS, "boardStyle", pick(v, "card", "bare", "paper", "round"), "There are no Dot Boards on the desktop."),
     "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
     "dense.bar": lambda v: widget_set(DENSE_BAR, "dense", is_on(v)),
-    "temps": temps, "appmenu": appmenu,
+    "temps": temps, "clock": clock, "appmenu": appmenu,
     "city": lambda v: widget_set(WEATHER, "city", " ".join(v.split())[:80], "There's no clock or weather board."),
     "quiet": lambda v: widget_set("local.dottimer", "focusQuiet", is_on(v), TIMER_GONE),
     "focusdim": lambda v: widget_set("local.dottimer", "focusDim", is_on(v), TIMER_GONE),
@@ -915,19 +924,19 @@ def update_run():
 def setup_line():
     """the command that installs what you have here. Your city isn't in it, since these get shared, and neither is anything that needs a password"""
     s, a = get(), ["--yes"]
-    found = dict(l.split("=", 1) for l in plasma("""
-    var bar = null, at = "top", dock = false, here = [], parts = { dotkeys: "shortcuts", dotsysmon: "meters", dotplaying: "music", dottimer: "timer", claudeusage: "claude", dotbatterypercent: "battery" };
+    found = dict(l.split("=", 1) for l in plasma(read(STATE + "/pins.js") + """
+    var bar = null, at = "top", dock = false, here = [], pins = [], parts = { dotkeys: "shortcuts", dotsysmon: "meters", dotplaying: "music", dottimer: "timer", claudeusage: "claude", dotbatterypercent: "battery" };
     var boards = { dotboard: "clock", dotmedia: "music", dotweather: "weather", dotcalendar: "calendar", dotnotes: "notes", dotsystem: "system", dotcountdown: "countdown", dotphone: "phone" };
-    panels().forEach(function (p) { if (p.widgets("local.dotlauncher").length) dock = true;
+    panels().forEach(function (p) { if (p.widgets("local.dotlauncher").length) { dock = true; p.widgets("org.kde.plasma.icontasks").forEach(function (w) { w.currentConfigGroup = ["General"]; pins = pinned(w) }) }
       if (bar === null && p.widgets("local.dotdesktops").length) { at = p.location; bar = Object.keys(parts).filter(function (w) { return p.widgets("local." + w).length }).map(function (w) { return parts[w] }) } });
     desktops().forEach(function (d) { for (var w in boards) if (d.widgets("local." + w).length && here.indexOf(boards[w]) < 0) here.push(boards[w]) });
-    print("at=" + at + "\\nbar=" + (bar === null ? "" : bar.join(",") || "none") + "\\ndock=" + (dock ? "y" : "") + "\\nboards=" + here.join(","))""") if "=" in l)
+    print("at=" + at + "\\nbar=" + (bar === null ? "" : bar.join(",") || "none") + "\\ndock=" + (dock ? "y" : "") + "\\nboards=" + here.join(",") + "\\napps=" + pins.join(","))""") if "=" in l)
     if found.get("bar"): a += ["--bar"] + ([] if found["bar"].count(",") == 5 else ["--in-bar=" + found["bar"]]) + (["--bar-at", "bottom"] if found.get("at") == "bottom" else [])
-    if found.get("dock"): a.append("--dock")
+    if found.get("dock"): a += ["--dock"] + (["--dock-apps=" + found["apps"]] if re.fullmatch("[A-Za-z0-9._@+,-]+", found.get("apps", "")) and found["apps"] != "files,browser,systemsettings" else [])
     if found.get("boards"): a.append("--widgets=" + found["boards"])
     def add(option, key, *allowed):
         if s.get(key) in allowed: a.extend([option, s[key]])
-    if s.get("mode.auto") == "sun": a += ["--mode", "sun"]
+    if s.get("mode.auto", "off") not in ("off", "none"): a += ["--mode", s["mode.auto"]]
     elif s.get("mode") == "light": a += ["--mode", "light"]
     if s.get("accent.wallpaper") == "on": a += ["--accent", "wallpaper"]
     elif re.fullmatch("#[0-9a-fA-F]{6}", s.get("accent", "")): a += ["--accent", "'" + s["accent"].lower() + "'"]
@@ -942,7 +951,7 @@ def setup_line():
         if s.get("appmenu") == "kde": a += ["--menu", "kde"]
         else: add("--menu", "w.dotmenu.layout", "rail", "search", "index", "lists", "small")
     if found.get("boards"): add("--board-style", "boards", "card", "bare", "paper", "round")
-    add("--temps", "temps", "c", "f", "both")
+    add("--temps", "temps", "c", "f", "both"); add("--clock", "clock", "12", "24")
     if s.get("glow") == "on": a.append("--glow")
     if s.get("size") in ("large", "larger"): a += ["--size", s["size"]]
     fx = [x for x in KDE_FX if s.get("fx." + x) == "on"]
@@ -968,7 +977,7 @@ def remove():
 
 
 # ---- the extras that need your password (system-extras.sh) ----
-EXTRAS, HELPER = ("dictation", "typing", "fan", "glass", "titlebars", "charge", "speakers", "touchpad"), STATE + "/system-extras.sh"
+EXTRAS, HELPER = ("dictation", "typing", "fan", "glass", "titlebars", "charge", "speakers", "touchpad", "fastfetch"), STATE + "/system-extras.sh"
 
 def glass():
     """the glass Dolphin, once Kvantum is installed: Dolphin's own wrapper, and our Kvantum style if you haven't picked one"""

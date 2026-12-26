@@ -14,6 +14,7 @@ import org.kde.taskmanager as TaskManager
 // Dot Search can start and stop them ("timer 10m tea", "focus 50", "stopwatch") through the "remote" setting.
 PlasmoidItem {
     id: root
+    readonly property string clockAs: ({ "12": "h:mm AP", "24": "HH:mm" })[Plasmoid.configuration.hours] || Qt.locale().timeFormat(Locale.ShortFormat)      // 12 or 24 hours (Dot Settings), or as KDE has it
     property int tab: 0                       // 0 focus, 1 timer, 2 stopwatch, 3 today
     property real now: Date.now()
 
@@ -278,7 +279,7 @@ PlasmoidItem {
         readonly property string look: ["dial", "hourglass", "big", "small"].indexOf(Plasmoid.configuration.layout) >= 0 ? Plasmoid.configuration.layout : "candle"
         readonly property bool small: look === "small"
         readonly property real wide: Math.max(264, tabs.implicitWidth)
-        function until(end) { return "until " + Qt.formatTime(new Date(end), Qt.locale().timeFormat(Locale.ShortFormat)) }
+        function until(end) { return "until " + Qt.formatTime(new Date(end), root.clockAs) }
         id: full
 
         component BigTime: Text { font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 30; color: Kirigami.Theme.textColor; Layout.alignment: Qt.AlignHCenter }

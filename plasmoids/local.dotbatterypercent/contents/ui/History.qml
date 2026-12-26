@@ -16,7 +16,7 @@ Item {
     property color accent: "orange"
     property color green: "green"
     property bool charging: false   // now
-    readonly property bool twelve: /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))
+    property bool twelve: true       // 12-hour clock times
     implicitWidth: dots.width
     implicitHeight: dots.height + stamp.implicitHeight + 4
 

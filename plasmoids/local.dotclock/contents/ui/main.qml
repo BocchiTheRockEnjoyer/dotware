@@ -35,8 +35,9 @@ PlasmoidItem {
             : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Showers" : c <= 86 ? "Snow showers" : "Thunderstorm"
     }
     function compass(d) { return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(d / 45) % 8] }
-    function clockOf(t) { var h = Number(t.slice(11, 13)), m = Number(t.slice(14, 16)); return new Date(2000, 0, 1, h, m).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) }
-    function hourOf(t) { var h = Number(t.slice(11, 13)); return Qt.locale().timeFormat(Locale.ShortFormat).toLowerCase().indexOf("a") >= 0 ? (h % 12 || 12) + (h < 12 ? "a" : "p") : String(h).padStart(2, "0") }
+    readonly property string hm: ({ "12": "h:mm AP", "24": "HH:mm" })[Plasmoid.configuration.hours] || Qt.locale().timeFormat(Locale.ShortFormat)      // 12 or 24 hours (Dot Settings), or as KDE has it
+    function clockOf(t) { var h = Number(t.slice(11, 13)), m = Number(t.slice(14, 16)); return Qt.formatTime(new Date(2000, 0, 1, h, m), hm) }
+    function hourOf(t) { var h = Number(t.slice(11, 13)); return hm.toLowerCase().indexOf("a") >= 0 ? (h % 12 || 12) + (h < 12 ? "a" : "p") : String(h).padStart(2, "0") }
     function uvWord(u) { return u < 3 ? "low" : u < 6 ? "moderate" : u < 8 ? "high" : u < 11 ? "very high" : "extreme" }
     property string place: ""
     property string err: ""
@@ -125,7 +126,7 @@ PlasmoidItem {
         var mins = Math.max(5, Math.round((r.start - Date.now()) / 300000) * 5), long = Math.round((r.end - r.start) / 900000) * 15
         var what = r.snow ? "Snow" : r.heavy ? "Heavy rain" : "Rain"
         var title = what + " in about " + mins + " min"
-        var body = (r.snow ? "snow" : r.heavy ? "heavy rain" : "light rain") + " from " + Qt.formatTime(new Date(r.start), Qt.locale().timeFormat(Locale.ShortFormat))
+        var body = (r.snow ? "snow" : r.heavy ? "heavy rain" : "light rain") + " from " + Qt.formatTime(new Date(r.start), root.hm)
                  + (r.open ? ", for over an hour." : long >= 15 ? ", for about " + (long >= 60 ? Math.floor(long / 60) + " h" + (long % 60 ? " " + long % 60 + " min" : "") : long + " min") + "." : ".")
         body = body.charAt(0).toUpperCase() + body.slice(1)
         fetcher.connectSource("notify-send -a Weather -i " + (r.snow ? "weather-snow" : "weather-showers") + " '" + title + "' '" + body.replace(/'/g, "") + "' # rain" + Date.now())
@@ -142,7 +143,7 @@ PlasmoidItem {
         Text {
             id: row
             anchors.centerIn: parent
-            text: (Plasmoid.configuration.showDate ? root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + "  " : "") + root.now.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
+            text: (Plasmoid.configuration.showDate ? root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + "  " : "") + Qt.formatTime(root.now, root.hm)
             font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor
             anchors.horizontalCenterOffset: drops.visible ? -(drops.width + 6) / 2 : 0
         }
@@ -192,8 +193,8 @@ PlasmoidItem {
                     Small { Layout.alignment: Qt.AlignRight; opacity: 0.6; text: root.cur ? root.place + ", feels " + root.degrees(root.cur.apparent_temperature) : "" }
                     Small {
                         visible: root.rainSoon || root.err !== ""; Layout.alignment: Qt.AlignRight; color: Kirigami.Theme.highlightColor
-                        text: root.err ? root.err : !root.rain ? "" : (root.rain.snow ? "Snow" : "Rain") + (root.rain.now ? " now" : " from " + Qt.formatTime(new Date(root.rain.start), Qt.locale().timeFormat(Locale.ShortFormat)))
-                              + (root.rain.open ? "" : " until " + Qt.formatTime(new Date(root.rain.end), Qt.locale().timeFormat(Locale.ShortFormat)))
+                        text: root.err ? root.err : !root.rain ? "" : (root.rain.snow ? "Snow" : "Rain") + (root.rain.now ? " now" : " from " + Qt.formatTime(new Date(root.rain.start), root.hm))
+                              + (root.rain.open ? "" : " until " + Qt.formatTime(new Date(root.rain.end), root.hm))
                     }
                 }
                 DotIcon { visible: root.cur !== null; pitch: 4; color: Kirigami.Theme.highlightColor; rows: root.icons[root.cur ? root.kind(root.cur.weather_code, root.cur.is_day) : "cloud"] }

@@ -8,6 +8,7 @@ import org.kde.plasma.components as PC
 
 PlasmoidItem {
     id: root
+    readonly property string hm: ({ "12": "h:mm AP", "24": "HH:mm" })[Plasmoid.configuration.hours] || Qt.locale().timeFormat(Locale.ShortFormat)      // 12 or 24 hours (Dot Settings), or as KDE has it
     // warnings keep their own red whatever the accent colour (framework-dots-accent only rewrites the theme's orange shades)
     readonly property color warn: "#ff3d2e"
 
@@ -349,7 +350,7 @@ PlasmoidItem {
         readonly property string stateLine: doing + (speed ? " \u00b7 " + speed : "")
         readonly property string span: root.charging ? (filling && root.percent < 99 ? root.info["time to full"] || "" : "") : root.info["time to empty"] || ""
         readonly property string remaining: span ? root.fmtTime(span) + (root.charging ? " to full" : " left") : root.held ? "Held at " + root.percent + "%" : ""
-        readonly property string until: span ? (root.charging ? "at " : "until ") + Qt.formatTime(new Date(Date.now() + root.minutes(span) * 60000), Qt.locale().timeFormat(Locale.ShortFormat)) : ""
+        readonly property string until: span ? (root.charging ? "at " : "until ") + Qt.formatTime(new Date(Date.now() + root.minutes(span) * 60000), root.hm) : ""
 
         // the small numbers, by name; ones with nothing to say are left out
         readonly property var nap: root.lastSleep
@@ -400,7 +401,7 @@ PlasmoidItem {
                 id: past; x: 12; y: 27
                 opacity: root.history.length > 0 ? 1 : 0       // keeps its space while loading, so the pop-up doesn't change size
                 columns: root.history; start: root.histStart; rows: root.dense ? 30 : 15; pitch: (parent.width - 24) / root.histCols
-                ink: root.ink; accent: Kirigami.Theme.highlightColor; green: view.green; charging: root.charging
+                ink: root.ink; accent: Kirigami.Theme.highlightColor; green: view.green; charging: root.charging; twelve: /a/i.test(root.hm)
             }
         }
         // what's busiest now: a few, and the rest with a click

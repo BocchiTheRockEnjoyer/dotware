@@ -114,7 +114,7 @@ PlasmoidItem {
         storm: ["....###....", "..##...#...", ".#......##.", "#.........#", "#.........#", ".#########.", ".....xx....", "....xx.....", "...xxxxx...", ".....xx....", "....xx....."] })
     function kind(c, day) { return c <= 1 ? (day === 0 ? "moon" : "sun") : c === 2 ? (day === 0 ? "cloud" : "partly") : c === 3 ? "cloud" : c <= 48 ? "fog" : c >= 95 ? "storm" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "snow" : "rain" }
     function words(c) { return c === 0 ? "CLEAR" : c === 1 ? "FAIR" : c === 2 ? "CLOUDY" : c === 3 ? "OVERCAST" : c <= 48 ? "FOG" : c <= 57 ? "DRIZZLE" : c <= 67 ? "RAIN" : c <= 77 ? "SNOW" : c <= 82 ? "SHOWERS" : c <= 86 ? "SNOW" : "STORM" }
-    readonly property bool twelve: /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))
+    readonly property bool twelve: ({ "12": true, "24": false })[Plasmoid.configuration.hours] ?? /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))      // 12 or 24 hours (Dot Settings), or as KDE has it
     function stamp(h) { return twelve ? (h % 12 || 12) + (h < 12 ? "AM" : "PM") : h + ":00" }
     function plain(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase() }
 

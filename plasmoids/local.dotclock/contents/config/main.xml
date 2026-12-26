@@ -17,4 +17,6 @@
     <entry name="showPressure" type="Bool"><default>false</default></entry>
     <!-- "Dense dots": four finer dots for each on the meters, graphs and pictures (set from Dot Settings) -->
     <entry name="dense" type="Bool"><default>false</default></entry>
+<!-- clock times: 12, 24, or empty for KDE's own (set from Dot Settings) -->
+<entry name="hours" type="String"><default></default></entry>
 </group></kcfg>
