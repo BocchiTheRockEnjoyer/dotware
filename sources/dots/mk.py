@@ -57,7 +57,7 @@ G={
 'run':".#......... .##........ .###....... .####...... .#####..... .######.... .#####..... .####...... .###....... .##........ .#.........",
 'check':"........... ..........# .........## ........##. .......##.. #.....##... ##...##.... .##.##..... ..###...... ...#....... ...........",
 'phone':"..#######.. ..#.....#.. ..#.....#.. ..#.....#.. ..#.....#.. ..#.....#.. ..#.....#.. ..#.....#.. ..#######.. ..#..#..#.. ..#######..",
-'apps':"##..###..## ##..###..## ........... ........... ##..###..## ##..###..## ##..###..## ........... ........... ##..###..## ##..###..##",
+'apps':"##..##..##. ##..##..##. ........... ........... ##..##..##. ##..##..##. ........... ........... ##..##..##. ##..##..##. ...........",
 'bell':".....#..... ....###.... ...#...#... ..#.....#.. ..#.....#.. ..#.....#.. ..#.....#.. .#.......#. .#########. ........... ....###....",
 }
 P='preferences-desktop-';Y='preferences-system-'
@@ -65,8 +65,9 @@ M={'krunner':'search','plasma-search':'search','ktip':'info','preferences-deskto
 for n,k in M.items():
     r=G[k].split(); assert len(r)==11 and all(len(x)==11 for x in r),(k,len(r),[len(x) for x in r])
     a=[];b=[]
+    o=2 if k=='apps' else 1     # nine even blocks are 10 dots wide, so they sit half a dot in to be centred
     for y,row in enumerate(r):
         for x,c in enumerate(row):
-            if c in '#R': a.append(f'<circle cx="{2*x+1}" cy="{2*y+1}" r=".85"/>')
+            if c in '#R': a.append(f'<circle cx="{2*x+o}" cy="{2*y+o}" r=".85"/>')
     open(f'{out}/{n}.svg','w').write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="22" height="22"><defs><style id="current-color-scheme" type="text/css">.ColorScheme-Text{color:#fcfcfc;}</style></defs><g class="ColorScheme-Text" fill="currentColor">'+''.join(a)+'</g>'+('<g fill="#f3531a">'+''.join(b)+'</g>' if b else '')+'</svg>')
 print(len(M))
