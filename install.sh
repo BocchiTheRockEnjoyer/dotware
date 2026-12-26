@@ -6,7 +6,7 @@
 #   --bar, --dock, --widgets     add the top bar, the dock or the desktop widgets (--no-bar and so on: don't)
 #   --widgets=clock,weather      only these widgets: clock music weather calendar notes system countdown phone
 #   --layout / --no-layout       all three, or none of them
-#   --bar-at top|bottom          where the new bar goes (at the bottom, the new dock goes on the left)
+#   --bar-at top|bottom          where the new bar goes (the new dock takes the first free edge: bottom, left or right)
 #   --screen 1|2|...             which screen the new bar, dock and widgets go on
 #   --clear-widgets              takes off the desktop widgets you have now; uninstalling puts them back
 #   --in-bar=LIST                what the new bar has besides the menu, workspaces and clock: shortcuts meters music timer claude battery, or none
@@ -141,7 +141,7 @@ cat <<'T'
 
 T
 # what's there already isn't added again
-has_bar=0 has_dock=0 has_boards="" was_city="" others=0 screens="" nold=0 bottoms=""
+has_bar=0 has_dock=0 has_boards="" was_city="" others=0 screens="" nold=0 edges="" shapes=""
 foreign="var mine = [$(printf '"local.%s",' $WIDGETS)]; function theirs(d) { return d.widgets().filter(function(w) { return mine.indexOf(w.type) < 0 }) }"      # the desktop widgets that aren't ours
 if [ -z "${FD_TEST:-}" ]; then
   there="$(plasma "$foreign"' var o = "FDN"; function has(cs, t) { return cs.some(function(c) { return c.widgets("local." + t).length > 0 }) }
@@ -152,12 +152,21 @@ if [ -z "${FD_TEST:-}" ]; then
       .forEach(function(b) { if (has(desktops(), b[0])) o += " w-" + b[1] });
     var old = 0; desktops().forEach(function(d) { old += theirs(d).length }); o += " old:" + old; for (var i = 0; i < screenCount; i++) { var g = screenGeometry(i); o += " scr:" + g.x + "," + g.y }
     panels().forEach(function(p) { var bar = p.widgets("local.dotdesktops").length, dock = p.widgets("local.dotlauncher").length;
-      if (bar && p.location == "bottom") o += " barbottom"; if (dock && p.location == "left") o += " dockleft"; if (!bar && !dock && p.location == "bottom") o += " bot:" + (p.screen + 1) });
+      if (bar && p.location == "bottom") o += " barbottom"; if (dock) o += " dockat:" + p.location; if (bar || dock || p.screen < 0) return;
+      // its shape, for the picture: screen, edge, thickness, length, alignment, offset, floating, the size of the screen, and what is where on it (i icons, t text)
+      var up = p.location == "left" || p.location == "right", g = screenGeometry(p.screen), end = 0, bits = [];
+      p.widgets().forEach(function(w) { var q = w.geometry, a = Math.round(up ? q.y : q.x), n = Math.round(up ? q.height : q.width); if (!(n > 4) || /spacer|separator/.test(w.type)) return;
+        end = Math.max(end, a + n); var tasks = /tasks|taskmanager/.test(w.type), c = 1;
+        if (tasks) { w.currentConfigGroup = ["General"]; var l = w.readConfig("launchers"); if (typeof l === "string") l = l ? l.split(",") : []; c = Math.max(1, Math.min(l && l.length || 4, Math.floor(n / p.height))) }
+        bits.push((/clock|tray/.test(w.type) ? "t" : "i") + a + "-" + n + "-" + c) });
+      var full = up ? g.height : g.width, long = p.lengthMode == "fill" ? full : p.lengthMode == "custom" ? Math.max(p.minimumLength, Math.min(end + 8, p.maximumLength)) : end ? end + 8 : full / 3;
+      o += " pan:" + [p.screen + 1, p.location, p.height, Math.round(long), p.alignment, Math.round(p.offset) || 0, p.floating ? 1 : 0, g.width, g.height, bits.join("_")].join("/") });
     var city = ""; panels().concat(desktops()).forEach(function(c) { ["local.dotclock", "local.dotweather"].forEach(function(t) { c.widgets(t).forEach(function(w) {
       w.currentConfigGroup = ["General"]; city = city || String(w.readConfig("city") || "").replace(/[|\n]/g, " ") }) }) }); print(o + " |" + city + "|")' || true)"
   case "$there" in *FDN*"|"*"|"*) was_city="${there#*|}"; was_city="${was_city%%|*}"; there="${there%%|*}" ;; *) there="" ;; esac
   case "$there" in *" others"*) others=1 ;; esac
-  nold="$(sed -n 's/.* old:\([0-9]*\).*/\1/p' <<< "$there")"; nold="${nold:-0}"; bottoms="$(grep -o 'bot:[0-9]*' <<< "$there" | sed 's/bot://' | paste -sd, - || true)"
+  nold="$(sed -n 's/.* old:\([0-9]*\).*/\1/p' <<< "$there")"; nold="${nold:-0}"; shapes="$(grep -o 'pan:[^ ]*' <<< "$there" | sed 's/pan://' | paste -sd';' - || true)"
+  edges="$(tr ';' '\n' <<< "$shapes" | cut -d/ -f1,2 | paste -sd, -)"      # like 1/bottom,2/left
   # what each screen is called: "Laptop", or the socket it's plugged into
   screens="$(python3 -I - "$(grep -o 'scr:[0-9,-]*' <<< "$there" | sed 's/scr://' | tr '\n' ' ' || true)" "$(kscreen-doctor -j 2>/dev/null || true)" <<'P'
 import json, re, sys
@@ -404,7 +413,7 @@ window() {      # shows the choices and reads the answer into them; fails if the
   line() { printf '%s\t%s\t%s\n' "$1" "$3" "$2" >> "$gdir/choices"; keys+=("$1"); }
   section() { :; }; note() { :; }
   choices
-  printf 'info.%s\t%s\n' browsers "$browsers" chromium "$cbrowsers" bar "$has_bar" dock "$has_dock" boards "$has_boards" autosun "$(ls -d /usr/lib/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib64/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib/*-linux-gnu/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so 2>/dev/null | wc -l)" inbar "$(grep -o 'b-[a-z]*' <<< "$there" | sed 's/b-//' | paste -sd, - || true)" others "$others" oldwidgets "$nold" screens "$screens" bottoms "$bottoms" barbottom "$(grep -c ' barbottom' <<< "$there" || true)" dockleft "$(grep -c ' dockleft' <<< "$there" || true)" fresh "$([ -d "$state/original" ] && echo n || echo y)" >> "$gdir/choices"
+  printf 'info.%s\t%s\n' browsers "$browsers" chromium "$cbrowsers" bar "$has_bar" dock "$has_dock" boards "$has_boards" autosun "$(ls -d /usr/lib/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib64/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib/*-linux-gnu/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so 2>/dev/null | wc -l)" inbar "$(grep -o 'b-[a-z]*' <<< "$there" | sed 's/b-//' | paste -sd, - || true)" others "$others" oldwidgets "$nold" screens "$screens" panels "$shapes" barbottom "$(grep -c ' barbottom' <<< "$there" || true)" dockat "$(grep -o 'dockat:[a-z]*' <<< "$there" | head -1 | cut -d: -f2 || true)" fresh "$([ -d "$state/original" ] && echo n || echo y)" >> "$gdir/choices"
   { sed 's/^/check\t/' <<< "$checks"; [ -z "$news" ] || sed 's/^/news\t/' <<< "$news"; } >> "$gdir/choices"
   window_open "$qml" || return 1
   echo "  The choices are in the window that just opened. To have them here instead, press Ctrl+C and run this again with --text."
@@ -464,7 +473,7 @@ if [ "$yes" = 0 ] && [ -z "$qml" ]; then
     echo
   done
 fi
-if [ "$bar$barat" = ybottom ] && [ "$oldpanel" = n ]; then case ",$bottoms," in *",$screen,"*) echo "Note: your old panel is at the bottom too, so it and the new bar overlap. Adding --replace-panel takes it off, or right-click it to remove it." ;; esac; fi
+if [ "$bar$oldpanel" = yn ]; then case ",$edges," in *",$screen/$barat,"*) echo "Note: your old panel is at the $barat too, so it and the new bar overlap. Adding --replace-panel takes it off, or right-click it to remove it." ;; esac; fi
 # Dot Search on the desktop needs the dock's launcher
 [ "$dock" = y ] || [ "$has_dock" = 1 ] || dsearch=n
 

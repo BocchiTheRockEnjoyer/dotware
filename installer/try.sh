@@ -2,6 +2,7 @@
 # Opens the installer's window to look at and click through. Nothing is installed or changed: this never runs install.sh,
 # it only shows every choice there is (looking up the city you type is real) and pretends to work on them. Its one folder, in /tmp, goes when the window closes.
 #   installer/try.sh           a new install
+#   installer/try.sh --dock    the same, for someone who has a dock and a top bar already
 #   installer/try.sh --fail    one that stops partway
 #   installer/try.sh --update  an update
 #   installer/try.sh --remove  taking it off
@@ -13,10 +14,11 @@ d="$(mktemp -d)"; trap 'rm -rf "$d"' EXIT
 for c in look:Dotware mode:dark color:#f3531a wall:blackhole bar:y barat:top menu:rail size:normal own:none speed:100 bright:100 lyrics:y hear:y anims:dissolve,minimize,maximize,desktops screen:1 oldwidgets:y inbar:shortcuts,meters,music,timer,claude,battery oldpanel:n dock:y dsearch:n glow:n gap:0 power:auto boards:none bstyle:card city: temps:c term:y ff:dots ghostty:y kitty:y floorp:y chromium:y claude:y x_speakers:y x_dictation:y x_typing:y x_fan:y x_glass:y x_titlebars:y x_charge:y x_touchpad:y; do
   printf '%s\t%s\t\n' "${c%%:*}" "${c#*:}"
 done > "$d/choices"
-printf 'info.%s\t%s\n' browsers "Floorp, Firefox" chromium "Chrome, Brave" bar 0 dock 0 boards "" autosun 1 others 1 oldwidgets 2 screens "Laptop|HDMI-A-1" bottoms 1 fresh y pretend y >> "$d/choices"
+printf 'info.%s\t%s\n' browsers "Floorp, Firefox" chromium "Chrome, Brave" bar 0 dock 0 boards "" autosun 1 others 1 oldwidgets 2 screens "Laptop|HDMI-A-1" panels "1/bottom/46/1440/center/0/1/1440/960/i16-38-1_i58-1118-4_t1185-116-1_t1305-82-1_i1392-32-1" fresh y pretend y >> "$d/choices"
 printf 'check\t%s\t%s\t\n' ok "Plasma 6" ok "Enough space" ok Online >> "$d/choices"
 case "${1:-}" in
-  --update) sed -i 's/^info.fresh.*/info.fresh\tn/; /^info.others/d; /^oldpanel/d; /^inbar/d; /^bar/d; /^dock/d; /^boards/d; /^barat/d; /^own/d; /^screen/d; /^oldwidgets/d; /^info.bottoms/d; s/^info.bar.*/info.bar\t1/; s/^info.dock.*/info.dock\t1/; s/^info.boards.*/info.boards\tclock,music,weather/; /^x_/s/\ty/\tn/' "$d/choices"
+  --dock) sed -i 's#^info.panels.*#info.panels\t1/bottom/56/420/center/0/1/1440/960/i12-48-1_i64-336-6;1/top/30/1440/center/0/0/1440/960/i4-26-1_t1240-90-1_t1336-96-1#' "$d/choices" ;;
+  --update) sed -i 's/^info.fresh.*/info.fresh\tn/; /^info.others/d; /^oldpanel/d; /^inbar/d; /^bar/d; /^dock/d; /^boards/d; /^barat/d; /^own/d; /^screen/d; /^oldwidgets/d; /^info.panels/d; s/^info.bar.*/info.bar\t1/; s/^info.dock.*/info.dock\t1/; s/^info.boards.*/info.boards\tclock,music,weather/; /^x_/s/\ty/\tn/' "$d/choices"
     printf 'news\t%s\n' "Add an installer window with a live preview of each choice" "Add dotted weather icons" "Fix the app menu's icon sizes and spacing" "And 4 more" >> "$d/choices" ;;
   --remove) printf '%s\t%s\t\n' color "#f3531a" wall blackhole bstyle card boards clock,music,weather rules y > "$d/choices"
     printf 'info.%s\t%s\n' remove y bar 1 dock 1 oldpanel "old panel and desktop widgets" old y pretend y >> "$d/choices" ;;

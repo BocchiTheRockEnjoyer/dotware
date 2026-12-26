@@ -113,13 +113,19 @@ Window {
     readonly property var screens: (info.screens || "").split("|")
     // where things go, as layout.js decides it: the dock is on the left when something has the bottom already
     readonly property bool barLow: val.barat !== undefined ? val.barat === "bottom" : info.barbottom === "1"
-    readonly property bool lowPanel: val.oldpanel !== "y" && (info.bottoms || "").split(",").indexOf(val.screen || "1") >= 0
-    readonly property bool dockLeft: val.dock === undefined ? info.dockleft === "1" : (barLow && has("bar")) || lowPanel
+    // the panels you have now, on the screen that's being set up, as install.sh found them
+    readonly property var panels: (info.panels || "").split(";").filter(p => p).map(p => { var a = p.split("/")
+        return { screen: a[0], edge: a[1], thick: Number(a[2]), long: Number(a[3]), align: a[4], offset: Number(a[5]), floats: a[6] === "1", w: Number(a[7]), h: Number(a[8]),
+                 bits: (a[9] || "").split("_").filter(b => b).map(b => { var c = b.slice(1).split("-").map(Number); return { text: b[0] === "t", at: c[0], size: c[1], many: c[2] } }) } }).filter(p => p.screen === (val.screen || "1"))
+    function edgeTaken(e) { return val.oldpanel !== "y" && panels.some(p => p.edge === e) }
+    readonly property bool clash: val.bar === "y" && edgeTaken(barLow ? "bottom" : "top")
+    readonly property string clashes: "Your old panel is at the " + (barLow ? "bottom" : "top") + " too, and the two would overlap. Tick \"Take off my old panel\"" + (now.id === "review" ? " under Your desktop" : " below") + (edgeTaken(barLow ? "top" : "bottom") ? "." : ", or pick the " + (barLow ? "top." : "bottom."))
+    readonly property string dockSide: val.dock === undefined ? info.dockat || "bottom" : ["bottom", "left", "right"].filter(e => !edgeTaken(e) && !(e === "bottom" && barLow && has("bar")))[0] || "left"
     readonly property real big: ({ large: 1.2, larger: 1.4 })[val.size] || 1
     readonly property bool moves: ["still", "none"].indexOf(val.wall) < 0
     readonly property var known: ({
-        bar: { name: "Bar", about: "The app menu, workspaces, music, clock, battery and Wi-Fi. Your own panels stay" + (info.others === "1" ? ", unless you say otherwise below." : ".") },
-        barat: { name: "Where the bar goes", about: val.barat === "bottom" && lowPanel ? "Your old panel is at the bottom too, and the two would overlap. Tick \"Take off my old panel\" below, or pick the top." : val.barat === "bottom" ? "Along the bottom, like Windows and KDE's own. The dock goes on the left." : "Along the top, with the dock at the bottom.", options: [["top", "Top"], ["bottom", "Bottom"]], needs: () => val.bar === "y", needsWhat: "This is for the bar." },
+        bar: { name: "Bar", about: clash ? clashes : "The app menu, workspaces, music, clock, battery and Wi-Fi. Your own panels stay" + (info.others === "1" ? ", unless you say otherwise below." : ".") },
+        barat: { name: "Where the bar goes", about: clash ? clashes : val.barat === "bottom" ? "Along the bottom, like Windows and KDE's own. The dock goes on the " + dockSide + "." : "Along the top, like a Mac.", options: [["top", "Top"], ["bottom", "Bottom"]], needs: () => val.bar === "y", needsWhat: "This is for the bar." },
         screen: { name: "Screen", about: "Where the new bar, dock and widgets go. The wallpaper is on all of them.", options: screens.map((n, i) => [String(i + 1), n]), needs: () => val.bar === "y" || val.dock === "y" || (val.boards || "none") !== "none", needsWhat: "This is for the bar, dock and widgets." },
         own: { name: "Keep my own", many: true, about: own[0] === "none" ? "Tick any you'd rather keep. Otherwise you get dotted icons, a dotted pointer and the Space Mono font." : "Stays as you have it, now and when you update.", options: [["icons", "Icons"], ["fonts", "Fonts"], ["pointer", "Pointer"]] },
         size: { name: "Size", about: ({ normal: "Everything as big as it is now.", large: "Everything on screen a fifth bigger: the bar, widgets, pop-ups and your apps.", larger: "Everything on screen two fifths bigger: the bar, widgets, pop-ups and your apps." })[val.size] || "", options: [["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]] },
@@ -133,7 +139,7 @@ Window {
                  options: [["shortcuts", "Shortcuts"], ["meters", "CPU and memory"], ["music", "Music"], ["timer", "Focus timer"], ["claude", "AI usage"], ["battery", "Battery"]], needs: () => val.bar === "y", needsWhat: "This is in the bar." },
         oldpanel: { name: "Take off my old panel", about: "The panel you have now, on the screen the bar goes on. Uninstalling puts it back just as it is.", needs: () => has("bar"), needsWhat: "Without the bar, you'd have no clock or tray left." },
         rules: { name: "Take out the system rules too", about: "They let dictation type and set the charge limit, the fan and the touchpad. KDE asks for your password." },
-        dock: { name: "Dock", about: "Your apps " + (dockLeft ? "on the left of the screen, as the bottom is taken." : "at the bottom of the screen.") + " The nine dots open the app launcher and Dot Search." },
+        dock: { name: "Dock", about: "Your apps " + (dockSide !== "bottom" ? "on the " + dockSide + " of the screen, as the bottom is taken." : "at the bottom of the screen.") + " The nine dots open the app launcher and Dot Search." },
         look: { name: "Start from a look", wide: true, about: ({ Dotware: "Orange dots and the black hole.", Phosphor: "Green, like an old screen, over drifting dunes.", Quiet: "White, slow and dim, without the glow.", Tide: "Blue, with a slow swirl." })[val.look] || "Your own mix. Pick one to start over from it.",
                 options: [["Dotware", "Dotware"], ["Phosphor", "Phosphor"], ["Quiet", "Quiet"], ["Tide", "Tide"]] },
         mode: { name: "Windows", about: ({ dark: "Dark windows.", light: "Light grey windows. The desktop, bar and widgets stay dark.", sun: "Light windows by day and dark ones after sunset, by your city's sun." })[val.mode] || "Switches at the times you set.",
@@ -438,8 +444,8 @@ Window {
         readonly property alias dots: live
         readonly property bool moving: live.status === Loader.Ready && live.opacity === 1
         property bool run: true
-        readonly property var spots: Place.place(app.boards, w - aside, h)
-        readonly property real aside: app.dockLeft && app.has("dock") ? 76 : 0
+        readonly property var spots: Place.place(app.boards, w - aside("left") - aside("right"), h)
+        function aside(e) { return (app.dockSide === e && app.has("dock") ? 76 : 0) + (app.edgeTaken(e) ? 60 : 0) }
         // by the sun: day and night take turns
         property bool day: false
         Timer { interval: 2200; repeat: true; running: desk.windows !== "" && app.val.mode === "sun"; onTriggered: desk.day = !desk.day }
@@ -465,11 +471,38 @@ Window {
         T { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.42; text: "the words of your song\nlight up here"; horizontalAlignment: Text.AlignHCenter; font.family: app.dots; font.pixelSize: 44 * desk.k
             opacity: desk.look === "lyrics" && app.val.lyrics === "y" && app.moves ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } } }
         Repeater { model: app.allBoards
-            Part { required property string modelData; k: desk.kb; there: app.boards.indexOf(modelData) >= 0 && ["two", "moving"].indexOf(desk.windows) < 0; from: desk.aside; at: desk.spots[modelData] || [0, 0, 0, 0]
+            Part { required property string modelData; k: desk.kb; there: app.boards.indexOf(modelData) >= 0 && ["two", "moving"].indexOf(desk.windows) < 0; from: desk.aside("left"); at: desk.spots[modelData] || [0, 0, 0, 0]
                 name: "w-" + modelData + "-" + (["bare", "paper", "round"].indexOf(app.val.bstyle) >= 0 ? app.val.bstyle : "card") } }
-        Part { k: desk.kb; lookedAt: desk.look === "dock"; name: "dock"; there: app.has("dock") && !app.dockLeft && desk.windows !== "two"; at: [desk.w / 2 - 160, desk.h - 80, 320, 80]; keepFrom: 0.31; keepTo: 0.5 }
-        Part { k: desk.kb; lookedAt: desk.look === "dock"; name: "dock-left"; there: app.has("dock") && app.dockLeft && desk.windows !== "two"; at: [0, desk.h / 2 - 160, 80, 320]
+        Part { k: desk.kb; lookedAt: desk.look === "dock"; name: "dock"; there: app.has("dock") && app.dockSide === "bottom" && desk.windows !== "two"; at: [desk.w / 2 - 160, desk.h - 80, 320, 80]; keepFrom: 0.31; keepTo: 0.5 }
+        Part { k: desk.kb; lookedAt: desk.look === "dock"; name: "dock-left"; there: app.has("dock") && app.dockSide !== "bottom" && desk.windows !== "two"; at: [app.dockSide === "right" ? desk.w - 80 : 0, desk.h / 2 - 160, 80, 320]
             Image { y: parent.height * 0.32; width: parent.width; height: parent.height * 0.17; source: "pictures/dock-left.png"; sourceClipRect: Qt.rect(0, 102, 80, 55); mipmap: true } }      // the browser keeps its colours
+        // the panels you have now, in their own shape, unless they're coming off. In the theme's colours, as it changes how they look too.
+        Repeater { model: app.panels
+            Rectangle {
+                id: old
+                required property var modelData
+                readonly property var p: modelData
+                readonly property bool up: p.edge === "left" || p.edge === "right"
+                readonly property real s: desk.width / p.w * app.big             // from its screen to the picture
+                readonly property real room: up ? desk.height : desk.width
+                readonly property real gap: p.floats ? 8 * s : 0
+                readonly property real thick: Math.min(p.thick * s, room / 4)
+                readonly property real long: Math.min(p.long * s, room) - (p.long * s >= room ? 2 * gap : 0)
+                readonly property real along: Math.max(gap + (up && app.has("bar") && !app.barLow ? bar.height : 0), Math.min(room - long - gap, p.align === "center" ? (room - long) / 2 + p.offset * s : p.align === "right" ? room - long - gap - p.offset * s : gap + p.offset * s))
+                width: up ? thick : long; height: up ? long : thick
+                x: !up ? along : p.edge === "left" ? gap : desk.width - width - gap; y: up ? along : p.edge === "top" ? gap : desk.height - height - gap
+                radius: p.floats ? 7 * s : 0; color: "#1c1c1c"; border.width: 1; border.color: "#484848"
+                opacity: desk.windows === "two" ? 0 : app.val.oldpanel !== "y" ? 1 : desk.look === "oldpanel" ? 0.2 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
+                Repeater { model: old.p.bits.reduce((all, b) => all.concat(Array.from({ length: b.many }, (x, i) => ({ text: b.text, at: b.at + (b.many > 1 ? i * old.p.thick : 0), size: b.many > 1 ? old.p.thick : b.size }))), [])
+                    Rectangle { required property var modelData
+                        readonly property real len: modelData.text ? modelData.size * old.s * 0.86 : Math.min(modelData.size * old.s, old.thick) * 0.62
+                        readonly property real wide: old.thick * (modelData.text ? 0.3 : 0.62)
+                        readonly property real mid: (modelData.at - (old.p.floats ? 8 : 0) + (modelData.text ? modelData.size : Math.min(modelData.size, old.p.thick)) / 2) * old.s
+                        visible: mid + len / 2 <= old.long
+                        width: old.up ? wide : len; height: old.up ? len : wide; radius: 3; color: "#6a6a6a"
+                        x: old.up ? (old.width - width) / 2 : mid - len / 2; y: old.up ? mid - len / 2 : (old.height - height) / 2 } }
+                Rectangle { anchors { fill: parent; margins: -3 } radius: old.radius + 3; color: "transparent"; border.width: 2; border.color: app.accent; visible: desk.look === "oldpanel" }
+            } }
         // the bar, cut into its parts: what's left of the clock moves left when one goes, and what's right of it moves right
         Item {
             id: bar
@@ -480,14 +513,6 @@ Window {
             Row { Repeater { model: [[0, 34, ""], [34, 68, "shortcuts"], [68, 219, "meters"], [219, 400, "music"]]; Piece { required property var modelData; k: desk.kb; span: modelData; of: modelData[2] } } }
             Row { anchors.right: parent.right; Repeater { model: [[1110, 1143, ""], [1143, 1177, "timer"], [1177, 1225, "claude"], [1225, 1322, ""], [1322, 1400, "battery"], [1400, 1440, ""]]; Piece { required property var modelData; k: desk.kb; span: modelData; of: modelData[2] } } }
             Rectangle { anchors { fill: parent; margins: -3 } radius: 5; color: "transparent"; border.width: 2; border.color: app.accent; visible: desk.look === "bar" }
-        }
-        // a panel like the one you have, if it's at the bottom and stays, or while that's what is being looked at
-        Rectangle {
-            y: desk.height - height - (app.barLow && app.has("bar") ? bar.height : 0); width: desk.width; height: 44 * desk.k; color: "#2a2e32"
-            opacity: app.lowPanel && desk.windows !== "two" ? 1 : desk.look !== "oldpanel" ? 0 : app.val.oldpanel === "y" ? 0.12 : 1; Behavior on opacity { NumberAnimation { duration: 220 } }
-            Row { x: 12 * desk.k; anchors.verticalCenter: parent.verticalCenter; spacing: 12 * desk.k; Repeater { model: 5; Rectangle { width: 26 * desk.k; height: width; radius: 3; color: "#5a6168" } } }
-            Rectangle { anchors { right: parent.right; rightMargin: 14 * desk.k; verticalCenter: parent.verticalCenter } width: 90 * desk.k; height: 16 * desk.k; radius: 3; color: "#5a6168" }
-            Rectangle { anchors { fill: parent; margins: -2 } color: "transparent"; border.width: 2; border.color: app.accent; visible: desk.look === "oldpanel" }
         }
         readonly property real gap: (Number(app.val.gap) || 0) * app.big
         readonly property real under: app.has("bar") ? 35 * app.big : 0         // what the bar takes
@@ -642,7 +667,7 @@ Window {
                 width: list.width - (list.contentHeight > list.height ? 12 : 0); spacing: app.now.keys && app.phase === "choose" ? 2 : 10
                 // the look at this computer: one line if it's all fine, and a line for each thing that isn't
                 Repeater {
-                    model: app.phase === "choose" && app.page === 0 ? app.checks.filter(c => c[0] !== "ok") : []
+                    model: app.phase !== "choose" ? [] : app.page === 0 ? app.checks.filter(c => c[0] !== "ok") : app.now.id === "review" && app.clash ? [["warn", "Two bars in one place", app.clashes]] : []
                     Rectangle {
                         id: chk
                         required property var modelData
