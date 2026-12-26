@@ -9,8 +9,9 @@ import json, mimetypes, os, shlex, shutil, subprocess, sys
 DATA = [os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), os.path.expanduser("~/.local/share/flatpak/exports/share")] + \
     (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") + ["/var/lib/flatpak/exports/share"]
 DIRS = list(dict.fromkeys(os.path.join(d, "applications") for d in DATA if d))
+mimetypes.add_type("text/x-typescript", ".ts")          # not a video
 LANG = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").split(".")[0].split("@")[0]
-LANGS = [l for l in (LANG, LANG.split("_")[0]) if l]
+LANGS = [l for x in (os.environ.get("LANGUAGE", "").split(":") if LANG not in ("", "C", "POSIX") else []) + [LANG] for l in (x, x.split("_")[0]) if l]      # KDE's own list of languages comes first
 DESK = set((os.environ.get("XDG_CURRENT_DESKTOP") or "KDE").split(":"))
 
 

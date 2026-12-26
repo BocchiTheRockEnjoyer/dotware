@@ -92,10 +92,13 @@ Kicker.DashboardWindow {
         return true
     }
     function flip(d) { reelAt = Math.max(0, Math.min(reel.length - 1, reelAt + d)) }
-    function lookSmall() { var k = rows.indexOf(reel[reelAt]); if (k >= 0 && !held) pick = k; reelAt = -1; reel = [] }
+    function lookSmall() { var w = same(reel[reelAt]), k = rows.findIndex(r => same(r) === w); if (k >= 0 && !held) pick = k; reelAt = -1; reel = [] }
     function onShown() { shownChanged() }
     // ---- pins: kept at the start of the first row ----
     property var pins: []               // [{ key, app | path | url, title, icon, folder }] (framework-dots-picks)
+    readonly property var pinsHere: pins.filter(p => !p.app || !appList.length || appList.some(a => a.id === p.app)).slice(0, appCount)      // not an app that's gone
+    property string note: ""           // said for a moment at the bottom
+    function say(t) { note = t; noteEnd.restart() }
     function pinOf(r) {
         if (!r) return null
         if (r.pin) return r.pin
@@ -112,9 +115,10 @@ Kicker.DashboardWindow {
     }
     function togglePin(r) {
         var p = pinOf(r); if (!p) return false
-        var on = pins.some(x => x.key === p.key); if (!on && pins.length >= appCount) return false
+        var on = pins.some(x => x.key === p.key); if (!on && pinsHere.length >= appCount) { say("6 PINS IS THE MOST"); return false }
         learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" " + (on ? "unpin " + qq(p.key) : "pin " + qq(JSON.stringify(p))) + " >/dev/null 2>&1 # " + Date.now())
         pins = on ? pins.filter(x => x.key !== p.key) : pins.concat([p])
+        say(on ? "UNPINNED" : "PINNED TO THE START")
         if (held) letGo(); else rebuild()
         return true
     }
@@ -157,6 +161,11 @@ Kicker.DashboardWindow {
     // ---- finding files (framework-dots-find) ----
     property var found: ({ key: "", rows: [] })          // what it found, and for what
     property bool finding: false
+    property bool hurry: false          // Enter came before the files did: open the first when they're in
+    function tooSoon() {
+        var q = input.text; if (!finding || held || big || pick > 0) return false
+        return filterOf(q) !== null || insideOf(q) !== null || (!!top && (!!top.web || (!!top.site && !keyedSite(q))))
+    }
     readonly property var filters: ({ pic: "picture", pics: "picture", picture: "picture", pictures: "picture", photo: "picture", photos: "picture", image: "picture", images: "picture", img: "picture",
         video: "video", videos: "video", movie: "video", movies: "video", music: "sound", song: "sound", songs: "sound", audio: "sound", sound: "sound", pdf: "pdf", pdfs: "pdf",
         doc: "document", docs: "document", document: "document", documents: "document", note: "document", notes: "document", sheet: "sheet", sheets: "sheet", spreadsheet: "sheet",
@@ -166,11 +175,11 @@ Kicker.DashboardWindow {
     function insideOf(q) { var m = /^\s*in\s*:\s*(.*)$/i.exec(q); return m && owner.cfg.searchInside ? m[1].trim() : null }
     function want() {
         var q = input.text, ins = insideOf(q), f = filterOf(q)
-        if (ins !== null) return ins.length >= 3 ? ["text", ins] : null
+        if (ins !== null) return ins.length >= (/[^\x00-\u024f]/.test(ins) ? 1 : 3) ? ["text", ins] : null
         if (!owner.cfg.searchFiles || clipMode(q) !== null || keyedSite(q)) return null
         var w = whenOf(f ? f.words : q, !!f)
         if (w) return ["when", f ? f.kind : "any", f ? f.words : q.trim(), w.words, String(w.from), String(w.to)]
-        return f ? ["name", f.kind, f.words] : q.trim().length >= 3 ? ["name", "any", q.trim()] : null
+        return f ? ["name", f.kind, f.words] : q.trim().length >= (/[^\x00-\u024f]/.test(q) ? 1 : 3) ? ["name", "any", q.trim()] : null
     }
     // the files for what's typed; until those are in, the ones from a letter ago that still fit
     function hits() {
@@ -243,7 +252,7 @@ Kicker.DashboardWindow {
             if (a) out = [row("open", "Open", "", r.icon)].concat(a.acts.map(x => row("act", x[1], "", r.icon, { id: a.id, act: x[0] })))
         }
         if (canLook(r)) out.splice(1, 0, row("big", "Look closer", "Shift+Enter", "zoom-in-symbolic"))
-        if (out.length && pinOf(r)) { var on = pinned(r), full = !on && pins.length >= appCount; out.splice(p ? 4 : Math.min(2, out.length), 0, row("pin", on ? "Unpin from the start" : "Pin to the start", full ? "6 is the most" : "Ctrl+P", "window-pin-symbolic")) }
+        if (out.length && pinOf(r)) { var on = pinned(r), full = !on && pinsHere.length >= appCount; out.splice(p ? 4 : Math.min(2, out.length), 0, row("pin", on ? "Unpin from the start" : "Pin to the start", full ? "6 is the most" : "Ctrl+P", "window-pin-symbolic")) }
         return out.slice(0, most)
     }
     function hold(k) {
@@ -252,7 +261,7 @@ Kicker.DashboardWindow {
         var p = pathOf(held.row); if (p && !openers[p]) withApps.connectSource("python3 \"$HOME/.local/bin/framework-dots-apps\" with " + qq(p) + " 2>/dev/null")
         rebuild()
     }
-    function letGo() { var k = held.pick; held = null; rebuild(); pick = Math.min(k, Math.max(0, rows.length - 1)) }
+    function letGo() { var h = held; held = null; build(); var k = rows.findIndex(r => same(r) === same(h.row)); pick = k >= 0 ? k : Math.min(h.pick, Math.max(0, rows.length - 1)) }
     function copy(t) { browser.connectSource("python3 \"$HOME/.local/bin/framework-dots-clipboard\" copy " + qq(t) + " >/dev/null 2>&1 # " + Date.now()); done() }
     function showInFolder(p) {
         var u = "file://" + p.split("/").map(encodeURIComponent).join("/")
@@ -687,13 +696,20 @@ Kicker.DashboardWindow {
         keyed.sort(function (a, b) { return (b.n >= 0.5 ? b.n : 0) - (a.n >= 0.5 ? a.n : 0) || a.k - b.k })
         return keyed.map(function (x) { return x.r })
     }
+    // the rows again, staying on the one you're on when others come in above it
+    function same(r) { return r ? ident(r) || r.label + ":" + (r.more || "") + r.title + (r.url || "") : "" }
     function rebuild() {
+        var was = pick > 0 ? same(rows[pick]) : ""
+        build()
+        if (was && same(rows[pick]) !== was) { var k = rows.findIndex(r => same(r) === was); if (k >= 0) pick = k }
+    }
+    function build() {
         var out = [], q = input.text
         var cfg = owner.cfg
         if (held) { tiles = 0; rows = moreOf(held.row); pick = Math.min(pick, Math.max(0, rows.length - 1)); return }
         if (q.trim() === "") {                                         // nothing typed yet: the latest files and folders
             var had = {}
-            pins.forEach(p => { out.push(pinRow(p)); had[p.title] = true })               // yours first
+            pinsHere.forEach(p => { out.push(pinRow(p)); had[p.title] = true })               // yours first
             for (var a = 0; a < 2 && cfg.appsEmpty; a++) {              // the apps used most, then the launcher's favourites until the row is full
                 var from = a ? favourites : popular
                 for (var b = 0; b < from.count && out.length < appCount; b++) {
@@ -768,7 +784,7 @@ Kicker.DashboardWindow {
         out = (cfg.searchAnswers ? findAnswers(q) : []).concat(cash.concat(out))
         var keyed = keyedSite(q)
         if (keyed) out = [keyed].concat(out)
-        out = labelled(out)
+        out = labelled(out.slice(0, Math.max(1, spot.most - (web ? 1 : 0))))
         if (web) out.push({ web: true, title: q.trim() + " in " + browser.name, sub: "", verb: "Search", label: "WEB", first: true, say: " in " + browser.name })
         // the space that's left: search a few sites for the same words
         if (!keyed && !only1 && q.trim() !== "") for (var k = 0; k < sites.length && k < siteRows && out.length < spot.most; k++) {
@@ -839,7 +855,7 @@ Kicker.DashboardWindow {
     onKeyEscapePressed: big ? lookSmall() : held ? letGo() : input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
     onMostRecentChanged: Qt.callLater(rebuild)
-    onVisibleChanged: if (visible) { reelAt = -1; reel = []; pinList.connectSource(pinList.cmd()); held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
+    onVisibleChanged: if (visible) { reelAt = -1; reel = []; hurry = false; note = ""; pinList.connectSource(pinList.cmd()); held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
 
     mainItem: MouseArea {
         id: page
@@ -906,7 +922,7 @@ Kicker.DashboardWindow {
                 disconnectSource(c); if (c !== now) return
                 now = ""; spot.finding = false
                 try { spot.found = { key: key, rows: JSON.parse(data["stdout"] || "[]") } } catch (e) { spot.found = { key: key, rows: [] } }
-                Qt.callLater(spot.rebuild)
+                if (spot.hurry) { spot.hurry = false; spot.rebuild(); spot.run(0) } else Qt.callLater(spot.rebuild)
             }
         }
         // your apps and their actions, read each time Dot Search opens
@@ -931,7 +947,7 @@ Kicker.DashboardWindow {
             id: pinList
             engine: "executable"
             function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-picks\" pins 2>/dev/null # " + Date.now() }
-            onNewData: function (c, data) { disconnectSource(c); try { spot.pins = JSON.parse(data["stdout"] || "[]").slice(0, spot.appCount) } catch (e) { spot.pins = [] } Qt.callLater(spot.rebuild) }
+            onNewData: function (c, data) { disconnectSource(c); try { spot.pins = JSON.parse(data["stdout"] || "[]") } catch (e) { spot.pins = [] } Qt.callLater(spot.rebuild) }
         }
         P5Support.DataSource {
             id: pastList
@@ -1139,7 +1155,7 @@ Kicker.DashboardWindow {
             id: input
             width: 1; height: 1; opacity: 0
             focus: true
-            onTextChanged: { spot.reelAt = -1; spot.held = null; if (spot.back >= 0 && text !== spot.past[spot.back]) spot.back = -1; runner.query = spot.insideOf(text) !== null ? "" : text; spot.pick = 0; spot.finding = !!spot.want(); seek.restart(); if (text !== "") ripple.drop(); Qt.callLater(spot.rebuild) }
+            onTextChanged: { spot.hurry = false; spot.reelAt = -1; spot.held = null; if (spot.back >= 0 && text !== spot.past[spot.back]) spot.back = -1; runner.query = spot.insideOf(text) !== null ? "" : text; spot.pick = 0; spot.finding = !!spot.want(); seek.restart(); if (text !== "") ripple.drop(); Qt.callLater(spot.rebuild) }
             Keys.onUpPressed: if (spot.big) spot.flip(-1); else if (!spot.older()) spot.step(0, -1)
             Keys.onDownPressed: spot.big ? spot.flip(1) : spot.step(0, 1)
             Keys.onLeftPressed: spot.big ? spot.flip(-1) : spot.held ? spot.letGo() : spot.step(-1, 0)
@@ -1147,7 +1163,9 @@ Kicker.DashboardWindow {
             Keys.onTabPressed: if (head.ghost && !spot.big) { text = text + head.ghost; cursorPosition = text.length }
             Keys.onReturnPressed: event => enter(event)
             Keys.onEnterPressed: event => enter(event)
-            function enter(event) { var p = spot.pathOf(spot.shown); if (p && event.modifiers & Qt.ControlModifier) spot.showInFolder(p); else if (event.modifiers & Qt.ShiftModifier && (spot.big || spot.canLook(spot.shown))) { if (spot.big) spot.lookSmall(); else spot.lookBig() } else if (spot.big) spot.open(spot.reel[spot.reelAt]); else spot.run(spot.pick) }
+            function enter(event) { var p = spot.pathOf(spot.shown); if (p && event.modifiers & Qt.ControlModifier) spot.showInFolder(p); else if (event.modifiers & Qt.ShiftModifier && (spot.big || spot.canLook(spot.shown))) { if (spot.big) spot.lookSmall(); else spot.lookBig() } else if (spot.big) spot.open(spot.reel[spot.reelAt]); else if (spot.tooSoon()) spot.hurry = true; else spot.run(spot.pick) }
+            // what you type always goes at the end, where the caret is
+            onCursorPositionChanged: if (cursorPosition !== text.length && selectedText === "") cursorPosition = text.length
             Keys.onPressed: event => {
                 if (spot.big && event.key === Qt.Key_Space) { event.accepted = true; spot.lookSmall(); return }
                 if (spot.big && (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)) { event.accepted = true; large.scroll(event.key === Qt.Key_PageDown ? 1 : -1); return }
@@ -1182,7 +1200,7 @@ Kicker.DashboardWindow {
                 elide: Text.ElideLeft; textFormat: Text.PlainText
                 font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 2.7; font.italic: head.q === ""
                 color: page.ink; opacity: head.q === "" ? 0.42 : 1
-                text: head.q === "" ? "Find something" : head.q
+                text: input.preeditText && !spot.held ? head.q + input.preeditText : head.q === "" ? "Find something" : head.q
             }
             Rectangle {
                 id: caret
@@ -1203,8 +1221,8 @@ Kicker.DashboardWindow {
         // ---- before you type: the apps you use most ----
         readonly property real start: head.y + head.height + rowH * 0.6
         readonly property real tileH: rowH * 2.5
-        Label { id: appsLabel; visible: spot.tiles > 0; x: page.edge + page.pad; y: page.start; text: spot.pins.length ? "PINNED" : "APPS" }
-        Label { visible: spot.tiles > spot.pins.length && spot.pins.length > 0; x: tileRow.x + spot.pins.length * (tileRow.tileW + tileRow.spacing) + page.pad; y: page.start; text: "APPS" }
+        Label { id: appsLabel; visible: spot.tiles > 0; x: page.edge + page.pad; y: page.start; text: spot.pinsHere.length ? "PINNED" : "APPS" }
+        Label { visible: spot.tiles > spot.pinsHere.length && spot.pinsHere.length > 0; x: tileRow.x + spot.pinsHere.length * (tileRow.tileW + tileRow.spacing) + page.pad; y: page.start; text: "APPS" }
         Row {
             id: tileRow
             x: page.edge; y: appsLabel.y + appsLabel.height + page.rowH * 0.25
@@ -1307,7 +1325,7 @@ Kicker.DashboardWindow {
             readonly property string words: hit ? hit.slice(1).join("\n") : r && r.clip ? r.text.split("\n").slice(0, 40).join("\n") : (p && p.text || "").split("\n").slice(0, 40).join("\n")
             readonly property string shot: p && p.image ? "file://" + String(p.image).split("/").map(encodeURIComponent).join("/") : ""
             readonly property var items: (p && p.items || []).slice(0, 9)
-            readonly property bool plain: shot === "" && words === "" && !items.length
+            readonly property bool plain: (shot === "" || snap.status === Image.Error) && words === "" && !items.length
             visible: page.side && !!r && (!!spot.held || spot.pick >= spot.tiles)
             x: page.edge + page.listW + page.dotW * 3; width: page.wide - page.listW - page.dotW * 3
             y: list.y; height: Math.min(width * 0.9, hints.y - y - page.rowH * 0.5)
@@ -1317,6 +1335,7 @@ Kicker.DashboardWindow {
                 anchors { fill: parent; margins: page.dotW * 1.2; bottomMargin: about.height + page.dotW * 2.2 }
                 clip: true
                 Image {
+                    id: snap
                     anchors.fill: parent; visible: card.shot !== ""; source: visible ? card.shot : ""
                     asynchronous: true; mipmap: true; fillMode: Image.PreserveAspectFit; sourceSize: Qt.size(1000, 1000); autoTransform: true
                 }
@@ -1362,7 +1381,7 @@ Kicker.DashboardWindow {
                     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (Math.hypot(x - 10, y - 10) <= 10.3) { c.beginPath(); c.arc((x + 0.5) * s, (y + 0.5) * s, s * 0.44, 0, 6.2832); c.fill() }
                 }
             }
-            MouseArea { anchors.fill: parent; enabled: spot.canLook(spot.shown); cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: spot.lookBig() }
+            MouseArea { anchors.fill: parent; cursorShape: spot.canLook(spot.shown) ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: spot.lookBig() }
             Column {
                 id: about
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: page.dotW * 1.4 }
@@ -1374,12 +1393,13 @@ Kicker.DashboardWindow {
 
         Binding { target: spot; property: "most"; value: Math.max(3, Math.min(8, Math.floor((hints.y - page.rowH * 0.5 - page.start) / page.rowH))) }
         Binding { target: spot; property: "mostRecent"; value: Math.max(0, Math.min(5, Math.floor((hints.y - page.rowH * 0.5 - (page.start + (spot.tiles ? page.tileH + page.rowH * 1.4 : 0) + page.rowH * 0.7)) / page.rowH))) }
+        Timer { id: noteEnd; interval: 1800; onTriggered: spot.note = "" }
         Label {
             id: hints
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: page.rowH }
-            text: spot.held ? "ENTER CHOOSE    LEFT GO BACK" : input.text === "" ? "ARROWS CHOOSE    ENTER OPEN" + (spot.pick < spot.tiles && spot.pinOf(spot.top) ? "    CTRL+P " + (spot.pinned(spot.top) ? "UNPIN" : "PIN") : "") + (spot.past.length ? "    UP LAST SEARCH" : "") + "    ESC CLOSE"
+            text: spot.note ? spot.note : spot.held ? "ENTER CHOOSE    LEFT GO BACK" : input.text === "" ? "ARROWS CHOOSE    ENTER OPEN" + (spot.pick < spot.tiles && spot.pinOf(spot.top) ? "    CTRL+P " + (spot.pinned(spot.top) ? "UNPIN" : "PIN") : "") + (spot.past.length ? "    UP LAST SEARCH" : "") + "    ESC CLOSE"
                 : (spot.top && spot.top.verb === "Copy" ? "ENTER COPY" : "ENTER OPEN") + (spot.canLook(spot.top) ? "    SHIFT+ENTER BIGGER" : "") + (spot.moreOf(spot.top).length ? "    RIGHT MORE" : "") + (head.ghost ? "    TAB FINISH THE WORD" : "") + "    ESC CLOSE"
-            opacity: 0.35
+            opacity: spot.note ? 0.8 : 0.35
         }
 
         // ---- the big preview ----
@@ -1402,6 +1422,7 @@ Kicker.DashboardWindow {
                 id: stage
                 anchors { fill: parent; margins: page.rowH; bottomMargin: caption.height + page.rowH * 1.6 }
                 Image {
+                    id: poster
                     anchors.fill: parent; visible: large.shot !== ""; source: visible && large.visible ? large.shot : ""
                     asynchronous: true; mipmap: true; autoTransform: true; sourceSize: Qt.size(4096, 4096)
                     fillMode: large.p && large.p.w && large.p.w <= width && large.p.h <= height ? Image.Pad : Image.PreserveAspectFit      // small ones stay their own size
@@ -1429,7 +1450,7 @@ Kicker.DashboardWindow {
                         }
                     }
                 }
-                RowIcon { anchors.centerIn: parent; width: Math.min(220, parent.height * 0.5); visible: !!large.p && large.shot === "" && large.words === "" && !large.items.length; row: visible ? large.r : null }
+                RowIcon { anchors.centerIn: parent; width: Math.min(220, parent.height * 0.5); visible: !!large.p && (large.shot === "" || poster.status === Image.Error) && large.words === "" && !large.items.length; row: visible ? large.r : null }
             }
             Column {
                 id: caption

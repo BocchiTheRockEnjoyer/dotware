@@ -7,6 +7,7 @@ import json, mimetypes, os, shutil, sqlite3, tempfile
 from urllib.parse import unquote, urlparse
 
 HOME = os.path.expanduser("~")
+mimetypes.add_type("text/x-typescript", ".ts")          # not a video
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 DB = os.path.join(DATA, "kactivitymanagerd", "resources", "database")
 SKIP = ("/.cache/", "/.local/share/Trash/")                 # inside home

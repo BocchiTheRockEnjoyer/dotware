@@ -6,7 +6,7 @@
 #   framework-dots-picks searched TYPED      remembers a search, for the Up arrow (the last 30, in search-history.json)
 #   framework-dots-picks searches            prints them, newest first
 #   framework-dots-picks pins                prints what's pinned to the start screen: [{ key, app | path | url, title, icon }, ...]
-#   framework-dots-picks pin JSON            pins something (at most 6); unpin KEY takes it off
+#   framework-dots-picks pin JSON            pins something (Dot Search shows 6); unpin KEY takes it off
 #   framework-dots-picks forget              forgets everything
 # An ID says what was opened: "APP:Firefox", "FILE:/home/you/notes.txt", "MARK:https://..." and so on.
 import json
@@ -89,8 +89,7 @@ def main(args):
     elif args[0] == "pin" and len(args) == 2:
         p, have = json.loads(args[1]), pins()
         have = [h for h in have if h["key"] != p["key"]]
-        if sum(not h.get("path") or os.path.exists(h["path"]) for h in have) < 6:
-            save(have + [p], PINS)
+        save((have + [p])[-30:], PINS)      # some may be gone: apps taken off, files moved
     elif args[0] == "unpin" and len(args) == 2:
         save([p for p in pins() if p["key"] != args[1]], PINS)
     elif args[0] == "searches":

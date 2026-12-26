@@ -6,13 +6,14 @@
 #   framework-dots-find text WORDS           files with every word in them: text files, PDFs, Word and LibreOffice documents
 # Output: [[path, is folder, where, icon, lines, changed], ...], best first (lines: around the first match, only for "text";
 # changed: in ms, only for the ones found by "when")
-# Nothing runs in the background: the names are read when you type, and kept in memory for a minute (in $XDG_RUNTIME_DIR, gone
+# Nothing runs in the background: the names are read when you type (a very full home's are kept in memory for some seconds, a minute at most, in $XDG_RUNTIME_DIR, gone
 # when you log out), as is the text of the PDFs it read. Hidden files and folders, programs' own folders and network drives
 # are left out, and keys and password files are never opened.
-import hashlib, json, mimetypes, os, re, shutil, subprocess, sys, time, zipfile
+import hashlib, json, mimetypes, os, re, shutil, subprocess, sys, time, unicodedata, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 HOME = os.path.expanduser("~")
+mimetypes.add_type("text/x-typescript", ".ts")          # not a video
 RUN = os.environ.get("XDG_RUNTIME_DIR") or ""
 SKIP = {"node_modules", "__pycache__", "site-packages", "venv", "lost+found"}
 SECRET = (".key", ".pem", ".p12", ".pfx", ".kdbx", ".kwl", ".gpg", ".asc", ".ovpn", ".env")
@@ -27,6 +28,12 @@ ZIPPED = {"docx": "word/document.xml", "odt": "content.xml", "odp": "content.xml
 MOST = 300000               # names it keeps
 SHOWN = 12                  # results it prints, or for pictures and the like
 MANY = 40                   # (the big preview goes through these)
+
+
+def plain(s):
+    """in small letters, and without accents: "cafe" finds "Café" """
+    s = s.lower()
+    return s if s.isascii() else "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
 
 
 def network_mounts():
@@ -44,10 +51,10 @@ def names():
     """[(path, is folder)] of the home folder, the shallow ones first"""
     kept = os.path.join(RUN, "framework-dots", "names") if RUN else ""
     try:
-        if 0 <= time.time() - os.stat(kept).st_mtime < 60:
+        if 0 < os.stat(kept).st_mtime - time.time() <= 60:      # its date is when to look again
             with open(kept, encoding="utf-8", errors="surrogateescape") as f: return [(p[1:], p[0] == "d") for p in f.read().split("\0") if p]
     except OSError: pass
-    out, level, away, end = [], [HOME], network_mounts(), time.time() + 4
+    began = time.time(); out, level, away, end = [], [HOME], network_mounts(), began + 4
     while level and len(out) < MOST and time.time() < end:
         deeper = []
         for d in level:
@@ -55,22 +62,24 @@ def names():
             try:
                 with os.scandir(d) as it:
                     for e in it:
-                        if e.name[0] == ".": continue
+                        if e.name[0] == "." or not e.name.isprintable() and any("\udc80" <= c <= "\udcff" for c in e.name): continue      # (names that aren't text can't be passed on)
                         folder = e.is_dir(follow_symlinks=False)
                         if folder and (e.name in SKIP or e.path in away): continue
                         out.append((e.path, folder or e.is_dir()))
                         if folder: deeper.append(e.path)
             except OSError: continue
         level = deeper
-    keep(kept, "\0".join(("d" if d else "f") + p for p, d in out))
+    now = time.time()
+    if now - began > 0.1: keep(kept, "\0".join(("d" if d else "f") + p for p, d in out), now + min(60, (now - began) * 40))
     return out
 
 
-def keep(path, text):
+def keep(path, text, until=None):
     if not path: return
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True); new = "%s.%d" % (path, os.getpid())
         with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="surrogateescape") as f: f.write(text)
+        if until: os.utime(new, (until, until))
         os.replace(new, path)
     except OSError: pass
 
@@ -124,9 +133,9 @@ def row(path, folder, lines=None):
 
 def by_time(kind, name, words, start, end):
     out, till = [], time.time() + 3
-    called = [r for r in by_name(kind, name, False) if os.path.basename(r[0]).lower().find(" ".join(name)) >= 0][:5] if name else []
+    called = [r for r in by_name(kind, name, False) if all(w in plain(os.path.basename(r[0])) for w in name)][:5] if name else []
     for p, d in names():
-        n = os.path.basename(p).lower()
+        n = plain(os.path.basename(p))
         if (d and kind != "folder") or not of_kind(n, d, kind) or not all(w in n for w in words): continue
         t = changed(p)
         if start <= t < end: out.append((t, p, d))
@@ -139,18 +148,20 @@ def by_name(kind, words, loose=True):
     phrase, every = " ".join(words), [(p, d) for p, d in names() if of_kind(os.path.basename(p), d, kind)]
     if not words:                                               # "pic " and nothing more: the latest ones
         every = sorted(((changed(p), p, d) for p, d in every[:50000]), reverse=True)
-        return [row(p, d) for _, p, d in every[:MANY]]
+        return [row(p, d) for t, p, d in every[:MANY] if t]
     found = []
     for p, d in every:
-        rel = p[len(HOME):].lower(); name = rel[rel.rfind("/") + 1:]
+        rel = plain(p[len(HOME):]); name = rel[rel.rfind("/") + 1:]
         if not all(w in rel for w in words): continue
         inside = [w for w in words if w in name]
         if not inside: continue                                 # only its folder matches: the folder itself is listed
         starts = any(re.search(r"(?:^|[^a-z0-9])" + re.escape(w), name) for w in inside)
         found.append((len(inside) == len(words), phrase in (name, os.path.splitext(name)[0]), name.startswith(phrase), starts, -rel.count("/"), p, d))
-    if not found and loose and len(every) <= 60000:
-        for p, d in every:
-            name = os.path.basename(p).lower()
+    if not found and loose:
+        end = time.time() + 1.5
+        for k, (p, d) in enumerate(every):
+            if k % 500 == 0 and time.time() > end: break
+            name = plain(os.path.basename(p))
             if all(close(w, name) for w in words): found.append((0, 0, 0, 0, -p.count("/"), p, d))
     found.sort(key=lambda f: f[:5], reverse=True)
     best = [(f[:4], changed(f[5]), f[5], f[6]) for f in found[:300]]
@@ -178,7 +189,16 @@ def read(path):
         text = subprocess.run(["pdftotext", "-q", "-l", "60", path, "-"], capture_output=True, timeout=4).stdout.decode("utf-8", "replace")[:200000]
         keep(kept, text); return text
     with open(path, "rb") as f: data = f.read(1000000)
-    return "" if b"\0" in data[:4000] else data.decode("utf-8", "replace")
+    return "" if b"\0" in data[:4000] or b"PRIVATE KEY-----" in data[:4000] else data.decode("utf-8", "replace")
+
+
+def narrow(picked, word, end):
+    """without the text files that don't have the word, which grep tells much faster than reading each one here"""
+    plain_ = [p for _, _, p in picked if ext(p) in TEXT]
+    try: got = subprocess.run(["xargs", "-0", "-P", "4", "-n", "2000", "grep", "-lZiFs", "-e", word, "--"], input="\0".join(plain_).encode(), capture_output=True, timeout=max(0.5, end - time.time() - 1)).stdout
+    except (OSError, subprocess.SubprocessError): return picked
+    have = set(got.decode("utf-8", "replace").split("\0"))
+    return [x for x in picked if ext(x[2]) not in TEXT or x[2] in have]
 
 
 def by_text(words):
@@ -189,6 +209,7 @@ def by_text(words):
         try: st = os.stat(p)
         except OSError: continue
         if 0 < st.st_size < (2e6 if ext(name) in TEXT else 60e6): picked.append((ext(name) in DOCS, st.st_mtime, p))
+    if len(picked) > 1500: picked = narrow(picked, words[0], end)
     picked.sort(reverse=True)                                   # notes and documents first, then code and the rest; newest first
     first = re.compile(r"\b" + re.escape(words[0]), re.I)
 
@@ -211,9 +232,9 @@ def by_text(words):
 
 
 def main(a):
-    if len(a) == 6 and a[0] == "when": print(json.dumps(by_time(a[1], a[2].lower().split(), a[3].lower().split(), float(a[4]), float(a[5])))); return 0
+    if len(a) == 6 and a[0] == "when": print(json.dumps(by_time(a[1], plain(a[2]).split(), plain(a[3]).split(), float(a[4]), float(a[5])))); return 0
     if len(a) < 2 or a[0] not in ("name", "text"): print("Use: framework-dots-find name [KIND] WORDS | when KIND NAME WORDS FROM TO | text WORDS", file=sys.stderr); return 2
-    words = a[-1].lower().split()
+    words = (a[-1].lower() if a[0] == "text" else plain(a[-1])).split()
     out = by_text(words) if a[0] == "text" and words else by_name(a[1] if len(a) > 2 else "any", words) if a[0] == "name" else []
     print(json.dumps(out)); return 0
 

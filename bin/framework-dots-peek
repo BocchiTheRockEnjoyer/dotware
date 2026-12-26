@@ -6,6 +6,7 @@
 import hashlib, json, mimetypes, os, shutil, stat, struct, subprocess, sys
 from urllib.parse import quote
 
+mimetypes.add_type("text/x-typescript", ".ts")          # not a video
 CACHE = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
 SECRET = (".key", ".pem", ".p12", ".pfx", ".kdbx", ".kwl", ".gpg", ".asc", ".ovpn", ".env")
 KINDS = {"image": "Picture", "video": "Video", "audio": "Sound", "font": "Font"}
@@ -54,7 +55,7 @@ def first_page(path, st):
 
 def first_lines(path, most):
     with open(path, "rb") as f: data = f.read(most * 250)
-    if b"\0" in data: return ""
+    if b"\0" in data or b"PRIVATE KEY-----" in data: return ""
     text = data.decode("utf-8", "replace")
     if text[:-1].count("\ufffd") > 2: return ""
     return "\n".join(l[:160].replace("\t", "    ") for l in text.splitlines()[:most])
