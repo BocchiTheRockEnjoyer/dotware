@@ -79,7 +79,7 @@ shortcuts.
 - **Moving wallpaper:** a black hole, swirl, dunes or a Game of Life that move with your music, with the song's lyrics floating in
   time, and pause behind windows
 - **Windows:** they form from dots, dissolve, and pour into the dock; an optional glow follows the window you're using
-- **Dot Search** (Alt+Space): apps, files, settings, bookmarks, maths and more, written out as a sentence
+- **Dot Search** (Alt+Space): apps, files, settings, bookmarks, maths and more, with a preview beside the results
 - **Dictation** (Super+H): talk anywhere and the words are typed for you, on your own computer
 - **Terminal:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim and more; also Kate,
   Floorp, Firefox, LibreWolf and Waterfox. It never replaces your own configs, and doesn't install the programs. `cava-dots` is a dotted visualiser
@@ -195,10 +195,10 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
 
 ### Dot Search
 
-**Alt+Space** opens it. Apps, windows, settings, files, bookmarks, open tabs, maths, site searches, your
+**Alt+Space** opens it, with the apps you use most and your latest files. Type to find apps, windows, settings, files, bookmarks, open tabs, maths, site searches, your
 phone's contacts, your clipboard history (`clip`), money (`10 usd in eur`), Do Not Disturb (`quiet 1h`), timers
-(`timer 10m tea`), your open windows (`win`), your looks (`look`), quick answers (`ip`, `disk`, `uptime`...) and `quit <app>`, written out
-as a sentence you finish with **Tab**. KRunner stays on **Alt+F2**.
+(`timer 10m tea`), your open windows (`win`), your looks (`look`), quick answers (`ip`, `disk`, `uptime`...) and `quit <app>`, with a
+preview beside the list. KRunner stays on **Alt+F2**.
 [More about Dot Search](docs/USAGE.md#dot-search)
 
 ### Dictation

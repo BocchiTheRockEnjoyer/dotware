@@ -13,6 +13,8 @@
     <entry name="searchQuiet" type="Bool"><default>true</default></entry>
     <entry name="searchContacts" type="Bool"><default>true</default></entry>
     <entry name="recentEmpty" type="Bool"><default>true</default></entry>
+    <entry name="appsEmpty" type="Bool"><default>true</default></entry>
+    <entry name="preview" type="Bool"><default>true</default></entry>
     <entry name="siteRows" type="Int"><default>3</default></entry>
     <!-- clock times: 12, 24, or empty for KDE's own (set from Dot Settings) -->
     <entry name="hours" type="String"><default></default></entry>

@@ -8,7 +8,7 @@ D=framework.dots.desktop L=framework.dots.light.desktop      # the Global Themes
 # ---- lists ----
 # our programs in ~/.local/bin
 TOOLS="claude-usage framework-dots-mode framework-dots-accent framework-dots-search framework-dots-bookmarks framework-dots-recent
-  framework-dots-picks framework-dots-clipboard framework-dots-rates framework-dots-answer framework-dots-battery-report
+  framework-dots-picks framework-dots-peek framework-dots-clipboard framework-dots-rates framework-dots-answer framework-dots-battery-report
   framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings
   framework-dots-doctor framework-dots-beat framework-dots-touchpad framework-dots-wallaccent"
 # our Plasma widgets, without the "local." in front (dotdense: an old one, now a setting of dotboard)

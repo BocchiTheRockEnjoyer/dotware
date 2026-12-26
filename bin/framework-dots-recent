@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-# Dotware: prints recently used files and folders as JSON, for Dot Search. Output: [[path, is_folder, where], ...]
+# Dotware: prints recently used files and folders as JSON, for Dot Search. Output: [[path, is_folder, where, icon], ...]
 # (where: the folder it's in, with ~ for home, or Home when it's right in it),
 # newest first. It reads KDE's activity database (what Dolphin, the file picker, Gwenview and the rest record as used),
 # from a copy, since KDE keeps it open. Only things that still exist are listed.
-import json, os, shutil, sqlite3, tempfile
+import json, mimetypes, os, shutil, sqlite3, tempfile
 from urllib.parse import unquote, urlparse
 
 HOME = os.path.expanduser("~")
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 DB = os.path.join(DATA, "kactivitymanagerd", "resources", "database")
 SKIP = ("/.cache/", "/.local/share/Trash/")                 # inside home
+PLACES = {"Desktop": "desktop", "Documents": "documents", "Downloads": "downloads", "Music": "music", "Pictures": "pictures", "Videos": "videos"}
 SYSTEM = ("/tmp/", "/proc/", "/run/", "/dev/", "/sys/")       # outside home
 
 
@@ -54,9 +55,9 @@ def main():
         elif where.startswith(HOME + "/"):
             where = "~" + where[len(HOME):]
         if os.path.isdir(p):
-            out.append([p, True, where])
+            out.append([p, True, where, "folder-" + PLACES[os.path.basename(p)] if where == "Home" and os.path.basename(p) in PLACES else "folder"])
         elif os.path.isfile(p):
-            out.append([p, False, where])
+            out.append([p, False, where, (mimetypes.guess_type(p)[0] or "text-x-generic").replace("/", "-")])
         if len(out) >= 150:
             break
     print(json.dumps(out))

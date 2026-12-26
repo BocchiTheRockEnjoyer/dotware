@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+# Dotware: a look inside a file or folder, for Dot Search's preview. Prints JSON; nothing leaves this computer.
+#   framework-dots-peek PATH
+# { kind, size, time (ms), image (a picture to show), w, h, text (its first lines), items ([[name, is folder], ...]), count }
+# Hidden files, keys and password files only get their name and size: what's in them shouldn't turn up on the screen.
+import hashlib, json, mimetypes, os, stat, struct, sys
+from urllib.parse import quote
+
+CACHE = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+SECRET = (".key", ".pem", ".p12", ".pfx", ".kdbx", ".kwl", ".gpg", ".asc", ".ovpn", ".env")
+KINDS = {"image": "Picture", "video": "Video", "audio": "Sound", "font": "Font"}
+NAMES = {"application/pdf": "PDF", "text/plain": "Text", "text/markdown": "Markdown", "application/zip": "Zip archive"}
+SHOWN = {"image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/svg+xml", "image/avif"}      # what Qt can draw
+
+
+def dimensions(path):
+    """a picture's size, from its first bytes: PNG, GIF and JPEG"""
+    with open(path, "rb") as f:
+        head = f.read(26)
+        if head[:8] == b"\x89PNG\r\n\x1a\n": return struct.unpack(">II", head[16:24])
+        if head[:4] == b"GIF8": return struct.unpack("<HH", head[6:10])
+        if head[:2] != b"\xff\xd8": return 0, 0
+        f.seek(2)
+        for _ in range(200):
+            m = f.read(4)
+            if len(m) < 4 or m[0] != 0xFF: break
+            if 0xC0 <= m[1] <= 0xCF and m[1] not in (0xC4, 0xC8, 0xCC):
+                h, w = struct.unpack(">xHH", f.read(5)); return w, h
+            f.seek(struct.unpack(">H", m[2:])[0] - 2, 1)
+    return 0, 0
+
+
+def thumbnail(path):
+    """the small picture Dolphin already made of it, if there is one"""
+    name = hashlib.md5(("file://" + quote(path)).encode()).hexdigest() + ".png"
+    return next((p for p in (os.path.join(CACHE, "thumbnails", d, name) for d in ("x-large", "large", "normal")) if os.path.isfile(p)), "")
+
+
+def first_lines(path):
+    with open(path, "rb") as f: data = f.read(6000)
+    if b"\0" in data: return ""
+    text = data.decode("utf-8", "replace")
+    if text[:-1].count("\ufffd") > 2: return ""
+    return "\n".join(l[:160].replace("\t", "    ") for l in text.splitlines()[:24])
+
+
+def peek(path):
+    st = os.stat(path); name = os.path.basename(path); out = {"time": int(st.st_mtime * 1000)}
+    if stat.S_ISDIR(st.st_mode):
+        with os.scandir(path) as it: all_ = [(e.name, e.is_dir()) for _, e in zip(range(5000), it) if not e.name.startswith(".")]
+        all_.sort(key=lambda e: (not e[1], e[0].lower()))
+        return {**out, "kind": "Folder", "items": all_[:9], "count": len(all_)}
+    if not stat.S_ISREG(st.st_mode): return out
+    mime = mimetypes.guess_type(name)[0] or ""
+    ext = os.path.splitext(name)[1][1:]
+    out.update(size=st.st_size, kind=NAMES.get(mime) or KINDS.get(mime.split("/")[0]) or (ext.upper() + " file" if ext else "File"))
+    if name.startswith(".") or name.lower().endswith(SECRET): return out
+    if mime.startswith("image/"):
+        out["w"], out["h"] = dimensions(path)
+        out["image"] = path if mime in SHOWN and st.st_size < 60e6 else thumbnail(path)
+    elif mime.split("/")[0] in ("video", "audio") or mime == "application/pdf": out["image"] = thumbnail(path)
+    else: out["text"] = first_lines(path)
+    return out
+
+
+if __name__ == "__main__":
+    try: print(json.dumps(peek(os.path.abspath(sys.argv[1]))))
+    except (OSError, IndexError, struct.error): print("{}")

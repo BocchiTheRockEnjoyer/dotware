@@ -177,7 +177,7 @@ WOPTS = {
     "dotsysmon": {"showCpu": True, "showCores": True, "showMemory": True, "showGpu": True, "showDisk": True, "showStats": True,
                   "showBusiest": True, "layout": ["tiles", "dials", "chip", "skyline", "small"]},
     "dotlauncher": {"searchClip": True, "searchMoney": True, "searchAnswers": True, "searchQuit": True, "searchWindows": True,
-                    "searchTimers": True, "searchQuiet": True, "searchContacts": True, "searchLooks": True, "recentEmpty": True, "siteRows": (3, 0, 3)},
+                    "searchTimers": True, "searchQuiet": True, "searchContacts": True, "searchLooks": True, "recentEmpty": True, "appsEmpty": True, "preview": True, "siteRows": (3, 0, 3)},
     "dotmenu": {"layout": ["rail", "search", "index", "lists", "small"], "showUser": True, "showRecent": True},
     "dotweather": {"layout": ["classic", "hours", "strip", "range", "scene", "week", "words", "tiles"]},
     "dotnotes": {"layout": ["list", "receipt", "sticky", "garden", "plain"]},

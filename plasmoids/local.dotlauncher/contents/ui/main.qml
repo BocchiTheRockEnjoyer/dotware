@@ -16,6 +16,8 @@ PlasmoidItem {
     Plasmoid.icon: "view-app-grid-symbolic"
     readonly property var cfg: Plasmoid.configuration      // Dot Search reads its switches here (set from Dot Settings)
 
+    readonly property var favourites: apps.favoritesModel
+
     function toggle(item) {
         if (!dash) dash = dashComponent.createObject(item, { visualParent: item })
         if (dash) dash.toggle()

@@ -4,8 +4,10 @@ The longer guides for Dotware's bigger features. For installing, see the [README
 
 ## Dot Search
 
-**Alt+Space** opens it. What you type becomes a sentence, like *Open fir|efox, Web Browser.* **Tab** finishes the word,
-**↑ ↓** choose and **Enter** opens. It finds:
+**Alt+Space** opens it, with the apps you use most in a row and your latest files under them. The **arrow keys** choose and
+**Enter** opens. Once you type, it lists what matches, and **Tab** finishes the word. Beside the list is a preview: the picture
+itself, a text file's first lines, or what's in a folder. Keys, password files and hidden files are never opened for it.
+The apps, the files and the preview can each be turned off in **Dot Settings** → **Desktop**. It finds:
 
 - apps, windows, settings, files and maths (the same results as KRunner)
 - recent files and folders

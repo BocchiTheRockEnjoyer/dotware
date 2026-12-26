@@ -5,13 +5,13 @@ import org.kde.plasma.plasma5support as P5Support
 import org.kde.notificationmanager as NM
 import org.kde.taskmanager as TaskManager
 
-// Dot Search: a search that reads as a sentence, floating over the dimmed desktop. It uses the same search engines as
-// KRunner (apps, windows, settings, the calculator, files...). What you type becomes part of a sentence: "Open fir|efox,
-// web browser." The best match finishes your word in faint italics (Tab takes it); the rest are listed below, each with
-// a small label for where it came from. Open browser tabs come from KDE's Plasma Integration add-on (when the browser has
+// Dot Search: floats over the dimmed desktop. It opens with the apps you use most and your latest files; once you type, it
+// lists the matches, each with an icon and where it came from, and a preview of the one you're on beside them
+// (framework-dots-peek looks into files and folders). It uses the same search engines as KRunner (apps, windows, settings, the
+// calculator, files...). The best match finishes your word, faintly (Tab takes it). Open browser tabs come from KDE's Plasma Integration add-on (when the browser has
 // it), and bookmarks are read from the default browser's profile (Firefox-based ones) by framework-dots-bookmarks.
 // Recent files and folders come from KDE's activity history (framework-dots-recent); before anything is typed, the
-// latest few are listed. Under the web search, rows search sites directly (YouTube, Amazon...); each site has a keyword
+// latest few are listed under the apps. Under the web search, rows search sites directly (YouTube, Amazon...); each site has a keyword
 // ("yt lofi") that puts it first. The sites are in ~/.config/framework-dots/search-sites, one per line:
 // keyword  Name  https://address-with-%s-where-the-words-go
 // Slack: workspaces, plus the channels and people listed in ~/.config/framework-dots/slack-links (framework-dots-slack)
@@ -29,7 +29,7 @@ import org.kde.taskmanager as TaskManager
 // It learns: what you open after typing something moves up the next time you type the same start (framework-dots-picks
 // keeps the list on this computer; picks fade over a few weeks, and Dot Settings can forget them all).
 // Contacts come from a phone paired with KDE Connect (framework-dots-contacts): "Call Sam" opens the phone's dialer with
-// the number, "text sam running late" sends that text through the phone (only on Enter, and the sentence shows it). Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
+// the number, "text sam running late" sends that text through the phone (only on Enter, and the top line shows it). Opened by the widget's shortcut (Alt+Space), and, if chosen at install, by
 // typing on the desktop: whatever was typed is waiting in ~/.cache/framework-dots/search when it opens.
 Kicker.DashboardWindow {
     id: spot
@@ -65,6 +65,65 @@ Kicker.DashboardWindow {
     property point lastMouse: Qt.point(-1, -1)
     readonly property var top: rows.length ? rows[pick] : null
     property int most: 8                // as many rows as fit above the key hints
+    property int mostRecent: 5          // and recent files, before anything is typed
+    readonly property int appCount: 6
+    property int tiles: 0               // how many of the rows, from the first, are app tiles (only before anything is typed)
+    property var peeks: ({})            // what's in the files looked at so far: { path: what framework-dots-peek said }
+    onTopChanged: { var p = pathOf(top); if (owner.cfg.preview && p && peeks[p] === undefined) look.restart() }
+    // arrows: along the apps, and down into the list
+    function step(dx, dy) {
+        if (pick < tiles) { if (dy > 0) pick = Math.min(tiles, rows.length - 1); else pick = Math.max(0, Math.min(tiles - 1, pick + dx)) }
+        else if (dy) pick = pick + dy < tiles ? (tiles ? 0 : pick) : Math.max(0, Math.min(rows.length - 1, pick + dy))
+    }
+    function hover(item, mouse, k) {
+        var g = item.mapToGlobal(mouse.x, mouse.y)
+        if (lastMouse.x >= 0 && (Math.abs(g.x - lastMouse.x) > 1 || Math.abs(g.y - lastMouse.y) > 1)) pick = k
+        lastMouse = g
+    }
+    // ---- how a row looks ----
+    readonly property var icons: ({ "TAB": "internet-web-browser-symbolic", "BOOKMARK": "bookmarks-symbolic", "SEARCH": "edit-find-symbolic", "WEB": "internet-web-browser-symbolic", "CLIPBOARD": "edit-paste-symbolic",
+        "QUIET": "notifications-disabled-symbolic", "LOOK": "preferences-desktop-theme-global-symbolic", "QUIT": "application-exit-symbolic", 
+        "SYSTEM": "dialog-information-symbolic", "COMMAND": "utilities-terminal-symbolic" })
+    // and the ones the icon theme has no dots for
+    readonly property var calc: ["..#######..", ".#.......#.", ".#.#####.#.", ".#.......#.", ".#.#.#.#.#.", ".#.......#.", ".#.#.#.#.#.", ".#.......#.", ".#.#.#.#.#.", ".#.......#.", "..#######.."]
+    readonly property var glyphs: ({ "MATHS": calc, "CONVERT": calc, "MONEY": calc,
+        "TIMER": ["....###....", ".....#.....", "...#####...", "..#.....#..", ".#...#...#.", ".#...#...#.", ".#...###.#.", ".#.......#.", "..#.....#..", "...#####...", "..........."],
+        "CONTACT": ["....###....", "...#...#...", "...#...#...", "...#...#...", "....###....", "...........", "..#######..", ".#.......#.", "#.........#", "#.........#", "###########"],
+        "SLACK": ["...#...#...", "...#...#...", "...#...#...", "###########", "...#...#...", "...#...#...", "...#...#...", "###########", "...#...#...", "...#...#...", "...#...#..."] })
+    component RowIcon: Item {
+        id: ri
+        property var row: null
+        readonly property var glyph: row && spot.glyphs[row.label] || null
+        height: width
+        Kirigami.Icon { anchors.fill: parent; visible: !ri.glyph; source: ri.row && !ri.glyph ? spot.iconOf(ri.row) : ""; fallback: "text-x-generic" }
+        DotIcon { anchors.centerIn: parent; visible: !!ri.glyph; rows: ri.glyph || []; pitch: ri.width / 11; color: page.ink }
+    }
+    function iconOf(r) { return r.icon || icons[r.label] || "edit-find-symbolic" }
+    // what kind it is, or where: the folder for a file, the address for a bookmark...
+    readonly property var kinds: ({ "APP": "App", "SETTING": "Setting", "OPEN NOW": "Open window", "TAB": "Browser tab", "MATHS": "Maths", "CONVERT": "Conversion", "COMMAND": "Command", "WEB": "Web", "SEARCH": "Web", "TIMER": "Timer", "QUIET": "Do Not Disturb", "LOOK": "Look" })
+    function whereOf(r) {
+        if (kinds[r.label]) return kinds[r.label]
+        if (r.file) return r.sub.replace(/^~\//, "").replace(/(.)\/(?=.)/g, "$1 / ")
+        return r.sub || r.label.charAt(0) + r.label.slice(1).toLowerCase()
+    }
+    function verbOf(r) { return r.verb && ["Open", "Go to", "Copy", "Search"].indexOf(r.verb) < 0 ? r.verb + " " : "" }
+    // the title, with what you typed in the accent colour; opening goes without saying
+    function lit(r) {
+        var t = String(r.title), q = input.text.trim(), k = q ? t.toLowerCase().indexOf(q.toLowerCase()) : -1
+        var verb = verbOf(r)
+        if (k < 0 || t.toLowerCase().length !== t.length) return verb + esc(t)
+        return verb + esc(t.slice(0, k)) + "<font color='" + page.accent + "'>" + esc(t.slice(k, k + q.length)) + "</font>" + esc(t.slice(k + q.length))
+    }
+    function pathOf(r) { return !r ? "" : r.file ? r.path : r.path || "" }
+    function facts(r, p) {
+        if (!p || !p.kind) return r.file ? whereOf(r) : [kinds[r.label] || "", r.sub].filter(x => x).join("  \u00b7  ")
+        return [p.kind, p.w ? p.w + " \u00d7 " + p.h : "", p.count !== undefined ? p.count + (p.count === 1 ? " item" : " items") : p.size < 1024 ? p.size + " bytes" : p.size < 1048576 ? Math.round(p.size / 1024) + " KB" : gb(p.size)].filter(x => x).join("  \u00b7  ")
+    }
+    function changed(ms) {
+        var d = new Date(ms), day = new Date(); day.setHours(0, 0, 0, 0)
+        var ago = Math.ceil((day.getTime() - ms) / 86400000)
+        return "Changed " + (ago <= 0 ? "today at " + Qt.formatTime(d, hm) : ago === 1 ? "yesterday" : ago < 7 ? "on " + Qt.locale().dayName(d.getDay()) : d.toLocaleDateString(Qt.locale(), Locale.ShortFormat))
+    }
     readonly property int siteRows: Math.max(0, Math.min(3, owner.cfg.siteRows))      // site searches under the results (Dot Settings)
 
     function word(name) {
@@ -164,7 +223,7 @@ Kicker.DashboardWindow {
     }
     function fileRow(i, score) {
         var path = String(recent[i][0]), cut = path.lastIndexOf("/")
-        return { file: true, path: path, title: path.slice(cut + 1), sub: String(recent[i][2] || path.slice(0, cut) || "/"), verb: "Open", label: recent[i][1] ? "FOLDER" : "RECENT", score: score }
+        return { file: true, path: path, title: path.slice(cut + 1), sub: String(recent[i][2] || path.slice(0, cut) || "/"), verb: "Open", label: recent[i][1] ? "FOLDER" : "RECENT", score: score, icon: recent[i][3] || (recent[i][1] ? "folder" : "text-x-generic") }
     }
     function labelled(list) { for (var k = 0; k < list.length; k++) list[k].first = k === 0 || list[k - 1].label !== list[k].label; return list }
     function siteRow(site, words, keyed) {
@@ -283,7 +342,7 @@ Kicker.DashboardWindow {
             var on = wins.data(ix, TaskManager.AbstractTasksModel.VirtualDesktops) || [], where = ""
             if (on.length === 1 && on[0] !== cur) { var k = desktops.desktopIds.indexOf(on[0]); if (k >= 0) where = desktops.desktopNames[k] }
             if (wins.data(ix, TaskManager.AbstractTasksModel.IsMinimized)) where = where ? where + ", minimised" : "minimised"
-            out.push({ win: true, at: i, title: title, sub: (app && app !== title ? app : "") + (app && app !== title && where ? " \u00b7 " : "") + where, verb: "Go to", label: "WINDOW", lead: "", say: " \u2192 " + short(title, 30) })
+            out.push({ win: true, at: i, title: title, sub: (app && app !== title ? app : "") + (app && app !== title && where ? " \u00b7 " : "") + where, verb: "Go to", label: "WINDOW", icon: wins.data(ix, Qt.DecorationRole), lead: "", say: " \u2192 " + short(title, 30) })
         }
         return out
     }
@@ -421,11 +480,21 @@ Kicker.DashboardWindow {
         var out = [], q = input.text
         var cfg = owner.cfg
         if (q.trim() === "") {                                         // nothing typed yet: the latest files and folders
-            for (var n = 0; n < recent.length && n < 5 && cfg.recentEmpty; n++) { var fr0 = fileRow(n, 0); fr0.label = "RECENT"; out.push(fr0) }
+            var had = {}
+            for (var a = 0; a < 2 && cfg.appsEmpty; a++) {              // the apps used most, then the launcher's favourites until the row is full
+                var from = a ? favourites : popular
+                for (var b = 0; b < from.count && out.length < appCount; b++) {
+                    var ap = from.objectAt(b); if (!ap || !ap.title || had[ap.title]) continue
+                    had[ap.title] = true; out.push({ m: from.model, i: b, title: ap.title, sub: ap.sub, icon: ap.icon, verb: "Open", label: "APP" })
+                }
+            }
+            tiles = out.length
+            for (var n = 0; n < recent.length && n < mostRecent && cfg.recentEmpty; n++) { var fr0 = fileRow(n, 0); fr0.label = "RECENT"; out.push(fr0) }
             rows = labelled(out)
             pick = Math.min(pick, Math.max(0, out.length - 1))
             return
         }
+        tiles = 0
         var cm = cfg.searchClip ? clipMode(q) : null
         if (cm !== null) {                                            // only the clipboard
             if (!clipAsked) { clipAsked = true; clipList.connectSource(clipList.cmd()) }
@@ -449,7 +518,7 @@ Kicker.DashboardWindow {
             for (var j = 0; j < g.count && out.length < most; j++) {
                 var r = g.objectAt(j); if (!r || !r.title) continue
                 if (w[1] === "OPEN NOW" && r.title === "plasmashell") continue     // the desktop and panels themselves
-                var row = { m: g.m, i: j, title: r.title, sub: r.sub, verb: w[0], label: w[1], eq: !!w[2], first: shown === 0 }
+                var row = { m: g.m, i: j, title: r.title, sub: r.sub, verb: w[0], label: w[1], eq: !!w[2], first: shown === 0, icon: r.icon, path: r.path }
                 if (w[1] === "CONVERT") { if (cash.length) continue; row = tidyUnit(row) }      // our money rows replace KRunner's
                 if (shown >= cap && learned(row, q) < 0.5) continue                // past a few per engine, only ones opened before
                 out.push(row)
@@ -525,7 +594,8 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else runner.query = ""
+    onMostRecentChanged: Qt.callLater(rebuild)
+    onVisibleChanged: if (visible) { input.clear(); pick = 0; peeks = {}; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else runner.query = ""
 
     mainItem: MouseArea {
         id: page
@@ -541,7 +611,6 @@ Kicker.DashboardWindow {
         FontMetrics { id: listMetrics; font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 1.45 }
         readonly property real rowH: listMetrics.height * 1.85
         readonly property real dotW: listMetrics.averageCharacterWidth
-        readonly property real gutter: dotW * 10                 // room for the longest label, "OPEN NOW", and the dot
         onClicked: spot.done()
         Kicker.RunnerModel {
             id: runner
@@ -561,14 +630,32 @@ Kicker.DashboardWindow {
                 required property int index
                 readonly property var m: runner.modelForRow(index)
                 model: m
-                delegate: QtObject { required property int index; required property var model; readonly property string title: model.display || ""; readonly property string sub: model.description || "" }
+                delegate: QtObject { required property int index; required property var model; readonly property string title: model.display || ""; readonly property string sub: model.description || ""; readonly property var icon: model.decoration; readonly property string path: /^file:\/\//.test(String(model.url || "")) && !/\.desktop$/.test(String(model.url)) ? decodeURIComponent(String(model.url).slice(7)) : "" }
                 onObjectAdded: Qt.callLater(spot.rebuild)
                 onObjectRemoved: Qt.callLater(spot.rebuild)
             }
             onObjectAdded: Qt.callLater(spot.rebuild)
             onObjectRemoved: Qt.callLater(spot.rebuild)
         }
-        // typing on the desktop: the helper leaves what was typed here just before opening us
+        // the apps for the start: the ones used most (KDE's own count), and the launcher's favourites
+        component Apps: Instantiator {
+            delegate: QtObject { required property var model; readonly property string title: model.display || ""; readonly property string sub: model.description || ""; readonly property var icon: model.decoration }
+            onObjectAdded: Qt.callLater(spot.rebuild)
+            onObjectRemoved: Qt.callLater(spot.rebuild)
+        }
+        Apps { id: popular; model: Kicker.RecentUsageModel { shownItems: Kicker.RecentUsageModel.OnlyApps; ordering: 1 } }
+        Apps { id: favourites; model: spot.owner.favourites }
+        // a look into the file or folder you're on, once you've stayed on it a moment
+        Timer { id: look; interval: 70; onTriggered: { var p = spot.pathOf(spot.top); if (p) peeker.connectSource("python3 \"$HOME/.local/bin/framework-dots-peek\" " + spot.qq(p) + " 2>/dev/null") } }
+        P5Support.DataSource {
+            id: peeker
+            engine: "executable"
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                var p = c.slice(c.indexOf("framework-dots-peek\" ") + 21, -12).slice(1, -1).replace(/'\\''/g, "'")
+                try { var all = Object.assign({}, spot.peeks); all[p] = JSON.parse(data["stdout"] || "{}"); spot.peeks = all } catch (e) {}
+            }
+        }
         // the default browser: Firefox-based ones (Floorp, Firefox, LibreWolf, Zen...) search with their own engine
         P5Support.DataSource {
             id: browser
@@ -727,118 +814,248 @@ Kicker.DashboardWindow {
         NumberAnimation { id: appear; target: page; property: "opacity"; from: 0; to: 1; duration: 160; easing.type: Easing.OutCubic }
 
         // the desktop shows through, evenly dimmed
-        Rectangle { anchors.fill: parent; color: page.dark ? "#000000" : "#f4f4f4"; opacity: page.dark ? 0.62 : 0.75 }
+        Rectangle { anchors.fill: parent; color: page.dark ? "#000000" : "#f4f4f4"; opacity: page.dark ? 0.7 : 0.8 }
+        // a faint grid of dots, with a ring running out from the caret at each letter (sources/search/ripple.frag)
+        ShaderEffect {
+            id: ripple
+            anchors.fill: parent
+            readonly property vector2d size: Qt.vector2d(width, height)
+            property vector2d at: Qt.vector2d(0, 0)
+            property vector4d ages: Qt.vector4d(-1, -1, -1, -1)
+            readonly property color ink: page.ink
+            readonly property color accent: page.accent
+            readonly property real cell: 14
+            function drop() {
+                if (Kirigami.Units.longDuration <= 1) return             // animations are off
+                at = Qt.vector2d(head.x + caret.x, head.y + head.height / 2)
+                ages = Qt.vector4d(0, ages.x, ages.y, ages.z)
+            }
+            function still() { ages = Qt.vector4d(-1, -1, -1, -1) }
+            FrameAnimation {
+                running: spot.visible && (ripple.ages.x >= 0 || ripple.ages.y >= 0 || ripple.ages.z >= 0 || ripple.ages.w >= 0)
+                onTriggered: { var a = ripple.ages, f = v => v < 0 || v > 1.8 ? -1 : v + Math.min(0.05, frameTime); ripple.ages = Qt.vector4d(f(a.x), f(a.y), f(a.z), f(a.w)) }
+            }
+            fragmentShader: Qt.resolvedUrl("../shaders/ripple.frag.qsb")
+        }
 
-        // the keyboard goes here; it's never seen, the sentence shows what's typed
+        // the keyboard goes here; it's never seen, the line at the top shows what's typed
         TextInput {
             id: input
             width: 1; height: 1; opacity: 0
             focus: true
-            onTextChanged: { runner.query = text; spot.pick = 0; Qt.callLater(spot.rebuild) }
-            Keys.onUpPressed: spot.pick = Math.max(0, spot.pick - 1)
-            Keys.onDownPressed: spot.pick = Math.min(spot.rows.length - 1, spot.pick + 1)
-            Keys.onTabPressed: if (sentence.ghost) { text = text + sentence.ghost; cursorPosition = text.length }
+            onTextChanged: { runner.query = text; spot.pick = 0; if (text !== "") ripple.drop(); Qt.callLater(spot.rebuild) }
+            Keys.onUpPressed: spot.step(0, -1)
+            Keys.onDownPressed: spot.step(0, 1)
+            Keys.onLeftPressed: spot.step(-1, 0)
+            Keys.onRightPressed: spot.step(1, 0)
+            Keys.onTabPressed: if (head.ghost) { text = text + head.ghost; cursorPosition = text.length }
             Keys.onReturnPressed: spot.run(spot.pick)
             Keys.onEnterPressed: spot.run(spot.pick)
         }
 
-        // one grid: labels right-aligned in a gutter, the accent dot, then the text; the sentence is centred over the text
-        Column {
-            id: column
-            width: Math.min(parent.width * 0.7, page.gutter + listMetrics.averageCharacterWidth * 72)
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.horizontalCenterOffset: -page.gutter / 2      // the text column, not the gutter, sits in the middle
-            y: parent.height * 0.26
-            spacing: page.rowH * 0.7
+        // One block, in the same place before and after you type: what's typed, then the apps and recent files, or the matches
+        // with a preview beside them (where there's room for one)
+        readonly property real wide: Math.min(width * 0.86, dotW * 116)
+        readonly property bool side: spot.owner.cfg.preview && wide > dotW * 84
+        readonly property real listW: side ? Math.round(wide * 0.56) : wide
+        readonly property real edge: Math.round((width - wide) / 2)
+        readonly property real pad: dotW * 1.4                     // from a row's edge to what's in it
+        component Label: Text { font.family: "FD Dots"; font.pointSize: page.pt * 1.1; font.letterSpacing: 1; color: page.ink; opacity: 0.5 }
+        component Words: Text { font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 1.1; color: page.ink; textFormat: Text.PlainText; elide: Text.ElideRight }
 
-            // the sentence: "Open fir|efox, Web Browser."
+        Item {
+            id: head
+            x: page.edge; width: page.wide; height: typed.implicitHeight
+            y: Math.round(parent.height * 0.15)
+            readonly property string q: input.text
+            readonly property var r: spot.top
+            readonly property bool prefix: !!r && !r.say && q !== "" && r.title.toLowerCase().indexOf(q.toLowerCase()) === 0
+            readonly property string ghost: prefix ? r.title.slice(q.length) : ""
+            Kirigami.Icon { id: glass; x: page.pad; width: page.pt * 2.9; height: width; anchors.verticalCenter: parent.verticalCenter; source: "edit-find-symbolic"; isMask: true; color: page.ink }
             Text {
-                id: sentence
-                x: page.gutter; width: parent.width - page.gutter
-                horizontalAlignment: Text.AlignHCenter                // the text column sits in the middle of the screen
-                elide: Text.ElideRight
-                textFormat: Text.StyledText
-                font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 2.7
-                color: page.ink
-                readonly property string q: input.text
-                readonly property var r: spot.top
-                readonly property bool prefix: !!r && !r.say && q !== "" && r.title.toLowerCase().indexOf(q.toLowerCase()) === 0
-                readonly property string ghost: prefix ? r.title.slice(q.length) : ""
+                id: typed
+                x: glass.x + glass.width + page.dotW * 1.3; width: Math.min(implicitWidth, head.width - x - page.dotW)
+                elide: Text.ElideLeft; textFormat: Text.PlainText
+                font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 2.7; font.italic: head.q === ""
+                color: page.ink; opacity: head.q === "" ? 0.42 : 1
+                text: head.q === "" ? "Find something" : head.q
+            }
+            Rectangle {
+                id: caret
                 property bool blink: true
-                Timer { interval: 530; running: spot.visible; repeat: true; onTriggered: sentence.blink = !sentence.blink }
-                readonly property string faint: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, 0.42).toString()
-                readonly property string caret: "<font color='" + (blink ? page.accent : Qt.rgba(page.accent.r, page.accent.g, page.accent.b, 0.3)) + "'>|</font>"
-                text: {
-                    if (q === "") return "<font color='" + faint + "'><i>Find something</i></font>" + caret
-                    var lead = r && r.lead !== undefined ? r.lead : r ? r.verb : ""          // a typed verb ("call sam") isn't said twice
-                    var s = lead ? "<font color='" + faint + "'>" + lead + "</font> " : ""
-                    s += "<u>" + spot.esc(q) + "</u>" + caret
-                    if (!r) return s + (runner.querying ? "" : "<font color='" + faint + "'><i> — nothing found.</i></font>")
-                    var sub = !r.say && r.sub && r.sub.length <= 40 ? ", " + spot.esc(r.sub) : ""     // long descriptions stay in the list
-                    s += "<font color='" + faint + "'><i>" + (r.say ? spot.esc(r.say) : prefix ? spot.esc(ghost) : r.eq ? " = " + spot.esc(r.title) : " — " + spot.esc(r.title)) + sub + ".</i></font>"
-                    return s
+                Timer { interval: 530; running: spot.visible; repeat: true; onTriggered: caret.blink = !caret.blink }
+                x: typed.x + typed.width + 2; anchors.verticalCenter: parent.verticalCenter
+                width: 3; height: typed.implicitHeight * 0.78; color: page.accent; opacity: blink ? 1 : 0.3
+            }
+            // the rest of the best match's name (Tab takes it), or what Enter does
+            Text {
+                x: caret.x + caret.width + 2; width: Math.max(0, head.width - x)
+                elide: Text.ElideRight; textFormat: Text.PlainText
+                font: typed.font; color: page.ink; opacity: 0.35
+                text: { var r = head.r; return head.q === "" ? "" : !r ? (runner.querying ? "" : "  nothing found") : head.prefix ? head.ghost : r.say || (r.eq ? " = " + r.title : "") }
+            }
+        }
+
+        // ---- before you type: the apps you use most ----
+        readonly property real start: head.y + head.height + rowH * 0.6
+        readonly property real tileH: rowH * 2.5
+        Label { id: appsLabel; visible: spot.tiles > 0; x: page.edge + page.pad; y: page.start; text: "APPS" }
+        Row {
+            id: tileRow
+            x: page.edge; y: appsLabel.y + appsLabel.height + page.rowH * 0.25
+            spacing: page.dotW * 1.4
+            Repeater {
+                model: spot.rows.slice(0, spot.tiles)
+                MouseArea {
+                    id: tile
+                    required property var modelData
+                    required property int index
+                    readonly property bool on: index === spot.pick
+                    width: (page.wide - (spot.appCount - 1) * tileRow.spacing) / spot.appCount; height: page.tileH
+                    hoverEnabled: true
+                    onPositionChanged: mouse => spot.hover(tile, mouse, index)
+                    onClicked: spot.run(index)
+                    Accessible.role: Accessible.Button; Accessible.name: modelData.title; Accessible.onPressAction: spot.run(index)
+                    Rectangle {
+                        anchors.fill: parent; radius: 8; color: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, tile.on ? 0.12 : 0.05)
+                        border.width: 1; border.color: tile.on ? page.accent : Qt.rgba(page.ink.r, page.ink.g, page.ink.b, 0.12)
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        Behavior on border.color { ColorAnimation { duration: 120 } }
+                    }
+                    Kirigami.Icon { width: page.rowH * 1.05; height: width; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.17; source: tile.modelData.icon; fallback: "application-x-executable" }
+                    Words { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.7; width: Math.min(implicitWidth, parent.width - page.dotW * 1.6); text: tile.modelData.title; opacity: tile.on ? 1 : 0.75 }
                 }
             }
+        }
+        Label { id: recentLabel; visible: input.text === "" && spot.rows.length > spot.tiles; x: page.edge + page.pad; y: spot.tiles ? tileRow.y + page.tileH + page.rowH * 0.6 : page.start; text: "RECENT" }
 
-            // the matches
+        // ---- the matches, or the recent files ----
+        Item {
+            id: list
+            x: page.edge; width: page.listW
+            y: recentLabel.visible ? recentLabel.y + recentLabel.height + page.rowH * 0.2 : page.start
+            height: (spot.rows.length - spot.tiles) * page.rowH
+            // the band glides to the row you're on, and its dot stretches on the way: one end leads, the other follows
+            Item {
+                id: band
+                readonly property int at: spot.pick - spot.tiles
+                readonly property real to: Math.max(0, at) * page.rowH
+                property real fast: to
+                property real slow: to
+                Behavior on fast { enabled: band.opacity > 0; NumberAnimation { duration: Math.min(90, Kirigami.Units.longDuration); easing.type: Easing.OutCubic } }
+                Behavior on slow { enabled: band.opacity > 0; NumberAnimation { duration: Math.min(210, Kirigami.Units.longDuration); easing.type: Easing.OutCubic } }
+                width: parent.width; opacity: at >= 0 && spot.rows.length > spot.tiles ? 1 : 0
+                Rectangle { y: band.fast; width: parent.width; height: page.rowH; radius: 6; color: page.ink; opacity: 0.1 }
+                Rectangle {
+                    x: page.dotW * 0.7; width: page.dotW * 0.55; radius: width / 2; color: page.accent
+                    height: page.rowH * 0.42 + Math.abs(band.fast - band.slow); y: Math.min(band.fast, band.slow) + page.rowH * 0.29
+                }
+            }
             Column {
                 width: parent.width
                 Repeater {
-                    model: spot.rows
+                    model: spot.rows.slice(spot.tiles)
                     MouseArea {
                         id: row
                         required property var modelData
                         required property int index
-                        readonly property bool on: index === spot.pick
+                        readonly property int at: index + spot.tiles
+                        readonly property bool on: at === spot.pick
                         width: parent.width; height: page.rowH
                         hoverEnabled: true
-                        onPositionChanged: mouse => {
-                            var g = row.mapToGlobal(mouse.x, mouse.y)
-                            if (spot.lastMouse.x >= 0 && (Math.abs(g.x - spot.lastMouse.x) > 1 || Math.abs(g.y - spot.lastMouse.y) > 1)) spot.pick = index
-                            spot.lastMouse = g
-                        }
-                        onClicked: spot.run(index)
-                        // the band starts at the text column, so the gutter stays clean
-                        Rectangle { x: page.gutter - page.dotW * 2.4; width: parent.width - x; height: parent.height; radius: 2; color: page.ink; opacity: row.on ? 0.07 : 0 }
-                        Text {
-                            anchors { right: parent.left; rightMargin: -(page.gutter - page.dotW * 3.4); verticalCenter: parent.verticalCenter }
-                            visible: row.modelData.first
-                            text: row.modelData.label
-                            font.family: "FD Dots"; font.pointSize: page.pt * 1.15; font.letterSpacing: 1
-                            color: page.ink; opacity: 0.55
-                        }
-                        Rectangle {
-                            x: page.gutter - page.dotW * 1.2 - width / 2; anchors.verticalCenter: parent.verticalCenter
-                            width: page.dotW * 0.6; height: width; radius: width / 2
-                            color: page.accent; visible: row.on
+                        onPositionChanged: mouse => spot.hover(row, mouse, at)
+                        onClicked: spot.run(at)
+                        Accessible.role: Accessible.Button; Accessible.name: modelData.title; Accessible.onPressAction: spot.run(at)
+                        RowIcon {
+                            id: icon
+                            x: page.dotW * 2.4; anchors.verticalCenter: parent.verticalCenter
+                            width: 22; row: row.modelData; opacity: row.on ? 1 : 0.75
                         }
                         Text {
-                            id: title
-                            x: page.gutter; width: parent.width - x - page.dotW * 3
+                            x: icon.x + icon.width + page.dotW * 1.4; width: where.x - x - page.dotW * 1.5
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight; textFormat: Text.StyledText
-                            font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 1.45
-                            color: page.ink; opacity: row.on ? 1 : 0.72
-                            text: (row.modelData.verb ? row.modelData.verb + " " : "") + spot.esc(row.modelData.title)
-                                  + (row.modelData.sub ? "&nbsp;&nbsp;<font color='" + sentence.faint + "'><i>" + spot.esc(row.modelData.sub) + "</i></font>" : "")
+                            font.family: Kirigami.Theme.defaultFont.family; font.pointSize: page.pt * 1.4
+                            color: page.ink; opacity: row.on ? 1 : 0.8
+                            text: spot.lit(row.modelData)
                         }
-                        Text {
-                            anchors { right: parent.right; rightMargin: page.dotW; verticalCenter: parent.verticalCenter }
-                            text: "↵"; visible: row.on
-                            font.pointSize: page.pt * 1.35; color: page.ink; opacity: 0.5
+                        Words {
+                            id: where
+                            anchors { right: parent.right; rightMargin: page.pad; verticalCenter: parent.verticalCenter }
+                            width: Math.min(implicitWidth, parent.width * 0.42); elide: row.modelData.file ? Text.ElideLeft : Text.ElideRight
+                            text: spot.whereOf(row.modelData); opacity: row.on ? 0.65 : 0.42
                         }
                     }
                 }
             }
         }
 
-        Binding { target: spot; property: "most"; value: Math.max(3, Math.min(8, Math.floor((hints.y - page.rowH - column.y - sentence.height - column.spacing) / page.rowH))) }
-        Text {
+        // ---- the preview ----
+        Rectangle {
+            id: card
+            readonly property var r: spot.top
+            readonly property var p: r && spot.pathOf(r) ? spot.peeks[spot.pathOf(r)] || null : null       // what framework-dots-peek said about it
+            readonly property string words: r && r.clip ? r.text.split("\n").slice(0, 40).join("\n") : p && p.text || ""
+            readonly property string shot: p && p.image ? "file://" + String(p.image).split("/").map(encodeURIComponent).join("/") : ""
+            readonly property var items: p && p.items || []
+            readonly property bool plain: shot === "" && words === "" && !items.length
+            visible: page.side && !!r && spot.pick >= spot.tiles
+            x: page.edge + page.listW + page.dotW * 3; width: page.wide - page.listW - page.dotW * 3
+            y: list.y; height: Math.min(width * 0.9, hints.y - y - page.rowH * 0.5)
+            radius: 10; color: page.dark ? "#d9141414" : "#e6ffffff"; border.width: 1; border.color: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, 0.16)
+            Item {
+                id: view
+                anchors { fill: parent; margins: page.dotW * 1.2; bottomMargin: about.height + page.dotW * 2.2 }
+                clip: true
+                Image {
+                    anchors.fill: parent; visible: card.shot !== ""; source: visible ? card.shot : ""
+                    asynchronous: true; mipmap: true; fillMode: Image.PreserveAspectFit; sourceSize: Qt.size(1000, 1000); autoTransform: true
+                }
+                Text {
+                    anchors.fill: parent; visible: card.words !== "" && card.shot === ""
+                    text: visible ? card.words : ""; textFormat: Text.PlainText; wrapMode: card.r && card.r.clip ? Text.Wrap : Text.NoWrap; clip: true
+                    font.family: "Space Mono"; font.pointSize: page.pt * 0.92; lineHeight: 1.1; color: page.ink; opacity: 0.75
+                }
+                Column {
+                    visible: card.items.length > 0; width: parent.width; spacing: page.rowH * 0.12
+                    Repeater {
+                        model: card.items
+                        Row {
+                            required property var modelData
+                            spacing: page.dotW
+                            Kirigami.Icon { width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter; source: parent.modelData[1] ? "folder-symbolic" : "text-x-generic"; opacity: 0.7 }
+                            Words { width: Math.min(implicitWidth, view.width - 16 - page.dotW); text: parent.modelData[0]; opacity: 0.8 }
+                        }
+                    }
+                }
+                // nothing to look into: an answer in big dots, or the icon
+                Text {
+                    anchors.fill: parent; visible: card.plain && !!card.r && !!card.r.eq
+                    text: visible ? card.r.copyText || card.r.title : ""; textFormat: Text.PlainText
+                    font.family: "FD Dots"; font.pointSize: page.pt * 7; fontSizeMode: Text.Fit; minimumPointSize: page.pt; wrapMode: Text.Wrap; elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; color: page.ink
+                }
+                RowIcon {
+                    anchors.centerIn: parent; width: Math.min(96, parent.height * 0.6)
+                    visible: card.plain && !!card.r && !card.r.eq; row: visible ? card.r : null
+                }
+            }
+            Column {
+                id: about
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: page.dotW * 1.4 }
+                Words { width: parent.width; text: card.r ? spot.verbOf(card.r) + card.r.title : ""; font.bold: true; font.pointSize: page.pt * 1.25; elide: Text.ElideMiddle }
+                Words { width: parent.width; text: card.r ? spot.facts(card.r, card.p) : ""; opacity: 0.6; visible: text !== "" }
+                Words { width: parent.width; text: card.p && card.p.time ? spot.changed(card.p.time) : ""; opacity: 0.45; visible: text !== "" }
+            }
+        }
+
+        Binding { target: spot; property: "most"; value: Math.max(3, Math.min(8, Math.floor((hints.y - page.rowH * 0.5 - page.start) / page.rowH))) }
+        Binding { target: spot; property: "mostRecent"; value: Math.max(0, Math.min(5, Math.floor((hints.y - page.rowH * 0.5 - (page.start + (spot.tiles ? page.tileH + page.rowH * 1.4 : 0) + page.rowH * 0.7)) / page.rowH))) }
+        Label {
             id: hints
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: page.rowH * 1.5 }
-            text: "↑ ↓ CHOOSE    ENTER OPEN    TAB FINISH THE WORD    ESC CLOSE"
-            font.family: "FD Dots"; font.pointSize: page.pt * 1.1; font.letterSpacing: 1
-            color: page.ink; opacity: 0.35
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: page.rowH }
+            text: input.text === "" ? "ARROWS CHOOSE    ENTER OPEN    ESC CLOSE" : "ENTER OPEN    TAB FINISH THE WORD    ESC CLOSE"
+            opacity: 0.35
         }
     }
 }

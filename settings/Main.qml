@@ -966,6 +966,8 @@ QQC2.ApplicationWindow {
                         WSetting { wkey: "w.dotlauncher.searchLooks"; name: "Looks"; about: "<tt>look night</tt> switches to a look you saved." }
                         WSetting { wkey: "w.dotlauncher.searchQuiet"; name: "Do Not Disturb"; about: "<tt>quiet 1h</tt>, <tt>quiet until 3pm</tt>." }
                         WSetting { wkey: "w.dotlauncher.searchContacts"; name: "Phone contacts"; about: "<tt>call</tt> and <tt>text</tt>, through KDE Connect." }
+                        WSetting { wkey: "w.dotlauncher.appsEmpty"; name: "Apps before you type"; about: "The ones you use most, in a row." }
+                        WSetting { wkey: "w.dotlauncher.preview"; name: "Preview"; about: "The picture, the first lines of a file or what's in a folder, beside the results. Keys, password files and hidden files are never opened." }
                         WSetting { wkey: "w.dotlauncher.recentEmpty"; name: "Recent files before you type"; about: "The latest files and folders, when Dot Search opens." }
                         WChoice { wkey: "w.dotlauncher.siteRows"; values: [0, 1, 2, 3]; name: "Site searches under the results"; about: "YouTube, Amazon, GitHub… Their keywords (<tt>yt lofi</tt>) work either way." }
                     }
