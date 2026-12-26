@@ -1243,6 +1243,16 @@ QQC2.ApplicationWindow {
                         }
                         Hint { text: "Or from a terminal: <tt>framework-dots-settings update now</tt>. What changed is on the project's GitHub page."; textFormat: Text.StyledText }
                         Setting { name: "Check everything after updating"; about: "The Doctor looks once the update is done, and tells you only if something needs a look."; Toggle { key: "doctor.notify" } }
+                        Setting {
+                            name: "Use this setup on another computer"; about: "Copies one command that installs Dotware there with the choices you have here. Your city and the extras that need a password aren't in it."
+                            DotButton { label: "Copy command"; glyph: app.glyphs.copy
+                                onClicked: app.run(app.tool + " setup", (code, out, err) => { if (code !== 0 || !out.trim()) { app.message = err.trim() || "Couldn't make the command."; return }
+                                    clip.text = out.trim(); clip.selectAll(); clip.copy(); app.message = "Copied. Paste it into a terminal on the other computer." }) }
+                        }
+                        Setting {
+                            name: "Remove Dotware"; about: "Opens a window that shows what goes and what comes back. Nothing happens until you say so there."
+                            QQC2.Button { text: "Remove…"; onClicked: app.run(app.tool + " remove", (code, out, err) => { if (code !== 0) app.message = err.trim() }) }
+                        }
                         Heading { text: "EXTRAS" }
                         Hint {
                             text: app.xMissing.length ? "These need your password once. Tick the ones you want, then Install."

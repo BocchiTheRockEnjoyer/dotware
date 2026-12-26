@@ -9,6 +9,8 @@ from a terminal:
   framework-dots-settings look save|use|delete NAME    look undo (back to before the last one)    look import FILE.json
   framework-dots-settings look rules [JSON]    the looks that switch by themselves (Dot Settings → Looks → By itself)
   framework-dots-settings update check|now     look for a newer version on GitHub, or install it
+  framework-dots-settings setup                print the command that installs this same setup on another computer
+  framework-dots-settings remove               open the uninstaller, which shows what it does first
   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
@@ -33,7 +35,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       appmenu (dot|kde: which app menu is in the bar)
       w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
 Everything it changes is a setting the installer already makes, so the uninstaller still undoes it."""
-import fcntl, filecmp, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import fcntl, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 from subprocess import DEVNULL, PIPE
 
 HOME = os.path.expanduser("~")
@@ -579,7 +581,10 @@ FF, FF_STYLES = C + "/fastfetch/config.jsonc", STATE + "/fastfetch-styles/"
 def fastfetch_now():
     """the design in place: one of ours, "edited" (your own changes; left alone) or "none" """
     if not has(FF): return "none"
-    return next((s for s in ("dots", "compact", "minimal") if has(FF_STYLES + s + ".jsonc") and filecmp.cmp(FF, FF_STYLES + s + ".jsonc", False)), "edited")
+    # an accent colour of your own recolours the file in place, so then the colours don't count
+    plain = (lambda t: re.sub(r"#[0-9a-fA-F]{6}|38;2;\d+;\d+;\d+", "", t)) if has(CONF + "/accent") else (lambda t: t)
+    mine = plain(read(FF))
+    return next((s for s in ("dots", "compact", "minimal") if has(FF_STYLES + s + ".jsonc") and plain(read(FF_STYLES + s + ".jsonc")) == mine), "edited")
 
 def fastfetch(v):
     src, sums = FF_STYLES + pick(v, "dots", "compact", "minimal") + ".jsonc", STATE + "/terminal.sha256"
@@ -590,6 +595,7 @@ def fastfetch(v):
         name = "  .config/fastfetch/config.jsonc"
         keep = [l for l in read(sums).splitlines() if not l.endswith(name)]
         write(sums, "\n".join(keep + [hashlib.sha256(open(FF, "rb").read()).hexdigest() + name]) + "\n")
+    if has(CONF + "/accent"): quiet(BIN + "framework-dots-accent", "reapply", "--files-only", "--quiet")
 
 
 # ---- reading and changing settings ----
@@ -845,6 +851,52 @@ def update_run():
     print("update.installed=" + sha)
 
 
+# ---- the same setup on another computer ----
+def setup_line():
+    """the command that installs what you have here. Your city isn't in it, since these get shared, and neither is anything that needs a password"""
+    s, a = get(), ["--yes"]
+    found = dict(l.split("=", 1) for l in plasma("""
+    var bar = null, dock = false, here = [], parts = { dotkeys: "shortcuts", dotsysmon: "meters", dotplaying: "music", dottimer: "timer", claudeusage: "claude", dotbatterypercent: "battery" };
+    var boards = { dotboard: "clock", dotmedia: "music", dotweather: "weather", dotcalendar: "calendar", dotnotes: "notes", dotsystem: "system", dotcountdown: "countdown", dotphone: "phone" };
+    panels().forEach(function (p) { if (p.widgets("local.dotlauncher").length) dock = true;
+      if (bar === null && p.widgets("local.dotdesktops").length) bar = Object.keys(parts).filter(function (w) { return p.widgets("local." + w).length }).map(function (w) { return parts[w] }) });
+    desktops().forEach(function (d) { for (var w in boards) if (d.widgets("local." + w).length && here.indexOf(boards[w]) < 0) here.push(boards[w]) });
+    print("bar=" + (bar === null ? "" : bar.join(",") || "none") + "\\ndock=" + (dock ? "y" : "") + "\\nboards=" + here.join(","))""") if "=" in l)
+    if found.get("bar"): a += ["--bar"] + ([] if found["bar"].count(",") == 5 else ["--in-bar=" + found["bar"]])
+    if found.get("dock"): a.append("--dock")
+    if found.get("boards"): a.append("--widgets=" + found["boards"])
+    def add(option, key, *allowed):
+        if s.get(key) in allowed: a.extend([option, s[key]])
+    if s.get("mode.auto") == "sun": a += ["--mode", "sun"]
+    elif s.get("mode") == "light": a += ["--mode", "light"]
+    if s.get("accent.wallpaper") == "on": a += ["--accent", "wallpaper"]
+    elif re.fullmatch("#[0-9a-fA-F]{6}", s.get("accent", "")): a += ["--accent", "'" + s["accent"].lower() + "'"]
+    if s.get("wallpaper") == "dots": add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life")
+    elif s.get("wallpaper") == "picture": a += ["--wallpaper", "still"]
+    if found.get("bar"):
+        if s.get("appmenu") == "kde": a += ["--menu", "kde"]
+        else: add("--menu", "w.dotmenu.layout", "rail", "search", "index", "lists", "small")
+    if found.get("boards"): add("--board-style", "boards", "card", "bare", "paper", "round")
+    add("--temps", "temps", "c", "f", "both")
+    if s.get("glow") == "on": a.append("--glow")
+    a += ["--gaps", s["gap"] if s.get("gaps") == "on" and s.get("gap", "").isdigit() else "0"]
+    if s.get("power.auto") == "on": a += ["--power", "auto"]
+    else: add("--power", "power", "laptop", "pc")
+    if re.search(r"  (?!\.config/ghostty/)", read(STATE + "/terminal.sha256")):
+        a.append("--terminal"); add("--fastfetch", "fastfetch", "dots", "compact", "minimal")
+        if not has(STATE + "/ghostty"): a.append("--no-ghostty")
+    elif has(STATE + "/ghostty"): a.append("--ghostty")
+    if s.get("search") == "on" and found.get("dock"): a.append("--desktop-search")
+    a += [o for f, o in (("kitty.conf.ours", "--kitty"), ("floorp", "--floorp"), ("chromium", "--chromium"), ("claude-statusline", "--claude-usage"), ("speakers", "--speakers")) if has(STATE + "/" + f)]
+    return "curl -fsSL https://raw.githubusercontent.com/%s/main/get.sh | bash -s -- %s" % (REPO, " ".join(a))
+
+def remove():
+    """opens the uninstaller's window. It restarts the taskbar, so it gets a scope of its own in case it was started from there"""
+    if not has(STATE + "/uninstall.sh"): raise Fail("The uninstaller is missing. Update Dotware first, then try again.")
+    own = ["systemd-run", "--user", "--scope", "--quiet"]
+    later(*(own if quiet(*own, "true") == 0 else []), "bash", STATE + "/uninstall.sh")
+
+
 # ---- the extras that need your password (system-extras.sh) ----
 EXTRAS, HELPER = ("dictation", "typing", "fan", "glass", "titlebars", "charge", "speakers", "touchpad"), STATE + "/system-extras.sh"
 
@@ -910,6 +962,8 @@ def main(a):
     elif cmd == "update" and arg == "check": update_check()
     elif cmd == "update" and arg == "now": update_run()
     elif cmd == "update": print("Use: update check | update now", file=sys.stderr); return 2
+    elif cmd == "setup": print(setup_line())
+    elif cmd == "remove": remove()
     elif cmd == "extras" and arg == "check": print("extras.missing=" + (out("bash", HELPER, "--check") if has(HELPER) else ""))
     elif cmd == "extras" and arg == "install": return extras_install(a[2:])
     elif cmd == "extras": print("Use: extras check | extras install ITEM...", file=sys.stderr); return 2

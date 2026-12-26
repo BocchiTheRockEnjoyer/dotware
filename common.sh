@@ -53,6 +53,102 @@ plasma() {   # runs a Plasma script and prints its output on one line
 ga() { busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@" 2>/dev/null; }      # shortcuts
 fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2" >/dev/null 2>&1 || true; }      # loadEffect|unloadEffect NAME
 
+# Restarting the taskbar. systemd allows three starts a minute; clearing its count means an undo right after an install still works.
+shell_do() { systemctl --user reset-failed plasma-plasmashell >/dev/null 2>&1 || true; systemctl --user "$1" plasma-plasmashell 2>/dev/null; }
+shell_ready() { local _; for _ in $(seq 30); do sleep 1; case "$(plasma 'print("FDOK")' || true)" in *FDOK*) return 0 ;; esac; done; return 1; }
+
+# ---- the panels you had ----
+# off ID...: takes these panels out of Plasma's settings and keeps them, exactly as they are, in $state/old-panels.
+# back: puts them all back. An id that's been used since gets a new number.
+panels_file() { python3 -I - "$1" "$C" "$state" "${@:2}" <<'P'
+import glob, json, os, re, shutil, sys
+mode, conf, state, ids = sys.argv[1], sys.argv[2], sys.argv[3], set(sys.argv[4:])
+FILES = {"applets": conf + "/plasma-org.kde.plasma.desktop-appletsrc", "views": conf + "/plasmashellrc"}
+keep = state + "/old-panels"
+def load(p):
+    """the file as [header, lines] pairs; the first has no header"""
+    out = [["", []]]
+    if os.path.exists(p):
+        for l in open(p, encoding="utf-8", errors="surrogateescape").read().split("\n"):
+            if l.startswith("["): out.append([l, []])
+            else: out[-1][1].append(l)
+    return out
+def save(p, secs):
+    r = os.path.realpath(p); t = r + ".fdtmp"
+    with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write("\n".join("\n".join(([h] if h else []) + ls) for h, ls in secs if h or ls))
+    if os.path.exists(r): shutil.copymode(r, t)
+    os.replace(t, r)
+def box(h): m = re.match(r"\[Containments\]\[(\d+)\]", h); return m and m[1]
+def view(h): m = re.match(r"\[PlasmaViews\]\[Panel (\d+)\]", h); return m and m[1]
+now = {k: load(p) for k, p in FILES.items()}
+if mode == "off":
+    ids &= {box(h) for h, _ in now["applets"]}
+    if not ids: sys.exit(1)
+    # the tray's insides are a container of their own
+    tray = {l.split("=", 1)[1] for h, ls in now["applets"] if box(h) in ids for l in ls if l.startswith("SystrayContainmentId=")}
+    old = {"applets": [s for s in now["applets"] if box(s[0]) in ids | tray], "views": [s for s in now["views"] if view(s[0]) in ids]}
+    os.makedirs(keep, exist_ok=True)
+    n = 1
+    while os.path.exists("%s/%d.json" % (keep, n)): n += 1
+    with open("%s/%d.json" % (keep, n), "w") as f: json.dump(old, f, indent=1)
+    for k in FILES: save(FILES[k], [s for s in now[k] if s not in old[k]])
+else:
+    number = lambda secs: [int(n) for h, _ in secs for n in re.findall(r"\[(?:Containments|Applets)\]\[(\d+)\]", h)]
+    moved = {}
+    for path in sorted(glob.glob(keep + "/*.json")):
+        old = json.load(open(path)); used = set(number(now["applets"])); top = max([0, *used, *number(old["applets"])])
+        new = {}
+        for i in sorted(set(number(old["applets"]))):
+            if i in used: top += 1; new[str(i)] = str(top); moved[str(i)] = str(top)
+            else: new[str(i)] = str(i)
+        sub = lambda n: new.get(n, n)
+        for h, ls in old["applets"]:
+            h = re.sub(r"(\[(?:Containments|Applets)\]\[)(\d+)(?=\])", lambda m: m[1] + sub(m[2]), h)
+            ls = [re.sub(r"\d+", lambda m: sub(m[0]), l) if l.startswith(("SystrayContainmentId=", "AppletOrder=")) else l for l in ls]
+            now["applets"].append([h, ls])
+        for h, ls in old["views"]:
+            h = re.sub(r"(\[Panel )(\d+)(?=\])", lambda m: m[1] + sub(m[2]), h)
+            now["views"] = [s for s in now["views"] if s[0] != h] + [[h, ls]]
+    for k in FILES: save(FILES[k], now[k])
+    net = state + "/tray-network"        # the uninstaller's list of trays that had KDE's network icon
+    if moved and os.path.exists(net):
+        t = open(net).read(); open(net, "w").write(re.sub(r"\d+", lambda m: moved.get(m[0], m[0]), t))
+    shutil.rmtree(keep)
+P
+}
+# Plasma writes that file itself while it runs, so it's stopped for the moment this takes. Fails, with nothing changed, if it can't be.
+panels_do() {
+  local ok=1 _
+  shell_do stop || true
+  up() { busctl --user status org.kde.plasmashell >/dev/null 2>&1; }
+  for _ in $(seq 40); do up || break; sleep 0.25; done
+  if ! up; then panels_file "$@" && ok=0; fi
+  shell_do start || true
+  return $ok
+}
+
+# ---- the window (installer/Install.qml) ----
+# install.sh and uninstall.sh share a folder with it, $gdir; the top of Install.qml says what's in it
+gdir="" gpid=""
+qml_program() {      # Qt's qml program, if there's a desktop to open a window on. Not over SSH.
+  local q
+  [ -z "${FD_ANSWERS:-}${FD_TEST:-}${SSH_CONNECTION:-}" ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || return 0
+  for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/bin/qml /usr/lib/aarch64-linux-gnu/qt6/bin/qml; do
+    if command -v "$q" >/dev/null; then echo "$q"; return 0; fi
+  done
+}
+window_open() {      # $1: the qml program. Fails if the window doesn't come up
+  local i
+  QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1 QT_WAYLAND_DISABLED_INTERFACES=xdg_toplevel_icon_manager_v1 \
+    setsid "$1" "$here/installer/Install.qml" -- "$gdir" >"$gdir/qml.log" 2>&1 < /dev/null &
+  gpid=$!
+  for ((i = 0; i < 100; i++)); do [ ! -s "$gdir/open" ] || return 0; kill -0 "$gpid" 2>/dev/null || break; sleep 0.2; done
+  kill "$gpid" 2>/dev/null || true; rm -rf "$gdir"; gdir=""; return 1
+}
+# how far it is (0-100), and what it's doing. FD_STEPS: the same, for an uninstall the installer's window asked for
+step() { local f="${FD_STEPS:-${gdir:+$gdir/step}}"; [ -z "$f" ] || printf '%s\t%s\n' "$1" "$2" >> "$f"; }
+
 # ---- other apps' settings files ----
 # Both write through a link to the file itself, and leave it as private as it was
 # Chromium-based browsers: on = use the system title bar (KWin's dotted one), off = their own again. Skips a browser that's open.

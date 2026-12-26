@@ -44,17 +44,22 @@ curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/dotware/main/g
 ```
 
 A window opens with a live picture of your desktop, which changes as you pick: a ready-made look or your own colour and
-wallpaper, light or dark windows, the app menu, which widgets you want and how they look, and your city for the weather.
+wallpaper, light or dark windows, what's in the bar, the app menu, which widgets you want, and your city for the weather.
 Nothing changes until you press **Install**, and only the extras ask for your password.
 
-<img src="preview/installer.png" width="100%" alt="The installer's window: a live picture of the desktop on the left, and ready-made looks, accent colours, wallpapers and light or dark windows to pick from on the right">
+<img src="preview/installer.png" width="100%" alt="The installer's window: a live picture of the desktop on the left, and ready-made looks, accent colours, and wallpapers to pick from on the right">
 
 Prefer the terminal? Add `-s -- --text` to the end of the command. You get the same choices as a numbered page there, and
 also when the window can't open (it needs `qt6-declarative`, or `qml-qt6` on Debian and Ubuntu).
 
-There's no need to log out afterwards: everything reloads by itself. Your old settings are saved first, and
-[one command undoes it all](#uninstall). To update, run the same command again, or use **Dot Settings** → **Updates**. An
-update keeps the style you have.
+Your own panels stay unless you tick **Take off my old panel**, and then uninstalling puts them back as they were.
+
+There's no need to log out afterwards: everything reloads by itself. Your old settings are saved first. If you don't like
+it, press **Put it all back** on the last page, or [uninstall it](#uninstall) later. To update, run the same command again, or use **Dot Settings** → **Updates**. It shows
+what's new first, and keeps the style you have.
+
+**Same setup on another computer?** Press **Copy my setup** on the last page, or **Copy command** in **Dot Settings** →
+**Updates**. That gives you one command with all your choices in it, except your city.
 
 ## Features
 
@@ -227,6 +232,9 @@ The keyboard icon in the top bar lists the rest. Change them in System Settings 
 bash ~/.local/share/framework-dots/uninstall.sh
 ```
 
+Or press **Remove…** in **Dot Settings** → **Updates**. A window shows what goes, what comes back and what stays before
+anything happens (add `--text` to do it in the terminal).
+
 Then log out and back in. It removes everything the theme added and puts your old settings back. Settings you've changed
 yourself since installing stay. Packages the extras installed also stay (other apps may use them); it lists them for you.
 
@@ -282,7 +290,7 @@ The lock and login screens are left alone.
 - Your city, to [open-meteo.com](https://open-meteo.com), if you set one for the weather (and for sunrise and sunset, if you let light and dark mode
   switch by themselves)
 - The song's title, artist and length, to [LRCLIB](https://lrclib.net), for lyrics
-- A version check to GitHub, when you open **Updates** in Dot Settings
+- A version check to GitHub, when you open **Updates** in Dot Settings or run the installer again
 - The dictation models are downloaded once from Hugging Face
 - A request for the day's exchange rates to the [European Central Bank](https://www.ecb.europa.eu), when you type an
   amount of money in Dot Search (at most twice a day; what you typed isn't sent)

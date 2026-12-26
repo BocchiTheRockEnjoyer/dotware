@@ -1,9 +1,11 @@
-// The installer's window. install.sh opens it when it can (otherwise it asks in the terminal) and does all the work itself;
-// this only shows the choices and writes down the answers. They talk through files in a folder install.sh makes:
-//   choices   from install.sh: "key<TAB>value<TAB>label" for each choice this computer has, and "info..." lines
+// The installer's window, and the uninstaller's. install.sh and uninstall.sh open it when they can (otherwise they ask in the
+// terminal) and do all the work themselves; this only shows the choices and writes down the answers. They talk through files:
+//   choices   from the script: "key<TAB>value<TAB>label" for each choice this computer has, and "info...", "check" (what
+//             could get in the way: ok, warn or stop) and "news" (what's new, for an update) lines
 //   ask       from here: the city being typed; install.sh answers in "place" with where that is (city.sh)
-//   answer    from here: "go key=value ...", and after it's done "tour" or "close". Closing the window first means no
+//   answer    from here: "go key=value ...", and after it's done "tour", "close" or "undo". Closing the window first means no
 //   log, step from install.sh: what it says, and "percent<TAB>what it's doing" ("done" and "failed" end it)
+//   setup     from install.sh: the command that installs the same setup on another computer
 // It needs only Qt itself, as nothing of the theme is installed yet.
 import QtQuick
 import QtQuick.Window
@@ -11,7 +13,7 @@ import "place.js" as Place
 
 Window {
     id: app
-    title: "Install Dotware"
+    title: removing ? "Remove Dotware" : updating ? "Update Dotware" : "Install Dotware"
     width: 1100; height: 630
     minimumWidth: 720; minimumHeight: 560
     visible: true
@@ -36,6 +38,17 @@ Window {
     property int percent: 0
     property string step: ""
     property string log: ""
+    property var checks: []             // [state, what, what it means]
+    property var news: []
+    readonly property bool blocked: checks.some(c => c[0] === "stop")
+    readonly property bool updating: info.fresh === "n" && !removing
+    property bool undoing: false        // an undo right after installing
+    property bool sure: false           // asked once already
+    readonly property bool removing: info.remove === "y" || undoing
+    readonly property bool pretend: info.pretend === "y"
+    property string setup: ""
+    property bool copied: false
+    onPhaseChanged: if (phase === "done" && !removing) get("setup", t => { setup = t.trim() })
 
     // ---- the files ----
     function get(name, cb) { var x = new XMLHttpRequest(); x.onreadystatechange = () => { if (x.readyState === XMLHttpRequest.DONE) cb(x.responseText || "") }; x.open("GET", "file://" + dir + "/" + name); x.send() }
@@ -44,9 +57,9 @@ Window {
     Component.onCompleted: {
         Qt.application.name = "Dotware"
         get("choices", t => {
-            var v = {}, l = {}, i = {}
-            t.split("\n").forEach(r => { var p = r.split("\t"); if (p.length < 2) return; if (p[0].startsWith("info.")) i[p[0].slice(5)] = p[1]; else { v[p[0]] = p[1]; l[p[0]] = p[2] || p[0] } })
-            info = i; label = l; val = v; readLooks()
+            var v = {}, l = {}, i = {}, c = [], n = []
+            t.split("\n").forEach(r => { var p = r.split("\t"); if (p.length < 2) return; if (p[0] === "check") c.push(p.slice(1)); else if (p[0] === "news") n.push(p[1]); else if (p[0].startsWith("info.")) i[p[0].slice(5)] = p[1]; else { v[p[0]] = p[1]; l[p[0]] = p[2] || p[0] } })
+            info = i; label = l; val = v; checks = c; news = n; if (i.remove !== "y") readLooks()
             put("open", "yes")
         })
     }
@@ -59,7 +72,9 @@ Window {
         if (c.wall !== "none" && c.color === "wallpaper") c.color = "#f3531a"           // only a picture of your own has colours to match
         val = c; shown = key
     }
-    function go() { phase = "working"; put("answer", "go " + Object.keys(val).map(k => k + "=" + (k === "city" ? encodeURIComponent(val[k]) : val[k])).join(" ")) }
+    // taking it straight off again: the same window, working backwards
+    function undo() { undoing = true; sure = false; log = ""; percent = 0; step = "Starting"; put("log", "", () => put("step", "0\tStarting", () => put("answer", "undo", () => { phase = "working" }))) }
+    function go() { if (blocked) return; phase = "working"; put("answer", "go " + Object.keys(val).map(k => k + "=" + (k === "city" ? encodeURIComponent(val[k]) : val[k])).join(" ")) }
     // the ready-made looks, from the theme's own files
     property var looks: ({})
     function readLooks() { ["Dotware", "Phosphor", "Quiet", "Tide"].forEach(n => { var x = new XMLHttpRequest(); x.onreadystatechange = () => { if (x.readyState !== XMLHttpRequest.DONE) return
@@ -71,7 +86,7 @@ Window {
     Timer { id: cityWait; interval: 900; onTriggered: app.askCity() }
     Timer { interval: 400; repeat: true; running: app.place === "wait"; onTriggered: app.get("place", t => { var p = t.trim().split("\t"); if (p[0] === app.placeOf && app.place === "wait") app.place = p[1] || "" }) }
     // what's worth reading afterwards: not each step, only what it added, kept or couldn't do
-    function notes() { return log.split("\n").filter(l => /^(Added|Kept|Skipping|Left your|Couldn't|The extras weren't|EasyEffects isn't|The bar and dock may|The taskbar took|Alt\+Space|Claude Code now|.*(title bar))/.test(l)).join("\n") }
+    function notes() { return log.split("\n").filter(l => /^(Added|Kept|Skipping|Left your|Couldn't|The extras weren't|EasyEffects isn't|The bar and dock may|The taskbar took|Alt\+Space|Claude Code now|Took|Put your|These packages|Nothing had been|The udev rules|.*(title bar))/.test(l)).join("\n") }
     function leave(how) { put("answer", how, Qt.quit) }
     Timer {
         interval: 350; repeat: true; running: app.phase === "working"
@@ -91,10 +106,15 @@ Window {
     // the desktop widgets there'll be, in the order they're placed
     readonly property var allBoards: ["clock", "music", "weather", "calendar", "notes", "system", "countdown", "phone"]
     readonly property var boards: { var b = ((val.boards && val.boards !== "none" ? val.boards : info.boards) || "").split(","); return allBoards.filter(n => b.indexOf(n) >= 0) }
+    readonly property var parts: (val.inbar !== undefined ? val.inbar : info.inbar !== undefined ? info.inbar : "shortcuts,meters,music,timer,claude,battery").split(",")
     readonly property bool weather: has("bar") || boards.indexOf("weather") >= 0
     readonly property bool moves: ["still", "none"].indexOf(val.wall) < 0
     readonly property var known: ({
-        bar: { name: "Top bar", about: "The app menu, workspaces, music, clock, battery and Wi-Fi. Your own panels stay." },
+        bar: { name: "Top bar", about: "The app menu, workspaces, music, clock, battery and Wi-Fi. Your own panels stay" + (info.others === "1" ? ", unless you say otherwise below." : ".") },
+        inbar: { name: "In the bar", many: true, about: "The app menu, workspaces, clock, bell and Wi-Fi are always there." + (parts.indexOf("battery") < 0 ? " KDE's own battery icon stays in the tray." : ""),
+                 options: [["shortcuts", "Shortcuts"], ["meters", "CPU and memory"], ["music", "Music"], ["timer", "Focus timer"], ["claude", "AI usage"], ["battery", "Battery"]], needs: () => val.bar === "y", needsWhat: "This is in the top bar." },
+        oldpanel: { name: "Take off my old panel", about: "The panel you have now, on the screen the bar goes on. Uninstalling puts it back just as it is.", needs: () => has("bar"), needsWhat: "Without the top bar, you'd have no clock or tray left." },
+        rules: { name: "Take out the system rules too", about: "They let dictation type and set the charge limit, the fan and the touchpad. KDE asks for your password." },
         dock: { name: "Dock", about: "Your apps at the bottom of the screen. The nine dots open the app launcher and Dot Search." },
         look: { name: "Start from a look", wide: true, about: ({ Dotware: "Orange dots and the black hole.", Phosphor: "Green, like an old screen, over drifting dunes.", Quiet: "White, slow and dim, without the glow.", Tide: "Blue, with a slow swirl." })[val.look] || "Your own mix. Pick one to start over from it.",
                 options: [["Dotware", "Dotware"], ["Phosphor", "Phosphor"], ["Quiet", "Quiet"], ["Tide", "Tide"]] },
@@ -142,19 +162,21 @@ Window {
     })
     function what(key) { return known[key] || { name: label[key] || key, about: "" } }
     function allowed(key) { var w = known[key]; return !w || !w.needs || w.needs() }
-    function word(key) { var w = what(key); if (key === "boards") return boards.length ? w.options.filter(o => boards.indexOf(o[0]) >= 0).map(o => o[1].toLowerCase()).join(", ") : "none"; if (w.typed) return val[key] || "No"; if (!w.options) return val[key] === "y" ? "Yes" : "No"; var o = w.options.find(o => o[0] === val[key]); return o ? o[1] : val[key] }
+    function word(key) { var w = what(key); if (key === "inbar") return val.inbar === "none" ? "nothing extra" : w.options.filter(o => parts.indexOf(o[0]) >= 0).map(o => o[1]).join(", "); if (key === "boards") return boards.length ? w.options.filter(o => boards.indexOf(o[0]) >= 0).map(o => o[1].toLowerCase()).join(", ") : "none"; if (w.typed) return val[key] || "No"; if (!w.options) return val[key] === "y" ? "Yes" : "No"; var o = w.options.find(o => o[0] === val[key]); return o ? o[1] : val[key] }
     function picture(key) { var p = what(key).pic; return !p ? "" : typeof p === "function" ? p(val[key]) : p }
     readonly property var pages: {
+        if (info.remove === "y") return [{ id: "remove", title: "Remove Dotware", keys: val.rules !== undefined ? ["rules"] : [] }]
         var g = [
-            { id: "hello", title: "Welcome" },
-            { id: "style", title: "Your style", text: "Watch the picture change as you pick.", keys: ["look", "color", "wall", "mode"] },
-            { id: "desktop", title: "Your desktop", text: "Point at anything to see it.", keys: ["bar", "menu", "dock", "dsearch", "glow", "gap", "power"] },
+            updating ? { id: "update", title: "What's new" } : { id: "hello", title: "Welcome" },
+            { id: "style", title: "Your style", text: "Watch the picture change as you pick.", keys: ["look", "color", "wall"] },
+            { id: "desktop", title: "Your desktop", text: "Point at anything to see it.", keys: ["bar", "inbar", "menu", "oldpanel", "dock", "dsearch"] },
+            { id: "windows", title: "Your windows", text: "And how smoothly everything moves.", keys: ["mode", "glow", "gap", "power"] },
             { id: "widgets", title: "Your widgets", text: "Tick as many as you like.", keys: ["boards", "bstyle", "city", "temps"] },
             { id: "terminal", title: "Your terminal", text: "For the programs you use in it.", keys: ["term", "ff", "ghostty", "kitty"] },
             { id: "extras", title: "Extras", text: "KDE asks for your password for these, once.", keys: [] },
             { id: "apps", title: "Your apps", text: "Found on this computer.", keys: ["floorp", "chromium", "claude", "speakers"] }]
         var named = [].concat(...g.map(p => p.keys || []))
-        Object.keys(val).forEach(k => { if (named.indexOf(k) < 0) g[k.startsWith("x_") ? 5 : 6].keys.push(k) })
+        Object.keys(val).forEach(k => { if (named.indexOf(k) < 0) g[k.startsWith("x_") ? 6 : 7].keys.push(k) })
         return g.map(p => p.keys ? Object.assign({}, p, { keys: p.keys.filter(k => val[k] !== undefined) }) : p).filter(p => !p.keys || p.keys.length > 0).concat([{ id: "review", title: "Ready?" }])
     }
     readonly property var now: pages[Math.min(page, pages.length - 1)]
@@ -228,9 +250,10 @@ Window {
         readonly property string kind: w.typed ? "typed" : !w.options ? "tick" : w.thumb ? "pictures" : key === "color" ? "colours" : "words"
         readonly property bool under: kind === "pictures" || kind === "colours" || !!w.wide || !!w.many || (kind === "words" && width < 330 && w.name.length > 8)     // below its name, not beside it
         property int at: 0              // the keyboard's place among several to tick
+        readonly property var picked: key === "inbar" ? app.parts : app.boards
         function pick(v) {
             if (!w.many) { app.set(key, v); return }
-            var b = app.boards.indexOf(v) >= 0 ? app.boards.filter(n => n !== v) : app.allBoards.filter(n => n === v || app.boards.indexOf(n) >= 0)
+            var b = w.options.map(o => o[0]).filter(n => (n === v) !== (picked.indexOf(n) >= 0))
             app.set(key, b.length ? b.join(",") : "none")
         }
         function flip(by) {
@@ -262,7 +285,7 @@ Window {
                 Repeater {
                     model: c.w.options || []
                     Chip { required property var modelData; required property int index
-                        text: modelData[1]; can: c.can; on: c.w.many ? app.boards.indexOf(modelData[0]) >= 0 : app.val[c.key] === modelData[0]
+                        text: modelData[1]; can: c.can; on: c.w.many ? c.picked.indexOf(modelData[0]) >= 0 : app.val[c.key] === modelData[0]
                         dot: c.key === "look" && app.looks[modelData[0]] ? app.looks[modelData[0]].accent : "transparent"
                         border.color: c.w.many && c.activeFocus && c.at === index ? "#ffffff" : on ? app.accent : "#4a4a4a"
                         onPicked: c.pick(modelData[0]) }
@@ -351,6 +374,7 @@ Window {
         property real keepFrom: 2       // the part across that keeps its own colours
         property real keepTo: 2
         readonly property bool paint: String(app.accent) !== "#f3531a" && GraphicsInfo.api !== GraphicsInfo.Software && im.status === Image.Ready
+        property alias part: im.sourceClipRect      // only this piece of it
         Image { id: im; anchors.fill: parent; visible: !shot.paint; source: shot.name ? "pictures/" + shot.name + shot.kind : ""; mipmap: true }
         ShaderEffect {
             anchors.fill: parent; visible: shot.paint
@@ -371,6 +395,15 @@ Window {
         kind: ".png"; x: at[0] * k; y: at[1] * k; width: at[2] * k; height: at[3] * k
         opacity: there ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
         Rectangle { anchors { fill: parent; margins: -3 } radius: 5; color: "transparent"; border.width: 2; border.color: app.accent; visible: part.lookedAt }
+    }
+    // a piece of the bar, drawn at k of its size; gone when it's for a part you left out
+    component Piece: Shot {
+        required property real k
+        property var span: [0, 0]
+        property string of: ""
+        name: "bar"; kind: ".png"; part: Qt.rect(span[0], 0, span[1] - span[0], 35); height: 35 * k; clip: true
+        width: of === "" || app.parts.indexOf(of) >= 0 ? (span[1] - span[0]) * k : 0; visible: width > 0.5
+        Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
     }
     // the desktop, put together from the parts you picked, on a 1440 x 960 screen
     component Desk: Item {
@@ -401,8 +434,26 @@ Window {
         Repeater { model: app.allBoards
             Part { required property string modelData; k: desk.k; there: app.boards.indexOf(modelData) >= 0 && desk.windows !== "two"; at: desk.spots[modelData] || [0, 0, 0, 0]
                 name: "w-" + modelData + "-" + (["bare", "paper", "round"].indexOf(app.val.bstyle) >= 0 ? app.val.bstyle : "card") } }
-        Part { k: desk.k; lookedAt: desk.look === "dock"; name: "dock"; there: app.has("dock") && desk.windows !== "two"; at: [560, 880, 320, 80]; keepFrom: 0.31; keepTo: 0.5 }
-        Part { k: desk.k; lookedAt: desk.look === "bar"; name: "bar"; there: app.has("bar"); at: [0, 0, 1440, 35] }
+        Part { k: desk.k; lookedAt: desk.look === "dock"; name: "dock"; there: app.has("dock") && desk.windows !== "two"; at: [560, desk.look === "oldpanel" && app.val.oldpanel !== "y" ? 832 : 880, 320, 80]; keepFrom: 0.31; keepTo: 0.5 }
+        // the bar, cut into its parts: what's left of the clock moves left when one goes, and what's right of it moves right
+        Item {
+            id: bar
+            y: 0; width: desk.width; height: 35 * desk.k
+            opacity: app.has("bar") ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
+            Piece { k: desk.k; span: [420, 480]; width: bar.width }
+            Piece { k: desk.k; x: 600 * desk.k; span: [600, 840] }
+            Row { Repeater { model: [[0, 34, ""], [34, 68, "shortcuts"], [68, 219, "meters"], [219, 400, "music"]]; Piece { required property var modelData; k: desk.k; span: modelData; of: modelData[2] } } }
+            Row { anchors.right: parent.right; Repeater { model: [[1110, 1143, ""], [1143, 1177, "timer"], [1177, 1225, "claude"], [1225, 1322, ""], [1322, 1400, "battery"], [1400, 1440, ""]]; Piece { required property var modelData; k: desk.k; span: modelData; of: modelData[2] } } }
+            Rectangle { anchors { fill: parent; margins: -3 } radius: 5; color: "transparent"; border.width: 2; border.color: app.accent; visible: desk.look === "bar" }
+        }
+        // a panel like the one you have, while that's what is being looked at
+        Rectangle {
+            y: desk.height - height; width: desk.width; height: 44 * desk.k; color: "#2a2e32"
+            opacity: desk.look !== "oldpanel" ? 0 : app.val.oldpanel === "y" ? 0.12 : 1; Behavior on opacity { NumberAnimation { duration: 220 } }
+            Row { x: 12 * desk.k; anchors.verticalCenter: parent.verticalCenter; spacing: 12 * desk.k; Repeater { model: 5; Rectangle { width: 26 * desk.k; height: width; radius: 3; color: "#5a6168" } } }
+            Rectangle { anchors { right: parent.right; rightMargin: 14 * desk.k; verticalCenter: parent.verticalCenter } width: 90 * desk.k; height: 16 * desk.k; radius: 3; color: "#5a6168" }
+            Rectangle { anchors { fill: parent; margins: -2 } color: "transparent"; border.width: 2; border.color: app.accent; visible: desk.look === "oldpanel" }
+        }
         readonly property real gap: Number(app.val.gap) || 0
         readonly property real under: app.has("bar") ? 35 : 0
         Repeater { model: ["files", "notes"]
@@ -436,12 +487,15 @@ Window {
             property real mix: 1
             NumberAnimation { id: fade; target: view; property: "mix"; from: 0; to: 1; duration: 200; onFinished: view.under = view.over }
             component Pic: Shot { anchors.fill: parent; visible: name !== "" }
-            Desk { id: desk; anchors.fill: parent; look: ["bar", "dock"].indexOf(frame.key) >= 0 ? frame.key : ""; windows: frame.key === "mode" ? "one" : frame.key === "gap" ? "two" : ""
+            Desk { id: desk; anchors.fill: parent; look: ({ bar: "bar", inbar: "bar", dock: "dock", oldpanel: "oldpanel" })[frame.key] || ""; windows: frame.key === "mode" ? "one" : frame.key === "gap" ? "two" : ""
                 run: app.phase !== "working" && app.phase !== "failed" && app.moves && (app.now.id === "style" || view.pic === "") }
             Pic { name: view.under; opacity: view.over === "" ? 1 - view.mix : 1 }
             Pic { name: view.over; opacity: view.mix }
             // off: the picture steps back
             Rectangle { anchors.fill: parent; color: "#0c0c0c"; opacity: frame.pic !== "" && frame.key !== "glow" && !app.what(frame.key).options && (app.val[frame.key] === "n" || !app.allowed(frame.key)) ? 0.7 : 0; Behavior on opacity { NumberAnimation { duration: 160 } } }
+            // taken off: whatever you had
+            Rectangle { anchors.fill: parent; color: "#2b2b2b"; visible: app.phase === "done" && app.removing
+                T { anchors.centerIn: parent; text: "your desktop"; font.family: app.dots; font.pixelSize: 26; opacity: 0.4 } }
             Rectangle { anchors.fill: parent; color: "#0c0c0c"; visible: app.phase === "working" || app.phase === "failed"
                 Glyph { anchors.centerIn: parent; visible: app.phase === "failed"; rows: app.glyphs.failed } }
         // while it works: a black hole of dots that fills up
@@ -449,7 +503,7 @@ Window {
             id: hole
             anchors.fill: parent; visible: app.phase === "working"
             property real turn: 0
-            property real fill: app.percent / 100
+            property real fill: app.removing ? 1 - app.percent / 100 : app.percent / 100
             Behavior on fill { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
             NumberAnimation on turn { running: hole.visible; from: 0; to: Math.PI * 2; duration: 9000; loops: Animation.Infinite }
             onTurnChanged: requestPaint()
@@ -459,7 +513,7 @@ Window {
                     var r = r0 + ring * r0 * 0.2, n = Math.floor(r * 2 * Math.PI / 13), a0 = turn * (1.6 - ring * 0.14)
                     for (var i = 0; i < n; i++) {
                         var t = i / n, a = t * 2 * Math.PI - Math.PI / 2, lit = t <= fill, wave = 0.5 + 0.5 * Math.sin(a * 2 - a0 * 2 + ring * 0.7)
-                        c.globalAlpha = lit ? 0.35 + 0.65 * wave : 0.14; c.fillStyle = lit ? "#f3531a" : "#888888"
+                        c.globalAlpha = lit ? 0.35 + 0.65 * wave : 0.14; c.fillStyle = lit ? String(app.accent) : "#888888"
                         c.beginPath(); c.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, lit ? 2.4 + 1.6 * wave : 2.2, 0, 6.2832); c.fill()
                     }
                 }
@@ -472,10 +526,13 @@ Window {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 18; rightMargin: 18 }
             height: 82; spacing: 5
             readonly property var words: app.phase === "working" ? [app.step || "Starting", "Closing this window doesn't stop it."]
+                : app.phase === "done" && app.removing ? ["Back to how it was", "Log out and back in to finish. A copy of your settings was kept, just in case."]
                 : app.phase === "done" ? ["Your desktop, in dots", "Reopen any apps that are open to see the new look in them."]
                 : app.phase === "failed" ? ["Your settings are safe", "They were saved before anything changed."]
                 : frame.key ? [app.what(frame.key).name, app.allowed(frame.key) ? app.what(frame.key).about : app.what(frame.key).needsWhat]
                 : app.now.id === "review" ? ["What you'll get", "Your settings are saved first, and one command undoes it all."]
+                : app.now.id === "remove" ? ["Your desktop now", "Nothing changes until you press Remove."]
+                : app.now.id === "update" ? ["What you have stays", "Your colours, wallpaper, widgets and own files are kept. Only Dotware's own files are new."]
                 : ["Your desktop, in dots", "Icons, windows, a bar, widgets, and a wallpaper that moves."]
             T { width: parent.width; font.family: app.dots; font.pixelSize: 22; lineHeight: 1; text: parent.words[0]; elide: Text.ElideRight; wrapMode: Text.NoWrap }
             T { width: parent.width; font.pixelSize: 13; opacity: 0.75; text: parent.words[1]; maximumLineCount: 2; elide: Text.ElideRight }
@@ -491,11 +548,13 @@ Window {
             id: head
             width: parent.width; spacing: 8
             T { width: parent.width; lineHeight: 1; font.family: app.dots; font.pixelSize: 34
-                text: ({ working: "Installing", done: "All done", failed: "It stopped" })[app.phase] || app.now.title }
+                text: ({ working: app.removing ? "Removing" : app.updating ? "Updating" : "Installing", done: "All done", failed: "It stopped" })[app.phase] || app.now.title }
             T { width: parent.width; opacity: 0.8; visible: text !== ""
-                text: app.phase === "working" ? "This takes about a minute." : (app.phase === "done" || app.phase === "failed") && app.info.pretend === "y" ? (app.phase === "done" ? "This is where a real install ends." : "This is what a failed install looks like.") + " It was only a test run, so nothing on your computer changed."
-                    : app.phase === "done" ? "Your desktop is made of dots now."
+                text: app.phase === "working" ? "This takes about a minute." : (app.phase === "done" || app.phase === "failed") && app.pretend ? (app.phase === "done" ? "This is where a real one ends." : "This is what a failed install looks like.") + " It was only a test run, so nothing on your computer changed."
+                    : app.phase === "done" ? (app.removing ? "Dotware is off this computer." : app.updating ? "You have the newest version." : "Your desktop is made of dots now.")
                     : app.phase === "failed" ? "Something went wrong partway. The last lines below say what. You can run the installer again, or undo everything with:"
+                    : app.now.id === "remove" ? "This is what happens to each part."
+                    : app.now.id === "update" ? (app.news[0] === "same" ? "You already have the newest version. Updating again repairs anything that's missing." : app.news.length ? "Since the version you have:" : "Couldn't get the list of changes from GitHub. Updating still works.")
                     : app.now.id === "hello" ? "Dotware is a dot-matrix look for KDE Plasma."
                     : app.now.id === "review" ? (app.needsPassword ? "This is what you picked. KDE asks for your password for the extras." : "This is what you picked.") : app.now.text }
         }
@@ -507,9 +566,24 @@ Window {
             Column {
                 id: col
                 width: list.width - (list.contentHeight > list.height ? 12 : 0); spacing: app.now.keys && app.phase === "choose" ? 2 : 10
+                // the look at this computer: one line if it's all fine, and a line for each thing that isn't
+                Repeater {
+                    model: app.phase === "choose" && app.page === 0 ? app.checks.filter(c => c[0] !== "ok") : []
+                    Rectangle {
+                        id: chk
+                        required property var modelData
+                        width: col.width; height: chkc.height + 20; radius: 7; color: "#1f1f1f"; border.width: 1; border.color: modelData[0] === "stop" ? app.accent : "#4a4a4a"
+                        Column { id: chkc; x: 12; y: 10; width: parent.width - 24; spacing: 3
+                            T { width: parent.width; text: chk.modelData[1]; font.bold: true; font.pixelSize: 13; color: chk.modelData[0] === "stop" ? app.accent : app.ink }
+                            T { width: parent.width; text: chk.modelData[2]; font.pixelSize: 12; opacity: 0.75 } }
+                    }
+                }
                 // hello
                 Repeater {
-                    model: app.phase === "choose" && app.now.id === "hello" ? [
+                    model: app.phase !== "choose" ? [] : app.now.id === "update" ? app.news.filter(n => n !== "same").map(n => [n, ""]) : app.now.id === "remove" ? [
+                        ["What goes", "The bar, dock, widgets, wallpaper, icons, windows and terminal looks."],
+                        ["What comes back", (app.info.old === "y" ? "The colours, icons, fonts, pointer and wallpaper you had before" : "KDE's own colours, icons, fonts and pointer (what you had before wasn't saved)") + (app.info.oldpanel === "y" ? ", and your old panel." : ".")],
+                        ["What stays", "Anything you've changed yourself since, and apps the extras installed."]] : app.now.id === "hello" ? [
                         ["Your settings are saved first", "One command puts everything back the way it was."],
                         ["You choose what goes in", "The next pages show each part. Nothing changes until you press Install."],
                         ["No need to log out", "It takes about a minute, and your apps stay open."]] : []
@@ -519,10 +593,13 @@ Window {
                         spacing: 14; bottomPadding: 8
                         Glyph { pitch: 5; y: 5; rows: [".#.", "###", ".#."] }
                         Column { width: col.width - 32; spacing: 3
-                            T { width: parent.width; text: point.modelData[0]; font.bold: true }
-                            T { width: parent.width; text: point.modelData[1]; font.pixelSize: 13; opacity: 0.7 } }
+                            T { width: parent.width; text: point.modelData[0]; font.bold: point.modelData[1] !== ""; font.pixelSize: point.modelData[1] === "" ? 13 : 14 }
+                            T { width: parent.width; visible: text !== ""; text: point.modelData[1]; font.pixelSize: 13; opacity: 0.7 } }
                     }
                 }
+                Row { visible: app.phase === "choose" && app.now.id === "hello" && app.checks.some(c => c[0] === "ok"); spacing: 9
+                    Glyph { pitch: 2; anchors.verticalCenter: parent.verticalCenter; rows: app.glyphs.tick }
+                    T { width: col.width - 28; font.pixelSize: 12; opacity: 0.7; text: app.checks.filter(c => c[0] === "ok").map(c => c[1]).join(" · ") } }
                 // a page of choices
                 Repeater { model: app.phase === "choose" && app.now.keys ? app.now.keys : []; Choice { required property string modelData; key: modelData } }
                 // the summary: a line or two for each page
@@ -532,16 +609,21 @@ Window {
                         id: sum
                         required property var modelData
                         readonly property bool out: !modelData.keys
-                        readonly property var some: Object.keys(app.val).filter(k => ["temps", "power"].indexOf(k) >= 0 || (k === "look" && app.val.look === "none") || (k === "gap" && app.val.gap === "0") || (k === "menu" && !app.allowed(k)) ? false : out ? !app.allowed(k) || app.word(k) === "No" : modelData.keys.indexOf(k) >= 0 && app.allowed(k) && app.word(k) !== "No")
+                        readonly property var some: Object.keys(app.val).filter(k => ["temps", "power"].indexOf(k) >= 0 || (k === "look" && app.val.look === "none") || (k === "gap" && app.val.gap === "0") || (k === "inbar" && !app.allowed(k)) || (k === "oldpanel" && app.val.oldpanel === "n") || (k === "menu" && !app.allowed(k)) ? false : out ? !app.allowed(k) || app.word(k) === "No" : modelData.keys.indexOf(k) >= 0 && app.allowed(k) && app.word(k) !== "No")
                         width: col.width; spacing: 2; visible: some.length > 0; opacity: out ? 0.55 : 1
                         T { text: sum.modelData.title; font.bold: true; font.pixelSize: 13; color: sum.out ? app.ink : app.accent }
                         T { width: parent.width; font.pixelSize: 12; text: sum.some.map(k => app.what(k).name + (!sum.out && app.what(k).options || app.what(k).typed ? " (" + (app.what(k).typed ? app.word(k) : app.word(k).toLowerCase()) + ")" : "")).join(", ") }
                     }
                 }
                 // done
-                T { visible: app.phase === "done" && app.info.pretend !== "y"; width: parent.width; font.pixelSize: 13; opacity: 0.8; text: "Dot Settings, in the app menu, has all the switches." + (app.val.bar === "y" || app.val.dock === "y" ? "\n\nTo remove your old panel: right-click it, choose Show Panel Configuration, then Remove." : "") + "\n\nTo undo everything, run this in a terminal:" }
-                Rectangle { visible: (app.phase === "done" || app.phase === "failed") && app.info.pretend !== "y"; width: parent.width; height: undo.height + 20; radius: 6; color: "#0c0c0c"; border.width: 1; border.color: "#333333"
+                T { visible: app.phase === "done" && !app.pretend && !app.removing; width: parent.width; font.pixelSize: 13; opacity: 0.8; text: "Dot Settings, in the app menu, has all the switches. You can remove Dotware there too, under Updates." + (app.info.others === "1" && app.val.oldpanel !== "y" && (app.val.bar === "y" || app.val.dock === "y") ? "\n\nTo remove your old panel: right-click it, choose Show Panel Configuration, then Remove." : "") }
+                Rectangle { visible: app.phase === "failed" && !app.pretend; width: parent.width; height: undo.height + 20; radius: 6; color: "#0c0c0c"; border.width: 1; border.color: "#333333"
                     TextEdit { id: undo; x: 12; y: 10; width: parent.width - 24; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; color: app.ink; selectionColor: app.accent; font.family: app.mono; font.pixelSize: 12; text: "bash ~/.local/share/framework-dots/uninstall.sh" } }
+                // the same setup elsewhere
+                Column { visible: app.phase === "done" && !app.removing && app.setup !== ""; width: parent.width; spacing: 8
+                    T { width: parent.width; font.pixelSize: 13; opacity: 0.8; text: "Want the same on another computer? This copies one command that installs it with your choices. Your city isn't in it." }
+                    Btn { text: app.copied ? "Copied" : "Copy my setup"; onClicked: { clip.text = app.setup; clip.selectAll(); clip.copy(); app.copied = true } }
+                    TextEdit { id: clip; visible: false } }
                 // what the script says
                 T { visible: app.phase !== "choose" && app.log !== ""; width: parent.width; topPadding: app.phase === "working" ? 0 : 8; font.pixelSize: 12; opacity: 0.6; text: app.phase === "failed" ? app.log.split("\n").slice(-8).join("\n") : app.phase === "working" ? app.log.replace(/^FDX.*\n/gm, "") : app.notes() }
             }
@@ -550,7 +632,7 @@ Window {
     }
 
     // a test run (try.sh) says so the whole time
-    Rectangle { visible: app.info.pretend === "y"; x: app.phase === "choose" ? 48 + app.pages.length * 20 : 24; anchors { bottom: parent.bottom; bottomMargin: 30 } width: pt.implicitWidth + 28; height: 28; radius: 14; color: "transparent"; border.width: 1; border.color: "#666666"
+    Rectangle { visible: app.pretend && !app.sure; x: app.phase === "choose" && app.pages.length > 1 ? 48 + app.pages.length * 20 : 24; anchors { bottom: parent.bottom; bottomMargin: 30 } width: pt.implicitWidth + 28; height: 28; radius: 14; color: "transparent"; border.width: 1; border.color: "#666666"
         T { id: pt; anchors.centerIn: parent; text: "Test run: nothing changes"; font.pixelSize: 12 } }
 
     // ---- the buttons ----
@@ -558,20 +640,32 @@ Window {
         id: foot
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24; topMargin: 0 }
         height: 40
+        // undoing it asks once more, here
+        T { visible: app.sure; anchors { left: parent.left; right: btns.left; rightMargin: 16; verticalCenter: parent.verticalCenter } font.pixelSize: 13; text: "Take Dotware off again and put everything back?" }
         Row {
-            visible: app.phase === "choose"; spacing: 9; anchors.verticalCenter: parent.verticalCenter
+            visible: app.phase === "choose" && app.pages.length > 1; spacing: 9; anchors.verticalCenter: parent.verticalCenter
             Accessible.name: "Page " + (app.page + 1) + " of " + app.pages.length
             Repeater { model: app.pages.length
                 Rectangle { required property int index; width: 11; height: 11; radius: 5.5; color: index === app.page ? app.accent : index < app.page ? Qt.darker(app.accent, 1.9) : "#3a3a3a"
                     TapHandler { onTapped: app.page = parent.index } } }
         }
         Row {
+            id: btns
             anchors.right: parent.right; spacing: 10
-            Btn { visible: app.phase === "choose" && app.page === 0; text: "Use the suggested setup"; onClicked: app.page = app.pages.length - 1 }
+            readonly property bool first: app.phase === "choose" && app.page === 0
+            readonly property bool ended: (app.phase === "done" || app.phase === "failed") && !app.sure
+            Btn { visible: btns.first && app.now.id === "remove"; text: "Keep it"; onClicked: Qt.quit() }
+            Btn { visible: btns.first && app.now.id === "remove"; main: true; text: "Remove"; onClicked: app.go() }
+            Btn { visible: btns.first && app.now.id === "update"; text: "Change things"; onClicked: app.turn(1) }
+            Btn { visible: btns.first && app.now.id === "update" && !app.blocked; main: true; text: "Update"; onClicked: app.go() }
+            Btn { visible: btns.first && app.now.id === "hello" && !app.blocked; text: "Use the suggested setup"; onClicked: app.page = app.pages.length - 1 }
+            Btn { visible: btns.ended && app.info.fresh === "y" && !app.removing; text: "Put it all back"; onClicked: app.sure = true }
+            Btn { visible: app.sure; text: "Keep it"; onClicked: app.sure = false }
+            Btn { visible: app.sure; main: true; text: "Put it back"; onClicked: app.undo() }
             Btn { visible: app.phase === "choose" && app.page > 0; text: "Back"; onClicked: app.turn(-1) }
-            Btn { visible: app.phase === "choose"; main: true; text: app.now.id === "review" ? "Install" : app.page === 0 ? "Choose" : "Next"; onClicked: app.now.id === "review" ? app.go() : app.turn(1) }
-            Btn { visible: app.phase === "done" && app.info.fresh !== "y" && app.info.pretend !== "y"; text: "Take the tour"; onClicked: app.leave("tour") }
-            Btn { visible: app.phase === "done" || app.phase === "failed"; main: true; text: app.phase === "done" && app.info.fresh === "y" ? "Show me round" : "Close"; onClicked: app.leave(app.phase === "done" && app.info.fresh === "y" ? "tour" : "close") }
+            Btn { visible: app.phase === "choose" && ["remove", "update"].indexOf(app.now.id) < 0 && !(app.now.id === "review" && app.blocked); main: true; text: app.now.id === "review" ? (app.updating ? "Update" : "Install") : app.page === 0 ? "Choose" : "Next"; onClicked: app.now.id === "review" ? app.go() : app.turn(1) }
+            Btn { visible: btns.ended && app.phase === "done" && !app.removing && app.info.fresh !== "y" && !app.pretend; text: "Take the tour"; onClicked: app.leave("tour") }
+            Btn { readonly property bool tour: app.phase === "done" && app.info.fresh === "y" && !app.removing; visible: btns.ended; main: true; text: tour ? "Show me round" : "Close"; onClicked: app.leave(tour ? "tour" : "close") }
         }
     }
 }

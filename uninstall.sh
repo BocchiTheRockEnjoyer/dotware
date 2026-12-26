@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Removes Dotware and puts back the settings it changed. It asks for your password only to take out the udev rules
 # the extras added, if there are any.
-#   ./uninstall.sh          asks first
-#   ./uninstall.sh --yes    no questions (leaves the rules that need your password)
+#   ./uninstall.sh          asks first, in a window (or in the terminal, if it can't open one)
+#   ./uninstall.sh --text   asks in the terminal
+#   ./uninstall.sh --yes    no questions (leaves the rules that need your password; add --rules to take them out too)
 # Settings you have changed yourself since installing are left alone.
 set -uo pipefail
 
-yes=0
+yes=0 text="" askrules=""
 while [ $# -gt 0 ]; do
-  case "$1" in -y|--yes) yes=1 ;; -h|--help) sed -n '2,6s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;; *) echo "Unknown option: $1"; exit 2 ;; esac
+  case "$1" in -y|--yes) yes=1 ;; --text) text=y ;; --rules) askrules=y ;; -h|--help) sed -n '2,7s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;; *) echo "Unknown option: $1"; exit 2 ;; esac
   shift
 done
 [ "$(id -u)" -ne 0 ] || { echo "Run this as yourself, not with sudo."; exit 1; }
@@ -18,7 +19,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -f "$here/common.sh" ] || { echo "common.sh is missing: it belongs next to this file. Nothing was changed."; exit 1; }
 . "$here/common.sh"      # what this shares with install.sh
 if [ ! -d "$state" ] && [ ! -d "$S/icons/nothing-dots" ]; then echo "Dotware doesn't seem to be installed. Nothing was changed."; exit 0; fi
-if [ "$yes" = 0 ] && [ ! -t 0 ] && [ -z "${FD_ANSWERS:-}" ]; then echo "Run it in a terminal, or add --yes."; exit 1; fi
+qml=""; [ "$yes" = 1 ] || [ -n "$text" ] || [ ! -f "$here/installer/Install.qml" ] || qml="$(qml_program)"
+if [ "$yes" = 0 ] && [ -z "$qml" ] && [ ! -t 0 ] && [ -z "${FD_ANSWERS:-}" ]; then echo "Run it in a terminal, or add --yes."; exit 1; fi
 
 ask() {
   local a
@@ -51,10 +53,37 @@ cat <<'T'
 
 T
 [ -n "$orig" ] || echo "  Your old settings weren't found, so KDE's defaults will be used."
-ask "Remove it now?" n || [ "$yes" = 1 ] || { echo "Nothing was changed."; exit 0; }
 rules=""; for r in $RULES; do [ ! -e "$r" ] || rules="$rules $r"; done
-rmrules=0; if [ -n "$rules" ] && [ "$yes" = 0 ] && ask "Also take out the system rules that let dictation type and start the fan, set the charge limit and the touchpad? (asks for your password)" y; then rmrules=1; fi
+rmrules=0; if [ -n "$rules" ] && [ "$askrules" = y ]; then rmrules=1; fi
+window() {      # what goes and what comes back, over a picture of the desktop as it is now
+  local s a
+  s="$("$HOME/.local/bin/framework-dots-settings" get 2>/dev/null)"
+  v() { sed -n "s/^$1=//p" <<< "$s" | head -1; }
+  gdir="$(mktemp -d)"
+  a="$(plasma 'var o = "FDN"; function has(cs, t) { return cs.some(function(c) { return c.widgets("local." + t).length > 0 }) }
+    if (has(panels(), "dotdesktops")) o += " bar"; if (has(panels(), "dotlauncher")) o += " dock";
+    [["dotkeys", "shortcuts"], ["dotsysmon", "meters"], ["dotplaying", "music"], ["dottimer", "timer"], ["claudeusage", "claude"], ["dotbatterypercent", "battery"]].forEach(function(b) { if (has(panels(), b[0])) o += " b-" + b[1] });
+    [["dotboard", "clock"], ["dotmedia", "music"], ["dotweather", "weather"], ["dotcalendar", "calendar"], ["dotnotes", "notes"], ["dotsystem", "system"], ["dotcountdown", "countdown"], ["dotphone", "phone"]]
+      .forEach(function(b) { if (has(desktops(), b[0])) o += " w-" + b[1] }); print(o + " .")')"
+  { case "$(v wallpaper)" in dots) printf 'wall\t%s\t\n' "$(v wp.Pattern)" ;; picture) printf 'wall\tstill\t\n' ;; *) printf 'wall\tnone\t\n' ;; esac
+    printf '%s\t%s\t\n' color "$(v accent)" bstyle "$(v boards)" boards "$(grep -o 'w-[a-z]*' <<< "$a" | sed 's/w-//' | paste -sd, -)"
+    [ -z "$rules" ] || printf 'rules\ty\t\n'
+    printf 'info.%s\t%s\n' remove y bar "$(grep -c ' bar ' <<< "$a")" dock "$(grep -c ' dock ' <<< "$a")" inbar "$(grep -o 'b-[a-z]*' <<< "$a" | sed 's/b-//' | paste -sd, -)" oldpanel "$([ -d "$state/old-panels" ] && echo y)" old "$([ -n "$orig" ] && echo y)"; } | tr '[:upper:]' '[:lower:]' > "$gdir/choices"
+  window_open "$qml" || return 1
+  echo "  It's in the window that just opened. To do it here instead, press Ctrl+C and add --text."
+  trap 'kill "$gpid" 2>/dev/null; rm -rf "$gdir"' EXIT
+  while [ ! -s "$gdir/answer" ]; do kill -0 "$gpid" 2>/dev/null || break; sleep 0.2; done
+  a="$(cat "$gdir/answer" 2>/dev/null)"
+  case "$a" in go|"go "*) ;; *) echo "Nothing was changed."; exit 0 ;; esac
+  yes=1; case " $a " in *" rules=y "*) rmrules=1 ;; esac
+  trap '' HUP; : > "$gdir/log"; exec > >(tee -a "$gdir/log") 2>&1
+  trap 'step "done" ""; wait "$gpid" 2>/dev/null; rm -rf "$gdir"' EXIT
+}
+if [ -n "$qml" ] && ! window; then qml=""; [ -t 0 ] || { echo "Run it in a terminal, or add --yes."; exit 1; }; fi
+[ -n "$qml" ] || ask "Remove it now?" n || [ "$yes" = 1 ] || { echo "Nothing was changed."; exit 0; }
+if [ -n "$rules" ] && [ "$yes" = 0 ] && ask "Also take out the system rules that let dictation type and start the fan, set the charge limit and the touchpad? (asks for your password)" y; then rmrules=1; fi
 
+step 5 "Saving a copy of how it is now"
 # Put the screen back to its fastest if "60 Hz on battery" had lowered it
 if [ -e "$state/power-hz" ] && [ -x "$HOME/.local/bin/framework-dots-settings" ]; then
   "$HOME/.local/bin/framework-dots-settings" set hz60 off >/dev/null 2>&1 || true
@@ -80,6 +109,13 @@ rm -f "$C/framework-dots/accent" "$C/framework-dots/dictate" "$C/framework-dots/
 
 ours_cs() { case "$1" in FrameworkGraphite|FrameworkGraphiteLight) return 0 ;; esac; return 1; }
 if [ -z "${FD_TEST:-}" ]; then
+  # ---- the panels the installer took off, if you had it do that: first, so the rest below covers them too ----
+  if [ -d "$state/old-panels" ]; then
+    step 15 "Putting your old panel back"
+    if panels_do back; then echo "Put your old panel back."; else echo "Couldn't put your old panel back."; cp -a "$state/old-panels" "$bak/"; fi
+    shell_ready || true; sleep 3
+  fi
+  step 35 "Taking off the bar, dock and widgets"
   # ---- wallpaper: only if it's still one of ours ----
   js='var old = {};'
   if [ -f "$state/wallpaper" ]; then
@@ -168,6 +204,7 @@ if [ -z "${FD_TEST:-}" ]; then
 fi
 
 # ---- settings (the list is in common.sh) ----
+step 55 "Putting your settings back"
 # file, group, key, then the value or values the theme uses
 back() {
   local f="$1" g="$2" key="$3" cur old x y; shift 3
@@ -224,6 +261,7 @@ elif [ -d "$C/kdedefaults" ]; then
 fi
 
 # ---- files ----
+step 75 "Removing files"
 if [ -e "$state/kitty.conf.ours" ]; then
   if cmp -s "$state/kitty.conf.ours" "$C/kitty/kitty.conf"; then
     rm -f "$C/kitty/kitty.conf"; if [ -e "$orig/kitty/kitty.conf" ] && ! cmp -s "$orig/kitty/kitty.conf" "$state/kitty.conf.ours"; then cp -a "$orig/kitty/kitty.conf" "$C/kitty/kitty.conf"; fi
@@ -338,7 +376,8 @@ if [ -s "$state/speakers" ]; then
 fi
 # The password extras: the udev rules come out if you said so; packages stay, because other apps may use them
 if [ "$rmrules" = 1 ]; then
-  read -r -a sudo_cmd <<< "${FD_SUDO:-sudo}"
+  step 85 "Taking out the system rules: enter your password when KDE asks"
+  if [ -n "$gdir${FD_STEPS:-}" ] && command -v pkexec >/dev/null; then read -r -a sudo_cmd <<< "${FD_PKEXEC:-pkexec}"; else read -r -a sudo_cmd <<< "${FD_SUDO:-sudo}"; fi
   "${sudo_cmd[@]}" sh -c "rm -f $rules; udevadm control --reload" && echo "Took out the udev rules." || echo "The udev rules stay (no password). To take them out:  sudo rm$rules"
 elif [ -n "$rules" ]; then echo "The udev rules stay. To take them out:  sudo rm$rules"; fi
 pk=""; [ ! -s "$state/extras-installed" ] || pk="$(sort -u "$state/extras-installed" | tr '\n' ' ')"
@@ -347,7 +386,7 @@ rm -rf "$HOME/.cache/claude-usage"
 rm -f "$HOME"/.cache/plasma_theme_*.kcache "$HOME/.cache/ksvg-elements"
 [ -z "$orig" ] || [ "$orig" != "$state/original" ] || cp -a "$orig" "$bak/original-settings"
 rm -rf "$state"
-if [ -z "${FD_TEST:-}" ]; then busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1; systemctl --user daemon-reload 2>/dev/null; systemctl --user restart plasma-plasmashell 2>/dev/null; fi
+if [ -z "${FD_TEST:-}" ]; then busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1; systemctl --user daemon-reload 2>/dev/null; step 92 "Restarting the taskbar"; shell_do restart; shell_ready || true; fi
 echo
 echo "Dotware is removed. Log out and back in to finish."
 [ -z "$pk" ] || echo "These packages were installed for it and are still there (other apps may use them): $pk"

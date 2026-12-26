@@ -6,6 +6,8 @@
 #   --bar, --dock, --widgets     add the top bar, the dock or the desktop widgets (--no-bar and so on: don't)
 #   --widgets=clock,weather      only these widgets: clock music weather calendar notes system countdown phone
 #   --layout / --no-layout       all three, or none of them
+#   --in-bar=LIST                what the new bar has besides the menu, workspaces and clock: shortcuts meters music timer claude battery, or none
+#   --replace-panel              takes off the panels on the bar's screen; uninstalling puts them back
 #   --wallpaper blackhole|swirl|dunes|dive|life|still|none   (all but the last two move; dots is the black hole)
 #   --look Dotware|Phosphor|Quiet|Tide   a ready-made look: accent colour, wallpaper and glow
 #   --mode dark|light|sun        light or dark windows (sun: light by day, dark by night)
@@ -30,15 +32,15 @@
 #                                for the speaker preset (only what's missing)
 set -euo pipefail
 
-yes=0 bar="" dock="" boards="" wall="" kitty="" ghostty="" term="" ff="" dsearch="" glow="" floorp="" chromium="" claude="" speakers="" extras="" look="" mode="" color="" menu="" bstyle="" city="" temps="" gap="" power="" text="${FD_TEXT:-}"
-usage() { sed -n '2,30s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+yes=0 bar="" dock="" boards="" wall="" kitty="" ghostty="" term="" ff="" dsearch="" glow="" floorp="" chromium="" claude="" speakers="" extras="" look="" mode="" color="" menu="" bstyle="" city="" temps="" gap="" power="" inbar="" oldpanel="" text="${FD_TEXT:-}"
+usage() { sed -n '2,32s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 # ---- the choices with more than two answers: what each can be ----
 usual="clock,music,weather"      # the widgets a new install gets
 options() { case "$1" in
   look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun" ;; wall) echo "blackhole swirl dunes dive life still none" ;; ff) echo "dots compact minimal" ;;
   menu) echo "rail search index lists small kde" ;; bstyle) echo "card bare paper round" ;; temps) echo "c f both" ;; gap) echo "0 6 10 16" ;; power) echo "laptop pc auto" ;;
   color) echo "#f3531a #ff3b3b #ff4fa3 #a970ff #4c8dff #22d3ee #39d353 #39ff14 #ffd60a #f2f2f2 wallpaper" ;;
-  boards) echo "clock music weather calendar notes system countdown phone" ;; *) echo "y n" ;; esac; }
+  boards) echo "clock music weather calendar notes system countdown phone" ;; inbar) echo "shortcuts meters music timer claude battery" ;; *) echo "y n" ;; esac; }
 hex() { case "$1" in orange) echo "#f3531a" ;; red) echo "#ff3b3b" ;; pink) echo "#ff4fa3" ;; purple) echo "#a970ff" ;; blue) echo "#4c8dff" ;; cyan) echo "#22d3ee" ;;
   green) echo "#39d353" ;; lime) echo "#39ff14" ;; yellow) echo "#ffd60a" ;; white) echo "#f2f2f2" ;; *) printf '%s\n' "${1,,}" ;; esac; }
 fits() {      # can choice $1 be $2?
@@ -46,7 +48,7 @@ fits() {      # can choice $1 be $2?
   case "$1" in
     color) [[ "$2" =~ ^#[0-9a-f]{6}$ || "$2" = wallpaper ]] ;;
     city) [ "${#2}" -le 80 ] && [[ ! "$2" =~ [[:cntrl:]] ]] ;;
-    boards) [ "$2" != none ] || return 0; [ -n "$2" ] || return 1; for x in ${2//,/ }; do case " $(options boards) " in *" $x "*) ;; *) return 1 ;; esac; done ;;
+    boards|inbar) [ "$2" != none ] || return 0; [ -n "$2" ] || return 1; for x in ${2//,/ }; do case " $(options "$1") " in *" $x "*) ;; *) return 1 ;; esac; done ;;
     *) case " $(options "$1") " in *" $2 "*) [ -n "$2" ] ;; *) return 1 ;; esac ;;
   esac
 }
@@ -57,6 +59,7 @@ while [ $# -gt 0 ]; do
     --text) text=y ;;
     --layout) bar=y dock=y boards="$usual" ;; --no-layout) bar=n dock=n boards=none ;;
     --bar) bar=y ;; --no-bar) bar=n ;; --dock) dock=y ;; --no-dock) dock=n ;; --widgets) boards="$usual" ;; --widgets=*) boards="${1#*=}"; fits boards "$boards" || bad --widgets "names like clock,weather (see --help)" ;; --no-widgets) boards=none ;;
+    --in-bar=*) inbar="${1#*=}"; fits inbar "$inbar" || bad --in-bar "names like meters,music (see --help)" ;; --replace-panel) oldpanel=y ;;
     --ghostty) ghostty=y ;; --no-ghostty) ghostty=n ;;
     --terminal) term=y ;; --no-terminal) term=n ;;
     --fastfetch) ff="${2:-}"; case "$ff" in dots|compact|minimal) shift ;; *) echo "--fastfetch needs dots, compact or minimal."; exit 2 ;; esac ;;
@@ -99,12 +102,7 @@ done
 command -v python3 >/dev/null || { echo "Missing 'python3', which Dot Settings, Dot Search and the accent colours need. Install it and run this again. Nothing was changed."; exit 1; }
 
 # The window with the choices (installer/Install.qml): needs a desktop to open on and Qt's qml program. Not over SSH.
-qml=""
-if [ "$yes" = 0 ] && [ -z "$text" ] && [ -z "${FD_ANSWERS:-}${FD_TEST:-}${SSH_CONNECTION:-}" ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
-  for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/bin/qml /usr/lib/aarch64-linux-gnu/qt6/bin/qml; do
-    if command -v "$q" >/dev/null; then qml="$q"; break; fi
-  done
-fi
+qml=""; [ "$yes" = 1 ] || [ -n "$text" ] || qml="$(qml_program)"
 no_keyboard() {
   echo "There's no keyboard to answer questions with. Run it in a terminal, or add --yes."
   if [ ! -t 1 ] && command -v kdialog >/dev/null; then kdialog --title Dotware --error "The installer's window can't open here: it needs Qt's qml program (qt6-declarative, or qml-qt6 on Debian and Ubuntu). You can install Dotware from a terminal instead; the README says how." 2>/dev/null || true; fi
@@ -123,15 +121,18 @@ cat <<'T'
 
 T
 # what's there already isn't added again
-has_bar=0 has_dock=0 has_boards="" was_city=""
+has_bar=0 has_dock=0 has_boards="" was_city="" others=0
 if [ -z "${FD_TEST:-}" ]; then
   there="$(plasma 'var o = "FDN"; function has(cs, t) { return cs.some(function(c) { return c.widgets("local." + t).length > 0 }) }
     if (has(panels(), "dotdesktops")) o += " bar"; if (has(panels(), "dotlauncher")) o += " dock";
+    [["dotkeys", "shortcuts"], ["dotsysmon", "meters"], ["dotplaying", "music"], ["dottimer", "timer"], ["claudeusage", "claude"], ["dotbatterypercent", "battery"]].forEach(function(b) { if (has(panels(), b[0])) o += " b-" + b[1] });
+    if (panels().some(function(p) { return !p.widgets("local.dotdesktops").length && !p.widgets("local.dotlauncher").length })) o += " others";
     [["dotboard", "clock"], ["dotmedia", "music"], ["dotweather", "weather"], ["dotcalendar", "calendar"], ["dotnotes", "notes"], ["dotsystem", "system"], ["dotcountdown", "countdown"], ["dotphone", "phone"]]
       .forEach(function(b) { if (has(desktops(), b[0])) o += " w-" + b[1] });
     var city = ""; panels().concat(desktops()).forEach(function(c) { ["local.dotclock", "local.dotweather"].forEach(function(t) { c.widgets(t).forEach(function(w) {
       w.currentConfigGroup = ["General"]; city = city || String(w.readConfig("city") || "").replace(/[|\n]/g, " ") }) }) }); print(o + " |" + city + "|")' || true)"
   case "$there" in *FDN*"|"*"|"*) was_city="${there#*|}"; was_city="${was_city%%|*}"; there="${there%%|*}" ;; *) there="" ;; esac
+  case "$there" in *" others"*) others=1 ;; esac
   has_boards="$(grep -o 'w-[a-z]*' <<< "$there" | sed 's/w-//' | paste -sd, - || true)"
   case "$there" in *" bar "*) has_bar=1; [ "$bar" != y ] || echo "The bar is already there, so it won't be added again."; bar=n ;; esac
   case "$there" in *" dock "*) has_dock=1; [ "$dock" != y ] || echo "The dock is already there, so it won't be added again."; dock=n ;; esac
@@ -142,6 +143,7 @@ now=""; [ ! -d "$state/original" ] || now="$("$HOME/.local/bin/framework-dots-se
 cur() { sed -n "s/^$1=//p" <<< "$now" | head -1; }
 was_mode=dark was_color="#f3531a" was_wall=none was_menu=rail was_bstyle=card was_temps=f was_gap=0 was_power=none
 if [ -n "$now" ]; then
+  case "$(cur fastfetch)" in dots|compact|minimal) [ -n "$ff" ] || ff="$(cur fastfetch)" ;; esac
   was_mode="$(cur mode)"; case "$(cur mode.auto)" in sun) was_mode=sun ;; off|none|"") ;; *) was_mode="times" ;; esac
   was_color="$(cur accent)"; was_color="${was_color,,}"; [ "$(cur accent.wallpaper)" != on ] || was_color=wallpaper
   case "$(cur wallpaper)" in dots) was_wall="$(cur wp.Pattern)" ;; picture) was_wall=still ;; esac
@@ -195,6 +197,18 @@ if [ "$yes" = 1 ]; then    # no questions: the theme only, plus what the options
   [ -n "$bar" ] || bar=n; [ -n "$dock" ] || dock=n; [ -n "$boards" ] || boards=none; [ -n "$term" ] || term=n; [ -n "$ghostty" ] || ghostty="$term"; [ -n "$wall" ] || wall="$was_wall"; [ -n "$power" ] || power="$was_power"; [ -n "$kitty" ] || kitty=n
   [ -n "$floorp" ] || floorp=n; [ -n "$chromium" ] || chromium=n; [ -n "$claude" ] || claude=n; [ -n "$speakers" ] || speakers=n
 fi
+# An update from the page or the window suggests what you have and nothing else; what's new or was left out is there to tick
+if [ -n "$now" ]; then
+  had() { if "$@" >/dev/null 2>&1; then echo y; else echo n; fi; }
+  [ -n "$term" ] || term="$(had grep -v '  \.config/ghostty/' "$state/terminal.sha256")"
+  [ -n "$ghostty" ] || ghostty="$(had [ -e "$state/ghostty" ])"
+  [ -n "$kitty" ] || kitty="$(had cmp "$state/kitty.conf.ours" "$C/kitty/kitty.conf")"
+  [ -n "$floorp" ] || floorp=n; [ -n "$chromium" ] || chromium=n; [ -n "$claude" ] || claude=n; [ -n "$extras" ] || extras=n
+  [ -n "$speakers" ] || speakers="$(had [ -s "$state/speakers" ])"
+  [ -n "$dsearch" ] || dsearch="$(had [ -e "$state/desktop-search" ])"
+fi
+[ -n "$oldpanel" ] || oldpanel=n
+[ -n "$inbar" ] || { inbar="shortcuts,meters,music,timer,claude,battery"; [ -d "$HOME/.claude" ] || [ -d "$HOME/.codex" ] || inbar="${inbar/claude,/}"; }
 # added once before and gone now means you took it off, so an update doesn't suggest it again
 add=y; [ ! -s "$state/panels" ] || add=n
 [ -n "$bar" ] || bar=$add; [ -n "$dock" ] || dock=$add; [ -n "$boards" ] || { boards="$usual"; [ "$add" = y ] || boards=none; }
@@ -224,13 +238,39 @@ if [ -z "$kitty" ]; then kitty=n; if command -v kitty >/dev/null && [ ! -e "$C/k
 [ -n "$claude" ] || claude=y; [ "$claude_ok" = 1 ] || claude=n
 [ -n "$speakers" ] || speakers=y; [ "$fwpro" = 1 ] || speakers=n
 x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n
-for x in $missing; do if [ "$extras" != n ]; then eval "x_$x=y"; fi; done
+for x in $missing; do if [ "$extras" != n ]; then eval "x_$x=y"; else eval "x_$x=n"; fi; done
 # without EasyEffects, the speaker preset moves to the password list (it installs EasyEffects first)
 if [ "$speakers" = y ] && [ -z "$ee" ]; then speakers=n; [ "$extras" = n ] || x_speakers=y; fi
 if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n; fi
 
+# ---- a look at the computer first ----
+# what could get in the way: "ok", "warn" or "stop" (it can't be installed like this), what it is, and what that means
+free="${FD_FREE:-$(df -Pk "$HOME" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }')}"
+pv="$(QT_QPA_PLATFORM=offscreen plasmashell --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1 || true)"
+online() { [ -z "${FD_OFFLINE:-}" ] && { [ -n "${FD_COMMIT:-}" ] || curl -fsS --max-time 4 -o /dev/null https://github.com 2>/dev/null; }; }
+check() { printf '%s\t%s\t%s\n' "$1" "$2" "$3"; }
+checks="$(
+  case "$pv" in 6.[0-4]|6.[0-4].*) check warn "Plasma $pv is an older one" "Dotware is made on Plasma 6.8. It should work, but windows can't switch between light and dark by themselves before 6.5." ;; *) check ok "Plasma ${pv:-6}" "" ;; esac
+  [ "${XDG_SESSION_TYPE:-}" != x11 ] || check warn "You're using X11" "Dotware is only tested on Wayland, so some window effects may not work. You can pick Wayland on the login screen."
+  if [ "${free:-1000}" -lt 100 ]; then check stop "Only $free MB free" "Dotware needs about 100 MB in your home folder. Make some room, then start this again."; else check ok "Enough space" ""; fi
+  if online; then check ok Online ""; else check warn "You're offline" "The weather, song lyrics and most extras need the internet. The rest works without it."; fi
+)"
+stop="$(sed -n 's/^stop\t\(.*\)\t\(.*\)/\1. \2/p' <<< "$checks")"
+# what's new since the version that's here: the titles of the changes on GitHub, newest first ("same" if there are none)
+news=""
+if [ "$yes" = 0 ] && [ -d "$state/original" ] && [ -z "${FD_OFFLINE:-}" ]; then
+  a="$(cat "$state/commit" 2>/dev/null || true)" b="${FD_COMMIT:-$(git -C "$here" rev-parse HEAD 2>/dev/null || true)}"
+  if [[ "$a $b" =~ ^[0-9a-f]{40}\ [0-9a-f]{40}$ ]]; then
+    if [ "$a" = "$b" ]; then news=same
+    else news="$(curl -fsSL --max-time 8 "https://api.github.com/repos/BocchiTheRockEnjoyer/dotware/compare/$a...$b" 2>/dev/null | python3 -I -c 'import json, sys
+d = json.load(sys.stdin); t = [" ".join(c["commit"]["message"].split("\n")[0].split()) for c in d["commits"] if len(c["parents"]) < 2][::-1]
+t = ["".join(x for x in l if x.isprintable())[:120] for l in t if l]; more = d["total_commits"] - len(t[:7])
+print("\n".join(t[:7] + (["And %d more" % more] if more > 0 else [])))' 2>/dev/null || true)"; fi
+  fi
+fi
+
 # Every choice this computer has. line, section and note print them for the terminal; for the window, line writes them to a file.
-n=0; keys=(); gdir="" gpid=""       # gdir: the folder shared with the window, if there is one
+n=0; keys=()
 choices() {
     n=0; keys=()
     section "STYLE"
@@ -239,9 +279,10 @@ choices() {
     line color "Accent colour" "$color"
     line wall "Wallpaper (all but still move; none keeps yours)" "$wall"
     section DESKTOP
-    if [ "$has_bar" = 1 ]; then note "Top bar: already there"; else line bar "Top bar (your own panels stay)" "$bar"; fi
+    if [ "$has_bar" = 1 ]; then note "Top bar: already there"; else line bar "Top bar" "$bar"; if [ "$bar" = y ] || [ -n "$gdir" ]; then line inbar "  In it, besides the menu, workspaces and clock" "$inbar"; fi; fi
     if [ "$has_bar$bar" != 0n ] || [ -n "$gdir" ]; then line menu "App menu in the bar" "$menu"; fi
     if [ "$has_dock" = 1 ]; then note "Dock: already there"; else line dock "Dock, with the app launcher" "$dock"; fi
+    if [ "$others" = 1 ] && { [ "$has_bar$bar" != 0n ] || [ -n "$gdir" ]; }; then line oldpanel "Take off the panel you have now (uninstalling puts it back)" "$oldpanel"; fi
     line dsearch "Dot Search opens when you type on the desktop (instead of KRunner)" "$dsearch"
     line glow "Window glow: dots that follow the window you're using (about half a watt)" "$glow"
     line gap "Space around tiled windows, in pixels" "$gap"
@@ -279,33 +320,39 @@ choices() {
 }
 
 # ---- the window ----
-step() { [ -z "$gdir" ] || printf '%s\t%s\n' "$1" "$2" >> "$gdir/step"; }      # how far it is (0-100), and what it's doing
 finish() {      # however this ends, the window hears about it; then wait until it's closed, as its files are here
   local code=$?
   trap - EXIT; [ -n "$gdir" ] || exit "$code"
   if [ "$code" = 0 ]; then step "done" ""; else step failed ""; fi
+  while kill -0 "$gpid" 2>/dev/null; do
+    case "$(head -n 1 "$gdir/answer" 2>/dev/null)" in
+      tour*|close*) break ;;
+      undo*)      # changed your mind: the uninstaller, in the same window
+        : > "$gdir/answer"
+        if [ ! -f "$state/uninstall.sh" ]; then echo "Nothing had been changed yet."; step "done" ""
+        elif FD_STEPS="$gdir/step" bash "$state/uninstall.sh" --yes --rules; then step "done" ""; else step failed ""; fi ;;
+    esac
+    sleep 0.3
+  done
   wait "$gpid" 2>/dev/null || true
   if grep -qs '^tour' "$gdir/answer"; then setsid "$HOME/.local/bin/framework-dots-settings" tour >/dev/null 2>&1 < /dev/null & fi
   rm -rf "$gdir"; exit "$code"
 }
 window() {      # shows the choices and reads the answer into them; fails if the window can't open
-  local i kv k v ok
+  local kv k v ok
   gdir="$(mktemp -d)"
   line() { printf '%s\t%s\t%s\n' "$1" "$3" "$2" >> "$gdir/choices"; keys+=("$1"); }
   section() { :; }; note() { :; }
   choices
-  printf 'info.%s\t%s\n' browsers "$browsers" chromium "$cbrowsers" bar "$has_bar" dock "$has_dock" boards "$has_boards" autosun "$(ls -d /usr/lib/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib64/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib/*-linux-gnu/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so 2>/dev/null | wc -l)" fresh "$([ -d "$state/original" ] && echo n || echo y)" >> "$gdir/choices"
-  QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1 QT_WAYLAND_DISABLED_INTERFACES=xdg_toplevel_icon_manager_v1 \
-    setsid "$qml" "$here/installer/Install.qml" -- "$gdir" >"$gdir/qml.log" 2>&1 < /dev/null &
-  gpid=$!
-  for ((i = 0; i < 100; i++)); do [ ! -s "$gdir/open" ] || break; kill -0 "$gpid" 2>/dev/null || break; sleep 0.2; done
-  if [ ! -s "$gdir/open" ]; then kill "$gpid" 2>/dev/null || true; rm -rf "$gdir"; gdir=""; return 1; fi
+  printf 'info.%s\t%s\n' browsers "$browsers" chromium "$cbrowsers" bar "$has_bar" dock "$has_dock" boards "$has_boards" autosun "$(ls -d /usr/lib/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib64/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib/*-linux-gnu/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so 2>/dev/null | wc -l)" inbar "$(grep -o 'b-[a-z]*' <<< "$there" | sed 's/b-//' | paste -sd, - || true)" others "$others" fresh "$([ -d "$state/original" ] && echo n || echo y)" >> "$gdir/choices"
+  { sed 's/^/check\t/' <<< "$checks"; [ -z "$news" ] || sed 's/^/news\t/' <<< "$news"; } >> "$gdir/choices"
+  window_open "$qml" || return 1
   echo "  The choices are in the window that just opened. To have them here instead, press Ctrl+C and run this again with --text."
   trap 'kill "$gpid" 2>/dev/null || true; rm -rf "$gdir"' EXIT
   . "$here/installer/city.sh"
   while [ ! -s "$gdir/answer" ]; do kill -0 "$gpid" 2>/dev/null || break; city_answer "$gdir"; sleep 0.2; done
   read -r -a ok < "$gdir/answer" 2>/dev/null || true
-  if [ "${ok[0]:-quit}" != go ]; then echo "Nothing was changed."; exit 0; fi
+  if [ "${ok[0]:-quit}" != go ] || [ -n "$stop" ]; then echo "Nothing was changed."; exit 0; fi
   for kv in "${ok[@]:1}"; do      # only the choices that were offered, and only values they can have
     k="${kv%%=*}" v="${kv#*=}"
     case " ${keys[*]} " in *" $k "*) ;; *) continue ;; esac
@@ -318,6 +365,7 @@ window() {      # shows the choices and reads the answer into them; fails if the
   trap finish EXIT
 }
 
+if [ -n "$stop" ] && [ -z "$qml" ]; then echo "$stop Nothing was changed."; exit 1; fi
 if [ -n "$qml" ] && ! window; then
   qml=""; [ -t 0 ] || no_keyboard
 fi
@@ -329,6 +377,9 @@ if [ "$yes" = 0 ] && [ -z "$qml" ]; then
   }
   section() { echo; echo "  $1"; }
   note() { echo "            $1"; }
+  if [ -n "$stop" ]; then echo "$stop Nothing was changed."; exit 1; fi
+  sed -n 's/^warn\t\(.*\)\t\(.*\)/  Note: \1. \2/p' <<< "$checks"
+  case "$news" in "") ;; same) echo "  You have the newest version already. Installing it again repairs anything that's missing." ;; *) echo; echo "  WHAT'S NEW"; sed 's/^/    - /' <<< "$news"; echo ;; esac
   while :; do
     echo "  The theme itself: always"
     choices
@@ -341,9 +392,9 @@ if [ "$yes" = 0 ] && [ -z "$qml" ]; then
       [ "$i" -ge 1 ] && [ "$i" -le "$n" ] || { echo "  There's no $i."; continue; }
       k="${keys[$((i - 1))]}"
       case "$k" in
-        city|boards)      # these are typed
-          if [ "$k" = city ]; then printf '  City: '; else printf '  Which ones? %s, or none: ' "$(options boards | sed 's/ /, /g')"; fi
-          read -r v || v=""; if [ "$k" = boards ]; then v="$(echo ${v//,/ } | tr ' ' ',')"; fi
+        city|boards|inbar)      # these are typed
+          if [ "$k" = city ]; then printf '  City: '; else printf '  Which ones? %s, or none: ' "$(options "$k" | sed 's/ /, /g')"; fi
+          read -r v || v=""; if [ "$k" != city ]; then v="$(echo ${v//,/ } | tr ' ' ',')"; fi
           if fits "$k" "$v"; then printf -v "$k" '%s' "$v"; else echo "  That wasn't one of them."; fi ;;
         *) v="$(options "$k") $(options "$k")"      # the next one, and round again
           case " $v " in *" ${!k} "*) v="${v#*"${!k}" }" ;; esac; printf -v "$k" '%s' "${v%% *}"
@@ -379,6 +430,10 @@ conf="kdeglobals kwinrc breezerc dolphinrc ksplashrc plasmarc kcminputrc kitty/k
 save() { local f; for f in $conf; do if [ -e "$C/$f" ]; then mkdir -p "$1/$(dirname "$f")"; cp -a "$C/$f" "$1/$f"; fi; done; }
 bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$bak" "$state"; save "$bak"
 cp "$here/uninstall.sh" "$here/common.sh" "$state/"
+# and its window: the installer's own, with the pictures it needs. The fonts and the wallpaper it shows are the installed ones.
+rm -rf "$state/installer"; mkdir -p "$state/installer/pictures" "$state/wallpapers"
+cp "$here"/installer/{Install.qml,place.js,tint.frag.qsb} "$state/installer/"; cp "$here"/installer/pictures/{w-*,bar,dock}.png "$here"/installer/pictures/{pat-*,bare-still}.jpg "$state/installer/pictures/"
+ln -sfn "$S/fonts" "$state/fonts"; ln -sfn "$S/plasma/wallpapers" "$state/wallpapers/plugin"
 # for Dot Settings: the password extras, and what the glass Dolphin needs once Kvantum is there
 cp "$here/system-extras.sh" "$state/system-extras.sh"; mkdir -p "$state/extras"; cp "$here/kvantum/dolphin" "$here/kvantum/plasma-dolphin-kvantum.conf" "$state/extras/"
 fresh=""
@@ -707,17 +762,17 @@ systemctl --user restart framework-dots-dictate.service >/dev/null 2>&1 || true
 systemctl --user enable --now framework-dots-beat.socket >/dev/null 2>&1 || true
 echo "Restarting the taskbar ..."
 step 65 "Restarting the taskbar"
-systemctl --user restart plasma-plasmashell 2>/dev/null || echo "Couldn't restart the taskbar. Logging out and back in will do it."
+shell_do restart || echo "Couldn't restart the taskbar. Logging out and back in will do it."
 # what's being added, in words
 parts=""; [ "$bar" != y ] || parts="the bar"; [ "$dock" != y ] || parts="${parts:+$parts, }the dock"; [ "$boards" = none ] || parts="${parts:+$parts, }the desktop widgets"
-ready=0; for _ in $(seq 30); do sleep 1; case "$(plasma 'print("FDOK")' || true)" in *FDOK*) ready=1; break ;; esac; done
+ready=0; if shell_ready; then ready=1; fi
 
 if [ "$ready" = 1 ]; then
   step 82 "Adding what you picked"
   sleep 4
   if [ -n "$parts" ]; then
     yn() { if [ "$1" = y ]; then echo true; else echo false; fi; }
-    ids="$(plasma "var want = { bar: $(yn "$bar"), dock: $(yn "$dock"), boards: [$([ "$boards" = none ] || sed 's/[a-z]*/"&"/g' <<< "$boards")] };
+    ids="$(plasma "var want = { bar: $(yn "$bar"), dock: $(yn "$dock"), inbar: [$([ "$inbar" = none ] || sed 's/[a-z]*/"&"/g' <<< "$inbar")], boards: [$([ "$boards" = none ] || sed 's/[a-z]*/"&"/g' <<< "$boards")] };
 $(cat "$here/installer/place.js")
 $(cat "$here/layout.js")" | sed -n 's/.*FDIDS \(ok[0-9 ]*\)\..*/\1/p' || true)"
     case "$ids" in
@@ -820,12 +875,25 @@ step 95 "Finishing up"
 if [ -n "${FD_COMMIT:-}" ]; then echo "$FD_COMMIT" > "$state/commit"
 elif command -v git >/dev/null && git -C "$here" rev-parse HEAD >/dev/null 2>&1; then git -C "$here" rev-parse HEAD > "$state/commit"
 else rm -f "$state/commit"; fi
+# The panel you had, if you said so: only now that ours is there, only on the same screen, and kept for the uninstaller
+if [ "$oldpanel" = y ] && [ "$ready" = 1 ]; then
+  old="$(plasma 'var ours = panels().filter(function(p) { return p.widgets("local.dotdesktops").length > 0 }).map(function(p) { return p.screen });
+    print("FDO " + panels().filter(function(p) { return ours.indexOf(p.screen) >= 0 && !p.widgets("local.dotdesktops").length && !p.widgets("local.dotlauncher").length }).map(function(p) { return p.id }).join(" ") + ".")' | sed -n 's/.*FDO \([0-9 ]*\)\..*/\1/p' || true)"
+  if [ -n "$old" ]; then
+    trayrestart="" again=1      # this restarts it too
+    # shellcheck disable=SC2086  # one word for each panel
+    if panels_do off $old; then echo "Took off your old panel. Uninstalling puts it back."; else echo "Couldn't take off your old panel. To do it yourself: right-click it, choose Show Panel Configuration, then Remove."; fi
+  fi
+fi
 # the tray moved: the bar shows the new order once it restarts
-if [ -n "${trayrestart:-}" ]; then systemctl --user restart plasma-plasmashell 2>/dev/null || true; fi
+if [ -n "${trayrestart:-}" ]; then again=1; shell_do restart || true; fi
+if [ -n "${again:-}" ] && shell_ready; then sleep 2; fi      # the command below asks Plasma what's there
 # the first time, a short look round (Dot Settings → Updates has it too)
 if [ -z "$gdir" ] && [ -n "$fresh" ] && [ "$ready" = 1 ] && [ "${FD_TOUR:-}" != no ]; then setsid "$HOME/.local/bin/framework-dots-settings" tour >/dev/null 2>&1 < /dev/null & fi
 echo
 echo "Done. Everything is reloaded; reopen any apps that are open to see the new fonts and colours in them."
-[ "$bar$dock" = nn ] || echo "To remove your old panel: right-click it, choose Show Panel Configuration, then Remove."
+if [ "$others$oldpanel" = 1n ] && [ "$bar$dock" != nn ]; then echo "To remove your old panel: right-click it, choose Show Panel Configuration, then Remove."; fi
+same="$(settings setup 2>/dev/null)"
+if [ -n "$same" ]; then [ -z "$gdir" ] || printf '%s\n' "$same" > "$gdir/setup"; echo "To get this same setup on another computer (it leaves out your city):"; echo "  $same"; fi
 echo "To undo everything:  bash ~/.local/share/framework-dots/uninstall.sh"
 echo "A copy of your settings from before this run is in ~/.local/share/$(basename "$bak")"
