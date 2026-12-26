@@ -23,7 +23,7 @@ function fish_prompt --description 'Dotware: path and git on one line, a dot to 
         # One dot each: staged (white), changed (orange), new (grey)
         set -l s 0; set -l c 0; set -l n 0
         for line in (command git --no-optional-locks status --porcelain 2>/dev/null)
-            if string match -q -- '\?\?*' $line
+            if test (string sub -l 2 -- $line) = '??'
                 set n 1
             else
                 test (string sub -l 1 -- $line) != ' '; and set s 1

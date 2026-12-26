@@ -7,7 +7,7 @@
         "Category": "System Information",
         "Icon": "media-playback-start",
         "License": "GPL-3.0",
-        "Version": "3.14",
+        "Version": "3.15",
         "EnabledByDefault": true
     },
     "X-Plasma-API-Minimum-Version": "6.0"

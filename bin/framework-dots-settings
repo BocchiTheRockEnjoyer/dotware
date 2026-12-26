@@ -21,7 +21,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  fastfetch.logo (framework|tuxedo|system76|thinkpad)  size (normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
-      wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
+      wallpaper (dots|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
       boards (card|bare|paper|round: the style of every board)
       dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)  city (for both)
@@ -477,8 +477,26 @@ def gtk4_buttons(on):
 
 
 # ---- desktop: the wallpaper, Dot Search, the accent colour, light and dark ----
+# What was on each screen before ours, when that was a picture (or anything else) of your own: "other" puts it back, for the
+# looks, which bring their own wallpaper and have to be undone
+WALL_WAS = STATE + "/wallpaper-was.json"
+
+def wallpaper_keep():
+    now = next((l for l in plasma("""var all = [], own = false; desktops().forEach(function (d) { var p = d.wallpaperPlugin, i = "";
+      if (p == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", p, "General"]; i = String(d.readConfig("Image") || "") }
+      if (p != %s && i.indexOf("dot-matrix-blackhole") < 0) own = true; all.push([d.id, p, i]) }); print(own ? JSON.stringify(all) : "")""" % js(WALL)) if l.startswith("[")), "")
+    if now: write(WALL_WAS, now + "\n")
+
+def wallpaper_back():
+    try: was = [[int(i), str(p), str(image)] for i, p, image in json.loads(read(WALL_WAS))]
+    except (ValueError, TypeError): raise Fail("There's no wallpaper of your own to go back to.")
+    plasma("""var was = %s; desktops().forEach(function (d) { var w = was.filter(function (w) { return w[0] == d.id })[0] || was[0]; if (!w) return;
+      d.wallpaperPlugin = w[1]; if (w[2]) { d.currentConfigGroup = ["Wallpaper", w[1], "General"]; d.writeConfig("Image", w[2]); d.reloadConfig() } })""" % js(was))
+
 def wallpaper(v):
-    if pick(v, "dots", "picture") == "dots":
+    if pick(v, "dots", "picture", "other") == "other": return wallpaper_back()
+    wallpaper_keep()
+    if v == "dots":
         if "ok" not in plasma('desktops().forEach(function (d) { d.wallpaperPlugin = %s }); print("ok")' % js(WALL)): raise Fail("Plasma didn't answer.")
         return
     f = HOME + "/Pictures/Wallpapers/dot-matrix-blackhole%s.png" % ("-light" if is_light() else "")
@@ -534,7 +552,7 @@ NIGHT = [("General", "Source"), ("Location", "Automatic"), ("Location", "Latitud
 
 def night(group, key, value):
     """one of the day and night times; Plasma is told, so it takes effect straight away ("" = back to its default)"""
-    quiet("kwriteconfig6", "--notify", "--file", "knighttimerc", "--group", group, "--key", key, *(["--", str(value)] if value else ["--delete"]))      # -- : a longitude can start with a minus
+    quiet("kwriteconfig6", "--notify", "--file", "knighttimerc", "--group", group, "--key", key, *(["--", str(value)] if value != "" else ["--delete"]))      # -- : a longitude can start with a minus
 
 def auto_here():
     return any(glob.glob(d + "/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so") for d in ("/usr/lib", "/usr/lib64", "/usr/lib/*-linux-gnu"))
@@ -780,17 +798,20 @@ def look_name(name):
     if not name or len(name) > 40 or name[0] == "." or "/" in name or not name.isprintable(): raise Fail("Give it a name of up to 40 letters, without a slash.")
     return name
 
-def look_save(path):
+def settable(key, v, own=False):
+    """"none", "mixed" and "other" say that something isn't there to set, or is your own (which only an undo can put back)"""
+    return v not in ("", "none", "mixed", "other") or (own and key == "wallpaper" and v == "other")
+
+def look_save(path, own=False):
     now = get()
-    # "none", "mixed" and "other" say that something isn't there to set, or is your own
-    d = {k: now[k] for k in LOOK_KEYS if now.get(k, "") not in ("", "none", "mixed", "other")}
+    d = {k: now[k] for k in LOOK_KEYS if settable(k, now.get(k, ""), own)}
     if d.get("wallpaper") != "dots": d = {k: v for k, v in d.items() if not k.startswith("wp.")}
     write(path, json.dumps({"look": d}, indent=1) + "\n")
 
 def look_use(d, undo=False):
     """sets what differs from now; what can't be set here (a widget you don't have, say) is named, and the rest goes on"""
     now, failed = get(), []
-    if not undo: look_save(BEFORE)
+    if not undo: look_save(BEFORE, True)
     if now["mode.auto"] not in ("off", "none"): d = {k: v for k, v in d.items() if k != "mode"}     # the time of day decides
     # a pattern can only be set once the moving wallpaper is there, so the order is LOOK_KEYS'
     todo = [k for k in LOOK_KEYS if k in d and d[k].lower() != now.get(k, "").lower() and (now.get(k) != "none")
@@ -873,7 +894,7 @@ def looks_tick():
         if rule:
             new = named[rule["look"].lower()]
             base = {k: want.get(k, now.get(k, "")) for k in {**want, **new}}
-            base = {k: v for k, v in base.items() if v not in ("", "none", "mixed", "other")}
+            base = {k: v for k, v in base.items() if settable(k, v, True)}
             want.update(new)
             write(ON, json.dumps({"rule": rule, "set": want, "base": base}) + "\n")
         look_use(want, True)

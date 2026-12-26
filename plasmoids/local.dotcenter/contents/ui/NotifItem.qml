@@ -14,7 +14,7 @@ Rectangle {
     readonly property var names: model.actionNames || []
     readonly property var labels: model.actionLabels || []
     readonly property bool critical: model.urgency === 4
-    // Bodies can hold markup: show plain text only, so nothing in them is loaded or run
+    // Bodies can hold markup: show plain text only, so nothing in them is loaded or run (a title is plain text already)
     function plain(s) {
         return String(s || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&(apos|#39);/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim()
     }
@@ -46,7 +46,7 @@ Rectangle {
                 MouseArea { id: dismiss; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: it.closed() }
             }
         }
-        PC.Label { text: it.plain(it.model.summary); textFormat: Text.PlainText; visible: text !== ""; font.bold: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true }
+        PC.Label { text: String(it.model.summary || "").trim(); textFormat: Text.PlainText; visible: text !== ""; font.bold: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true }
         PC.Label { text: it.plain(it.model.body); textFormat: Text.PlainText; visible: text !== ""; opacity: 0.8; wrapMode: Text.Wrap; maximumLineCount: area.containsMouse ? 8 : 2; elide: Text.ElideRight; Layout.fillWidth: true }
         Flow {
             visible: it.names.length > 0; spacing: 6; Layout.fillWidth: true; Layout.topMargin: 3
