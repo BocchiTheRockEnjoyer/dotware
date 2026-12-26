@@ -66,12 +66,18 @@ fx() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$1" s "$2"
 shell_do() { systemctl --user reset-failed plasma-plasmashell >/dev/null 2>&1 || true; systemctl --user "$1" plasma-plasmashell 2>/dev/null; }
 shell_ready() { local _; for _ in $(seq 30); do sleep 1; case "$(plasma 'print("FDOK")' || true)" in *FDOK*) return 0 ;; esac; done; return 1; }
 
-# ---- the panels you had ----
-# off ID...: takes these panels out of Plasma's settings and keeps them, exactly as they are, in $state/old-panels.
+# ---- the panels and desktop widgets you had ----
+# off ITEM...: takes these out of Plasma's settings and keeps them, exactly as they are, in $state/old-panels. ITEM is a panel's
+# id, or DESKTOP.ID for a widget; @SCREEN:ID moves a panel to another screen
+# instead, and =DESKTOP.ID:X,Y,W,H puts a widget there.
 # back: puts them all back. An id that's been used since gets a new number.
 panels_file() { python3 -I - "$1" "$C" "$state" "${@:2}" <<'P'
 import glob, json, os, re, shutil, sys
-mode, conf, state, ids = sys.argv[1], sys.argv[2], sys.argv[3], set(sys.argv[4:])
+mode, conf, state, items = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+ids = {i for i in items if i.isdigit()}
+picked = {tuple(i.split(".")) for i in items if re.fullmatch(r"\d+\.\d+", i)}
+move = {i[1:].split(":")[1]: i[1:].split(":")[0] for i in items if re.fullmatch(r"@\d+:\d+", i)}
+place = {tuple(m[1].split(".")): m[2] for m in (re.fullmatch(r"=(\d+\.\d+):(\d+,\d+,\d+,\d+)", i) for i in items) if m}
 FILES = {"applets": conf + "/plasma-org.kde.plasma.desktop-appletsrc", "views": conf + "/plasmashellrc"}
 keep = state + "/old-panels"
 def load(p):
@@ -90,32 +96,65 @@ def save(p, secs):
     os.replace(t, r)
 def box(h): m = re.match(r"\[Containments\]\[(\d+)\]", h); return m and m[1]
 def view(h): m = re.match(r"\[PlasmaViews\]\[Panel (\d+)\]", h); return m and m[1]
+def widget(h): m = re.match(r"\[Containments\]\[(\d+)\]\[Applets\]\[(\d+)\]", h); return m and (m[1], m[2])
+def spot(l): return l.startswith("ItemGeometries") and "=" in l       # where a desktop's widgets are: "Applet-12:x,y,w,h,turn;..."
 now = {k: load(p) for k, p in FILES.items()}
 if mode == "off":
-    ids &= {box(h) for h, _ in now["applets"]}
-    if not ids: sys.exit(1)
-    # the tray's insides are a container of their own
-    tray = {l.split("=", 1)[1] for h, ls in now["applets"] if box(h) in ids for l in ls if l.startswith("SystrayContainmentId=")}
-    old = {"applets": [s for s in now["applets"] if box(s[0]) in ids | tray], "views": [s for s in now["views"] if view(s[0]) in ids]}
-    os.makedirs(keep, exist_ok=True)
-    n = 1
-    while os.path.exists("%s/%d.json" % (keep, n)): n += 1
-    with open("%s/%d.json" % (keep, n), "w") as f: json.dump(old, f, indent=1)
-    for k in FILES: save(FILES[k], [s for s in now[k] if s not in old[k]])
+    here = {box(h) for h, _ in now["applets"]}
+    ids &= here; picked &= {widget(h) for h, _ in now["applets"]}
+    for h, ls in now["applets"]:
+        if h == "[Containments][%s]" % box(h) and box(h) in move:
+            ls[:] = [l for l in ls if not l.startswith("lastScreen=")]; ls.insert(0, "lastScreen=" + move[box(h)])
+        for n, l in enumerate(ls):
+            if place and spot(l) and not widget(h):
+                k, v = l.split("=", 1); put = lambda e: place.get((box(h), e.split(":")[0][7:]))
+                ls[n] = k + "=" + "".join((e.split(":")[0] + ":" + put(e) + ",0" if put(e) else e) + ";" for e in v.split(";") if e)
+    if ids or picked:
+        gone = lambda h: box(h) in ids or widget(h) in picked
+        # the insides of a tray, or of a group of widgets, are a container of their own
+        inner = {l.split("=", 1)[1] for h, ls in now["applets"] if gone(h) for l in ls if re.match(r"(Systray)?ContainmentId=", l)}
+        old = {"applets": [s for s in now["applets"] if box(s[0]) in ids | inner], "widgets": [s for s in now["applets"] if widget(s[0]) in picked],
+               "views": [s for s in now["views"] if view(s[0]) in ids], "spots": []}
+        for h, ls in now["applets"]:
+            for n, l in enumerate(ls):
+                if spot(l) and not widget(h):
+                    k, v = l.split("=", 1); mine = lambda e: (box(h), e.split(":")[0][7:]) in picked
+                    parts = [e for e in v.split(";") if e]; out = [e for e in parts if mine(e)]
+                    if out: old["spots"].append([h, k, out]); ls[n] = k + "=" + "".join(e + ";" for e in parts if not mine(e))
+        os.makedirs(keep, exist_ok=True)
+        n = 1
+        while os.path.exists("%s/%d.json" % (keep, n)): n += 1
+        with open("%s/%d.json" % (keep, n), "w") as f: json.dump(old, f, indent=1)
+        now["applets"] = [s for s in now["applets"] if s not in old["applets"] and s not in old["widgets"]]
+        now["views"] = [s for s in now["views"] if s not in old["views"]]
+    elif not move and not place: sys.exit(1)
+    for k in FILES: save(FILES[k], now[k])
 else:
-    number = lambda secs: [int(n) for h, _ in secs for n in re.findall(r"\[(?:Containments|Applets)\]\[(\d+)\]", h)]
+    number = lambda secs, what: [int(n) for h, _ in secs for n in re.findall(r"\[(?:%s)\]\[(\d+)\]" % what, h)]
     moved = {}
     for path in sorted(glob.glob(keep + "/*.json")):
-        old = json.load(open(path)); used = set(number(now["applets"])); top = max([0, *used, *number(old["applets"])])
+        old = json.load(open(path)); wid = old.get("widgets", [])
+        used = set(number(now["applets"], "Containments|Applets"))
+        saved = set(number(old["applets"], "Containments|Applets")) | set(number(wid, "Applets")); top = max([0, *used, *saved])
         new = {}
-        for i in sorted(set(number(old["applets"]))):
+        for i in sorted(saved):
             if i in used: top += 1; new[str(i)] = str(top); moved[str(i)] = str(top)
-            else: new[str(i)] = str(i)
         sub = lambda n: new.get(n, n)
-        for h, ls in old["applets"]:
-            h = re.sub(r"(\[(?:Containments|Applets)\]\[)(\d+)(?=\])", lambda m: m[1] + sub(m[2]), h)
-            ls = [re.sub(r"\d+", lambda m: sub(m[0]), l) if l.startswith(("SystrayContainmentId=", "AppletOrder=")) else l for l in ls]
-            now["applets"].append([h, ls])
+        # a widget goes back on its own desktop, or the first one there is
+        desks = {box(h) for h, ls in now["applets"] if h.count("[") == 2 and any(l in ("plugin=org.kde.plasma.folder", "plugin=org.kde.desktopcontainment") for l in ls)}
+        desk = lambda n: n if n in desks or not desks else min(desks, key=int)
+        fix = lambda ls: [re.sub(r"\d+", lambda m: sub(m[0]), l) if re.match(r"((Systray)?ContainmentId|AppletOrder)=", l) else l for l in ls]
+        every = lambda h, what: re.sub(r"(\[(?:%s)\]\[)(\d+)(?=\])" % what, lambda m: m[1] + sub(m[2]), h)
+        for h, ls in old["applets"]: now["applets"].append([every(h, "Containments|Applets"), fix(ls)])
+        for h, ls in wid: now["applets"].append([re.sub(r"^\[Containments\]\[(\d+)\]", lambda m: "[Containments][%s]" % desk(m[1]), every(h, "Applets")), fix(ls)])
+        for h, k, entries in old.get("spots", []):
+            h = re.sub(r"^\[Containments\]\[(\d+)\]", lambda m: "[Containments][%s]" % desk(m[1]), h)
+            add = "".join("Applet-%s:%s;" % (sub(e.split(":")[0][7:]), e.split(":", 1)[1]) for e in entries)
+            sec = next((s for s in now["applets"] if s[0] == h), None)
+            if sec is None: sec = [h, []]; now["applets"].append(sec)
+            at = next((n for n, l in enumerate(sec[1]) if l.startswith(k + "=")), None)
+            if at is None: sec[1].insert(0, k + "=" + add)
+            else: sec[1][at] += add
         for h, ls in old["views"]:
             h = re.sub(r"(\[Panel )(\d+)(?=\])", lambda m: m[1] + sub(m[2]), h)
             now["views"] = [s for s in now["views"] if s[0] != h] + [[h, ls]]

@@ -19,7 +19,7 @@ from a terminal:
   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
 Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
-      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  mode (dark|light)
+      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  size (normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
@@ -575,6 +575,66 @@ def mode_auto(v):
     quiet("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "KDE", "--key", "AutomaticLookAndFeel", "--type", "bool", "true")
 
 
+# ---- the size of everything ----
+# KDE's own display scaling, a step or two up from where you had it, so the bar, widgets, pop-ups and apps all grow and stay
+# sharp. SIZE notes what each screen had and what we set. A screen you've changed since in KDE's settings is yours again.
+SIZES, SIZE = {"normal": 1, "large": 1.2, "larger": 1.4}, STATE + "/size.json"
+
+def screens():
+    try: return {o["name"]: o for o in json.loads(out("kscreen-doctor", "-j"))["outputs"] if o.get("enabled") and o.get("scale")}
+    except (ValueError, KeyError, TypeError): return {}
+
+def sized():
+    """what we set, for the screens that still have it: ("large", {screen: the scale it had before})"""
+    try: d = json.loads(read(SIZE)); now = screens(); return d["size"], {n: was for n, (was, ours, *_) in d["screens"].items() if n in now and abs(now[n]["scale"] - ours) < 0.02}
+    except (ValueError, KeyError, TypeError): return "normal", {}
+
+def size_now():
+    name, was = sized()
+    return name if was else "normal"
+
+def points(o, scale):
+    """how much room a screen has at a scale, the way it's turned"""
+    w, h = o["size"]["width"], o["size"]["height"]
+    mode = next((m["size"] for m in o.get("modes", []) if m["id"] == o.get("currentModeId")), None)
+    if o.get("rotation") in (2, 8) and mode == o["size"]: w, h = h, w
+    return round(w / scale), round(h / scale)
+
+def beside(now, to):
+    """where each screen goes at its new scale, so the ones that touched still do (a gap would stop the mouse)"""
+    done = {}
+    def spot(n):
+        if n not in done:
+            o = now[n]; done[n] = [o["pos"]["x"], o["pos"]["y"]]
+            for i, key in enumerate("xy"):
+                before = [m for m in now if m != n and abs(now[m]["pos"][key] + points(now[m], now[m]["scale"])[i] - o["pos"][key]) <= 2]
+                if before and o["pos"][key] > 0: done[n][i] = max(spot(m)[i] + points(now[m], to[m])[i] for m in before)
+        return done[n]
+    return {n: spot(n) for n in now}
+
+def size(v):
+    pick(v, *SIZES)
+    was, now, new, to_all = sized()[1], screens(), {}, {}
+    try: kept = json.loads(read(SIZE))["screens"]
+    except (ValueError, KeyError, TypeError): kept = {}
+    if not now: raise Fail("Couldn't ask KDE about your screens.")
+    for n, o in now.items():
+        old = was.get(n, o["scale"])
+        # a small screen only goes as far as leaves room for windows (640 points high)
+        room = int(min(o["size"]["width"], o["size"]["height"]) / 640 * 20) / 20
+        to = old if v == "normal" else max(old, min(round(old * SIZES[v] * 20) / 20, room))
+        to_all[n] = to
+        new[n] = [old, to, kept[n][2] if n in was and len(kept[n]) > 2 else [o["pos"]["x"], o["pos"]["y"]]]
+    # all of it in one go; back to normal is exactly as it was, if these are the same screens
+    at = {n: new[n][2] for n in now} if v == "normal" and set(was) == set(now) else beside(now, to_all)
+    if any(abs(to_all[n] - o["scale"]) >= 0.02 for n, o in now.items()):
+        quiet("kscreen-doctor", *["output.%s.scale.%s" % (n, to_all[n]) for n in now], *(["output.%s.position.%d,%d" % (n, *at[n]) for n in now] if len(now) > 1 else []))
+    if v == "normal":
+        if has(SIZE): os.remove(SIZE)
+    else: write(SIZE, json.dumps({"size": v, "screens": new}))
+    if v != "normal" and all(a == b for a, b, _ in new.values()): os.remove(SIZE); raise Fail("This screen is too small for that.")
+
+
 # ---- fastfetch ----
 FF, FF_STYLES = C + "/fastfetch/config.jsonc", STATE + "/fastfetch-styles/"
 
@@ -615,7 +675,7 @@ def get():
         "dict.mode": conf_get(DICT, "mode", "accurate"), "dict.language": conf_get(DICT, "language", "auto"),
         "dict.fan": conf_get(DICT, "fan", "40"), "dict.cool": conf_get(DICT, "cool", "no"),
         "dict.fanaccess": "none" if not fan else "yes" if os.access(fan, os.W_OK) else "no",
-        "fastfetch": fastfetch_now(), "fastfetch.styles": "yes" if has(FF_STYLES + "dots.jsonc") else "no",
+        "size": size_now(), "fastfetch": fastfetch_now(), "fastfetch.styles": "yes" if has(FF_STYLES + "dots.jsonc") else "no",
         "mode": "light" if is_light() else "dark", "mode.auto": mode_auto_now(), "look.before": "yes" if has(BEFORE) else "no", "alttab": onoff(kr("TabBox", "LayoutName") == "framework_dots"),
         "titlebars": onoff(kr("org.kde.kdecoration2", "theme").startswith("__aurorae__svg__framework-dots")),
         **from_plasma,
@@ -649,7 +709,7 @@ KEYS = {
     "dict.language": lambda v: conf_set(DICT, "language", v if re.fullmatch("auto|[a-z]{2,3}", v) else pick(v)),
     "dict.fan": lambda v: conf_set(DICT, "fan", v if v == "no" else num(v, 10, 100)),
     "dict.cool": lambda v: conf_set(DICT, "cool", pick(v, "yes", "no")),
-    "fastfetch": fastfetch,
+    "fastfetch": fastfetch, "size": size,
     "doctor.notify": lambda v: mark(STATE + "/off.doctor-notify", not is_on(v)),
     "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet", "life")),
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
@@ -856,13 +916,13 @@ def setup_line():
     """the command that installs what you have here. Your city isn't in it, since these get shared, and neither is anything that needs a password"""
     s, a = get(), ["--yes"]
     found = dict(l.split("=", 1) for l in plasma("""
-    var bar = null, dock = false, here = [], parts = { dotkeys: "shortcuts", dotsysmon: "meters", dotplaying: "music", dottimer: "timer", claudeusage: "claude", dotbatterypercent: "battery" };
+    var bar = null, at = "top", dock = false, here = [], parts = { dotkeys: "shortcuts", dotsysmon: "meters", dotplaying: "music", dottimer: "timer", claudeusage: "claude", dotbatterypercent: "battery" };
     var boards = { dotboard: "clock", dotmedia: "music", dotweather: "weather", dotcalendar: "calendar", dotnotes: "notes", dotsystem: "system", dotcountdown: "countdown", dotphone: "phone" };
     panels().forEach(function (p) { if (p.widgets("local.dotlauncher").length) dock = true;
-      if (bar === null && p.widgets("local.dotdesktops").length) bar = Object.keys(parts).filter(function (w) { return p.widgets("local." + w).length }).map(function (w) { return parts[w] }) });
+      if (bar === null && p.widgets("local.dotdesktops").length) { at = p.location; bar = Object.keys(parts).filter(function (w) { return p.widgets("local." + w).length }).map(function (w) { return parts[w] }) } });
     desktops().forEach(function (d) { for (var w in boards) if (d.widgets("local." + w).length && here.indexOf(boards[w]) < 0) here.push(boards[w]) });
-    print("bar=" + (bar === null ? "" : bar.join(",") || "none") + "\\ndock=" + (dock ? "y" : "") + "\\nboards=" + here.join(","))""") if "=" in l)
-    if found.get("bar"): a += ["--bar"] + ([] if found["bar"].count(",") == 5 else ["--in-bar=" + found["bar"]])
+    print("at=" + at + "\\nbar=" + (bar === null ? "" : bar.join(",") || "none") + "\\ndock=" + (dock ? "y" : "") + "\\nboards=" + here.join(","))""") if "=" in l)
+    if found.get("bar"): a += ["--bar"] + ([] if found["bar"].count(",") == 5 else ["--in-bar=" + found["bar"]]) + (["--bar-at", "bottom"] if found.get("at") == "bottom" else [])
     if found.get("dock"): a.append("--dock")
     if found.get("boards"): a.append("--widgets=" + found["boards"])
     def add(option, key, *allowed):
@@ -871,7 +931,12 @@ def setup_line():
     elif s.get("mode") == "light": a += ["--mode", "light"]
     if s.get("accent.wallpaper") == "on": a += ["--accent", "wallpaper"]
     elif re.fullmatch("#[0-9a-fA-F]{6}", s.get("accent", "")): a += ["--accent", "'" + s["accent"].lower() + "'"]
-    if s.get("wallpaper") == "dots": add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life")
+    if s.get("wallpaper") == "dots":
+        add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life")
+        if s.get("wp.Lyrics") == "off": a.append("--no-lyrics")
+        if s.get("wp.HearMusic") == "off": a.append("--no-wallpaper-music")
+        for o, k in (("--wallpaper-speed", "wp.Speed"), ("--wallpaper-brightness", "wp.Brightness")):
+            if s.get(k, "100") != "100": a += [o, s[k]]
     elif s.get("wallpaper") == "picture": a += ["--wallpaper", "still"]
     if found.get("bar"):
         if s.get("appmenu") == "kde": a += ["--menu", "kde"]
@@ -879,6 +944,11 @@ def setup_line():
     if found.get("boards"): add("--board-style", "boards", "card", "bare", "paper", "round")
     add("--temps", "temps", "c", "f", "both")
     if s.get("glow") == "on": a.append("--glow")
+    if s.get("size") in ("large", "larger"): a += ["--size", s["size"]]
+    fx = [x for x in KDE_FX if s.get("fx." + x) == "on"]
+    if len(fx) < len(KDE_FX): a.append("--animations=" + (",".join(fx) or "none"))
+    own = [x for x in ("icons", "fonts", "pointer") if has(STATE + "/off." + x)]
+    if own: a.append("--keep=" + ",".join(own))
     a += ["--gaps", s["gap"] if s.get("gaps") == "on" and s.get("gap", "").isdigit() else "0"]
     if s.get("power.auto") == "on": a += ["--power", "auto"]
     else: add("--power", "power", "laptop", "pc")

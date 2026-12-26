@@ -66,8 +66,8 @@ Window {
     function set(key, v) {
         var c = Object.assign({}, val); c[key] = v
         if (key === "look" && looks[v]) {       // a look is these three, and some smaller settings install.sh knows
-            var l = looks[v]; c.color = l.accent; c.wall = l["wp.Pattern"]; if (l.glow === "off") c.glow = "n"
-        } else if (key === "color" || key === "wall") c.look = "none"
+            var l = looks[v]; c.color = l.accent; c.wall = l["wp.Pattern"]; c.speed = l["wp.Speed"]; c.bright = l["wp.Brightness"]; c.hear = l["wp.HearMusic"] === "off" ? "n" : "y"; if (l.glow === "off") c.glow = "n"
+        } else if (["color", "wall", "speed", "bright", "hear"].indexOf(key) >= 0) c.look = "none"
         if (key === "glow" && v === "y" && c.gap === "0") c.gap = "10"                  // so it has room
         if (c.wall !== "none" && c.color === "wallpaper") c.color = "#f3531a"           // only a picture of your own has colours to match
         val = c; shown = key
@@ -108,14 +108,32 @@ Window {
     readonly property var boards: { var b = ((val.boards && val.boards !== "none" ? val.boards : info.boards) || "").split(","); return allBoards.filter(n => b.indexOf(n) >= 0) }
     readonly property var parts: (val.inbar !== undefined ? val.inbar : info.inbar !== undefined ? info.inbar : "shortcuts,meters,music,timer,claude,battery").split(",")
     readonly property bool weather: has("bar") || boards.indexOf("weather") >= 0
+    readonly property var anims: (val.anims || "none").split(",")
+    readonly property var own: (val.own || "none").split(",")
+    readonly property var screens: (info.screens || "").split("|")
+    // where things go, as layout.js decides it: the dock is on the left when something has the bottom already
+    readonly property bool barLow: val.barat !== undefined ? val.barat === "bottom" : info.barbottom === "1"
+    readonly property bool lowPanel: val.oldpanel !== "y" && (info.bottoms || "").split(",").indexOf(val.screen || "1") >= 0
+    readonly property bool dockLeft: val.dock === undefined ? info.dockleft === "1" : (barLow && has("bar")) || lowPanel
+    readonly property real big: ({ large: 1.2, larger: 1.4 })[val.size] || 1
     readonly property bool moves: ["still", "none"].indexOf(val.wall) < 0
     readonly property var known: ({
-        bar: { name: "Top bar", about: "The app menu, workspaces, music, clock, battery and Wi-Fi. Your own panels stay" + (info.others === "1" ? ", unless you say otherwise below." : ".") },
+        bar: { name: "Bar", about: "The app menu, workspaces, music, clock, battery and Wi-Fi. Your own panels stay" + (info.others === "1" ? ", unless you say otherwise below." : ".") },
+        barat: { name: "Where the bar goes", about: val.barat === "bottom" && lowPanel ? "Your old panel is at the bottom too, and the two would overlap. Tick \"Take off my old panel\" below, or pick the top." : val.barat === "bottom" ? "Along the bottom, like Windows and KDE's own. The dock goes on the left." : "Along the top, with the dock at the bottom.", options: [["top", "Top"], ["bottom", "Bottom"]], needs: () => val.bar === "y", needsWhat: "This is for the bar." },
+        screen: { name: "Screen", about: "Where the new bar, dock and widgets go. The wallpaper is on all of them.", options: screens.map((n, i) => [String(i + 1), n]), needs: () => val.bar === "y" || val.dock === "y" || (val.boards || "none") !== "none", needsWhat: "This is for the bar, dock and widgets." },
+        own: { name: "Keep my own", many: true, about: own[0] === "none" ? "Tick any you'd rather keep. Otherwise you get dotted icons, a dotted pointer and the Space Mono font." : "Stays as you have it, now and when you update.", options: [["icons", "Icons"], ["fonts", "Fonts"], ["pointer", "Pointer"]] },
+        size: { name: "Size", about: ({ normal: "Everything as big as it is now.", large: "Everything on screen a fifth bigger: the bar, widgets, pop-ups and your apps.", larger: "Everything on screen two fifths bigger: the bar, widgets, pop-ups and your apps." })[val.size] || "", options: [["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]] },
+        speed: { name: "Speed", about: "How fast it moves.", options: [["50", "Slow"], ["100", "Normal"], ["150", "Fast"]], needs: () => moves, needsWhat: "This is for the wallpapers that move." },
+        bright: { name: "Brightness", about: "Dimmer is easier on the eyes at night, and makes the widgets stand out.", options: [["70", "Dim"], ["100", "Normal"], ["140", "Bright"]], needs: () => moves, needsWhat: "This is for the wallpapers that move." },
+        lyrics: { name: "Song lyrics", about: "The words of the song that's playing, in dots, in time with it. They come from lrclib.net.", needs: () => moves, needsWhat: "This is for the wallpapers that move." },
+        hear: { name: "Moves to your music", about: "Reacts to the beat of what's playing. It only listens to the sound going to your speakers, on this computer.", needs: () => moves, needsWhat: "This is for the wallpapers that move." },
+        anims: { name: "Window animations", many: true, about: "Windows come and go in dots. Untick one to have KDE's own instead.", options: [["dissolve", "Open and close"], ["minimize", "Minimise"], ["maximize", "Maximise"], ["desktops", "Switch workspace"]] },
+        oldwidgets: { name: "Take off my old widgets", about: (info.oldwidgets === "1" ? "The widget" : "The " + info.oldwidgets + " widgets") + " on your desktop now, for a clean start. Untick this to keep " + (info.oldwidgets === "1" ? "it" : "them") + ". Uninstalling puts " + (info.oldwidgets === "1" ? "it" : "them") + " back." },
         inbar: { name: "In the bar", many: true, about: "The app menu, workspaces, clock, bell and Wi-Fi are always there." + (parts.indexOf("battery") < 0 ? " KDE's own battery icon stays in the tray." : ""),
-                 options: [["shortcuts", "Shortcuts"], ["meters", "CPU and memory"], ["music", "Music"], ["timer", "Focus timer"], ["claude", "AI usage"], ["battery", "Battery"]], needs: () => val.bar === "y", needsWhat: "This is in the top bar." },
-        oldpanel: { name: "Take off my old panel", about: "The panel you have now, on the screen the bar goes on. Uninstalling puts it back just as it is.", needs: () => has("bar"), needsWhat: "Without the top bar, you'd have no clock or tray left." },
+                 options: [["shortcuts", "Shortcuts"], ["meters", "CPU and memory"], ["music", "Music"], ["timer", "Focus timer"], ["claude", "AI usage"], ["battery", "Battery"]], needs: () => val.bar === "y", needsWhat: "This is in the bar." },
+        oldpanel: { name: "Take off my old panel", about: "The panel you have now, on the screen the bar goes on. Uninstalling puts it back just as it is.", needs: () => has("bar"), needsWhat: "Without the bar, you'd have no clock or tray left." },
         rules: { name: "Take out the system rules too", about: "They let dictation type and set the charge limit, the fan and the touchpad. KDE asks for your password." },
-        dock: { name: "Dock", about: "Your apps at the bottom of the screen. The nine dots open the app launcher and Dot Search." },
+        dock: { name: "Dock", about: "Your apps " + (dockLeft ? "on the left of the screen, as the bottom is taken." : "at the bottom of the screen.") + " The nine dots open the app launcher and Dot Search." },
         look: { name: "Start from a look", wide: true, about: ({ Dotware: "Orange dots and the black hole.", Phosphor: "Green, like an old screen, over drifting dunes.", Quiet: "White, slow and dim, without the glow.", Tide: "Blue, with a slow swirl." })[val.look] || "Your own mix. Pick one to start over from it.",
                 options: [["Dotware", "Dotware"], ["Phosphor", "Phosphor"], ["Quiet", "Quiet"], ["Tide", "Tide"]] },
         mode: { name: "Windows", about: ({ dark: "Dark windows.", light: "Light grey windows. The desktop, bar and widgets stay dark.", sun: "Light windows by day and dark ones after sunset, by your city's sun." })[val.mode] || "Switches at the times you set.",
@@ -128,11 +146,11 @@ Window {
                 thumb: v => v === "none" ? "" : v === "still" ? "bare-still" : "pat-" + v },
         menu: { name: "App menu", wide: true, about: ({ rail: "Favorites and recent apps, with the categories down the side.", search: "A big search box first, with your favorites under it.", index: "Every app from A to Z.", lists: "Favorites beside all your apps.", small: "Just a search box and your favorites.", kde: "KDE's own menu, with dotted icons." })[val.menu] || "",
                 options: [["rail", "Rail"], ["search", "Search"], ["index", "A to Z"], ["lists", "Lists"], ["small", "Small"], ["kde", "KDE"]], pic: v => ["rail", "search", "index", "lists", "small", "kde"].indexOf(v) >= 0 ? "menu-" + v : "",
-                needs: () => has("bar"), needsWhat: "This is in the top bar." },
+                needs: () => has("bar"), needsWhat: "This is in the bar." },
         gap: { name: "Gaps", about: "Space around windows you tile with Super+arrows." + (val.glow === "y" && val.gap === "0" ? " The glow needs some room to show." : ""), options: [["0", "None"], ["6", "6"], ["10", "10"], ["16", "16"]] },
-        power: { name: "Animations", about: ({ laptop: "Easy on the battery: 20 frames a second, and the wallpaper stops on battery.", pc: "Smoothest: 60 frames a second, and the wallpaper never stops for the battery.", auto: "Easy on the battery when unplugged, smoothest when plugged in." })[val.power] || "Your own mix, from Dot Settings.",
+        power: { name: "Smoothness", about: ({ laptop: "Easy on the battery: 20 frames a second, and the wallpaper stops on battery.", pc: "Smoothest: 60 frames a second, and the wallpaper never stops for the battery.", auto: "Easy on the battery when unplugged, smoothest when plugged in." })[val.power] || "Your own mix, from Dot Settings.",
                  options: [["laptop", "Laptop"], ["pc", "PC"], ["auto", "Auto"]] },
-        boards: { name: "Widgets", many: true, about: boards.length ? "They fit themselves to your screen. You can move them and add more later." : "Nothing on the desktop. You can add widgets later.",
+        boards: { name: "Widgets", many: true, about: boards.length ? "They fit themselves to your screen. You can move them and add more later." : "An empty desktop. Tick any you'd like on it; you can add more later.",
                   options: [["clock", "Clock"], ["music", "Music"], ["weather", "Weather"], ["calendar", "Calendar"], ["notes", "Notes"], ["system", "System"], ["countdown", "Countdown"], ["phone", "Phone"]] },
         bstyle: { name: "Style", about: ({ card: "Dark cards that let a little of the wallpaper through.", bare: "Only the dots, straight on the wallpaper.", paper: "Dark dots on pale paper.", round: "Round, like a watch. Notes stay a card." })[val.bstyle] || "", options: [["card", "Card"], ["bare", "Bare"], ["paper", "Paper"], ["round", "Round"]],
                   needs: () => boards.length > 0, needsWhat: "Pick a widget first." },
@@ -162,21 +180,22 @@ Window {
     })
     function what(key) { return known[key] || { name: label[key] || key, about: "" } }
     function allowed(key) { var w = known[key]; return !w || !w.needs || w.needs() }
-    function word(key) { var w = what(key); if (key === "inbar") return val.inbar === "none" ? "nothing extra" : w.options.filter(o => parts.indexOf(o[0]) >= 0).map(o => o[1]).join(", "); if (key === "boards") return boards.length ? w.options.filter(o => boards.indexOf(o[0]) >= 0).map(o => o[1].toLowerCase()).join(", ") : "none"; if (w.typed) return val[key] || "No"; if (!w.options) return val[key] === "y" ? "Yes" : "No"; var o = w.options.find(o => o[0] === val[key]); return o ? o[1] : val[key] }
+    function word(key) { var w = what(key); if (key === "inbar") return val.inbar === "none" ? "nothing extra" : w.options.filter(o => parts.indexOf(o[0]) >= 0).map(o => o[1]).join(", "); if (key === "boards") return boards.length ? w.options.filter(o => boards.indexOf(o[0]) >= 0).map(o => o[1].toLowerCase()).join(", ") : "none"; if (w.many) return w.options.filter(o => (val[key] || "").split(",").indexOf(o[0]) >= 0).map(o => o[1]).join(", ") || "none"; if (w.typed) return val[key] || "No"; if (!w.options) return val[key] === "y" ? "Yes" : "No"; var o = w.options.find(o => o[0] === val[key]); return o ? o[1] : val[key] }
     function picture(key) { var p = what(key).pic; return !p ? "" : typeof p === "function" ? p(val[key]) : p }
     readonly property var pages: {
         if (info.remove === "y") return [{ id: "remove", title: "Remove Dotware", keys: val.rules !== undefined ? ["rules"] : [] }]
         var g = [
             updating ? { id: "update", title: "What's new" } : { id: "hello", title: "Welcome" },
-            { id: "style", title: "Your style", text: "Watch the picture change as you pick.", keys: ["look", "color", "wall"] },
-            { id: "desktop", title: "Your desktop", text: "Point at anything to see it.", keys: ["bar", "inbar", "menu", "oldpanel", "dock", "dsearch"] },
-            { id: "windows", title: "Your windows", text: "And how smoothly everything moves.", keys: ["mode", "glow", "gap", "power"] },
-            { id: "widgets", title: "Your widgets", text: "Tick as many as you like.", keys: ["boards", "bstyle", "city", "temps"] },
+            { id: "style", title: "Your style", text: "Watch the picture change as you pick.", keys: ["look", "color", "size", "own"] },
+            { id: "wallpaper", title: "Your wallpaper", text: "This is the real thing, moving.", keys: ["wall", "speed", "bright", "lyrics", "hear"] },
+            { id: "desktop", title: "Your desktop", text: "Point at anything to see it.", keys: ["bar", "barat", "inbar", "menu", "oldpanel", "dock", "screen", "dsearch"] },
+            { id: "windows", title: "Your windows", text: "And how smoothly everything moves.", keys: ["mode", "anims", "glow", "gap", "power"] },
+            { id: "widgets", title: "Your widgets", text: "Tick as many as you like.", keys: ["oldwidgets", "boards", "bstyle", "city", "temps"] },
             { id: "terminal", title: "Your terminal", text: "For the programs you use in it.", keys: ["term", "ff", "ghostty", "kitty"] },
             { id: "extras", title: "Extras", text: "KDE asks for your password for these, once.", keys: [] },
             { id: "apps", title: "Your apps", text: "Found on this computer.", keys: ["floorp", "chromium", "claude", "speakers"] }]
         var named = [].concat(...g.map(p => p.keys || []))
-        Object.keys(val).forEach(k => { if (named.indexOf(k) < 0) g[k.startsWith("x_") ? 6 : 7].keys.push(k) })
+        Object.keys(val).forEach(k => { if (named.indexOf(k) < 0) g[k.startsWith("x_") ? 7 : 8].keys.push(k) })
         return g.map(p => p.keys ? Object.assign({}, p, { keys: p.keys.filter(k => val[k] !== undefined) }) : p).filter(p => !p.keys || p.keys.length > 0).concat([{ id: "review", title: "Ready?" }])
     }
     readonly property var now: pages[Math.min(page, pages.length - 1)]
@@ -250,7 +269,7 @@ Window {
         readonly property string kind: w.typed ? "typed" : !w.options ? "tick" : w.thumb ? "pictures" : key === "color" ? "colours" : "words"
         readonly property bool under: kind === "pictures" || kind === "colours" || !!w.wide || !!w.many || (kind === "words" && width < 330 && w.name.length > 8)     // below its name, not beside it
         property int at: 0              // the keyboard's place among several to tick
-        readonly property var picked: key === "inbar" ? app.parts : app.boards
+        readonly property var picked: key === "inbar" ? app.parts : key === "boards" ? app.boards : (app.val[key] || "none").split(",")
         function pick(v) {
             if (!w.many) { app.set(key, v); return }
             var b = w.options.map(o => o[0]).filter(n => (n === v) !== (picked.indexOf(n) >= 0))
@@ -392,7 +411,8 @@ Window {
         property bool lookedAt: false
         property bool there: true
         property var at: [0, 0, 0, 0]
-        kind: ".png"; x: at[0] * k; y: at[1] * k; width: at[2] * k; height: at[3] * k
+        property real from: 0
+        kind: ".png"; x: (at[0] + from) * k; y: at[1] * k; width: at[2] * k; height: at[3] * k
         opacity: there ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
         Rectangle { anchors { fill: parent; margins: -3 } radius: 5; color: "transparent"; border.width: 2; border.color: app.accent; visible: part.lookedAt }
     }
@@ -405,61 +425,115 @@ Window {
         width: of === "" || app.parts.indexOf(of) >= 0 ? (span[1] - span[0]) * k : 0; visible: width > 0.5
         Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
     }
+    component Go: NumberAnimation { duration: 420; easing.type: Easing.InOutCubic }
     // the desktop, put together from the parts you picked, on a 1440 x 960 screen
     component Desk: Item {
         id: desk
         property string look: ""        // the part being looked at, which gets an outline
         property string windows: ""     // "one" (dark or light), "two" (tiled, with your gaps) or none
         readonly property real k: width / 1440
+        readonly property real kb: k * app.big          // the bar, dock and widgets, at the size you picked
+        readonly property real w: 1440 / app.big
+        readonly property real h: 960 / app.big
         readonly property alias dots: live
         readonly property bool moving: live.status === Loader.Ready && live.opacity === 1
         property bool run: true
-        readonly property var spots: Place.place(app.boards, 1440, 960)
+        readonly property var spots: Place.place(app.boards, w - aside, h)
+        readonly property real aside: app.dockLeft && app.has("dock") ? 76 : 0
         // by the sun: day and night take turns
         property bool day: false
         Timer { interval: 2200; repeat: true; running: desk.windows !== "" && app.val.mode === "sun"; onTriggered: desk.day = !desk.day }
         readonly property bool light: app.val.mode === "light" || (app.val.mode === "sun" && day)
+        // a made-up beat, to show what music does to it
+        readonly property bool beating: look === "hear" && app.val.hear === "y" && app.moves
+        property real beat: 0
+        SequentialAnimation on beat { running: desk.beating; loops: Animation.Infinite; NumberAnimation { to: 1; duration: 70 } NumberAnimation { to: 0; duration: 430; easing.type: Easing.OutQuad } }
         // the moving wallpaper itself, over a picture of it for computers that can't draw it
         Shot { anchors.fill: parent; name: app.moves ? "pat-" + (app.val.wall === "jet" ? "blackhole" : app.val.wall || "blackhole") : "" }
         Loader { id: live; anchors.fill: parent; opacity: 0; source: "../wallpapers/plugin/framework.dots.wallpaper/contents/ui/Dots.qml"
             onLoaded: {
                 item.fps = Qt.binding(() => app.val.power === "pc" ? 60 : 20); item.running = Qt.binding(() => desk.run); item.settle = 0
                 item.accent = Qt.binding(() => app.accent); item.hotColor = Qt.binding(() => Qt.tint(app.accent, "#61ffffff"))
-                item.pattern = Qt.binding(() => app.moves && app.val.wall ? app.val.wall : "blackhole"); item.music = Qt.binding(() => app.val.wall === "dive"); fadeIn.start()
+                item.pattern = Qt.binding(() => app.moves && app.val.wall ? app.val.wall : "blackhole"); item.music = Qt.binding(() => app.val.wall === "dive" || desk.beating)
+                item.speed = Qt.binding(() => (Number(app.val.speed) || 100) / 100); item.gain = Qt.binding(() => 2.6 * (Number(app.val.bright) || 100) / 100)
+                item.heard = Qt.binding(() => desk.beating); item.level = Qt.binding(() => desk.beating ? 0.35 + 0.4 * desk.beat : 0); item.bass = Qt.binding(() => desk.beating ? desk.beat : 0); fadeIn.start()
             }
             SequentialAnimation { id: fadeIn; PauseAnimation { duration: 900 } NumberAnimation { target: live; property: "opacity"; to: 1; duration: 500 } } }
         Rectangle { anchors.fill: parent; color: "#2b2b2b"; opacity: app.val.wall === "none" ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
             T { x: parent.width * 0.5 - width / 2; y: parent.height * 0.76; text: "your wallpaper"; font.family: app.dots; font.pixelSize: 26; opacity: 0.3 } }
         Shot { anchors.fill: parent; name: "bare-still"; opacity: app.val.wall === "still" ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } } }
+        T { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.42; text: "the words of your song\nlight up here"; horizontalAlignment: Text.AlignHCenter; font.family: app.dots; font.pixelSize: 44 * desk.k
+            opacity: desk.look === "lyrics" && app.val.lyrics === "y" && app.moves ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } } }
         Repeater { model: app.allBoards
-            Part { required property string modelData; k: desk.k; there: app.boards.indexOf(modelData) >= 0 && desk.windows !== "two"; at: desk.spots[modelData] || [0, 0, 0, 0]
+            Part { required property string modelData; k: desk.kb; there: app.boards.indexOf(modelData) >= 0 && ["two", "moving"].indexOf(desk.windows) < 0; from: desk.aside; at: desk.spots[modelData] || [0, 0, 0, 0]
                 name: "w-" + modelData + "-" + (["bare", "paper", "round"].indexOf(app.val.bstyle) >= 0 ? app.val.bstyle : "card") } }
-        Part { k: desk.k; lookedAt: desk.look === "dock"; name: "dock"; there: app.has("dock") && desk.windows !== "two"; at: [560, desk.look === "oldpanel" && app.val.oldpanel !== "y" ? 832 : 880, 320, 80]; keepFrom: 0.31; keepTo: 0.5 }
+        Part { k: desk.kb; lookedAt: desk.look === "dock"; name: "dock"; there: app.has("dock") && !app.dockLeft && desk.windows !== "two"; at: [desk.w / 2 - 160, desk.h - 80, 320, 80]; keepFrom: 0.31; keepTo: 0.5 }
+        Part { k: desk.kb; lookedAt: desk.look === "dock"; name: "dock-left"; there: app.has("dock") && app.dockLeft && desk.windows !== "two"; at: [0, desk.h / 2 - 160, 80, 320]
+            Image { y: parent.height * 0.32; width: parent.width; height: parent.height * 0.17; source: "pictures/dock-left.png"; sourceClipRect: Qt.rect(0, 102, 80, 55); mipmap: true } }      // the browser keeps its colours
         // the bar, cut into its parts: what's left of the clock moves left when one goes, and what's right of it moves right
         Item {
             id: bar
-            y: 0; width: desk.width; height: 35 * desk.k
+            y: app.barLow ? desk.height - height : 0; width: desk.width; height: 35 * desk.kb
             opacity: app.has("bar") ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
-            Piece { k: desk.k; span: [420, 480]; width: bar.width }
-            Piece { k: desk.k; x: 600 * desk.k; span: [600, 840] }
-            Row { Repeater { model: [[0, 34, ""], [34, 68, "shortcuts"], [68, 219, "meters"], [219, 400, "music"]]; Piece { required property var modelData; k: desk.k; span: modelData; of: modelData[2] } } }
-            Row { anchors.right: parent.right; Repeater { model: [[1110, 1143, ""], [1143, 1177, "timer"], [1177, 1225, "claude"], [1225, 1322, ""], [1322, 1400, "battery"], [1400, 1440, ""]]; Piece { required property var modelData; k: desk.k; span: modelData; of: modelData[2] } } }
+            Piece { k: desk.kb; span: [420, 480]; width: bar.width }
+            Piece { k: desk.kb; x: (desk.w / 2 - 120) * desk.kb; span: [600, 840] }
+            Row { Repeater { model: [[0, 34, ""], [34, 68, "shortcuts"], [68, 219, "meters"], [219, 400, "music"]]; Piece { required property var modelData; k: desk.kb; span: modelData; of: modelData[2] } } }
+            Row { anchors.right: parent.right; Repeater { model: [[1110, 1143, ""], [1143, 1177, "timer"], [1177, 1225, "claude"], [1225, 1322, ""], [1322, 1400, "battery"], [1400, 1440, ""]]; Piece { required property var modelData; k: desk.kb; span: modelData; of: modelData[2] } } }
             Rectangle { anchors { fill: parent; margins: -3 } radius: 5; color: "transparent"; border.width: 2; border.color: app.accent; visible: desk.look === "bar" }
         }
-        // a panel like the one you have, while that's what is being looked at
+        // a panel like the one you have, if it's at the bottom and stays, or while that's what is being looked at
         Rectangle {
-            y: desk.height - height; width: desk.width; height: 44 * desk.k; color: "#2a2e32"
-            opacity: desk.look !== "oldpanel" ? 0 : app.val.oldpanel === "y" ? 0.12 : 1; Behavior on opacity { NumberAnimation { duration: 220 } }
+            y: desk.height - height - (app.barLow && app.has("bar") ? bar.height : 0); width: desk.width; height: 44 * desk.k; color: "#2a2e32"
+            opacity: app.lowPanel && desk.windows !== "two" ? 1 : desk.look !== "oldpanel" ? 0 : app.val.oldpanel === "y" ? 0.12 : 1; Behavior on opacity { NumberAnimation { duration: 220 } }
             Row { x: 12 * desk.k; anchors.verticalCenter: parent.verticalCenter; spacing: 12 * desk.k; Repeater { model: 5; Rectangle { width: 26 * desk.k; height: width; radius: 3; color: "#5a6168" } } }
             Rectangle { anchors { right: parent.right; rightMargin: 14 * desk.k; verticalCenter: parent.verticalCenter } width: 90 * desk.k; height: 16 * desk.k; radius: 3; color: "#5a6168" }
             Rectangle { anchors { fill: parent; margins: -2 } color: "transparent"; border.width: 2; border.color: app.accent; visible: desk.look === "oldpanel" }
         }
-        readonly property real gap: Number(app.val.gap) || 0
-        readonly property real under: app.has("bar") ? 35 : 0
+        readonly property real gap: (Number(app.val.gap) || 0) * app.big
+        readonly property real under: app.has("bar") ? 35 * app.big : 0         // what the bar takes
+        readonly property real over: app.barLow ? 0 : under
         Repeater { model: ["files", "notes"]
             Part { required property string modelData; required property int index; k: desk.k
                 name: "win-" + modelData + "-" + (desk.light ? "light" : "dark"); there: desk.windows === "two" || (desk.windows === "one" && index === 0)
-                at: desk.windows === "two" ? [desk.gap + index * (1440 - desk.gap) / 2, desk.under + desk.gap, (1440 - 3 * desk.gap) / 2, 960 - desk.under - 2 * desk.gap] : [800, 150, 560, 640] } }
+                at: desk.windows === "two" ? [desk.gap + index * (1440 - desk.gap) / 2, desk.over + desk.gap, (1440 - 3 * desk.gap) / 2, 960 - desk.under - 2 * desk.gap] : [1360 - 560 * app.big, 150 / app.big, 560 * app.big, 640 * app.big] } }
+        // the window animations you've ticked, one after another; a new tick goes first
+        Item {
+            id: show
+            anchors.fill: parent; visible: desk.windows === "moving"
+            property string now: ""
+            property real t: 0          // how much of the window is there, in dots
+            property real grow: 1
+            property real drop: 0       // on its way to the dock
+            property real slide: 0      // to the next workspace
+            property var had: app.anims
+            readonly property var all: ["dissolve", "minimize", "maximize", "desktops"]
+            function next(from) {
+                var on = all.filter(a => app.anims.indexOf(a) >= 0); [opens, drops, grows, slides].forEach(a => a.stop()); t = 0; grow = 1; drop = 0; slide = 0
+                now = !visible || !on.length ? "" : from ? from : on[(on.indexOf(now) + 1) % on.length]
+                if (now) ({ dissolve: opens, minimize: drops, maximize: grows, desktops: slides })[now].start()
+            }
+            onVisibleChanged: { now = ""; next() }
+            Connections { target: app; function onAnimsChanged() { var fresh = app.anims.filter(a => a !== "none" && show.had.indexOf(a) < 0)[0]; show.had = app.anims; show.next(fresh) } }
+            SequentialAnimation { id: opens; onFinished: show.next(); PauseAnimation { duration: 250 } Go { target: show; property: "t"; from: 0; to: 1 } PauseAnimation { duration: 900 } Go { target: show; property: "t"; to: 0 } }
+            SequentialAnimation { id: drops; onFinished: show.next(); PropertyAction { target: show; property: "t"; value: 1 } PauseAnimation { duration: 700 } ParallelAnimation { Go { target: show; property: "drop"; to: 1; duration: 520 } Go { target: show; property: "t"; to: 0; duration: 520 } } PauseAnimation { duration: 400 }
+                ParallelAnimation { Go { target: show; property: "drop"; to: 0; duration: 520 } Go { target: show; property: "t"; to: 1; duration: 520 } } PauseAnimation { duration: 500 } }
+            SequentialAnimation { id: grows; onFinished: show.next(); PropertyAction { target: show; property: "t"; value: 1 } PauseAnimation { duration: 600 } ParallelAnimation { Go { target: show; property: "grow"; to: 1.42 } SequentialAnimation { Go { target: show; property: "t"; to: 0.55; duration: 210 } Go { target: show; property: "t"; to: 1; duration: 210 } } } PauseAnimation { duration: 700 }
+                ParallelAnimation { Go { target: show; property: "grow"; to: 1 } SequentialAnimation { Go { target: show; property: "t"; to: 0.55; duration: 210 } Go { target: show; property: "t"; to: 1; duration: 210 } } } PauseAnimation { duration: 400 } }
+            SequentialAnimation { id: slides; onFinished: show.next(); PropertyAction { target: show; property: "t"; value: 1 } PauseAnimation { duration: 600 } Go { target: show; property: "slide"; to: 1; duration: 600 } PauseAnimation { duration: 700 } Go { target: show; property: "slide"; to: 0; duration: 600 } PauseAnimation { duration: 400 } }
+            Repeater { model: ["files", "notes"]
+                Item { id: win
+                    required property string modelData; required property int index
+                    readonly property real part: index ? (show.now === "desktops" ? show.slide : 0) : show.t * (1 - show.slide)
+                    readonly property real by: show.grow * (1 - 0.85 * show.drop)
+                    visible: part > 0.002
+                    width: 560 * desk.k * by; height: 640 * desk.k * by
+                    x: (720 + (index - show.slide) * 500) * desk.k - width / 2; y: (480 + 420 * show.drop) * desk.k - height / 2
+                    Shot { id: pic; anchors.fill: parent; name: "win-" + win.modelData + "-" + (desk.light ? "light" : "dark"); kind: ".png"; visible: GraphicsInfo.api === GraphicsInfo.Software }
+                    ShaderEffectSource { id: tex; sourceItem: pic; textureSize: Qt.size(560, 640); hideSource: false; visible: false }
+                    ShaderEffect { anchors.fill: parent; visible: GraphicsInfo.api !== GraphicsInfo.Software; property var source: tex; property real t: win.part; property point cells: Qt.point(70, 80); fragmentShader: "dots.frag.qsb" } } }
+            T { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.06; font.family: app.dots; font.pixelSize: 20; opacity: 0.85
+                text: show.now ? (app.known.anims.options.find(o => o[0] === show.now) || ["", ""])[1] : "KDE's own animations" }
+        }
     }
 
     // ---- on the left: the picture, and under it what it is ----
@@ -487,8 +561,8 @@ Window {
             property real mix: 1
             NumberAnimation { id: fade; target: view; property: "mix"; from: 0; to: 1; duration: 200; onFinished: view.under = view.over }
             component Pic: Shot { anchors.fill: parent; visible: name !== "" }
-            Desk { id: desk; anchors.fill: parent; look: ({ bar: "bar", inbar: "bar", dock: "dock", oldpanel: "oldpanel" })[frame.key] || ""; windows: frame.key === "mode" ? "one" : frame.key === "gap" ? "two" : ""
-                run: app.phase !== "working" && app.phase !== "failed" && app.moves && (app.now.id === "style" || view.pic === "") }
+            Desk { id: desk; anchors.fill: parent; look: ({ bar: "bar", barat: "bar", inbar: "bar", dock: "dock", oldpanel: "oldpanel", lyrics: "lyrics", hear: "hear" })[frame.key] || ""; windows: ({ mode: "one", gap: "two", anims: "moving" })[frame.key] || ""
+                run: app.phase !== "working" && app.phase !== "failed" && app.moves && (["style", "wallpaper"].indexOf(app.now.id) >= 0 || view.pic === "") }
             Pic { name: view.under; opacity: view.over === "" ? 1 - view.mix : 1 }
             Pic { name: view.over; opacity: view.mix }
             // off: the picture steps back
@@ -582,7 +656,7 @@ Window {
                 Repeater {
                     model: app.phase !== "choose" ? [] : app.now.id === "update" ? app.news.filter(n => n !== "same").map(n => [n, ""]) : app.now.id === "remove" ? [
                         ["What goes", "The bar, dock, widgets, wallpaper, icons, windows and terminal looks."],
-                        ["What comes back", (app.info.old === "y" ? "The colours, icons, fonts, pointer and wallpaper you had before" : "KDE's own colours, icons, fonts and pointer (what you had before wasn't saved)") + (app.info.oldpanel === "y" ? ", and your old panel." : ".")],
+                        ["What comes back", (app.info.old === "y" ? "The colours, icons, fonts, pointer and wallpaper you had before" : "KDE's own colours, icons, fonts and pointer (what you had before wasn't saved)") + (app.info.oldpanel ? ", and your " + app.info.oldpanel + "." : ".")],
                         ["What stays", "Anything you've changed yourself since, and apps the extras installed."]] : app.now.id === "hello" ? [
                         ["Your settings are saved first", "One command puts everything back the way it was."],
                         ["You choose what goes in", "The next pages show each part. Nothing changes until you press Install."],
@@ -609,7 +683,7 @@ Window {
                         id: sum
                         required property var modelData
                         readonly property bool out: !modelData.keys
-                        readonly property var some: Object.keys(app.val).filter(k => ["temps", "power"].indexOf(k) >= 0 || (k === "look" && app.val.look === "none") || (k === "gap" && app.val.gap === "0") || (k === "inbar" && !app.allowed(k)) || (k === "oldpanel" && app.val.oldpanel === "n") || (k === "menu" && !app.allowed(k)) ? false : out ? !app.allowed(k) || app.word(k) === "No" : modelData.keys.indexOf(k) >= 0 && app.allowed(k) && app.word(k) !== "No")
+                        readonly property var some: Object.keys(app.val).filter(k => ["temps", "power", "speed", "bright", "barat"].indexOf(k) >= 0 && ["100", "top"].indexOf(app.val[k]) >= 0 || ["temps", "power"].indexOf(k) >= 0 || (k === "size" && app.val.size === "normal") || (k === "own" && app.val.own === "none") || (k === "boards" && !app.boards.length) || (k === "bstyle" && !app.boards.length) || (k === "look" && app.val.look === "none") || (k === "gap" && app.val.gap === "0") || (k === "inbar" && !app.allowed(k)) || (k === "oldpanel" && app.val.oldpanel === "n") || (k === "menu" && !app.allowed(k)) ? false : out ? !app.allowed(k) || app.word(k) === "No" : modelData.keys.indexOf(k) >= 0 && app.allowed(k) && app.word(k) !== "No")
                         width: col.width; spacing: 2; visible: some.length > 0; opacity: out ? 0.55 : 1
                         T { text: sum.modelData.title; font.bold: true; font.pixelSize: 13; color: sum.out ? app.ink : app.accent }
                         T { width: parent.width; font.pixelSize: 12; text: sum.some.map(k => app.what(k).name + (!sum.out && app.what(k).options || app.what(k).typed ? " (" + (app.what(k).typed ? app.word(k) : app.word(k).toLowerCase()) + ")" : "")).join(", ") }

@@ -44,10 +44,13 @@ curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/dotware/main/g
 ```
 
 A window opens with a live picture of your desktop, which changes as you pick: a ready-made look or your own colour and
-wallpaper, light or dark windows, what's in the bar, the app menu, which widgets you want, and your city for the weather.
+wallpaper, light or dark windows, how big everything is, where the bar goes and what's in it, the app menu, and which
+widgets you want. You can keep your own icons, fonts and pointer.
+
+Your desktop starts empty. Widgets you have now are taken off unless you untick that, and uninstalling puts them back.
 Nothing changes until you press **Install**, and only the extras ask for your password.
 
-<img src="preview/installer.png" width="100%" alt="The installer's window: a live picture of the desktop on the left, and ready-made looks, accent colours, and wallpapers to pick from on the right">
+<img src="preview/installer.png" width="100%" alt="The installer's window: a live picture of the desktop on the left, and wallpapers, their speed and brightness, and song lyrics to pick from on the right">
 
 Prefer the terminal? Add `-s -- --text` to the end of the command. You get the same choices as a numbered page there, and
 also when the window can't open (it needs `qt6-declarative`, or `qml-qt6` on Debian and Ubuntu).
@@ -324,6 +327,11 @@ KDE's light/dark switch, including the terminals. Light mode is in beta: it work
 ```
 
 `~/.local/bin/framework-dots-settings --help` lists every other setting you can change from a terminal.
+
+### Can I make everything bigger?
+
+Yes. Pick **Large** or **Larger** while installing, or later in Dot Settings under **Desktop**. It raises KDE's own
+display scaling, so your apps get bigger too, and uninstalling puts it back.
 
 ### Can I make the terminals solid?
 

@@ -817,6 +817,18 @@ QQC2.ApplicationWindow {
                     // ---------------- Desktop ----------------
                     Page {
                         title: "Desktop"
+                        Heading { text: "SIZE" }
+                        Setting {
+                            name: "Everything on screen"
+                            about: "Raises KDE's display scaling a step or two: the bar, widgets, pop-ups and your apps."
+                            QQC2.ComboBox {
+                                readonly property var values: ["normal", "large", "larger"]
+                                model: ["Normal", "Large", "Larger"]; implicitWidth: 220
+                                currentIndex: Math.max(0, values.indexOf(app.s.size || "normal"))
+                                enabled: app.loaded && app.busy === 0
+                                onActivated: i => app.set("size", values[i])
+                            }
+                        }
                         Heading { text: "WALLPAPER" }
                         Setting {
                             name: "Wallpaper"

@@ -46,6 +46,9 @@ T
 [ -n "$orig" ] || echo "  Your old settings weren't found, so KDE's defaults will be used."
 rules=""; for r in $RULES; do [ ! -e "$r" ] || rules="$rules $r"; done
 rmrules=0; if [ -n "$rules" ] && [ "$askrules" = y ]; then rmrules=1; fi
+# what the installer took off, if anything
+had=""; ! grep -qs '\[PlasmaViews' "$state"/old-panels/*.json || had="old panel"; ! grep -qs '"widgets": \[$' "$state"/old-panels/*.json || had="${had:+$had and }desktop widgets"
+[ -n "$had" ] || had="old panel"
 window() {      # what goes and what comes back, over a picture of the desktop as it is now
   local s a
   s="$("$HOME/.local/bin/framework-dots-settings" get 2>/dev/null)"
@@ -53,13 +56,14 @@ window() {      # what goes and what comes back, over a picture of the desktop a
   gdir="$(mktemp -d)"
   a="$(plasma 'var o = "FDN"; function has(cs, t) { return cs.some(function(c) { return c.widgets("local." + t).length > 0 }) }
     if (has(panels(), "dotdesktops")) o += " bar"; if (has(panels(), "dotlauncher")) o += " dock";
+    panels().forEach(function(p) { if (p.widgets("local.dotdesktops").length && p.location == "bottom") o += " barbottom"; if (p.widgets("local.dotlauncher").length && p.location == "left") o += " dockleft" });
     [["dotkeys", "shortcuts"], ["dotsysmon", "meters"], ["dotplaying", "music"], ["dottimer", "timer"], ["claudeusage", "claude"], ["dotbatterypercent", "battery"]].forEach(function(b) { if (has(panels(), b[0])) o += " b-" + b[1] });
     [["dotboard", "clock"], ["dotmedia", "music"], ["dotweather", "weather"], ["dotcalendar", "calendar"], ["dotnotes", "notes"], ["dotsystem", "system"], ["dotcountdown", "countdown"], ["dotphone", "phone"]]
       .forEach(function(b) { if (has(desktops(), b[0])) o += " w-" + b[1] }); print(o + " .")')"
   { case "$(v wallpaper)" in dots) printf 'wall\t%s\t\n' "$(v wp.Pattern)" ;; picture) printf 'wall\tstill\t\n' ;; *) printf 'wall\tnone\t\n' ;; esac
     printf '%s\t%s\t\n' color "$(v accent)" bstyle "$(v boards)" boards "$(grep -o 'w-[a-z]*' <<< "$a" | sed 's/w-//' | paste -sd, -)"
     [ -z "$rules" ] || printf 'rules\ty\t\n'
-    printf 'info.%s\t%s\n' remove y bar "$(grep -c ' bar ' <<< "$a")" dock "$(grep -c ' dock ' <<< "$a")" inbar "$(grep -o 'b-[a-z]*' <<< "$a" | sed 's/b-//' | paste -sd, -)" oldpanel "$([ -d "$state/old-panels" ] && echo y)" old "$([ -n "$orig" ] && echo y)"; } | tr '[:upper:]' '[:lower:]' > "$gdir/choices"
+    printf 'info.%s\t%s\n' remove y bar "$(grep -c ' bar ' <<< "$a")" dock "$(grep -c ' dock ' <<< "$a")" inbar "$(grep -o 'b-[a-z]*' <<< "$a" | sed 's/b-//' | paste -sd, -)" oldpanel "$([ -d "$state/old-panels" ] && echo "$had")" barbottom "$(grep -c ' barbottom' <<< "$a")" dockleft "$(grep -c ' dockleft' <<< "$a")" old "$([ -n "$orig" ] && echo y)"; } | tr '[:upper:]' '[:lower:]' > "$gdir/choices"
   window_open "$qml" || return 1
   echo "  It's in the window that just opened. To do it here instead, press Ctrl+C and add --text."
   trap 'kill "$gpid" 2>/dev/null; rm -rf "$gdir"' EXIT
@@ -78,6 +82,10 @@ step 5 "Saving a copy of how it is now"
 # Put the screen back to its fastest if "60 Hz on battery" had lowered it
 if [ -e "$state/power-hz" ] && [ -x "$HOME/.local/bin/framework-dots-settings" ]; then
   "$HOME/.local/bin/framework-dots-settings" set hz60 off >/dev/null 2>&1 || true
+fi
+# The display scaling too, if "Size" had raised it
+if [ -e "$state/size.json" ] && [ -x "$HOME/.local/bin/framework-dots-settings" ]; then
+  "$HOME/.local/bin/framework-dots-settings" set size normal >/dev/null 2>&1 || true
 fi
 # Switching between light and dark by itself is Plasma's own setting, so put that and its times back
 if [ -e "$state/mode-auto" ] && [ -x "$HOME/.local/bin/framework-dots-settings" ]; then
@@ -102,8 +110,8 @@ ours_cs() { case "$1" in FrameworkGraphite|FrameworkGraphiteLight) return 0 ;; e
 if [ -z "${FD_TEST:-}" ]; then
   # ---- the panels the installer took off, if you had it do that: first, so the rest below covers them too ----
   if [ -d "$state/old-panels" ]; then
-    step 15 "Putting your old panel back"
-    if panels_do back; then echo "Put your old panel back."; else echo "Couldn't put your old panel back."; cp -a "$state/old-panels" "$bak/"; fi
+    step 15 "Putting your $had back"
+    if panels_do back; then echo "Put your $had back."; else echo "Couldn't put your $had back."; cp -a "$state/old-panels" "$bak/"; fi
     shell_ready || true; sleep 3
   fi
   step 35 "Taking off the bar, dock and widgets"
@@ -139,7 +147,7 @@ if [ -z "${FD_TEST:-}" ]; then
   plasma "var ids = [$ids];"' var mine = ['"$(printf '"%s",' $WIDGETS)"'].map(function(x) { return "local." + x });
     function clear(c) { mine.forEach(function(t) { c.widgets(t).forEach(function(w) { w.remove() }) }) }
     panels().forEach(function(p) {
-      var bar = p.widgets("local.dotdesktops").length > 0 && p.widgets("local.dotclock").length > 0, dock = ids.indexOf(p.id) >= 0 || (p.location == "bottom" && p.widgets("local.dotlauncher").length > 0 && p.widgets().length == 3);
+      var bar = p.widgets("local.dotdesktops").length > 0 && p.widgets("local.dotclock").length > 0, dock = ids.indexOf(p.id) >= 0 || ((p.location == "bottom" || p.location == "left") && p.widgets("local.dotlauncher").length > 0 && p.widgets().length == 3);
       var types = ["org.kde.plasma.icontasks", "org.kde.plasma.marginsseparator", "org.kde.plasma.kickerdash"];
       // Added by the first installer, which kept no record: match only a dock with exactly our three widgets
       if (!ids.length && p.location == "bottom" && p.widgets().length == 3 && types.every(function(t) { return p.widgets(t).length == 1 }))
