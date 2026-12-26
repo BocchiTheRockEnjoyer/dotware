@@ -25,9 +25,9 @@ pins="files,browser,systemsettings"
 case "$mine" in FDN*FDP*) x="${mine#FDN}"; x="${x%%FDP*}"; [ -z "$x" ] || pins="$x"; mine="${mine#*FDP}" ;; *) mine="$taskbar" ;; esac
 printf 'dockapps\t%s\t\n' "$pins" >> "$d/choices"
 python3 -I "$here/apps.py" ${pins//,/ } 2>/dev/null | sed 's/^/app\t/' >> "$d/choices"
-# one that's taken, to see what that looks like
+# one that's taken, made up, to see what that looks like
 printf 'key\t%s\t%s\t%s\t%s\n' Super "Opens the app menu" "" "" Alt+Space "Dot Search" dock "" Super+T "Opens a terminal" "" "" Super+Shift+T "Edits KDE's window tiles" "" "" \
-  Super+H "Dictation" "" "Hidden Things: Hide all windows" Super+arrows "Puts the window on one half" "" "" Alt+Tab "Switches windows" "" "" >> "$d/choices"
+  Super+H "Dictation" "" "Just an example: a made-up app" Super+arrows "Puts the window on one half" "" "" Alt+Tab "Switches windows" "" "" >> "$d/choices"
 [ "${1:-}" != --taskbar ] || mine="$taskbar"
 printf 'info.%s\t%s\n' browsers "Floorp, Firefox" chromium "Chrome, Brave" bar 0 dock 0 boards "" autosun 1 others 1 oldwidgets 2 screens "Laptop|HDMI-A-1" panels "$mine" fresh y pretend y \
   programs "$(for x in fastfetch fish btop cava bat delta lazygit fzf eza micro nvim; do command -v "$x" >/dev/null && echo "$x"; done | paste -sd" " -)" >> "$d/choices"
