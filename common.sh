@@ -48,6 +48,16 @@ ini() {
   awk -v g="[$2]" -v k="$3=" '$0 == g { f = 1; next } /^\[/ { f = 0 } f && index($0, k) == 1 { print substr($0, length(k) + 1); r = 1; exit } END { exit !r }' "$1"
 }
 
+# The checksum of one of the terminal files, as it was when it was put there: light mode switches the colours in two of them
+# (framework-dots-mode), and that doesn't make them yours
+put_sum() {
+  case "$1" in
+    */konsole/"Framework Dots.profile") sed 's/^ColorScheme=FrameworkDotsLight$/ColorScheme=FrameworkDots/' "$1" 2>/dev/null ;;
+    */btop/btop.conf) sed 's/^color_theme = "framework-dots-light"$/color_theme = "framework-dots"/' "$1" 2>/dev/null ;;
+    *) cat "$1" 2>/dev/null ;;
+  esac | sha256sum | cut -d' ' -f1
+}
+
 # The value in use: yours, or the copy KDE makes when switching light/dark mode
 now() { ini "$C/$1" "$2" "$3" || ini "$C/kdedefaults/$1" "$2" "$3"; }
 

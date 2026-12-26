@@ -728,13 +728,15 @@ if [ "$term" = y ] || [ "$ghostty" = y ]; then
     if [ -z "$fresh" ] && [ ! -e "$HOME/$t" ] && grep -qsF "  $t" "$state/terminal.sha256"; then grep -F "  $t" "$state/terminal.sha256" >> "$new"; continue; fi
     src="$here/terminal/$f"
     case "$f" in fastfetch/config.jsonc) src="$state/fastfetch-styles/${ff:-dots}.jsonc" ;; fastfetch/framework-dots*) src="$state/fastfetch-logos/$logo${f#fastfetch/framework-dots}" ;; esac
-    if [ -e "$HOME/$t" ] && ! cmp -s "$src" "$HOME/$t"; then
-      h="$(sha256sum < "$HOME/$t" | cut -d' ' -f1)"
+    own=""        # (an update in light mode used to lose track of Konsole's profile)
+    [ "$f" != "konsole/Framework Dots.profile" ] || [ "$(put_sum "$HOME/$t")" != "$(put_sum "$src")" ] || own=1
+    if [ -e "$HOME/$t" ] && [ -z "$own" ] && ! cmp -s "$src" "$HOME/$t"; then
+      h="$(put_sum "$HOME/$t")"
       if ! grep -qsF "$h  $t" "$state/terminal.sha256"; then skipped="$skipped ~/$t"; continue; fi
     fi
     # A second Neovim config would clash with the first
     if [ "$f" = nvim/init.lua ] && [ -e "$C/nvim/init.vim" ]; then skipped="$skipped ~/.config/nvim/init.vim"; continue; fi
-    if [ ! -e "$HOME/$t" ] || grep -qsF "  $t" "$state/terminal.sha256"; then
+    if [ ! -e "$HOME/$t" ] || [ -n "$own" ] || grep -qsF "  $t" "$state/terminal.sha256"; then
       mkdir -p "$(dirname "$HOME/$t")"; cp "$src" "$HOME/$t"; (cd "$HOME" && sha256sum "$t") >> "$new"
     fi
   done < <(cd "$here/terminal" && { find . -type f ! -path '*/__pycache__/*' | sed 's#^\./##'; printf 'fastfetch/framework-dots%s\n' .png -light.png .txt -small.txt; } | sort)

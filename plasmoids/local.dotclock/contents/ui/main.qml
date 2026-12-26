@@ -137,10 +137,10 @@ PlasmoidItem {
     toolTipSubText: cur ? place + "  " + degrees(cur.temperature_2m) : ""
 
     compactRepresentation: MouseArea {
-        // in a bar on the side of the screen things go under each other, shrunk if they're still too wide
+        // in a bar on the side of the screen: big hours over big minutes, shrunk if they're too wide, with a small AM or PM
         readonly property bool upright: Plasmoid.formFactor === PlasmaCore.Types.Vertical
-        readonly property real fit: upright ? Math.max(0.2, Math.min(1, (width - 4) / Math.max(1, row.width))) : 1
-        readonly property real tall: row.implicitHeight * fit + (drops.visible ? drops.height + 4 : 0) + Kirigami.Units.smallSpacing * 2
+        readonly property real fit: upright ? Math.max(0.2, Math.min(1, (width - 4) / Math.max(1, stack.width))) : 1
+        readonly property real tall: stack.implicitHeight * fit + (drops.visible ? drops.height + 4 : 0) + Kirigami.Units.smallSpacing * 2
         Layout.minimumHeight: upright ? tall : 0; Layout.preferredHeight: upright ? tall : -1; Layout.maximumHeight: upright ? tall : Infinity
         Layout.minimumWidth: upright ? 0 : row.implicitWidth + (drops.visible ? drops.width + 6 : 0) + Kirigami.Units.smallSpacing * 2
         Layout.preferredWidth: upright ? -1 : Layout.minimumWidth
@@ -148,11 +148,22 @@ PlasmoidItem {
         onClicked: root.expanded = !root.expanded
         Text {
             id: row
-            anchors.centerIn: parent; scale: parent.fit; horizontalAlignment: Text.AlignHCenter
-            text: parent.upright ? Qt.formatTime(root.now, root.hm).split(/[^0-9A-Za-z\u0080-\u1fff]+/).join("\n") : (Plasmoid.configuration.showDate ? root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + "  " : "") + Qt.formatTime(root.now, root.hm)
+            visible: !parent.upright
+            anchors.centerIn: parent
+            text: (Plasmoid.configuration.showDate ? root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + "  " : "") + Qt.formatTime(root.now, root.hm)
             font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor
-            anchors.horizontalCenterOffset: drops.visible && !parent.upright ? -(drops.width + 6) / 2 : 0
-            anchors.verticalCenterOffset: drops.visible && parent.upright ? -(drops.height + 4) / 2 : 0
+            anchors.horizontalCenterOffset: drops.visible ? -(drops.width + 6) / 2 : 0
+        }
+        Column {
+            id: stack
+            visible: parent.upright
+            anchors { centerIn: parent; verticalCenterOffset: drops.visible ? -(drops.height + 4) / 2 : 0 }
+            scale: parent.fit
+            readonly property bool twelve: /a/i.test(root.hm)
+            component Big: Text { anchors.horizontalCenter: parent.horizontalCenter; font.family: "FD Dots"; font.pointSize: 24; color: Kirigami.Theme.textColor }
+            Big { text: String(stack.twelve ? root.now.getHours() % 12 || 12 : root.now.getHours()).padStart(2, "0") }
+            Big { text: String(root.now.getMinutes()).padStart(2, "0") }
+            Big { visible: stack.twelve; text: root.now.getHours() < 12 ? "AM" : "PM"; font.pointSize: 12; opacity: 0.6 }
         }
         // rain coming: a few falling dots in the accent after the time
         Item {

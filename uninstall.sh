@@ -215,9 +215,9 @@ back() {
     if old="$(ini "$orig/$f" "$g" "$key")"; then
       for y in "$@"; do if [ "$old" = "$y" ]; then case "$y" in *framework.dots*|*framework-dots*|breeze-rounded-dock*|nothing-dots*|FrameworkGraphite*) old="" ;; esac; fi; done
     else old=""; fi
-    if [ -n "$old" ]; then kwriteconfig6 --file "$f" --group "$g" --key "$key" "$old"
+    if [ -n "$old" ]; then kwriteconfig6 --notify --file "$f" --group "$g" --key "$key" "$old"      # (KDE passes a new font on to GTK apps only if it's told)
     else
-      kwriteconfig6 --file "$f" --group "$g" --key "$key" --delete
+      kwriteconfig6 --notify --file "$f" --group "$g" --key "$key" --delete
       # KDE can leave a "deleted" marker that would hide its own default
       [ ! -f "$C/$f" ] || sed -i --follow-symlinks "/^$key\[\\\$d\]\$/d" "$C/$f"
     fi
@@ -334,7 +334,7 @@ rm -rf "$C/gtk-4.0/dotware-buttons.css" "$C/gtk-4.0/dotware"; [ ! -f "$C/gtk-4.0
 if [ -s "$state/terminal.sha256" ]; then
   while read -r h p; do
     case "$p" in .config/*|.local/bin/*|.local/share/konsole/*) ;; *) continue ;; esac
-    if [ "$(sha256sum "$HOME/$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ]; then rm -f "$HOME/$p"; elif [ -e "$HOME/$p" ]; then echo "Left ~/$p alone, because it has changed."; fi
+    if [ "$(put_sum "$HOME/$p")" = "$h" ]; then rm -f "$HOME/$p"; elif [ -e "$HOME/$p" ]; then echo "Left ~/$p alone, because it has changed."; fi
   done < "$state/terminal.sha256"
   # btop rewrites its own settings, so that file usually counts as changed
   [ ! -f "$C/btop/btop.conf" ] || sed -i --follow-symlinks -E 's/^color_theme = "framework-dots(-light)?"$/color_theme = "Default"/' "$C/btop/btop.conf"
