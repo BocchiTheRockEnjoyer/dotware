@@ -144,7 +144,7 @@ T
 has_bar=0 has_dock=0 has_boards="" was_city="" others=0 screens="" nold=0 edges="" shapes=""
 foreign="var mine = [$(printf '"local.%s",' $WIDGETS)]; function theirs(d) { return d.widgets().filter(function(w) { return mine.indexOf(w.type) < 0 }) }"      # the desktop widgets that aren't ours
 if [ -z "${FD_TEST:-}" ]; then
-  there="$(plasma "$foreign"' var o = "FDN"; function has(cs, t) { return cs.some(function(c) { return c.widgets("local." + t).length > 0 }) }
+  there="$(plasma "$(cat "$here/installer/panels.js"); $foreign"' var o = "FDN"; function has(cs, t) { return cs.some(function(c) { return c.widgets("local." + t).length > 0 }) }
     if (has(panels(), "dotdesktops")) o += " bar"; if (has(panels(), "dotlauncher")) o += " dock";
     [["dotkeys", "shortcuts"], ["dotsysmon", "meters"], ["dotplaying", "music"], ["dottimer", "timer"], ["claudeusage", "claude"], ["dotbatterypercent", "battery"]].forEach(function(b) { if (has(panels(), b[0])) o += " b-" + b[1] });
     if (panels().some(function(p) { return !p.widgets("local.dotdesktops").length && !p.widgets("local.dotlauncher").length })) o += " others";
@@ -153,14 +153,7 @@ if [ -z "${FD_TEST:-}" ]; then
     var old = 0; desktops().forEach(function(d) { old += theirs(d).length }); o += " old:" + old; for (var i = 0; i < screenCount; i++) { var g = screenGeometry(i); o += " scr:" + g.x + "," + g.y }
     panels().forEach(function(p) { var bar = p.widgets("local.dotdesktops").length, dock = p.widgets("local.dotlauncher").length;
       if (bar && p.location == "bottom") o += " barbottom"; if (dock) o += " dockat:" + p.location; if (bar || dock || p.screen < 0) return;
-      // its shape, for the picture: screen, edge, thickness, length, alignment, offset, floating, the size of the screen, and what is where on it (i icons, t text)
-      var up = p.location == "left" || p.location == "right", g = screenGeometry(p.screen), end = 0, bits = [];
-      p.widgets().forEach(function(w) { var q = w.geometry, a = Math.round(up ? q.y : q.x), n = Math.round(up ? q.height : q.width); if (!(n > 4) || /spacer|separator/.test(w.type)) return;
-        end = Math.max(end, a + n); var tasks = /tasks|taskmanager/.test(w.type), c = 1;
-        if (tasks) { w.currentConfigGroup = ["General"]; var l = w.readConfig("launchers"); if (typeof l === "string") l = l ? l.split(",") : []; c = Math.max(1, Math.min(l && l.length || 4, Math.floor(n / p.height))) }
-        bits.push((/clock|tray/.test(w.type) ? "t" : "i") + a + "-" + n + "-" + c) });
-      var full = up ? g.height : g.width, long = p.lengthMode == "fill" ? full : p.lengthMode == "custom" ? Math.max(p.minimumLength, Math.min(end + 8, p.maximumLength)) : end ? end + 8 : full / 3;
-      o += " pan:" + [p.screen + 1, p.location, p.height, Math.round(long), p.alignment, Math.round(p.offset) || 0, p.floating ? 1 : 0, g.width, g.height, bits.join("_")].join("/") });
+      o += " pan:" + shape(p) });
     var city = ""; panels().concat(desktops()).forEach(function(c) { ["local.dotclock", "local.dotweather"].forEach(function(t) { c.widgets(t).forEach(function(w) {
       w.currentConfigGroup = ["General"]; city = city || String(w.readConfig("city") || "").replace(/[|\n]/g, " ") }) }) }); print(o + " |" + city + "|")' || true)"
   case "$there" in *FDN*"|"*"|"*) was_city="${there#*|}"; was_city="${was_city%%|*}"; there="${there%%|*}" ;; *) there="" ;; esac
