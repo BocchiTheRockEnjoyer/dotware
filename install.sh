@@ -31,6 +31,7 @@
 #   --ghostty / --no-ghostty     the same for Ghostty (otherwise it goes with --terminal)
 #   --terminal / --no-terminal   add (or don't add) the looks for fastfetch, fish, btop, cava, bat, delta, lazygit, fzf, eza, micro and nvim
 #   --fastfetch dots|compact|minimal   the fastfetch design (dots: big dotted logo and the full list)
+#   --logo framework|tuxedo|system76|thinkpad   whose logo fastfetch shows (without it: your laptop's brand)
 #   --desktop-search / --no-desktop-search   typing on the desktop opens Dot Search instead of KRunner
 #   --glow / --no-glow           a dotted glow around the window you're using
 #   --chromium / --no-chromium   Chrome, Chromium, Brave and Edge use the dotted title bar instead of their own
@@ -42,17 +43,19 @@
 #                                for the speaker preset, fastfetch for the terminal (only what's missing)
 set -euo pipefail
 
-yes=0 bar="" dock="" boards="" wall="" kitty="" ghostty="" term="" ff="" dsearch="" glow="" floorp="" chromium="" claude="" speakers="" extras="" look="" mode="" color="" menu="" bstyle="" city="" temps="" gap="" power="" inbar="" oldpanel="" own="" barat="" screen="" anims="" lyrics="" hear="" speed="" bright="" size="" oldwidgets="" dockapps="" clock="" day="" night="" nscreens=9 text="${FD_TEXT:-}"
-usage() { sed -n '2,42s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+yes=0 bar="" dock="" boards="" wall="" kitty="" ghostty="" term="" ff="" logo="" dsearch="" glow="" floorp="" chromium="" claude="" speakers="" extras="" look="" mode="" color="" menu="" bstyle="" city="" temps="" gap="" power="" inbar="" oldpanel="" own="" barat="" screen="" anims="" lyrics="" hear="" speed="" bright="" size="" oldwidgets="" dockapps="" clock="" day="" night="" nscreens=9 text="${FD_TEXT:-}"
+usage() { sed -n '2,43s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 # ---- the choices with more than two answers: what each can be ----
 usual="clock,music,weather"      # the widgets --layout and --widgets add; without them, a new desktop starts empty
 options() { case "$1" in
-  look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun times" ;; wall) echo "blackhole swirl dunes dive life still none" ;; ff) echo "dots compact minimal" ;;
+  look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun times" ;; wall) echo "blackhole swirl dunes dive life still none" ;; ff) echo "dots compact minimal" ;; logo) echo "framework tuxedo system76 thinkpad" ;;
   menu) echo "rail search index lists small kde" ;; bstyle) echo "card bare paper round" ;; temps) echo "c f both" ;; clock) echo "12 24" ;; oldpanel) echo "top bottom left right" ;; gap) echo "0 6 10 16" ;; power) echo "laptop pc auto" ;;
   color) echo "#f3531a #ff3b3b #ff4fa3 #a970ff #4c8dff #22d3ee #39d353 #39ff14 #ffd60a #f2f2f2 wallpaper" ;;
   barat) echo "top bottom" ;; screen) seq -s ' ' "$nscreens" ;; size) echo "normal large larger" ;; speed) echo "50 100 150" ;; bright) echo "70 100 140" ;;
   own) echo "icons fonts pointer" ;; anims) echo "dissolve minimize maximize desktops" ;;
   boards) echo "clock music weather calendar notes system countdown phone" ;; inbar) echo "shortcuts meters music timer claude battery" ;; *) echo "y n" ;; esac; }
+dmi() { cat "${FD_DMI:-/sys/class/dmi/id}/$1" 2>/dev/null || true; }
+brand() { case "$(dmi sys_vendor)" in TUXEDO*) echo tuxedo ;; System76*) echo system76 ;; LENOVO*) case "$(dmi product_family) $(dmi product_version)" in *ThinkPad*) echo thinkpad ;; *) echo framework ;; esac ;; *) echo framework ;; esac; }
 hex() { case "$1" in orange) echo "#f3531a" ;; red) echo "#ff3b3b" ;; pink) echo "#ff4fa3" ;; purple) echo "#a970ff" ;; blue) echo "#4c8dff" ;; cyan) echo "#22d3ee" ;;
   green) echo "#39d353" ;; lime) echo "#39ff14" ;; yellow) echo "#ffd60a" ;; white) echo "#f2f2f2" ;; *) printf '%s\n' "${1,,}" ;; esac; }
 fits() {      # can choice $1 be $2?
@@ -89,6 +92,7 @@ while [ $# -gt 0 ]; do
     --ghostty) ghostty=y ;; --no-ghostty) ghostty=n ;;
     --terminal) term=y ;; --no-terminal) term=n ;;
     --fastfetch) ff="${2:-}"; case "$ff" in dots|compact|minimal) shift ;; *) echo "--fastfetch needs dots, compact or minimal."; exit 2 ;; esac ;;
+    --logo) logo="${2:-}"; case "$logo" in framework|tuxedo|system76|thinkpad) shift ;; *) echo "--logo needs framework, tuxedo, system76 or thinkpad."; exit 2 ;; esac ;;
     --kitty) kitty=y ;; --no-kitty) kitty=n ;;
     --desktop-search) dsearch=y ;; --no-desktop-search) dsearch=n ;;
     --glow) glow=y ;; --no-glow) glow=n ;;
@@ -195,6 +199,7 @@ cur() { sed -n "s/^$1=//p" <<< "$now" | head -1; }
 was_clock=auto was_day=07:00 was_night=19:00 was_mode=dark was_color="#f3531a" was_wall=none was_menu=rail was_bstyle=card was_temps=f was_gap=0 was_power=none was_size=normal was_speed=100 was_bright=100 was_lyrics=y was_hear=y was_anims="dissolve,minimize,maximize,desktops"
 if [ -n "$now" ]; then
   case "$(cur fastfetch)" in dots|compact|minimal) [ -n "$ff" ] || ff="$(cur fastfetch)" ;; esac
+  [ -n "$logo" ] || logo="$(cur fastfetch.logo)"
   was_mode="$(cur mode)"; case "$(cur mode.auto)" in sun) was_mode=sun ;; off|none|"") ;; *) was_mode="times" was_day="$(cur mode.auto)"; was_night="${was_day#*-}" was_day="${was_day%-*}" ;; esac
   was_color="$(cur accent)"; was_color="${was_color,,}"; [ "$(cur accent.wallpaper)" != on ] || was_color=wallpaper
   case "$(cur wallpaper)" in dots) was_wall="$(cur wp.Pattern)" ;; picture) was_wall=still ;; esac
@@ -287,6 +292,7 @@ add=y; [ ! -s "$state/panels" ] || add=n
 [ -n "$term" ] || term=y
 [ -n "$ghostty" ] || ghostty=y; command -v ghostty >/dev/null || ghostty=n
 [ -n "$ff" ] || ff=dots
+[ -n "$logo" ] || logo="$(brand)"
 # a new install: the black hole, your part of the world's degrees, and on a laptop whichever mode fits the charger
 if [ -z "$now" ] || [ "$was_temps" = none ]; then [ -n "$temps" ] || { temps=c; [ "$(locale measurement 2>/dev/null | head -1)" != 2 ] || temps=f; }; fi
 if [ -z "$now" ]; then
@@ -422,7 +428,7 @@ choices() {
     section TERMINAL
     line term "Terminal looks: fastfetch, fish, btop and 8 more (yours are never replaced)" "$term"
     note "Here now: ${here_now:-none of them}"
-    if [ "$term" = y ] || [ -n "$gdir" ]; then line ff "  Fastfetch design" "$ff"; fi
+    if [ "$term" = y ] || [ -n "$gdir" ]; then line ff "  Fastfetch design" "$ff"; line logo "  Fastfetch logo" "$logo"; fi
     ! command -v ghostty >/dev/null || line ghostty "Ghostty colours (one line added to your config)" "$ghostty"
     ! command -v kitty >/dev/null || line kitty "kitty colours (replaces kitty.conf)" "$kitty"
     if [ -n "$fprofiles" ] || [ -n "$cprofiles" ] || [ "$claude_ok" = 1 ] || { [ "$fwpro" = 1 ] && [ -n "$ee" ]; }; then section APPS; fi
@@ -636,7 +642,7 @@ if [ ! -e "$state/original/kcminputrc" ] && [ -e "$C/kcminputrc" ] && ! grep -qs
 
 # A changed accent colour goes back to orange while files are compared and copied, and is put back after
 accent="$HOME/.local/bin/framework-dots-accent"
-if [ -e "$C/framework-dots/accent" ] && [ -x "$accent" ]; then "$accent" reset --files-only --keep-choice --quiet || true; fi
+if { [ -e "$C/framework-dots/accent" ] || [ -e "$C/framework-dots/logo" ]; } && [ -x "$accent" ]; then "$accent" reset --files-only --keep-choice --quiet || true; fi
 
 # ---- files ----
 echo "Copying files ..."
@@ -692,7 +698,12 @@ kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gn
 rm -f "$S/applications/framework-dots-accent.desktop"     # the accent colour is in Dot Settings now
 # Dot Settings (the window that framework-dots-settings opens), and the fastfetch designs it can switch between
 put "$here/applications/framework-dots-settings.desktop" "$S/applications"; put "$here/applications/framework.dots.qml.desktop" "$S/applications"; put "$here/settings" "$state"; put "$here/looks" "$state"
-mkdir -p "$state/fastfetch-styles"; cp "$here"/terminal/fastfetch/styles/*.jsonc "$state/fastfetch-styles/"
+mkdir -p "$state/fastfetch-styles" "$state/fastfetch-logos"; cp "$here"/terminal/fastfetch/styles/*.jsonc "$state/fastfetch-styles/"; cp "$here"/fastfetch-logos/* "$state/fastfetch-logos/"
+# The title is the maker and the model. Some makers put their own name in the model already, and Lenovo keeps the model somewhere else.
+case "$(dmi sys_vendor)" in
+  LENOVO*) sed -i 's/{vendor}\\u001b\[0;1m {name}/{version}/' "$state/fastfetch-styles/dots.jsonc" ;;
+  ?*) case "$(dmi product_name)" in "$(dmi sys_vendor)"*) sed -i 's/{vendor}\\u001b\[0;1m {name}/{name}/' "$state/fastfetch-styles/dots.jsonc" ;; esac ;;
+esac
 units_off=""      # background parts you've switched off yourself
 for u in mode.path mode.service wallaccent.path dictate.service beat.socket; do u="framework-dots-$u"
   if [ -z "$fresh" ] && [ -e "$C/systemd/user/$u" ] && [ "$(systemctl --user is-enabled "$u" 2>/dev/null)" = disabled ]; then units_off="$units_off $u "; fi; done
@@ -715,7 +726,8 @@ if [ "$term" = y ] || [ "$ghostty" = y ]; then
     if [ "$pick" != y ]; then grep -sF "  $t" "$state/terminal.sha256" >> "$new" || true; continue; fi
     # deleted since it was put there: that's how you want it
     if [ -z "$fresh" ] && [ ! -e "$HOME/$t" ] && grep -qsF "  $t" "$state/terminal.sha256"; then grep -F "  $t" "$state/terminal.sha256" >> "$new"; continue; fi
-    src="$here/terminal/$f"; [ "$f" != fastfetch/config.jsonc ] || src="$here/terminal/fastfetch/styles/${ff:-dots}.jsonc"
+    src="$here/terminal/$f"
+    case "$f" in fastfetch/config.jsonc) src="$state/fastfetch-styles/${ff:-dots}.jsonc" ;; fastfetch/framework-dots*) src="$state/fastfetch-logos/$logo${f#fastfetch/framework-dots}" ;; esac
     if [ -e "$HOME/$t" ] && ! cmp -s "$src" "$HOME/$t"; then
       h="$(sha256sum < "$HOME/$t" | cut -d' ' -f1)"
       if ! grep -qsF "$h  $t" "$state/terminal.sha256"; then skipped="$skipped ~/$t"; continue; fi
@@ -725,7 +737,7 @@ if [ "$term" = y ] || [ "$ghostty" = y ]; then
     if [ ! -e "$HOME/$t" ] || grep -qsF "  $t" "$state/terminal.sha256"; then
       mkdir -p "$(dirname "$HOME/$t")"; cp "$src" "$HOME/$t"; (cd "$HOME" && sha256sum "$t") >> "$new"
     fi
-  done < <(cd "$here/terminal" && find . -type f ! -path '*/__pycache__/*' | sed 's#^\./##' | sort)
+  done < <(cd "$here/terminal" && { find . -type f ! -path '*/__pycache__/*' | sed 's#^\./##'; printf 'fastfetch/framework-dots%s\n' .png -light.png .txt -small.txt; } | sort)
   mv "$new" "$state/terminal.sha256"
   [ -z "$skipped" ] || echo "Kept your own:$skipped"
 fi
@@ -903,7 +915,8 @@ autostart $C/autostart/easyeffects-service.desktop"
   fi
 fi
 
-if [ -e "$C/framework-dots/accent" ]; then "$accent" reapply --files-only --quiet || echo "Couldn't put your accent colour back. Run: framework-dots-accent reapply"; fi
+if [ "$term" = y ]; then if [ "$logo" = framework ]; then rm -f "$C/framework-dots/logo"; else mkdir -p "$C/framework-dots"; echo "$logo" > "$C/framework-dots/logo"; fi; fi
+if [ -e "$C/framework-dots/accent" ] || [ -e "$C/framework-dots/logo" ]; then "$accent" reapply --files-only --quiet || echo "Couldn't put your accent colour back. Run: framework-dots-accent reapply"; fi
 
 # ---- settings (the list is in common.sh) ----
 echo "Changing settings ..."

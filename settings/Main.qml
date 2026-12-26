@@ -1145,7 +1145,7 @@ QQC2.ApplicationWindow {
                             Layout.fillWidth: true
                             visible: app.s.fastfetch !== "edited" && app.s.fastfetch !== "none" && app.s["fastfetch.styles"] === "yes"
                             Repeater {
-                                model: [["dots", "Dots", "Big dotted logo and the full list, with memory, disk and battery bars."],
+                                model: [["dots", "Dots", "Big dotted logo and the full list."],
                                         ["compact", "Compact", "Small dotted logo and the essentials."],
                                         ["minimal", "Minimal", "No logo, a short dotted list."]]
                                 QQC2.RadioButton {
@@ -1155,6 +1155,21 @@ QQC2.ApplicationWindow {
                                     checked: app.s.fastfetch === modelData[0]
                                     enabled: app.busy === 0
                                     onClicked: app.set("fastfetch", modelData[0])
+                                }
+                            }
+                        }
+                        Heading { text: "LOGO" }
+                        Hint { text: "It keeps the brand's own colours until you pick an accent colour." }
+                        Flow {
+                            Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
+                            Repeater {
+                                model: [["framework", "Framework"], ["tuxedo", "TUXEDO"], ["system76", "System76"], ["thinkpad", "ThinkPad"]]
+                                QQC2.RadioButton {
+                                    required property var modelData
+                                    text: modelData[1]
+                                    checked: app.s["fastfetch.logo"] === modelData[0]
+                                    enabled: app.busy === 0 && ["dots", "compact"].indexOf(app.s.fastfetch) >= 0
+                                    onClicked: app.set("fastfetch.logo", modelData[0])
                                 }
                             }
                         }

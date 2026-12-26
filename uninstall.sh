@@ -101,6 +101,7 @@ bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)-uninstall"; mkdir -p "$bak"
 for f in kdeglobals kwinrc breezerc dolphinrc ksplashrc plasmarc kcminputrc plasmashellrc plasma-org.kde.plasma.desktop-appletsrc; do [ ! -e "$C/$f" ] || cp -a "$C/$f" "$bak/"; done
 
 # Back to the original files, so everything below recognises them
+rm -f "$C/framework-dots/logo"
 if [ -x "$HOME/.local/bin/framework-dots-accent" ]; then "$HOME/.local/bin/framework-dots-accent" reset --files-only --quiet; fi
 if [ -d "$C/framework-dots/looks" ]; then mv "$C/framework-dots/looks" "$bak/looks"; fi     # the looks you saved
 if [ -e "$C/framework-dots/look-rules.json" ]; then mv "$C/framework-dots/look-rules.json" "$bak/"; fi     # and when they switch

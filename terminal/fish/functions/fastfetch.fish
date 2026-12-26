@@ -1,5 +1,6 @@
 function fastfetch --description 'fastfetch, with the dot-matrix picture when the terminal is kitty or Ghostty'
     set -l png ~/.config/fastfetch/framework-dots.png
+    grep -qs '^ColorScheme=FrameworkGraphiteLight' ~/.config/kdeglobals; and test -e ~/.config/fastfetch/framework-dots-light.png; and set png ~/.config/fastfetch/framework-dots-light.png
     set -l conf ~/.config/fastfetch/config.jsonc
     if test (count $argv) -gt 0; or not isatty stdout
         command fastfetch $argv
@@ -8,7 +9,9 @@ function fastfetch --description 'fastfetch, with the dot-matrix picture when th
         if test "$COLUMNS" -lt 52
             command fastfetch --logo none
         else
+            printf '\e[?7l'
             command fastfetch
+            printf '\e[?7h'
         end
     else if test "$COLUMNS" -lt 62
         command fastfetch --logo none

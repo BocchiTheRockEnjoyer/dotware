@@ -139,7 +139,8 @@ Open **Dot Settings** from the app menu. Changes apply straight away, and the un
   Focus Timer: the pop-up's layout (Candle, Dial, Hourglass, Big time or Small), the three round lengths, the break and the week's tally. Wi-Fi: the band switch and VPN name.
   Notification center: each quick button. System monitor: the pop-up's layout (Tiles, Dials, Chip, Skyline or Small) and each part. Only widgets you have are listed
 - **Dictation:** mode, language, staying cool and the fan
-- **Terminal:** the fastfetch design
+- **Terminal:** the fastfetch design, and its dotted logo: Framework, TUXEDO, System76 or ThinkPad. The installer picks your laptop's brand,
+  which keeps its own colours until you pick an accent colour
 - **Touchpad:** click force and haptic strength (Framework Laptop 13 Pro's haptic touchpad)
 - **Updates:** install a newer version, or the extras you skipped. After updating, the Doctor checks everything and
   only tells you if something needs a look (that can be turned off)

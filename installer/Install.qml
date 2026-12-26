@@ -206,6 +206,8 @@ Window {
         term: { name: "Terminal looks", about: info.programs ? "For what you have here: " + info.programs.split(" ").join(", ") + "." + (missing.length ? " Ready for " + missing.join(", ") + " too, if you add " + (missing.length > 1 ? "them." : "it.") : "") + " Your own files stay." : "For fastfetch, fish, btop and 8 more, once you install them. Your own files are never replaced.", pic: "windows" },
         ff: { name: "Fastfetch design", about: ({ dots: "The big dotted logo and everything about your computer.", compact: "A small logo and the essentials.", minimal: "No logo, just a few short lines." })[val.ff] || "", pic: v => "fetch-" + v,
               options: [["dots", "Full"], ["compact", "Compact"], ["minimal", "Minimal"]], thumb: v => "fetch-" + v, needs: () => val.term === "y", needsWhat: "This is part of the terminal looks." },
+        logo: { name: "Fastfetch logo", across: 4, about: "In the brand's own colours, until you pick an accent colour.", pic: v => "logo-" + v,
+              options: [["framework", "Framework"], ["tuxedo", "TUXEDO"], ["system76", "System76"], ["thinkpad", "ThinkPad"]], thumb: v => "logo-" + v, needs: () => val.term === "y" && val.ff !== "minimal", needsWhat: val.term === "y" ? "Minimal has no logo." : "This is part of the terminal looks." },
         ghostty: { name: "Ghostty", about: "Dotware's colours and font, in light and dark. Adds one line to your own config.", pic: "ghostty" },
         kitty: { name: "kitty", about: "Dotware's colours and font, in light and dark. Replaces your kitty.conf; the old one is saved.", pic: "kitty" },
         floorp: { name: "Browser theme", about: "Dotted window buttons and a dark, dotted look for " + (info.browsers || "your browser") + ".", pic: "browser" },
@@ -243,7 +245,7 @@ Window {
             { id: "desktop", title: "Your desktop", text: "Point at anything to see it.", keys: ["bar", "barat", "inbar", "menu", "oldpanel", "dock", "dockapps", "screen", "dsearch"] },
             { id: "windows", title: "Your windows", text: "And how smoothly everything moves.", keys: ["mode", "day", "night", "anims", "glow", "gap", "power"] },
             { id: "widgets", title: "Your widgets", text: "Tick as many as you like.", keys: ["oldwidgets", "boards", "bstyle", "city", "temps", "clock"] },
-            { id: "terminal", title: "Your terminal", text: "For the programs you use in it.", keys: ["term", "ff", "ghostty", "kitty"] },
+            { id: "terminal", title: "Your terminal", text: "For the programs you use in it.", keys: ["term", "ff", "logo", "ghostty", "kitty"] },
             { id: "extras", title: "Extras", text: "KDE asks for your password for these, once.", keys: [] },
             { id: "apps", title: "Your apps", text: "Found on this computer.", keys: ["floorp", "chromium", "claude", "speakers"] }]
         var named = [].concat(...g.map(p => p.keys || []))

@@ -15,6 +15,9 @@ HOME = os.path.expanduser("~")
 SHARE, CONF = HOME + "/.local/share", os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config"
 STATE = SHARE + "/framework-dots/accent"          # originals and what was written
 CHOICE = CONF + "/framework-dots/accent"          # the chosen colour, read by framework-dots-mode
+LOGO = CONF + "/framework-dots/logo"              # whose logo fastfetch shows; without this file it's Framework's
+# Until you pick an accent, a brand's fastfetch has the brand's own colours: the text, then the logo in dark and light mode
+BRANDS = dict(tuxedo=("#e30016", "#ffffff", "#1f1f1f"), system76=("#fbac18",) * 3, thinkpad=("#ee2624",) * 3)
 DEFAULT = "#f3531a"
 PRESETS = dict(orange=DEFAULT, red="#ff3b3b", pink="#ff4fa3", purple="#a970ff", blue="#4c8dff", cyan="#22d3ee",
                green="#39d353", lime="#39ff14", yellow="#ffd60a", white="#f2f2f2")
@@ -29,7 +32,7 @@ BASE_FILES = [
     SHARE + "/kwin/tabbox/framework_dots/contents/ui/main.qml", SHARE + "/org.kde.syntax-highlighting/themes/framework-dots*.theme",
     CONF + "/bat/themes/Framework Dots.tmTheme", CONF + "/delta/framework-dots.gitconfig", CONF + "/lazygit/config.yml", CONF + "/eza/theme.yml",
     CONF + "/micro/colorschemes/framework-dots.micro", CONF + "/nvim/colors/framework-dots.lua", CONF + "/fish/conf.d/framework-dots.fish",
-    CONF + "/kitty/kitty.conf", CONF + "/kitty/*-theme.auto.conf", CONF + "/alacritty/framework-dots*.toml", CONF + "/ghostty/themes/framework-dots-*", CONF + "/Kvantum/FrameworkDots*/*.svg", CONF + "/Kvantum/FrameworkDots*/*.kvconfig", SHARE + "/konsole/FrameworkDots*.colorscheme", SHARE + "/konsole/Framework Dots.profile", CONF + "/fastfetch/config.jsonc", CONF + "/fastfetch/framework-dots.png",
+    CONF + "/kitty/kitty.conf", CONF + "/kitty/*-theme.auto.conf", CONF + "/alacritty/framework-dots*.toml", CONF + "/ghostty/themes/framework-dots-*", CONF + "/Kvantum/FrameworkDots*/*.svg", CONF + "/Kvantum/FrameworkDots*/*.kvconfig", SHARE + "/konsole/FrameworkDots*.colorscheme", SHARE + "/konsole/Framework Dots.profile", CONF + "/fastfetch/config.jsonc", CONF + "/fastfetch/framework-dots*.png",
     CONF + "/fish/functions/fish_prompt.fish", CONF + "/btop/themes/framework-dots*.theme", CONF + "/cava/framework-dots", HOME + "/.local/bin/cava-dots",
     CONF + "/floorp/*/chrome/user*.css", HOME + "/.floorp/*/chrome/user*.css", CONF + "/mozilla/firefox/*/chrome/user*.css", HOME + "/.mozilla/firefox/*/chrome/user*.css",
     CONF + "/librewolf/librewolf/*/chrome/user*.css", HOME + "/.librewolf/*/chrome/user*.css", CONF + "/waterfox/*/chrome/user*.css", HOME + "/.waterfox/*/chrome/user*.css",
@@ -91,7 +94,7 @@ def triple(m, p):
     out = [str(x) for x in rgb(p.shade(hexs(map(int, n))))]
     return out[0] + sep[0] + out[1] + sep[1] + out[2]
 def recolour(path, data, p):
-    if path.endswith(".png"): return recolour_png(data, p)
+    if path.endswith(".png"): return recolour_png(data, p, "/fastfetch/" in path)
     try: s = data.decode()
     except UnicodeDecodeError: return data
     if path.endswith(SCHEMES): return colours(s, p).encode()
@@ -146,17 +149,22 @@ def undo(path, data, p):
     if "/Kvantum/FrameworkDots" in path and path.endswith(".kvconfig"): n = re.sub(r"(?m)^((?:highlight\.text|progress\.indicator\.text)\.color=)" + on, r"\g<1>#141414", n)
     if "/ghostty/themes/" in path: n = re.sub(r"(?m)^((?:selection-foreground|cursor-text) = )" + on, r"\g<1>#141414", n)
     return n.encode() if n != s else None
-def recolour_png(data, p):
-    """Palette pictures only: the colours are a short list, so the pixels stay as they are."""
+def recolour_png(data, p, logo=False):
+    """Palette pictures only: the colours are a short list, so the pixels stay as they are.
+    In a logo only the exact orange changes, so a brand's other colour isn't tinted."""
+    swap = (lambda c: p.accent if c == rgb(DEFAULT[1:]) else c) if logo else p.picture
     if data[:8] != b"\x89PNG\r\n\x1a\n" or data[25] != 3: return data
     out, i = data[:8], 8
     while i + 8 <= len(data):
         n, t = struct.unpack(">I4s", data[i:i + 8]); body = data[i + 8:i + 8 + n]
-        if t == b"PLTE": body = b"".join(bytes(p.picture(tuple(body[j:j + 3]))) for j in range(0, n, 3))
+        if t == b"PLTE": body = b"".join(bytes(swap(tuple(body[j:j + 3]))) for j in range(0, n, 3))
         out += struct.pack(">I4s", n, t) + body + struct.pack(">I", zlib.crc32(t + body)); i += 12 + n
     return out
 
 # ---- files ----
+def brand():
+    try: return BRANDS.get(open(LOGO).read().strip())
+    except OSError: return None
 def sha(b): return hashlib.sha256(b).hexdigest()
 def wanted(path, data):
     if path.endswith(".png"): return data[25:26] == b"\x03"
@@ -168,20 +176,24 @@ def write(path, data):
     mode = os.stat(path).st_mode & 0o777; tmp = f"{path}.fdtmp"
     with open(tmp, "wb") as f: f.write(data)
     os.chmod(tmp, mode); os.replace(tmp, path)
-def apply_files(accent, scheme_done=None):
-    """Recolours every file. Returns (changed, skipped).
+def apply_files(accent, scheme_done=None, plain=False):
+    """Recolours every file. Returns (changed, skipped). plain puts back the exact originals, without a brand's colours.
     The colour schemes go first, then scheme_done is called, so the desktop changes without waiting for the rest."""
     os.makedirs(STATE + "/base", exist_ok=True)
     try: db = json.load(open(STATE + "/files.json"))
     except (OSError, ValueError): db = {}
-    p, new, changed, skipped, seen = Palette(accent), {}, 0, [], set()
+    main, new, changed, skipped, seen = Palette(accent), {}, 0, [], set()
+    own = brand() if main.default and not plain else None
+    text, dark, light = map(Palette, own or (accent,) * 3)
     first = [f for f in BASE_FILES if f.endswith(SCHEMES)]
     for pat in first + [None] + [f for f in BASE_FILES if f not in first]:
         if pat is None and scheme_done: scheme_done()
         for path in sorted(glob.glob(pat, recursive=True) if pat else []):
             real = os.path.realpath(path)
             if real in seen or not os.path.isfile(real) or not real.startswith(HOME + "/") or real.endswith(".fdtmp"): continue
-            seen.add(real); rel = os.path.relpath(real, HOME); data = open(real, "rb").read(); old = db.get(rel); base = None
+            seen.add(real); rel = os.path.relpath(real, HOME)
+            p = main if "/fastfetch/" not in path else text if path.endswith(".jsonc") else light if path.endswith("-light.png") else dark
+            data = open(real, "rb").read(); old = db.get(rel); base = None
             store = f"{STATE}/base/{sha(rel.encode())[:24]}"
             if old and sha(data) == old["out"]:
                 try: base = open(store, "rb").read()
@@ -196,13 +208,15 @@ def apply_files(accent, scheme_done=None):
                 else: base = data
                 with open(store, "wb") as f: f.write(base)
             out = base if p.default else recolour(real, base, p)
+            if own and p is text and dark.accent == (255, 255, 255):        # a white logo, as text: the terminal's own text colour
+                out = out.replace(b'"1": "38;2;%d;%d;%d"' % p.accent, b'"1": "39"')
             if out != data:
                 if not os.access(os.path.dirname(real), os.W_OK): skipped.append(rel); continue
                 write(real, out); changed += 1
-            new[rel] = dict(base=sha(base), out=sha(out), accent=accent)
+            new[rel] = dict(base=sha(base), out=sha(out), accent="#" + hexs(p.accent))
     with open(STATE + "/files.json.tmp", "w") as f: json.dump(new, f)
     os.replace(STATE + "/files.json.tmp", STATE + "/files.json")
-    if p.default: shutil.rmtree(STATE, ignore_errors=True)
+    if main.default and not own: shutil.rmtree(STATE, ignore_errors=True)
     return changed, skipped
 
 # ---- making the desktop notice ----
@@ -274,7 +288,7 @@ def main(a):
             os.makedirs(os.path.dirname(CHOICE), exist_ok=True)
             with open(CHOICE, "w") as f: f.write(c + "\n")
     # the colour scheme goes first, so the desktop changes at once; the other files follow behind it
-    changed, skipped = apply_files(c, None if files_only else new_colours)
+    changed, skipped = apply_files(c, None if files_only else new_colours, keep)
     if not files_only: refresh()
     say(f"Accent colour: {c} ({changed} files changed)")
     if note: say(note)

@@ -19,7 +19,7 @@ from a terminal:
   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
 Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
-      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  size (normal|large|larger)  mode (dark|light)
+      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  fastfetch.logo (framework|tuxedo|system76|thinkpad)  size (normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
       wallpaper (dots|picture)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
@@ -646,25 +646,39 @@ def size(v):
 
 # ---- fastfetch ----
 FF, FF_STYLES = C + "/fastfetch/config.jsonc", STATE + "/fastfetch-styles/"
+FF_LOGO, FF_LOGOS, LOGOS = CONF + "/logo", STATE + "/fastfetch-logos/", ("framework", "tuxedo", "system76", "thinkpad")
 
 def fastfetch_now():
     """the design in place: one of ours, "edited" (your own changes; left alone) or "none" """
     if not has(FF): return "none"
-    # an accent colour of your own recolours the file in place, so then the colours don't count
-    plain = (lambda t: re.sub(r"#[0-9a-fA-F]{6}|38;2;\d+;\d+;\d+", "", t)) if has(CONF + "/accent") else (lambda t: t)
+    # an accent colour or another brand's logo recolours the file in place, so then the colours don't count
+    plain = (lambda t: re.sub(r'#[0-9a-fA-F]{6}|38;2;\d+;\d+;\d+|(?<="1": ")39', "", t)) if has(CONF + "/accent") or has(FF_LOGO) else (lambda t: t)
     mine = plain(read(FF))
     return next((s for s in ("dots", "compact", "minimal") if has(FF_STYLES + s + ".jsonc") and plain(read(FF_STYLES + s + ".jsonc")) == mine), "edited")
 
 def fastfetch(v):
-    src, sums = FF_STYLES + pick(v, "dots", "compact", "minimal") + ".jsonc", STATE + "/terminal.sha256"
+    src = FF_STYLES + pick(v, "dots", "compact", "minimal") + ".jsonc"
     if not has(src): raise Fail("The fastfetch designs aren't installed. Run the installer again.")
     if fastfetch_now() == "edited": raise Fail("Your fastfetch config has your own changes, so it was left alone.")
-    os.makedirs(os.path.dirname(FF), exist_ok=True); shutil.copyfile(src, FF)
+    ff_put(src, "config.jsonc")
+    if has(CONF + "/accent") or has(FF_LOGO): quiet(BIN + "framework-dots-accent", "reapply", "--files-only", "--quiet")
+
+def ff_put(src, name):
+    to, sums, line = os.path.dirname(FF) + "/" + name, STATE + "/terminal.sha256", "  .config/fastfetch/" + name
+    os.makedirs(os.path.dirname(FF), exist_ok=True); shutil.copyfile(src, to)
     if has(sums):       # keep the uninstaller's list in step, so it still knows this file is ours
-        name = "  .config/fastfetch/config.jsonc"
-        keep = [l for l in read(sums).splitlines() if not l.endswith(name)]
-        write(sums, "\n".join(keep + [hashlib.sha256(open(FF, "rb").read()).hexdigest() + name]) + "\n")
-    if has(CONF + "/accent"): quiet(BIN + "framework-dots-accent", "reapply", "--files-only", "--quiet")
+        keep = [l for l in read(sums).splitlines() if not l.endswith(line)]
+        write(sums, "\n".join(keep + [hashlib.sha256(open(to, "rb").read()).hexdigest() + line]) + "\n")
+
+def logo_now(): return next((l for l in LOGOS if l == read(FF_LOGO).strip()), "framework")
+
+def logo(v):
+    pick(v, *LOGOS)
+    if not has(FF_LOGOS + v + ".png"): raise Fail("The fastfetch logos aren't installed. Run the installer again.")
+    for end in (".png", "-light.png", ".txt", "-small.txt"): ff_put(FF_LOGOS + v + end, "framework-dots" + end)
+    if v != "framework": write(FF_LOGO, v + "\n")
+    elif has(FF_LOGO): os.remove(FF_LOGO)
+    quiet(BIN + "framework-dots-accent", "reapply", "--files-only", "--quiet")
 
 
 # ---- reading and changing settings ----
@@ -684,7 +698,7 @@ def get():
         "dict.mode": conf_get(DICT, "mode", "accurate"), "dict.language": conf_get(DICT, "language", "auto"),
         "dict.fan": conf_get(DICT, "fan", "40"), "dict.cool": conf_get(DICT, "cool", "no"),
         "dict.fanaccess": "none" if not fan else "yes" if os.access(fan, os.W_OK) else "no",
-        "size": size_now(), "fastfetch": fastfetch_now(), "fastfetch.styles": "yes" if has(FF_STYLES + "dots.jsonc") else "no",
+        "size": size_now(), "fastfetch": fastfetch_now(), "fastfetch.logo": logo_now(), "fastfetch.styles": "yes" if has(FF_STYLES + "dots.jsonc") else "no",
         "mode": "light" if is_light() else "dark", "mode.auto": mode_auto_now(), "look.before": "yes" if has(BEFORE) else "no", "alttab": onoff(kr("TabBox", "LayoutName") == "framework_dots"),
         "titlebars": onoff(kr("org.kde.kdecoration2", "theme").startswith("__aurorae__svg__framework-dots")),
         **from_plasma,
@@ -718,7 +732,7 @@ KEYS = {
     "dict.language": lambda v: conf_set(DICT, "language", v if re.fullmatch("auto|[a-z]{2,3}", v) else pick(v)),
     "dict.fan": lambda v: conf_set(DICT, "fan", v if v == "no" else num(v, 10, 100)),
     "dict.cool": lambda v: conf_set(DICT, "cool", pick(v, "yes", "no")),
-    "fastfetch": fastfetch, "size": size,
+    "fastfetch": fastfetch, "fastfetch.logo": logo, "size": size,
     "doctor.notify": lambda v: mark(STATE + "/off.doctor-notify", not is_on(v)),
     "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet", "life")),
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
@@ -962,7 +976,7 @@ def setup_line():
     if s.get("power.auto") == "on": a += ["--power", "auto"]
     else: add("--power", "power", "laptop", "pc")
     if re.search(r"  (?!\.config/ghostty/)", read(STATE + "/terminal.sha256")):
-        a.append("--terminal"); add("--fastfetch", "fastfetch", "dots", "compact", "minimal")
+        a.append("--terminal"); add("--fastfetch", "fastfetch", "dots", "compact", "minimal"); add("--logo", "fastfetch.logo", *LOGOS)
         if not has(STATE + "/ghostty"): a.append("--no-ghostty")
     elif has(STATE + "/ghostty"): a.append("--ghostty")
     if s.get("search") == "on" and found.get("dock"): a.append("--desktop-search")

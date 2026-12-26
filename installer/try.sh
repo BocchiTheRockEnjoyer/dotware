@@ -13,7 +13,7 @@ qml=""; for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/q
 [ -n "$qml" ] || { echo "This needs Qt's qml program (qt6-declarative)."; exit 1; }
 d="$(mktemp -d)"; . "$here/../common.sh"; gdir="$d"; trap window_gone EXIT
 clock=24; case "$(locale t_fmt 2>/dev/null)" in *%[rIlp]*) clock=12 ;; esac
-for c in look:Dotware mode:dark color:#f3531a wall:blackhole bar:y barat:top menu:rail size:normal own:none speed:100 bright:100 lyrics:y hear:y anims:dissolve,minimize,maximize,desktops screen:1 oldwidgets:y inbar:shortcuts,meters,music,timer,claude,battery oldpanel:none dock:y clock:$clock day:07:00 night:19:00 x_fastfetch:y dsearch:n glow:n gap:0 power:auto boards:none bstyle:card city: temps:c term:y ff:dots ghostty:y kitty:y floorp:y chromium:y claude:y x_speakers:y x_dictation:y x_typing:y x_fan:y x_glass:y x_titlebars:y x_charge:y x_touchpad:y; do
+for c in look:Dotware mode:dark color:#f3531a wall:blackhole bar:y barat:top menu:rail size:normal own:none speed:100 bright:100 lyrics:y hear:y anims:dissolve,minimize,maximize,desktops screen:1 oldwidgets:y inbar:shortcuts,meters,music,timer,claude,battery oldpanel:none dock:y clock:$clock day:07:00 night:19:00 x_fastfetch:y dsearch:n glow:n gap:0 power:auto boards:none bstyle:card city: temps:c term:y ff:dots logo:framework ghostty:y kitty:y floorp:y chromium:y claude:y x_speakers:y x_dictation:y x_typing:y x_fan:y x_glass:y x_titlebars:y x_charge:y x_touchpad:y; do
   printf '%s\t%s\t\n' "${c%%:*}" "${c#*:}"
 done > "$d/choices"
 taskbar="1/bottom/46/1440/center/0/1/1440/960/i16-38-1_i58-1118-4_t1185-116-1_t1305-82-1_i1392-32-1"
