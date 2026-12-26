@@ -103,7 +103,8 @@ def whisper(model, audio, language, short_window=True):
         if os.path.basename(model).split("-q")[0].endswith(".en"):
             language = "en"
         r = subprocess.run(["whisper-cli", "-m", model, "-f", path, "-nt", "-np", "-nf", "-ac", str(ctx),
-                            "-l", language, "-t", str(os.cpu_count() or 8)], capture_output=True, text=True)
+                            "-l", language, "-t", str(os.cpu_count() or 8)], capture_output=True,
+                           encoding="utf-8", errors="ignore")       # on very short clips whisper can stop halfway through a character
     lines = [l.strip() for l in r.stdout.splitlines()]
     # whisper marks silence and noises like [BLANK_AUDIO] or (wind blowing); leave those out
     text = " ".join(l for l in lines if l and not (l[0] in "[(" and l[-1] in "])")).strip()
