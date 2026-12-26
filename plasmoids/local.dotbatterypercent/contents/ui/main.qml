@@ -291,15 +291,20 @@ PlasmoidItem {
 
     compactRepresentation: MouseArea {
         onClicked: root.expanded = !root.expanded
-        Layout.minimumWidth: grid.width + (cupIcon.visible ? cupIcon.width + 9 : 0) + Kirigami.Units.smallSpacing * 2      // the cup sits a little closer to the battery than tray icons are to each other, as one pair
-        Layout.preferredWidth: Layout.minimumWidth
-        Layout.maximumWidth: Layout.minimumWidth
-        Layout.fillHeight: true
+        // in a bar on the side of the screen things go under each other, shrunk if they're still too wide
+        readonly property bool upright: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        readonly property real fit: upright ? Math.max(0.2, Math.min(1, (width - 4) / Math.max(1, grid.width))) : 1
+        readonly property real tall: grid.height * fit + (cupIcon.visible ? cupIcon.height + 6 : 0) + Kirigami.Units.smallSpacing * 2
+        Layout.minimumHeight: upright ? tall : 0; Layout.preferredHeight: upright ? tall : -1; Layout.maximumHeight: upright ? tall : Infinity
+        Layout.minimumWidth: upright ? 0 : grid.width + (cupIcon.visible ? cupIcon.width + 9 : 0) + Kirigami.Units.smallSpacing * 2      // the cup sits a little closer to the battery than tray icons are to each other, as one pair
+        Layout.preferredWidth: upright ? -1 : Layout.minimumWidth
+        Layout.maximumWidth: upright ? Infinity : Layout.minimumWidth
+        Layout.fillHeight: !upright; Layout.fillWidth: upright
         // keep awake: click the cup to switch it; it lights up while it's on
         DotIcon {
             id: cupIcon
             visible: root.canAwake
-            anchors { left: parent.left; leftMargin: Kirigami.Units.smallSpacing; verticalCenter: parent.verticalCenter }
+            x: parent.upright ? (parent.width - width) / 2 : Kirigami.Units.smallSpacing; y: parent.upright ? Kirigami.Units.smallSpacing : (parent.height - height) / 2
             rows: root.cup; pitch: 2           // the battery's own dot spacing and height
             color: root.awake ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
             opacity: root.awake ? 1 : 0.45
@@ -307,7 +312,9 @@ PlasmoidItem {
         }
         Item {
             id: grid
-            anchors { right: parent.right; rightMargin: Kirigami.Units.smallSpacing; verticalCenter: parent.verticalCenter }
+            x: parent.upright ? (parent.width - width) / 2 : parent.width - width - Kirigami.Units.smallSpacing
+            y: !parent.upright ? (parent.height - height) / 2 : parent.height - Kirigami.Units.smallSpacing - height * (1 + parent.fit) / 2
+            scale: parent.fit
             width: (root.bodyCols + 1) * root.pitch
             height: 11 * root.pitch
             Repeater {

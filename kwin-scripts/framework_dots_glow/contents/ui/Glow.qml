@@ -202,7 +202,10 @@ Item {
     Timer { id: notifSoon; interval: 140; onTriggered: root.notifBees(root.notifWin) }      // its size settles first
     function bellPoint() {
         var m = bellAt.split(","), bx = Number(m[0]), by = Number(m[1]), bar = null
-        Workspace.stackingOrder.forEach(function (w) { if (w.dock && !w.deleted && (!bar || w.frameGeometry.y < bar.frameGeometry.y)) bar = w })
+        // its bar is the panel of the size the bell gave, or the topmost one if none is
+        var docks = Workspace.stackingOrder.filter(function (w) { return w.dock && !w.deleted })
+        var same = docks.filter(function (w) { return Math.abs(w.frameGeometry.width - Number(m[2])) < 3 && Math.abs(w.frameGeometry.height - Number(m[3])) < 3 })
+        ;(same.length ? same : docks).forEach(function (w) { if (!bar || w.frameGeometry.y < bar.frameGeometry.y) bar = w })
         if (!bar || m.length < 2 || isNaN(bx)) return Qt.point(area.width - 160, 8)
         return Qt.point(bar.frameGeometry.x - area.x + bx, bar.frameGeometry.y - area.y + by)
     }

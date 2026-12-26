@@ -21,12 +21,18 @@ PlasmoidItem {
     toolTipSubText: "CPU " + Math.round(n(cpu)) + "%  Memory " + Math.round(n(mem)) + "%  " + Math.round(n(temp)) + "°C"
 
     compactRepresentation: MouseArea {
-        Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
-        Layout.preferredWidth: Layout.minimumWidth
-        Layout.maximumWidth: Layout.minimumWidth
+        // in a bar on the side of the screen things go under each other, shrunk if they're still too wide
+        readonly property bool upright: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        readonly property real fit: upright ? Math.max(0.2, Math.min(1, (width - 4) / Math.max(1, row.width))) : 1
+        readonly property real tall: row.implicitHeight * fit + Kirigami.Units.smallSpacing * 2
+        Layout.minimumHeight: upright ? tall : 0; Layout.preferredHeight: upright ? tall : -1; Layout.maximumHeight: upright ? tall : Infinity
+        Layout.minimumWidth: upright ? 0 : row.implicitWidth + Kirigami.Units.smallSpacing * 2
+        Layout.preferredWidth: upright ? -1 : Layout.minimumWidth
+        Layout.maximumWidth: upright ? Infinity : Layout.minimumWidth
         onClicked: root.expanded = !root.expanded
-        Row {
+        Grid {
             id: row
+            columns: parent.upright ? 1 : 3; horizontalItemAlignment: Grid.AlignHCenter; verticalItemAlignment: Grid.AlignVCenter; scale: parent.fit
             anchors.centerIn: parent
             spacing: 10
             Repeater {
@@ -37,12 +43,11 @@ PlasmoidItem {
                     required property string modelData
                     readonly property real v: modelData === "C" ? root.n(cpu) : root.n(mem)
                     spacing: 5
-                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
                     Text { text: modelData; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 12; color: Kirigami.Theme.textColor; opacity: 0.6; anchors.verticalCenter: parent.verticalCenter }
                     DotBar { cols: 6; rows: 3; pitch: 5; value: parent.v / 100; hot: parent.v >= 85; anchors.verticalCenter: parent.verticalCenter }
                 }
             }
-            Text { text: Math.round(root.n(temp)) + "°"; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: Math.round(root.n(temp)) + "°"; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor }
         }
     }
     fullRepresentation: Item {

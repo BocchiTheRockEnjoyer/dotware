@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 
 PlasmoidItem {
@@ -136,23 +137,30 @@ PlasmoidItem {
     toolTipSubText: cur ? place + "  " + degrees(cur.temperature_2m) : ""
 
     compactRepresentation: MouseArea {
-        Layout.minimumWidth: row.implicitWidth + (drops.visible ? drops.width + 6 : 0) + Kirigami.Units.smallSpacing * 2
-        Layout.preferredWidth: Layout.minimumWidth
-        Layout.maximumWidth: Layout.minimumWidth
+        // in a bar on the side of the screen things go under each other, shrunk if they're still too wide
+        readonly property bool upright: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        readonly property real fit: upright ? Math.max(0.2, Math.min(1, (width - 4) / Math.max(1, row.width))) : 1
+        readonly property real tall: row.implicitHeight * fit + (drops.visible ? drops.height + 4 : 0) + Kirigami.Units.smallSpacing * 2
+        Layout.minimumHeight: upright ? tall : 0; Layout.preferredHeight: upright ? tall : -1; Layout.maximumHeight: upright ? tall : Infinity
+        Layout.minimumWidth: upright ? 0 : row.implicitWidth + (drops.visible ? drops.width + 6 : 0) + Kirigami.Units.smallSpacing * 2
+        Layout.preferredWidth: upright ? -1 : Layout.minimumWidth
+        Layout.maximumWidth: upright ? Infinity : Layout.minimumWidth
         onClicked: root.expanded = !root.expanded
         Text {
             id: row
-            anchors.centerIn: parent
-            text: (Plasmoid.configuration.showDate ? root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + "  " : "") + Qt.formatTime(root.now, root.hm)
+            anchors.centerIn: parent; scale: parent.fit; horizontalAlignment: Text.AlignHCenter
+            text: parent.upright ? Qt.formatTime(root.now, root.hm).split(/[^0-9A-Za-z\u0080-\u1fff]+/).join("\n") : (Plasmoid.configuration.showDate ? root.now.toLocaleDateString(Qt.locale(), Locale.ShortFormat) + "  " : "") + Qt.formatTime(root.now, root.hm)
             font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor
-            anchors.horizontalCenterOffset: drops.visible ? -(drops.width + 6) / 2 : 0
+            anchors.horizontalCenterOffset: drops.visible && !parent.upright ? -(drops.width + 6) / 2 : 0
+            anchors.verticalCenterOffset: drops.visible && parent.upright ? -(drops.height + 4) / 2 : 0
         }
         // rain coming: a few falling dots in the accent after the time
         Item {
             id: drops
             visible: root.rainSoon
             width: 9; height: 14
-            anchors { left: row.right; leftMargin: 6; verticalCenter: row.verticalCenter }
+            x: parent.upright ? (parent.width - width) / 2 : row.x + row.width + 6
+            y: parent.upright ? parent.height - height - Kirigami.Units.smallSpacing : row.y + (row.height - height) / 2
             property int step: 0
             Timer { interval: 220; repeat: true; running: drops.visible; onTriggered: drops.step = (drops.step + 1) % 4 }
             Repeater {

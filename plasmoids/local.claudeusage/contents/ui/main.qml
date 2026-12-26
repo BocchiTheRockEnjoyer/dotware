@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PC
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
@@ -46,24 +47,29 @@ PlasmoidItem {
     readonly property var glyphs: ({ claude: spark, codex: prompt })
 
     compactRepresentation: MouseArea {
-        Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
-        Layout.preferredWidth: Layout.minimumWidth
-        Layout.maximumWidth: Layout.minimumWidth
+        // in a bar on the side of the screen things go under each other, shrunk if they're still too wide
+        readonly property bool upright: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        readonly property real fit: upright ? Math.max(0.2, Math.min(1, (width - 4) / Math.max(1, row.width))) : 1
+        readonly property real tall: row.implicitHeight * fit + Kirigami.Units.smallSpacing * 2
+        Layout.minimumHeight: upright ? tall : 0; Layout.preferredHeight: upright ? tall : -1; Layout.maximumHeight: upright ? tall : Infinity
+        Layout.minimumWidth: upright ? 0 : row.implicitWidth + Kirigami.Units.smallSpacing * 2
+        Layout.preferredWidth: upright ? -1 : Layout.minimumWidth
+        Layout.maximumWidth: upright ? Infinity : Layout.minimumWidth
         hoverEnabled: true
         onClicked: root.expanded = !root.expanded
-        Row {
+        Grid {
             id: row
+            columns: parent.upright ? 1 : Math.max(1, root.shown.length); horizontalItemAlignment: Grid.AlignHCenter; verticalItemAlignment: Grid.AlignVCenter; scale: parent.fit
             anchors.centerIn: parent
             spacing: 10
             Repeater {
                 model: root.shown
-                Row {
+                Grid {
                     required property string modelData
+                    columns: row.parent.upright ? 1 : 2; horizontalItemAlignment: Grid.AlignHCenter; verticalItemAlignment: Grid.AlignVCenter
                     spacing: 5
-                    anchors.verticalCenter: parent.verticalCenter
                     Item {
                         width: 22; height: 22
-                        anchors.verticalCenter: parent.verticalCenter
                         Repeater {
                             model: 121
                             Rectangle {
@@ -76,7 +82,6 @@ PlasmoidItem {
                         }
                     }
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
                         text: root.shortText(modelData)
                         font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13
                         color: root.pct(modelData, "five_hour") >= 80 ? root.warn : Kirigami.Theme.textColor

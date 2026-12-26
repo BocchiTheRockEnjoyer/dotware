@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PC
 import org.kde.kirigami as Kirigami
 import org.kde.notification
@@ -253,17 +254,23 @@ PlasmoidItem {
     onExpandedChanged: { if (root.expanded) today = day(new Date()); if (root.expanded && tab < 3 && !active(tab) && shown !== tab) tab = shown }
 
     compactRepresentation: MouseArea {
-        Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
-        Layout.preferredWidth: Layout.minimumWidth
-        Layout.maximumWidth: Layout.minimumWidth
+        // in a bar on the side of the screen things go under each other, shrunk if they're still too wide
+        readonly property bool upright: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        readonly property real fit: upright ? Math.max(0.2, Math.min(1, (width - 4) / Math.max(1, row.width))) : 1
+        readonly property real tall: row.implicitHeight * fit + Kirigami.Units.smallSpacing * 2
+        Layout.minimumHeight: upright ? tall : 0; Layout.preferredHeight: upright ? tall : -1; Layout.maximumHeight: upright ? tall : Infinity
+        Layout.minimumWidth: upright ? 0 : row.implicitWidth + Kirigami.Units.smallSpacing * 2
+        Layout.preferredWidth: upright ? -1 : Layout.minimumWidth
+        Layout.maximumWidth: upright ? Infinity : Layout.minimumWidth
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         onClicked: m => { if (m.button === Qt.MiddleButton) root.toggle(root.shown); else root.expanded = !root.expanded }
-        Row {
+        Grid {
             id: row
+            columns: parent.upright ? 1 : root.active(root.shown) ? 2 : 1; horizontalItemAlignment: Grid.AlignHCenter; verticalItemAlignment: Grid.AlignVCenter; scale: parent.fit
             anchors.centerIn: parent
             spacing: 5
-            DotIcon { rows: root.glyphs[root.shown]; color: root.running(root.shown) ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: root.active(root.shown); text: root.shownText(root.shown); font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
+            DotIcon { rows: root.glyphs[root.shown]; color: root.running(root.shown) ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
+            Text { visible: root.active(root.shown); text: root.shownText(root.shown); font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: Kirigami.Theme.textColor }
         }
     }
 

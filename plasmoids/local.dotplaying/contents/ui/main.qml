@@ -167,30 +167,37 @@ PlasmoidItem {
     function notches(w) { scrolled120 += w.angleDelta.y * (w.inverted ? -1 : 1); var n = Math.trunc(scrolled120 / 120); scrolled120 -= n * 120; return n }
 
     compactRepresentation: MouseArea {
-        Layout.minimumWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
-        Layout.preferredWidth: Layout.minimumWidth
-        Layout.maximumWidth: Layout.minimumWidth
+        // in a bar on the side of the screen things go under each other, shrunk if they're still too wide
+        readonly property bool upright: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        readonly property real fit: upright ? Math.max(0.2, Math.min(1, (width - 4) / Math.max(1, row.width))) : 1
+        readonly property real tall: row.implicitHeight * fit + Kirigami.Units.smallSpacing * 2
+        Layout.minimumHeight: upright ? tall : 0; Layout.preferredHeight: upright ? tall : -1; Layout.maximumHeight: upright ? tall : Infinity
+        Layout.minimumWidth: upright ? 0 : row.implicitWidth + Kirigami.Units.smallSpacing * 2
+        Layout.preferredWidth: upright ? -1 : Layout.minimumWidth
+        Layout.maximumWidth: upright ? Infinity : Layout.minimumWidth
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         onClicked: m => { if (m.button === Qt.MiddleButton) root.player?.PlayPause(); else root.expanded = !root.expanded }
-        Row {
+        Grid {
             id: row
             visible: root.track !== ""
+            columns: parent.upright ? 1 : 1 + (thumb.visible ? 1 : 0) + (level.visible ? 1 : 0); horizontalItemAlignment: Grid.AlignHCenter; verticalItemAlignment: Grid.AlignVCenter; scale: parent.fit
             anchors.centerIn: parent
             spacing: 8
-            Art { id: thumb; visible: ready; width: 22; height: 22; radius: 4; anchors.verticalCenter: parent.verticalCenter }
-            Item {    // level meter: slides in while playing, away when paused
-                anchors.verticalCenter: parent.verticalCenter
-                width: root.playing ? meter.width : 0
+            Art { id: thumb; visible: ready; width: 22; height: 22; radius: 4 }
+            Item {    // level meter: slides in while playing, away when paused (on a side it stays if there's no cover: the title has no room there)
+                id: level
+                readonly property bool here: root.playing || (row.parent.upright && !thumb.visible)
+                width: here ? meter.width : 0
                 height: meter.height
                 visible: width > 0.5
                 clip: true
-                opacity: root.playing ? 1 : 0
+                opacity: here ? 1 : 0
                 Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                 Behavior on opacity { NumberAnimation { duration: 200 } }
                 Vis { id: meter }
             }
             Item {
-                anchors.verticalCenter: parent.verticalCenter
+                visible: !row.parent.upright
                 width: Math.min(title.implicitWidth, 170); height: 26
                 Item {
                     width: parent.width; height: title.implicitHeight
