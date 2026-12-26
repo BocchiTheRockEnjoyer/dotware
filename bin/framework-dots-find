@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 # Dotware: finds your files for Dot Search, by name or by what's in them. Prints JSON; nothing leaves this computer.
 #   framework-dots-find name [KIND] WORDS    KIND: any, picture, video, sound, pdf, document, sheet, slides, archive, folder, file
+#   framework-dots-find when KIND NAME WORDS FROM TO    files called NAME, then the ones with WORDS in their name (or any) changed
+#                                                       between FROM and TO (in seconds, as in date +%s)
 #   framework-dots-find text WORDS           files with every word in them: text files, PDFs, Word and LibreOffice documents
-# Output: [[path, is folder, where, icon, lines], ...], best first (lines: around the first match; only for "text")
+# Output: [[path, is folder, where, icon, lines, changed], ...], best first (lines: around the first match, only for "text";
+# changed: in ms, only for the ones found by "when")
 # Nothing runs in the background: the names are read when you type, and kept in memory for a minute (in $XDG_RUNTIME_DIR, gone
 # when you log out), as is the text of the PDFs it read. Hidden files and folders, programs' own folders and network drives
 # are left out, and keys and password files are never opened.
@@ -22,7 +25,8 @@ TEXT = {"txt", "md", "org", "tex", "rst", "csv", "tsv", "log", "srt", "html", "c
         "sh", "fish", "lua", "c", "h", "cpp", "hpp", "rs", "go", "java", "kt", "rb", "php", "sql", "qml", "frag", "vert", "bib", "ipynb", ""}
 ZIPPED = {"docx": "word/document.xml", "odt": "content.xml", "odp": "content.xml", "ods": "content.xml"}
 MOST = 300000               # names it keeps
-SHOWN = 12
+SHOWN = 12                  # results it prints, or for pictures and the like
+MANY = 40                   # (the big preview goes through these)
 
 
 def network_mounts():
@@ -118,11 +122,24 @@ def row(path, folder, lines=None):
     return out + [lines] if lines is not None else out
 
 
-def by_name(kind, words):
+def by_time(kind, name, words, start, end):
+    out, till = [], time.time() + 3
+    called = [r for r in by_name(kind, name, False) if os.path.basename(r[0]).lower().find(" ".join(name)) >= 0][:5] if name else []
+    for p, d in names():
+        n = os.path.basename(p).lower()
+        if (d and kind != "folder") or not of_kind(n, d, kind) or not all(w in n for w in words): continue
+        t = changed(p)
+        if start <= t < end: out.append((t, p, d))
+        if time.time() > till: break
+    out.sort(reverse=True); had = {r[0] for r in called}
+    return called + [row(p, d) + [None, int(t * 1000)] for t, p, d in out if p not in had][:MANY]
+
+
+def by_name(kind, words, loose=True):
     phrase, every = " ".join(words), [(p, d) for p, d in names() if of_kind(os.path.basename(p), d, kind)]
     if not words:                                               # "pic " and nothing more: the latest ones
         every = sorted(((changed(p), p, d) for p, d in every[:50000]), reverse=True)
-        return [row(p, d) for _, p, d in every[:SHOWN]]
+        return [row(p, d) for _, p, d in every[:MANY]]
     found = []
     for p, d in every:
         rel = p[len(HOME):].lower(); name = rel[rel.rfind("/") + 1:]
@@ -130,15 +147,15 @@ def by_name(kind, words):
         inside = [w for w in words if w in name]
         if not inside: continue                                 # only its folder matches: the folder itself is listed
         starts = any(re.search(r"(?:^|[^a-z0-9])" + re.escape(w), name) for w in inside)
-        found.append((len(inside) == len(words), name.startswith(phrase), starts, -rel.count("/"), p, d))
-    if not found and len(every) <= 60000:
+        found.append((len(inside) == len(words), phrase in (name, os.path.splitext(name)[0]), name.startswith(phrase), starts, -rel.count("/"), p, d))
+    if not found and loose and len(every) <= 60000:
         for p, d in every:
             name = os.path.basename(p).lower()
-            if all(close(w, name) for w in words): found.append((0, 0, 0, -p.count("/"), p, d))
-    found.sort(key=lambda f: f[:4], reverse=True)
-    best = [(f[:3], changed(f[4]), f[4], f[5]) for f in found[:300]]
+            if all(close(w, name) for w in words): found.append((0, 0, 0, 0, -p.count("/"), p, d))
+    found.sort(key=lambda f: f[:5], reverse=True)
+    best = [(f[:4], changed(f[5]), f[5], f[6]) for f in found[:300]]
     best.sort(key=lambda b: b[:2], reverse=True)                # as good a match: the latest first
-    return [row(p, d) for _, t, p, d in best if t][:SHOWN]
+    return [row(p, d) for _, t, p, d in best if t][:MANY]
 
 
 def read(path):
@@ -194,7 +211,8 @@ def by_text(words):
 
 
 def main(a):
-    if len(a) < 2 or a[0] not in ("name", "text"): print("Use: framework-dots-find name [KIND] WORDS | text WORDS", file=sys.stderr); return 2
+    if len(a) == 6 and a[0] == "when": print(json.dumps(by_time(a[1], a[2].lower().split(), a[3].lower().split(), float(a[4]), float(a[5])))); return 0
+    if len(a) < 2 or a[0] not in ("name", "text"): print("Use: framework-dots-find name [KIND] WORDS | when KIND NAME WORDS FROM TO | text WORDS", file=sys.stderr); return 2
     words = a[-1].lower().split()
     out = by_text(words) if a[0] == "text" and words else by_name(a[1] if len(a) > 2 else "any", words) if a[0] == "name" else []
     print(json.dumps(out)); return 0

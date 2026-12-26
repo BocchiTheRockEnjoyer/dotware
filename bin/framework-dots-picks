@@ -5,6 +5,8 @@
 #   framework-dots-picks add TYPED ID        remembers that ID was opened after typing TYPED
 #   framework-dots-picks searched TYPED      remembers a search, for the Up arrow (the last 30, in search-history.json)
 #   framework-dots-picks searches            prints them, newest first
+#   framework-dots-picks pins                prints what's pinned to the start screen: [{ key, app | path | url, title, icon }, ...]
+#   framework-dots-picks pin JSON            pins something (at most 6); unpin KEY takes it off
 #   framework-dots-picks forget              forgets everything
 # An ID says what was opened: "APP:Firefox", "FILE:/home/you/notes.txt", "MARK:https://..." and so on.
 import json
@@ -15,6 +17,7 @@ import time
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
 FILE = os.path.join(DATA, "framework-dots", "search-picks.json")
 PAST = os.path.join(os.path.dirname(FILE), "search-history.json")
+PINS = os.path.join(os.path.dirname(FILE), "search-pins.json")
 HALF_LIFE = 30 * 86400      # a pick counts half as much after a month
 KEEP = 400                  # the most it remembers; the faintest go first
 
@@ -24,6 +27,15 @@ def searches():
         with open(PAST) as f:
             d = json.load(f)
         return [s for s in d if isinstance(s, str)] if isinstance(d, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def pins():
+    try:
+        with open(PINS) as f:
+            d = json.load(f)
+        return [p for p in d if isinstance(p, dict) and p.get("key")] if isinstance(d, list) else []
     except (OSError, ValueError):
         return []
 
@@ -72,13 +84,22 @@ def main(args):
                 os.remove(f)
             except FileNotFoundError:
                 pass
+    elif args[0] == "pins":              # a file that's gone (or on a drive that isn't in) stays pinned, but isn't shown
+        print(json.dumps([p for p in pins() if not p.get("path") or os.path.exists(p["path"])]))
+    elif args[0] == "pin" and len(args) == 2:
+        p, have = json.loads(args[1]), pins()
+        have = [h for h in have if h["key"] != p["key"]]
+        if sum(not h.get("path") or os.path.exists(h["path"]) for h in have) < 6:
+            save(have + [p], PINS)
+    elif args[0] == "unpin" and len(args) == 2:
+        save([p for p in pins() if p["key"] != args[1]], PINS)
     elif args[0] == "searches":
         print(json.dumps(searches()))
     elif args[0] == "searched" and len(args) == 2 and args[1].strip():
         s = args[1].strip()[:200]
         save([s] + [p for p in searches() if p != s][:29], PAST)
     else:
-        print("Use: framework-dots-picks [add TYPED ID | searched TYPED | searches | forget]", file=sys.stderr)
+        print("Use: framework-dots-picks [add TYPED ID | searched TYPED | searches | pins | pin JSON | unpin KEY | forget]", file=sys.stderr)
         return 2
     return 0
 

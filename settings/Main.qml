@@ -957,7 +957,7 @@ QQC2.ApplicationWindow {
                             }
                         }
                         Heading { text: "WHAT DOT SEARCH DOES"; visible: app.loaded && app.s["w.dotlauncher.searchClip"] !== undefined }
-                        WSetting { wkey: "w.dotlauncher.searchFiles"; name: "All your files"; about: "Any file or folder in your home, by name. <tt>pic beach</tt>, <tt>pdf invoice</tt> or <tt>folder music</tt> shows only that kind." }
+                        WSetting { wkey: "w.dotlauncher.searchFiles"; name: "All your files"; about: "Any file or folder in your home, by name. <tt>pic beach</tt>, <tt>pdf invoice</tt> or <tt>folder music</tt> shows only that kind, <tt>yesterday</tt> or <tt>pdf last month</tt> what changed then." }
                         WSetting { wkey: "w.dotlauncher.searchInside"; name: "Inside files"; about: "<tt>in: poster</tt> finds notes, PDFs and documents with that word in them. Keys and password files are never opened." }
                         WSetting { wkey: "w.dotlauncher.searchClip"; name: "Clipboard"; about: "<tt>clip</tt> lists what you've copied lately." }
                         WSetting { wkey: "w.dotlauncher.searchMoney"; name: "Money"; about: "<tt>10 usd in eur</tt>. The only one that goes online: it fetches the European Central Bank's daily rates when you type money." }

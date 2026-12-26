@@ -30,6 +30,9 @@ import org.kde.taskmanager as TaskManager
 // first shows only those: "pic beach", "pdf invoice", "folder music"; "pic " alone lists the latest. "in: poster" looks inside files.
 // Apps: slips ("fierfox") and initials ("ss") find them too, and an app's own actions are listed with it (framework-dots-apps).
 // Right on a result: more to do with it (its folder, its path, open it with another app...). Up, with nothing typed: your last searches.
+// Time: "yesterday", "pdf last month", "invoice this week" list what changed then, after anything that's called that.
+// Pins: Ctrl+P keeps an app, file, folder or bookmark at the start of the first row. Shift+Enter: the preview as big as the screen,
+// and the arrows go through the results. Colours: "#f3531a", "rgb(243, 83, 26)" or "hsl(16, 90%, 53%)" in each way of writing it.
 // It learns: what you open after typing something moves up the next time you type the same start (framework-dots-picks
 // keeps the list on this computer; picks fade over a few weeks, and Dot Settings can forget them all).
 // Contacts come from a phone paired with KDE Connect (framework-dots-contacts): "Call Sam" opens the phone's dialer with
@@ -73,8 +76,84 @@ Kicker.DashboardWindow {
     readonly property int appCount: 6
     property int tiles: 0               // how many of the rows, from the first, are app tiles (only before anything is typed)
     property var peeks: ({})            // what's in the files looked at so far: { path: what framework-dots-peek said }
-    readonly property var shown: held ? held.row : top                       // what the preview is about
-    onShownChanged: { var p = pathOf(shown); if (owner.cfg.preview && p && peeks[p] === undefined) look.restart() }
+    readonly property var shown: big ? reel[reelAt] : held ? held.row : top                       // what the preview is about
+    onShownChanged: { var p = pathOf(shown); if ((owner.cfg.preview || big) && p && (peeks[p] === undefined || (big && !peeks[p].full))) look.restart() }
+    // ---- the big preview: Shift+Enter, then the arrows ----
+    property var reel: []               // the results it goes through: files, folders and clipboard items
+    property int reelAt: -1
+    readonly property bool big: reelAt >= 0 && reelAt < reel.length
+    function canLook(r) { return !!r && !r.more && (pathOf(r) !== "" || !!r.clip) }
+    function lookBig() {
+        var r = shown; if (!canLook(r)) return false
+        var list = rows.filter(canLook), have = {}
+        if (held) list = [held.row]
+        else { list.forEach(x => have[pathOf(x)] = true); if (input.text !== "") hits().forEach(x => { if (!have[x.path]) list.push(x) }) }    // the ones there was no room for, too
+        reel = list; reelAt = Math.max(0, list.indexOf(r)); onShown()
+        return true
+    }
+    function flip(d) { reelAt = Math.max(0, Math.min(reel.length - 1, reelAt + d)) }
+    function lookSmall() { var k = rows.indexOf(reel[reelAt]); if (k >= 0 && !held) pick = k; reelAt = -1; reel = [] }
+    function onShown() { shownChanged() }
+    // ---- pins: kept at the start of the first row ----
+    property var pins: []               // [{ key, app | path | url, title, icon, folder }] (framework-dots-picks)
+    function pinOf(r) {
+        if (!r) return null
+        if (r.pin) return r.pin
+        var p = pathOf(r), k = p ? p.lastIndexOf("/") : 0
+        if (p) return { key: "FILE:" + p, path: p, title: p.slice(k + 1) || "/", icon: typeof r.icon === "string" ? r.icon : "text-x-generic", folder: r.label === "FOLDER" }
+        if (r.mark) return { key: "MARK:" + r.url, url: r.url, title: r.title, icon: "bookmarks-symbolic" }
+        var a = r.label === "APP" || r.label === "SETTING" ? appList.find(x => x.name === r.title && x.page === (r.label === "SETTING")) : null
+        return a ? { key: "APP:" + a.id, app: a.id, title: a.name, icon: a.icon, page: a.page } : null
+    }
+    function pinned(r) { var p = pinOf(r); return !!p && pins.some(x => x.key === p.key) }
+    function pinRow(p) {
+        var r = p.app ? { app: true, id: p.app, label: p.page ? "SETTING" : "APP" } : p.path ? { file: true, path: p.path, label: p.folder ? "FOLDER" : "FILE" } : { mark: true, url: p.url, label: "BOOKMARK" }
+        return Object.assign(r, { pin: p, title: p.title, sub: "", icon: p.icon, verb: "Open" })
+    }
+    function togglePin(r) {
+        var p = pinOf(r); if (!p) return false
+        var on = pins.some(x => x.key === p.key); if (!on && pins.length >= appCount) return false
+        learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" " + (on ? "unpin " + qq(p.key) : "pin " + qq(JSON.stringify(p))) + " >/dev/null 2>&1 # " + Date.now())
+        pins = on ? pins.filter(x => x.key !== p.key) : pins.concat([p])
+        if (held) letGo(); else rebuild()
+        return true
+    }
+    // ---- colours: "#f3531a", "#f51", "rgb(243, 83, 26)", "hsl(16, 90%, 53%)" ----
+    function findColours(q) {
+        var t = q.trim().toLowerCase(), m, c = null
+        if ((m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(t))) { var h = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]; c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) }
+        else if ((m = /^rgb\s*\(?\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})\s*\)?$/.exec(t))) { c = [m[1], m[2], m[3]].map(Number); if (c.some(x => x > 255)) c = null }
+        else if ((m = /^hsl\s*\(?\s*(\d{1,3})(?:deg|\u00b0)?[\s,]+(\d{1,3})%?[\s,]+(\d{1,3})%?\s*\)?$/.exec(t)) && m[1] <= 360 && m[2] <= 100 && m[3] <= 100) {
+            var s = m[2] / 100, l = m[3] / 100, a = s * Math.min(l, 1 - l)
+            c = [0, 8, 4].map(n => { var k = (n + m[1] / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))) })
+        }
+        if (!c) return []
+        var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, li = (hi + lo) / 2
+        var hu = !d ? 0 : hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4, sa = d ? d / (1 - Math.abs(2 * li - 1)) : 0
+        var hex = "#" + c.map(x => ("0" + x.toString(16)).slice(-2)).join("")
+        var out = [hex, "rgb(" + c.join(", ") + ")", "hsl(" + Math.round(hu * 60) % 360 + ", " + Math.round(sa * 100) + "%, " + Math.round(li * 100) + "%)"].map(x => ({ colour: hex, copyText: x, title: x, sub: "Copy", verb: "Copy", label: "COLOUR", say: "" }))
+        return out.concat([{ colour: hex, accent: true, title: "Make it the accent colour", sub: "Everywhere", verb: "", label: "COLOUR", say: "" }])
+    }
+    // ---- time: "yesterday", "pdf last month": { words: what's before it, from, to } in seconds ----
+    readonly property var months: ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+    readonly property var weekdays: ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    function whenOf(q, kind) {
+        var m = /^(.*?)\s*\b(?:from\s+|in\s+|on\s+)?(today|yesterday|(this|last)\s+(week|month|year)|(last\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)|(last\s+)?(january|february|march|april|may|june|july|august|september|october|november|december)(?:\s+(\d{4}))?)$/i.exec(q.trim())
+        if (!m) return null
+        var bare = !m[1].trim() && !kind
+        if (bare && (m[6] || m[8]) && !m[5] && !m[7] && !m[9]) return null             // "may" or "friday" on their own are just words
+        var n = new Date(), y = n.getFullYear(), mo = n.getMonth(), d = n.getDate(), a, b, w = m[2].toLowerCase(), last = (m[3] || "").toLowerCase() === "last" ? 1 : 0
+        if (w === "today") { a = new Date(y, mo, d); b = new Date(y, mo, d + 1) }
+        else if (w === "yesterday") { a = new Date(y, mo, d - 1); b = new Date(y, mo, d) }
+        else if (m[4]) {
+            var u = m[4].toLowerCase()
+            if (u === "week") { var s = d - (n.getDay() - Qt.locale().firstDayOfWeek + 7) % 7 - 7 * last; a = new Date(y, mo, s); b = new Date(y, mo, s + 7) }
+            else if (u === "month") { a = new Date(y, mo - last, 1); b = new Date(y, mo - last + 1, 1) }
+            else { a = new Date(y - last, 0, 1); b = new Date(y - last + 1, 0, 1) }
+        } else if (m[6]) { var back = (n.getDay() - weekdays.indexOf(m[6].toLowerCase()) + 7) % 7 || (m[5] ? 7 : 0); a = new Date(y, mo, d - back); b = new Date(y, mo, d - back + 1) }
+        else { var k = months.indexOf(m[8].toLowerCase()), yy = m[9] ? Number(m[9]) : k > mo || (k === mo && m[7]) ? y - 1 : y; a = new Date(yy, k, 1); b = new Date(yy, k + 1, 1) }
+        return { words: m[1].trim(), from: a.getTime() / 1000, to: b.getTime() / 1000 }
+    }
     // ---- finding files (framework-dots-find) ----
     property var found: ({ key: "", rows: [] })          // what it found, and for what
     property bool finding: false
@@ -89,6 +168,8 @@ Kicker.DashboardWindow {
         var q = input.text, ins = insideOf(q), f = filterOf(q)
         if (ins !== null) return ins.length >= 3 ? ["text", ins] : null
         if (!owner.cfg.searchFiles || clipMode(q) !== null || keyedSite(q)) return null
+        var w = whenOf(f ? f.words : q, !!f)
+        if (w) return ["when", f ? f.kind : "any", f ? f.words : q.trim(), w.words, String(w.from), String(w.to)]
         return f ? ["name", f.kind, f.words] : q.trim().length >= 3 ? ["name", "any", q.trim()] : null
     }
     // the files for what's typed; until those are in, the ones from a letter ago that still fit
@@ -101,7 +182,7 @@ Kicker.DashboardWindow {
             var ws = w[2].toLowerCase().split(/\s+/)
             list = list.filter(f => { var n = f[0].slice(f[0].lastIndexOf("/") + 1).toLowerCase(); return ws.every(x => n.indexOf(x) >= 0) })
         }
-        return list.map(f => ({ file: true, path: f[0], title: f[0].slice(f[0].lastIndexOf("/") + 1), sub: f[2], verb: "Open", label: f[1] ? "FOLDER" : "FILE", icon: f[3], lines: f[4] }))
+        return list.map(f => ({ file: true, path: f[0], title: f[0].slice(f[0].lastIndexOf("/") + 1), sub: f[2], verb: "Open", label: f[1] ? "FOLDER" : "FILE", icon: f[3], lines: f[4], at: f[5] }))
     }
     // ---- apps: slips, initials and their own actions (framework-dots-apps) ----
     property var appList: []            // [{ id, name, icon, page, acts: [[id, name]] }]
@@ -157,14 +238,16 @@ Kicker.DashboardWindow {
             out = [row("open", "Open", w.length ? "in " + w[0][1] : "", r.icon), row("folder", "Show in its folder", "Ctrl+Enter", "folder-symbolic"), row("copy", "Copy its path", "Ctrl+C", "edit-copy-symbolic", { text: p })]
             w.slice(1).forEach(a => out.push(row("with", "Open with " + a[1], "", a[2], { id: a[0], path: "", file: false, target: p })))
         } else if (url) out = [row("open", "Open", "", "internet-web-browser-symbolic"), row("copy", "Copy its address", "Ctrl+C", "edit-copy-symbolic", { text: url })]
-        else if (r.label === "APP") {
-            var a = appList.find(x => x.name === r.title && !x.page)
-            if (a && a.acts.length) out = [row("open", "Open", "", r.icon)].concat(a.acts.map(x => row("act", x[1], "", r.icon, { id: a.id, act: x[0] })))
+        else if (r.label === "APP" || r.label === "SETTING") {
+            var a = appList.find(x => x.name === r.title && x.page === (r.label === "SETTING"))
+            if (a) out = [row("open", "Open", "", r.icon)].concat(a.acts.map(x => row("act", x[1], "", r.icon, { id: a.id, act: x[0] })))
         }
+        if (canLook(r)) out.splice(1, 0, row("big", "Look closer", "Shift+Enter", "zoom-in-symbolic"))
+        if (out.length && pinOf(r)) { var on = pinned(r), full = !on && pins.length >= appCount; out.splice(p ? 4 : Math.min(2, out.length), 0, row("pin", on ? "Unpin from the start" : "Pin to the start", full ? "6 is the most" : "Ctrl+P", "window-pin-symbolic")) }
         return out.slice(0, most)
     }
     function hold(k) {
-        if (held || k < tiles || !moreOf(rows[k]).length) return
+        if (held || !moreOf(rows[k]).length) return
         held = { row: rows[k], pick: k }; pick = 0
         var p = pathOf(held.row); if (p && !openers[p]) withApps.connectSource("python3 \"$HOME/.local/bin/framework-dots-apps\" with " + qq(p) + " 2>/dev/null")
         rebuild()
@@ -208,7 +291,9 @@ Kicker.DashboardWindow {
         property var row: null
         readonly property var glyph: row && spot.glyphs[row.label] || null
         height: width
-        Kirigami.Icon { anchors.fill: parent; roundToIconSize: false; visible: !ri.glyph; source: ri.row && !ri.glyph ? spot.iconOf(ri.row) : ""; fallback: "text-x-generic" }
+        readonly property string colour: row && row.colour || ""
+        Rectangle { anchors.centerIn: parent; visible: ri.colour !== ""; width: Math.round(parent.width * 0.8); height: width; radius: width / 2; color: ri.colour || "transparent"; border.width: 1; border.color: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, 0.25) }
+        Kirigami.Icon { anchors.fill: parent; roundToIconSize: false; visible: !ri.glyph && ri.colour === ""; source: ri.row && !ri.glyph && !ri.colour ? spot.iconOf(ri.row) : ""; fallback: "text-x-generic" }
         DotIcon { anchors.centerIn: parent; visible: !!ri.glyph; rows: ri.glyph || []; pitch: ri.width / 11; color: page.ink }
     }
     function iconOf(r) { return r.icon || icons[r.label] || "edit-find-symbolic" }
@@ -216,7 +301,8 @@ Kicker.DashboardWindow {
     readonly property var kinds: ({ "APP": "App", "SETTING": "Setting", "OPEN NOW": "Open window", "TAB": "Browser tab", "MATHS": "Maths", "CONVERT": "Conversion", "COMMAND": "Command", "WEB": "Web", "SEARCH": "Web", "TIMER": "Timer", "QUIET": "Do Not Disturb", "LOOK": "Look" })
     function whereOf(r) {
         if (r.lines && !page.side) return short(r.lines[0], 60)
-        if (r.more) return r.sub
+        if (r.more || r.colour) return r.sub
+        if (r.at) return whenText(r.at)
         if (kinds[r.label]) return kinds[r.label]
         if (r.file) return r.sub.replace(/^~\//, "").replace(/(.)\/(?=.)/g, "$1 / ")
         return r.sub || r.label.charAt(0) + r.label.slice(1).toLowerCase()
@@ -234,8 +320,13 @@ Kicker.DashboardWindow {
     }
     function pathOf(r) { return !r ? "" : r.file ? r.path : r.path || "" }
     function facts(r, p) {
+        if (r.colour) return "Colour"
         if (!p || !p.kind) return r.file ? whereOf(r) : [kinds[r.label] || "", r.sub].filter(x => x).join("  \u00b7  ")
         return [p.kind, p.w ? p.w + " \u00d7 " + p.h : "", p.count !== undefined ? p.count + (p.count === 1 ? " item" : " items") : p.size < 1024 ? p.size + " bytes" : p.size < 1048576 ? Math.round(p.size / 1024) + " KB" : gb(p.size)].filter(x => x).join("  \u00b7  ")
+    }
+    function whenText(ms) {
+        var d = new Date(ms), days = (Date.now() - ms) / 86400000
+        return days < 6 ? Qt.locale().dayName(d.getDay(), Locale.ShortFormat) + " " + Qt.formatTime(d, hm) : Qt.formatDate(d, d.getFullYear() === new Date().getFullYear() ? "d MMM" : "d MMM yyyy")
     }
     function changed(ms) {
         var d = new Date(ms), day = new Date(); day.setHours(0, 0, 0, 0)
@@ -602,6 +693,7 @@ Kicker.DashboardWindow {
         if (held) { tiles = 0; rows = moreOf(held.row); pick = Math.min(pick, Math.max(0, rows.length - 1)); return }
         if (q.trim() === "") {                                         // nothing typed yet: the latest files and folders
             var had = {}
+            pins.forEach(p => { out.push(pinRow(p)); had[p.title] = true })               // yours first
             for (var a = 0; a < 2 && cfg.appsEmpty; a++) {              // the apps used most, then the launcher's favourites until the row is full
                 var from = a ? favourites : popular
                 for (var b = 0; b < from.count && out.length < appCount; b++) {
@@ -624,6 +716,7 @@ Kicker.DashboardWindow {
             pick = Math.min(pick, Math.max(0, out.length - 1))
             return
         }
+        var tints = findColours(q); if (tints.length) { rows = tints; pick = Math.min(pick, tints.length - 1); return }
         if (insideOf(q) !== null) { rows = hits().slice(0, spot.most); pick = Math.min(pick, Math.max(0, rows.length - 1)); return }
         var fl = filterOf(q), extra = hits()
         if (fl && finding && !extra.length) return                    // in a moment
@@ -688,6 +781,8 @@ Kicker.DashboardWindow {
     function more(r) {
         if (r.more === "open") { open(held.row); return }
         if (r.more === "folder") { showInFolder(pathOf(held.row)); return }
+        if (r.more === "big") { lookBig(); return }
+        if (r.more === "pin") { togglePin(held.row); return }
         if (r.more === "copy") { copy(r.text); return }
         browser.connectSource("setsid -f python3 \"$HOME/.local/bin/framework-dots-apps\" " + (r.more === "act" ? "act " + qq(r.id) + " " + qq(r.act) : "open " + qq(r.id) + " " + qq(r.target)) + " >/dev/null 2>&1 # " + Date.now())
         done()
@@ -707,6 +802,7 @@ Kicker.DashboardWindow {
             osd.connectSource("busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService showText ss application-exit " + qq("Closing " + r.title.slice(5)) + " >/dev/null 2>&1 # " + Date.now())
             done(); return
         }
+        if (r.accent) { browser.connectSource("setsid -f \"$HOME/.local/bin/framework-dots-settings\" set accent " + qq(r.colour) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
         if (r.copyText !== undefined) {
             if (r.copyText === "") { done(); return }
             browser.connectSource("python3 \"$HOME/.local/bin/framework-dots-clipboard\" copy " + qq(r.copyText) + " >/dev/null 2>&1 # " + Date.now())
@@ -740,10 +836,10 @@ Kicker.DashboardWindow {
     }
     function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
 
-    onKeyEscapePressed: held ? letGo() : input.text !== "" ? input.clear() : done()
+    onKeyEscapePressed: big ? lookSmall() : held ? letGo() : input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
     onMostRecentChanged: Qt.callLater(rebuild)
-    onVisibleChanged: if (visible) { held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
+    onVisibleChanged: if (visible) { reelAt = -1; reel = []; pinList.connectSource(pinList.cmd()); held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
 
     mainItem: MouseArea {
         id: page
@@ -832,20 +928,28 @@ Kicker.DashboardWindow {
             }
         }
         P5Support.DataSource {
+            id: pinList
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-picks\" pins 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) { disconnectSource(c); try { spot.pins = JSON.parse(data["stdout"] || "[]").slice(0, spot.appCount) } catch (e) { spot.pins = [] } Qt.callLater(spot.rebuild) }
+        }
+        P5Support.DataSource {
             id: pastList
             engine: "executable"
             function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-picks\" searches 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) { disconnectSource(c); try { spot.past = JSON.parse(data["stdout"] || "[]") } catch (e) { spot.past = [] } }
         }
         // a look into the file or folder you're on, once you've stayed on it a moment
-        Timer { id: look; interval: 70; onTriggered: { var p = spot.pathOf(spot.shown); if (p) peeker.connectSource("python3 \"$HOME/.local/bin/framework-dots-peek\" " + spot.qq(p) + " 2>/dev/null") } }
+        Timer { id: look; interval: 70; onTriggered: { var p = spot.pathOf(spot.shown); if (p) peeker.ask(p, spot.big) } }
         P5Support.DataSource {
             id: peeker
             engine: "executable"
+            property var asked: ({})
+            function ask(p, full) { var c = "python3 \"$HOME/.local/bin/framework-dots-peek\" " + (full ? "full " : "") + spot.qq(p) + " 2>/dev/null"; asked[c] = [p, full]; connectSource(c) }
             onNewData: function (c, data) {
                 disconnectSource(c)
-                var p = c.slice(c.indexOf("framework-dots-peek\" ") + 21, -12).slice(1, -1).replace(/'\\''/g, "'")
-                try { var all = Object.assign({}, spot.peeks); all[p] = JSON.parse(data["stdout"] || "{}"); spot.peeks = all } catch (e) {}
+                var a = asked[c]; delete asked[c]; if (!a) return
+                try { var all = Object.assign({}, spot.peeks), got = JSON.parse(data["stdout"] || "{}"); got.full = a[1]; if (a[1] || !all[a[0]]) all[a[0]] = got; spot.peeks = all } catch (e) {}
             }
         }
         // the default browser: Firefox-based ones (Floorp, Firefox, LibreWolf, Zen...) search with their own engine
@@ -909,7 +1013,7 @@ Kicker.DashboardWindow {
             function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-picks\" 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) {
                 disconnectSource(c)
-                if (/ (add|searched) /.test(c)) return
+                if (/ (add|searched|pin|unpin) /.test(c)) return
                 try { var l = JSON.parse(data["stdout"] || "[]"); spot.picks = Array.isArray(l) ? l : [] } catch (e) { spot.picks = [] }
                 Qt.callLater(spot.rebuild)
             }
@@ -1035,16 +1139,19 @@ Kicker.DashboardWindow {
             id: input
             width: 1; height: 1; opacity: 0
             focus: true
-            onTextChanged: { spot.held = null; if (spot.back >= 0 && text !== spot.past[spot.back]) spot.back = -1; runner.query = spot.insideOf(text) !== null ? "" : text; spot.pick = 0; spot.finding = !!spot.want(); seek.restart(); if (text !== "") ripple.drop(); Qt.callLater(spot.rebuild) }
-            Keys.onUpPressed: if (!spot.older()) spot.step(0, -1)
-            Keys.onDownPressed: spot.step(0, 1)
-            Keys.onLeftPressed: spot.held ? spot.letGo() : spot.step(-1, 0)
-            Keys.onRightPressed: spot.pick < spot.tiles ? spot.step(1, 0) : spot.hold(spot.pick)
-            Keys.onTabPressed: if (head.ghost) { text = text + head.ghost; cursorPosition = text.length }
+            onTextChanged: { spot.reelAt = -1; spot.held = null; if (spot.back >= 0 && text !== spot.past[spot.back]) spot.back = -1; runner.query = spot.insideOf(text) !== null ? "" : text; spot.pick = 0; spot.finding = !!spot.want(); seek.restart(); if (text !== "") ripple.drop(); Qt.callLater(spot.rebuild) }
+            Keys.onUpPressed: if (spot.big) spot.flip(-1); else if (!spot.older()) spot.step(0, -1)
+            Keys.onDownPressed: spot.big ? spot.flip(1) : spot.step(0, 1)
+            Keys.onLeftPressed: spot.big ? spot.flip(-1) : spot.held ? spot.letGo() : spot.step(-1, 0)
+            Keys.onRightPressed: spot.big ? spot.flip(1) : spot.pick < spot.tiles ? spot.step(1, 0) : spot.hold(spot.pick)
+            Keys.onTabPressed: if (head.ghost && !spot.big) { text = text + head.ghost; cursorPosition = text.length }
             Keys.onReturnPressed: event => enter(event)
             Keys.onEnterPressed: event => enter(event)
-            function enter(event) { var p = spot.pathOf(spot.shown); if (p && event.modifiers & Qt.ControlModifier) spot.showInFolder(p); else spot.run(spot.pick) }
+            function enter(event) { var p = spot.pathOf(spot.shown); if (p && event.modifiers & Qt.ControlModifier) spot.showInFolder(p); else if (event.modifiers & Qt.ShiftModifier && (spot.big || spot.canLook(spot.shown))) { if (spot.big) spot.lookSmall(); else spot.lookBig() } else if (spot.big) spot.open(spot.reel[spot.reelAt]); else spot.run(spot.pick) }
             Keys.onPressed: event => {
+                if (spot.big && event.key === Qt.Key_Space) { event.accepted = true; spot.lookSmall(); return }
+                if (spot.big && (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)) { event.accepted = true; large.scroll(event.key === Qt.Key_PageDown ? 1 : -1); return }
+                if (event.key === Qt.Key_P && event.modifiers === Qt.ControlModifier && !spot.big) { event.accepted = true; spot.togglePin(spot.shown); return }
                 var t = event.key === Qt.Key_C && event.modifiers === Qt.ControlModifier ? spot.pathOf(spot.shown) || spot.addressOf(spot.shown) : ""
                 if (t) { event.accepted = true; spot.copy(t) }
             }
@@ -1096,11 +1203,13 @@ Kicker.DashboardWindow {
         // ---- before you type: the apps you use most ----
         readonly property real start: head.y + head.height + rowH * 0.6
         readonly property real tileH: rowH * 2.5
-        Label { id: appsLabel; visible: spot.tiles > 0; x: page.edge + page.pad; y: page.start; text: "APPS" }
+        Label { id: appsLabel; visible: spot.tiles > 0; x: page.edge + page.pad; y: page.start; text: spot.pins.length ? "PINNED" : "APPS" }
+        Label { visible: spot.tiles > spot.pins.length && spot.pins.length > 0; x: tileRow.x + spot.pins.length * (tileRow.tileW + tileRow.spacing) + page.pad; y: page.start; text: "APPS" }
         Row {
             id: tileRow
             x: page.edge; y: appsLabel.y + appsLabel.height + page.rowH * 0.25
             spacing: page.dotW * 1.4
+            readonly property real tileW: (page.wide - (spot.appCount - 1) * spacing) / spot.appCount
             Repeater {
                 model: spot.rows.slice(0, spot.tiles)
                 MouseArea {
@@ -1108,10 +1217,10 @@ Kicker.DashboardWindow {
                     required property var modelData
                     required property int index
                     readonly property bool on: index === spot.pick
-                    width: (page.wide - (spot.appCount - 1) * tileRow.spacing) / spot.appCount; height: page.tileH
+                    width: tileRow.tileW; height: page.tileH; acceptedButtons: Qt.LeftButton | Qt.RightButton
                     hoverEnabled: true
                     onPositionChanged: mouse => spot.hover(tile, mouse, index)
-                    onClicked: spot.run(index)
+                    onClicked: mouse => mouse.button === Qt.RightButton ? spot.hold(index) : spot.run(index)
                     Accessible.role: Accessible.Button; Accessible.name: modelData.title; Accessible.onPressAction: spot.run(index)
                     Rectangle {
                         anchors.fill: parent; radius: 8; color: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, tile.on ? 0.12 : 0.05)
@@ -1119,7 +1228,7 @@ Kicker.DashboardWindow {
                         Behavior on color { ColorAnimation { duration: 120 } }
                         Behavior on border.color { ColorAnimation { duration: 120 } }
                     }
-                    Kirigami.Icon { width: page.rowH * 1.05; height: width; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.17; source: tile.modelData.icon; fallback: "application-x-executable" }
+                    Kirigami.Icon { width: page.rowH * 1.05; height: width; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.17; source: spot.iconOf(tile.modelData); fallback: "application-x-executable" }
                     Words { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.7; width: Math.min(implicitWidth, parent.width - page.dotW * 1.6); text: tile.modelData.title; opacity: tile.on ? 1 : 0.75 }
                 }
             }
@@ -1194,9 +1303,10 @@ Kicker.DashboardWindow {
             readonly property var r: spot.shown
             readonly property var p: r && spot.pathOf(r) ? spot.peeks[spot.pathOf(r)] || null : null       // what framework-dots-peek said about it
             readonly property var hit: r && r.lines || null                    // what was found inside it
-            readonly property string words: hit ? hit.slice(1).join("\n") : r && r.clip ? r.text.split("\n").slice(0, 40).join("\n") : p && p.text || ""
+            readonly property string colour: r && r.colour || ""
+            readonly property string words: hit ? hit.slice(1).join("\n") : r && r.clip ? r.text.split("\n").slice(0, 40).join("\n") : (p && p.text || "").split("\n").slice(0, 40).join("\n")
             readonly property string shot: p && p.image ? "file://" + String(p.image).split("/").map(encodeURIComponent).join("/") : ""
-            readonly property var items: p && p.items || []
+            readonly property var items: (p && p.items || []).slice(0, 9)
             readonly property bool plain: shot === "" && words === "" && !items.length
             visible: page.side && !!r && (!!spot.held || spot.pick >= spot.tiles)
             x: page.edge + page.listW + page.dotW * 3; width: page.wide - page.listW - page.dotW * 3
@@ -1237,9 +1347,22 @@ Kicker.DashboardWindow {
                 }
                 RowIcon {
                     anchors.centerIn: parent; width: Math.round(Math.min(200, parent.height * 0.62, parent.width * 0.62))
-                    visible: card.plain && !!card.r && !card.r.eq; row: visible ? card.r : null
+                    visible: card.plain && !!card.r && !card.r.eq && card.colour === ""; row: visible ? card.r : null
                 }
             }
+            // a colour, as a disc of dots
+            Canvas {
+                id: disc
+                anchors.centerIn: view; visible: card.colour !== ""; width: Math.round(Math.min(view.width, view.height) * 0.8); height: width
+                property string tint: card.colour
+                onTintChanged: requestPaint(); onWidthChanged: requestPaint()
+                onPaint: {
+                    var c = getContext("2d"), n = 21, s = width / n; c.reset(); if (!tint) return
+                    c.fillStyle = tint
+                    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (Math.hypot(x - 10, y - 10) <= 10.3) { c.beginPath(); c.arc((x + 0.5) * s, (y + 0.5) * s, s * 0.44, 0, 6.2832); c.fill() }
+                }
+            }
+            MouseArea { anchors.fill: parent; enabled: spot.canLook(spot.shown); cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: spot.lookBig() }
             Column {
                 id: about
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: page.dotW * 1.4 }
@@ -1254,9 +1377,68 @@ Kicker.DashboardWindow {
         Label {
             id: hints
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: page.rowH }
-            text: spot.held ? "ENTER CHOOSE    LEFT GO BACK" : input.text === "" ? "ARROWS CHOOSE    ENTER OPEN" + (spot.past.length ? "    UP LAST SEARCH" : "") + "    ESC CLOSE"
-                : "ENTER OPEN" + (spot.moreOf(spot.top).length ? "    RIGHT MORE" : "") + (head.ghost ? "    TAB FINISH THE WORD" : "") + "    ESC CLOSE"
+            text: spot.held ? "ENTER CHOOSE    LEFT GO BACK" : input.text === "" ? "ARROWS CHOOSE    ENTER OPEN" + (spot.pick < spot.tiles && spot.pinOf(spot.top) ? "    CTRL+P " + (spot.pinned(spot.top) ? "UNPIN" : "PIN") : "") + (spot.past.length ? "    UP LAST SEARCH" : "") + "    ESC CLOSE"
+                : (spot.top && spot.top.verb === "Copy" ? "ENTER COPY" : "ENTER OPEN") + (spot.canLook(spot.top) ? "    SHIFT+ENTER BIGGER" : "") + (spot.moreOf(spot.top).length ? "    RIGHT MORE" : "") + (head.ghost ? "    TAB FINISH THE WORD" : "") + "    ESC CLOSE"
             opacity: 0.35
+        }
+
+        // ---- the big preview ----
+        MouseArea {
+            id: large
+            anchors.fill: parent; z: 5; visible: opacity > 0; opacity: spot.big ? 1 : 0; hoverEnabled: visible
+            Behavior on opacity { NumberAnimation { duration: Math.min(140, Kirigami.Units.longDuration) } }
+            property var r: null                                    // stays while it fades away
+            readonly property var now: spot.big ? spot.reel[spot.reelAt] : null
+            onNowChanged: if (now) { r = now; flick.contentY = 0 }
+            readonly property var p: r && spot.pathOf(r) ? spot.peeks[spot.pathOf(r)] || null : null
+            readonly property string shot: p && p.image ? "file://" + String(p.image).split("/").map(encodeURIComponent).join("/") : ""
+            readonly property string words: r && r.clip ? r.text : p && p.text || ""
+            readonly property var items: p && p.items || []
+            function scroll(d) { flick.contentY = Math.max(0, Math.min(Math.max(0, flick.contentHeight - flick.height), flick.contentY + d * flick.height * 0.85)) }
+            onClicked: spot.lookSmall()
+            onWheel: wheel => { flick.contentY = Math.max(0, Math.min(Math.max(0, flick.contentHeight - flick.height), flick.contentY - wheel.angleDelta.y)) }
+            Rectangle { anchors.fill: parent; color: page.dark ? "#0b0b0b" : "#f4f4f4" }
+            Item {
+                id: stage
+                anchors { fill: parent; margins: page.rowH; bottomMargin: caption.height + page.rowH * 1.6 }
+                Image {
+                    anchors.fill: parent; visible: large.shot !== ""; source: visible && large.visible ? large.shot : ""
+                    asynchronous: true; mipmap: true; autoTransform: true; sourceSize: Qt.size(4096, 4096)
+                    fillMode: large.p && large.p.w && large.p.w <= width && large.p.h <= height ? Image.Pad : Image.PreserveAspectFit      // small ones stay their own size
+                }
+                Flickable {
+                    id: flick
+                    anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                    width: Math.min(parent.width, page.dotW * 110); visible: large.shot === "" && large.words !== ""
+                    clip: true; interactive: false; contentHeight: story.implicitHeight
+                    Behavior on contentY { NumberAnimation { duration: Math.min(120, Kirigami.Units.longDuration); easing.type: Easing.OutCubic } }
+                    Text { id: story; width: flick.width; text: flick.visible ? large.words : ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; font.family: "Space Mono"; font.pointSize: page.pt * 1.2; lineHeight: 1.15; color: page.ink; opacity: 0.85 }
+                }
+                Grid {
+                    id: shelf
+                    anchors.horizontalCenter: parent.horizontalCenter; visible: large.shot === "" && large.items.length > 0
+                    readonly property int fits: Math.max(1, Math.floor(stage.height / (page.rowH * 0.9)))
+                    flow: Grid.TopToBottom; rows: Math.min(fits, 20); columnSpacing: page.dotW * 3
+                    Repeater {
+                        model: shelf.visible ? large.items.slice(0, shelf.rows * 3) : []
+                        Item {
+                            required property var modelData
+                            width: Math.min(stage.width / 3 - page.dotW * 3, page.dotW * 36); height: page.rowH * 0.9
+                            Kirigami.Icon { id: si; width: 22; height: 22; anchors.verticalCenter: parent.verticalCenter; source: parent.modelData[1] ? "folder-symbolic" : "text-x-generic"; opacity: 0.8 }
+                            Words { x: si.width + page.dotW * 1.2; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[0]; font.pointSize: page.pt * 1.25 }
+                        }
+                    }
+                }
+                RowIcon { anchors.centerIn: parent; width: Math.min(220, parent.height * 0.5); visible: !!large.p && large.shot === "" && large.words === "" && !large.items.length; row: visible ? large.r : null }
+            }
+            Column {
+                id: caption
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: page.rowH }
+                Words { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(implicitWidth, parent.width); text: large.r ? large.r.title : ""; font.bold: true; font.pointSize: page.pt * 1.4; elide: Text.ElideMiddle }
+                Words { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(implicitWidth, parent.width); text: large.r ? [spot.facts(large.r, large.p), spot.reel.length > 1 ? spot.reelAt + 1 + " of " + spot.reel.length : ""].filter(x => x).join("  \u00b7  ") : ""; opacity: 0.6 }
+                Item { width: 1; height: page.rowH * 0.3 }
+                Label { anchors.horizontalCenter: parent.horizontalCenter; opacity: 0.35; text: (spot.reel.length > 1 ? "ARROWS NEXT    " : "") + (flick.visible && flick.contentHeight > flick.height ? "PAGE DOWN SCROLL    " : "") + "ENTER OPEN    ESC GO BACK" }
+            }
         }
     }
 }

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Dotware: a look inside a file or folder, for Dot Search's preview. Prints JSON; nothing leaves this computer.
-#   framework-dots-peek PATH
+#   framework-dots-peek [full] PATH      full: more lines and more of a folder, for the big preview
 # { kind, size, time (ms), image (a picture to show), w, h, text (its first lines), items ([[name, is folder], ...]), count }
 # Hidden files, keys and password files only get their name and size: what's in them shouldn't turn up on the screen.
-import hashlib, json, mimetypes, os, stat, struct, sys
+import hashlib, json, mimetypes, os, shutil, stat, struct, subprocess, sys
 from urllib.parse import quote
 
 CACHE = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
@@ -36,20 +36,36 @@ def thumbnail(path):
     return next((p for p in (os.path.join(CACHE, "thumbnails", d, name) for d in ("x-large", "large", "normal")) if os.path.isfile(p)), "")
 
 
-def first_lines(path):
-    with open(path, "rb") as f: data = f.read(6000)
+def first_page(path, st):
+    """a PDF's first page as a picture, kept in memory until you log out"""
+    run = os.environ.get("XDG_RUNTIME_DIR")
+    if not run or not shutil.which("pdftoppm"): return ""
+    out = os.path.join(run, "framework-dots", "pages", hashlib.md5(("%s %s %s" % (path, st.st_mtime, st.st_size)).encode("utf-8", "replace")).hexdigest())
+    if os.path.isfile(out + ".png"): return out + ".png"
+    try:
+        os.makedirs(os.path.dirname(out), mode=0o700, exist_ok=True)
+        old = sorted((os.path.join(os.path.dirname(out), n) for n in os.listdir(os.path.dirname(out))), key=os.path.getmtime)
+        for p in old[:-40]: os.remove(p)
+        new = "%s.%d" % (out, os.getpid())
+        subprocess.run(["pdftoppm", "-q", "-png", "-singlefile", "-scale-to", "1600", "-f", "1", "-l", "1", path, new], timeout=5, stderr=subprocess.DEVNULL)
+        os.replace(new + ".png", out + ".png"); return out + ".png"
+    except (OSError, subprocess.SubprocessError): return ""
+
+
+def first_lines(path, most):
+    with open(path, "rb") as f: data = f.read(most * 250)
     if b"\0" in data: return ""
     text = data.decode("utf-8", "replace")
     if text[:-1].count("\ufffd") > 2: return ""
-    return "\n".join(l[:160].replace("\t", "    ") for l in text.splitlines()[:24])
+    return "\n".join(l[:160].replace("\t", "    ") for l in text.splitlines()[:most])
 
 
-def peek(path):
+def peek(path, full=False):
     st = os.stat(path); name = os.path.basename(path); out = {"time": int(st.st_mtime * 1000)}
     if stat.S_ISDIR(st.st_mode):
         with os.scandir(path) as it: all_ = [(e.name, e.is_dir()) for _, e in zip(range(5000), it) if not e.name.startswith(".")]
         all_.sort(key=lambda e: (not e[1], e[0].lower()))
-        return {**out, "kind": "Folder", "items": all_[:9], "count": len(all_)}
+        return {**out, "kind": "Folder", "items": all_[:60 if full else 9], "count": len(all_)}
     if not stat.S_ISREG(st.st_mode): return out
     mime = mimetypes.guess_type(name)[0] or ""
     ext = os.path.splitext(name)[1][1:]
@@ -58,11 +74,11 @@ def peek(path):
     if mime.startswith("image/"):
         out["w"], out["h"] = dimensions(path)
         out["image"] = path if mime in SHOWN and st.st_size < 60e6 else thumbnail(path)
-    elif mime.split("/")[0] in ("video", "audio") or mime == "application/pdf": out["image"] = thumbnail(path)
-    else: out["text"] = first_lines(path)
+    elif mime.split("/")[0] in ("video", "audio") or mime == "application/pdf": out["image"] = thumbnail(path) if mime != "application/pdf" else first_page(path, st) or thumbnail(path)
+    else: out["text"] = first_lines(path, 400 if full else 24)
     return out
 
 
 if __name__ == "__main__":
-    try: print(json.dumps(peek(os.path.abspath(sys.argv[1]))))
+    try: print(json.dumps(peek(os.path.abspath(sys.argv[-1]), sys.argv[1] == "full" and len(sys.argv) > 2)))
     except (OSError, IndexError, struct.error): print("{}")

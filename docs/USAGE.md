@@ -6,7 +6,7 @@ The longer guides for Dotware's bigger features. For installing, see the [README
 
 **Alt+Space** opens it, with the apps you use most in a row and your latest files under them. The **arrow keys** choose and
 **Enter** opens. Once you type, it lists what matches, and **Tab** finishes the word. Beside the list is a preview: the picture
-itself, a text file's first lines, or what's in a folder. Keys, password files and hidden files are never opened for it.
+itself, a text file's first lines, a PDF's first page (with `pdftoppm`), or what's in a folder. Keys, password files and hidden files are never opened for it.
 The apps, the files and the preview can each be turned off in **Dot Settings** → **Desktop**. It finds:
 
 - apps, windows, settings and maths (the same results as KRunner). A typing slip (`fierfox`) or the initials (`ss` for System
@@ -15,6 +15,8 @@ The apps, the files and the preview can each be turned off in **Dot Settings** �
   network drives are left out
 - one kind of file: `pic beach`, `pdf invoice`, `doc taxes`, `video`, `song`, `sheet`, `slides`, `zip`, `folder music`. A space and
   nothing more (`pic `) lists the latest
+- files by when they changed: `yesterday`, `pdf last month`, `invoice this week`, `pic last friday`, `doc march`. Anything that's *called*
+  that comes first
 - what's inside files: `in: poster` finds the notes, text files, PDFs (with `pdftotext` installed) and Word or LibreOffice
   documents with that word, and the preview shows where
 - bookmarks from Firefox-based browsers (Floorp, Firefox, LibreWolf, Zen), and open tabs with KDE's
@@ -32,10 +34,13 @@ The apps, the files and the preview can each be turned off in **Dot Settings** �
 - your looks: `look` lists them, and `look night` switches to one ([more about looks](#looks))
 - quick answers from this computer (**Enter** copies them): `ip`, `uptime`, `disk`, `battery`, `memory`, `cpu` (or
   `temp`), `version` and `wifi`
+- colours: `#f3531a`, `rgb(243, 83, 26)` or `hsl(16, 90%, 53%)` shows it, copies it in any of the three, or makes it the accent
 - `quit firefox` (or `kill`, `close`) asks a program to close, every window and process of it
 
 **→** (or a right click) on a result shows what else you can do with it: show a file in its folder (**Ctrl+Enter**), copy its
-path (**Ctrl+C**), open it with another app, or use an app's own actions. **←** goes back. **↑** before you type brings back your
+path (**Ctrl+C**), open it with another app, or use an app's own actions. **←** goes back. **Ctrl+P** pins an app, file, folder or
+bookmark to the start screen (up to six), and takes it off again. **Shift+Enter**, or a click on the preview, makes it as big as
+the screen: the arrows go through the results, and **Esc** goes back. **↑** before you type brings back your
 last searches, one at a time.
 
 It learns: whatever you open after typing something comes first the next time you type the same start. The list stays
