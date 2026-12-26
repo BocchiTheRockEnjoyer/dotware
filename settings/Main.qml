@@ -1146,8 +1146,8 @@ QQC2.ApplicationWindow {
                             Layout.fillWidth: true
                             visible: app.s.fastfetch !== "edited" && app.s.fastfetch !== "none" && app.s["fastfetch.styles"] === "yes"
                             Repeater {
-                                model: [["dots", "Dots", "Big dotted logo and the full list."],
-                                        ["compact", "Compact", "Small dotted logo and the essentials."],
+                                model: [["dots", "Dots", "Big logo and the full list."],
+                                        ["compact", "Compact", "Small logo and the essentials."],
                                         ["minimal", "Minimal", "No logo, a short dotted list."]]
                                 QQC2.RadioButton {
                                     required property var modelData
@@ -1160,11 +1160,11 @@ QQC2.ApplicationWindow {
                             }
                         }
                         Heading { text: "LOGO" }
-                        Hint { text: "It keeps the brand's own colours until you pick an accent colour." }
+                        Hint { text: "Your system's own, or a dotted one of your laptop's brand. It keeps its own colours until you pick an accent colour." }
                         Flow {
                             Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
                             Repeater {
-                                model: [["framework", "Framework"], ["tuxedo", "TUXEDO"], ["system76", "System76"], ["thinkpad", "ThinkPad"]]
+                                model: [["os", "Your system"], ["framework", "Framework"], ["tuxedo", "TUXEDO"], ["system76", "System76"], ["thinkpad", "ThinkPad"]]
                                 QQC2.RadioButton {
                                     required property var modelData
                                     text: modelData[1]

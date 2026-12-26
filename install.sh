@@ -31,7 +31,7 @@
 #   --ghostty / --no-ghostty     the same for Ghostty (otherwise it goes with --terminal)
 #   --terminal / --no-terminal   add (or don't add) the looks for fastfetch, fish, btop, cava, bat, delta, lazygit, fzf, eza, micro and nvim
 #   --fastfetch dots|compact|minimal   the fastfetch design (dots: big dotted logo and the full list)
-#   --logo framework|tuxedo|system76|thinkpad   whose logo fastfetch shows (without it: your laptop's brand)
+#   --logo os|framework|tuxedo|system76|thinkpad   the logo fastfetch shows (without it: os, your system's own)
 #   --desktop-search / --no-desktop-search   typing on the desktop opens Dot Search instead of KRunner
 #   --glow / --no-glow           a dotted glow around the window you're using
 #   --chromium / --no-chromium   Chrome, Chromium, Brave and Edge use the dotted title bar instead of their own
@@ -48,14 +48,13 @@ usage() { sed -n '2,43s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 # ---- the choices with more than two answers: what each can be ----
 usual="clock,music,weather"      # the widgets --layout and --widgets add; without them, a new desktop starts empty
 options() { case "$1" in
-  look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun times" ;; wall) echo "blackhole swirl dunes dive life still none" ;; ff) echo "dots compact minimal" ;; logo) echo "framework tuxedo system76 thinkpad" ;;
+  look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun times" ;; wall) echo "blackhole swirl dunes dive life still none" ;; ff) echo "dots compact minimal" ;; logo) echo "os framework tuxedo system76 thinkpad" ;;
   menu) echo "rail search index lists small kde" ;; bstyle) echo "card bare paper round" ;; temps) echo "c f both" ;; clock) echo "12 24" ;; oldpanel) echo "top bottom left right" ;; gap) echo "0 6 10 16" ;; power) echo "laptop pc auto" ;;
   color) echo "#f3531a #ff3b3b #ff4fa3 #a970ff #4c8dff #22d3ee #39d353 #39ff14 #ffd60a #f2f2f2 wallpaper" ;;
   barat) echo "top bottom" ;; screen) seq -s ' ' "$nscreens" ;; size) echo "normal large larger" ;; speed) echo "50 100 150" ;; bright) echo "70 100 140" ;;
   own) echo "icons fonts pointer" ;; anims) echo "dissolve minimize maximize desktops" ;;
   boards) echo "clock music weather calendar notes system countdown phone" ;; inbar) echo "shortcuts meters music timer claude battery" ;; *) echo "y n" ;; esac; }
 dmi() { cat "${FD_DMI:-/sys/class/dmi/id}/$1" 2>/dev/null || true; }
-brand() { case "$(dmi sys_vendor)" in TUXEDO*) echo tuxedo ;; System76*) echo system76 ;; LENOVO*) case "$(dmi product_family) $(dmi product_version)" in *ThinkPad*) echo thinkpad ;; *) echo framework ;; esac ;; *) echo framework ;; esac; }
 hex() { case "$1" in orange) echo "#f3531a" ;; red) echo "#ff3b3b" ;; pink) echo "#ff4fa3" ;; purple) echo "#a970ff" ;; blue) echo "#4c8dff" ;; cyan) echo "#22d3ee" ;;
   green) echo "#39d353" ;; lime) echo "#39ff14" ;; yellow) echo "#ffd60a" ;; white) echo "#f2f2f2" ;; *) printf '%s\n' "${1,,}" ;; esac; }
 fits() {      # can choice $1 be $2?
@@ -92,7 +91,7 @@ while [ $# -gt 0 ]; do
     --ghostty) ghostty=y ;; --no-ghostty) ghostty=n ;;
     --terminal) term=y ;; --no-terminal) term=n ;;
     --fastfetch) ff="${2:-}"; case "$ff" in dots|compact|minimal) shift ;; *) echo "--fastfetch needs dots, compact or minimal."; exit 2 ;; esac ;;
-    --logo) logo="${2:-}"; case "$logo" in framework|tuxedo|system76|thinkpad) shift ;; *) echo "--logo needs framework, tuxedo, system76 or thinkpad."; exit 2 ;; esac ;;
+    --logo) logo="${2:-}"; case "$logo" in os|framework|tuxedo|system76|thinkpad) shift ;; *) echo "--logo needs os (your system's own), framework, tuxedo, system76 or thinkpad."; exit 2 ;; esac ;;
     --kitty) kitty=y ;; --no-kitty) kitty=n ;;
     --desktop-search) dsearch=y ;; --no-desktop-search) dsearch=n ;;
     --glow) glow=y ;; --no-glow) glow=n ;;
@@ -101,7 +100,7 @@ while [ $# -gt 0 ]; do
     --claude-usage) claude=y ;; --no-claude-usage) claude=n ;;
     --speakers) speakers=y ;; --no-speakers) speakers=n ;;
     --extras) extras=y ;; --no-extras) extras=n ;;
-    --wallpaper) wall="${2:-}"; case "$wall" in moving|dots) wall=blackhole ;; esac; fits wall "$wall" || bad "$1" "$(options wall)"; shift ;;
+    --wallpaper) wall="${2:-}"; case "$wall" in moving|dots) wall=blackhole ;; esac; [ "$wall" = jet ] || fits wall "$wall" || bad "$1" "$(options wall)"; shift ;;
     --look) look="${2:-}"; look="${look^}"; fits look "$look" || bad "$1" "$(options look)"; shift ;;
     --mode) mode="${2:-}"; case "$mode" in *-*) day="${mode%-*}" night="${mode#*-}" mode=times; fits day "$day" && fits night "$night" && [[ "$day" < "$night" ]] || bad "$1" "two times, like 07:00-19:00" ;; esac
       fits mode "$mode" || bad "$1" "dark, light, sun, or two times like 07:00-19:00"; shift ;;
@@ -199,7 +198,7 @@ cur() { sed -n "s/^$1=//p" <<< "$now" | head -1; }
 was_clock=auto was_day=07:00 was_night=19:00 was_mode=dark was_color="#f3531a" was_wall=none was_menu=rail was_bstyle=card was_temps=f was_gap=0 was_power=none was_size=normal was_speed=100 was_bright=100 was_lyrics=y was_hear=y was_anims="dissolve,minimize,maximize,desktops"
 if [ -n "$now" ]; then
   case "$(cur fastfetch)" in dots|compact|minimal) [ -n "$ff" ] || ff="$(cur fastfetch)" ;; esac
-  [ -n "$logo" ] || logo="$(cur fastfetch.logo)"
+  case "$(cur fastfetch)" in none|"") ;; *) [ -n "$logo" ] || logo="$(cur fastfetch.logo)" ;; esac
   was_mode="$(cur mode)"; case "$(cur mode.auto)" in sun) was_mode=sun ;; off|none|"") ;; *) was_mode="times" was_day="$(cur mode.auto)"; was_night="${was_day#*-}" was_day="${was_day%-*}" ;; esac
   was_color="$(cur accent)"; was_color="${was_color,,}"; [ "$(cur accent.wallpaper)" != on ] || was_color=wallpaper
   case "$(cur wallpaper)" in dots) was_wall="$(cur wp.Pattern)" ;; picture) was_wall=still ;; esac
@@ -260,8 +259,8 @@ ee="$(ee_dir)"
 any() { local f; while read -r f; do ! grep -qsE "$2" "$f$3" || return 0; done < "$1"; return 1; }
 [ -n "$floorp" ] || [ ! -s "$state/floorp" ] || ! any "$state/floorp" 'Graphite / orange dot theme' /chrome/userChrome.css || floorp=y
 [ -n "$chromium" ] || [ ! -s "$state/chromium" ] || ! any "$state/chromium" '"custom_chrome_frame": ?false' "" || chromium=y
-if [ "$yes" = 1 ]; then    # no questions: the theme only, plus what the options ask for
-  [ -n "$bar" ] || bar=n; [ -n "$dock" ] || dock=n; [ -n "$boards" ] || boards=none; [ -n "$term" ] || term=n; [ -n "$ghostty" ] || ghostty="$term"; [ -n "$wall" ] || wall="$was_wall"; [ -n "$power" ] || power="$was_power"; [ -n "$kitty" ] || kitty=n
+if [ "$yes" = 1 ]; then    # no questions: the theme only, plus what the options ask for. An update keeps the terminal looks you have up to date too (below).
+  [ -n "$bar" ] || bar=n; [ -n "$dock" ] || dock=n; [ -n "$boards" ] || boards=none; [ -n "$now$term" ] || term=n; [ -n "$ghostty" ] || ghostty="$term"; [ -n "$wall" ] || wall="$was_wall"; [ -n "$power" ] || power="$was_power"; [ -n "$now$kitty" ] || kitty=n
   [ -n "$floorp" ] || floorp=n; [ -n "$chromium" ] || chromium=n; [ -n "$claude" ] || claude=n; [ -n "$speakers" ] || speakers=n
 fi
 # An update from the page or the window suggests what you have and nothing else; what's new or was left out is there to tick
@@ -292,7 +291,7 @@ add=y; [ ! -s "$state/panels" ] || add=n
 [ -n "$term" ] || term=y
 [ -n "$ghostty" ] || ghostty=y; command -v ghostty >/dev/null || ghostty=n
 [ -n "$ff" ] || ff=dots
-[ -n "$logo" ] || logo="$(brand)"
+[ -n "$logo" ] || logo=os
 # a new install: the black hole, your part of the world's degrees, and on a laptop whichever mode fits the charger
 if [ -z "$now" ] || [ "$was_temps" = none ]; then [ -n "$temps" ] || { temps=c; [ "$(locale measurement 2>/dev/null | head -1)" != 2 ] || temps=f; }; fi
 if [ -z "$now" ]; then
@@ -479,7 +478,8 @@ window() {      # shows the choices and reads the answer into them; fails if the
   line() { printf '%s\t%s\t%s\n' "$1" "$3" "$2" >> "$gdir/choices"; keys+=("$1"); }
   section() { :; }; note() { :; }
   choices
-  printf 'info.%s\t%s\n' browsers "$browsers" chromium "$cbrowsers" bar "$has_bar" dock "$has_dock" boards "$has_boards" autosun "$(ls -d /usr/lib/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib64/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib/*-linux-gnu/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so 2>/dev/null | wc -l)" inbar "$(grep -o 'b-[a-z]*' <<< "$there" | sed 's/b-//' | paste -sd, - || true)" others "$others" oldwidgets "$nold" screens "$screens" panels "$shapes" barbottom "$(grep -c ' barbottom' <<< "$there" || true)" dockat "$(grep -o 'dockat:[a-z]*' <<< "$there" | head -1 | cut -d: -f2 || true)" programs "$here_now" fresh "$([ -d "$state/original" ] && echo n || echo y)" >> "$gdir/choices"
+  # your system's logo, for the picture: its lines end in \037
+  printf 'info.%s\t%s\n' osname "$(. /etc/os-release 2>/dev/null; echo "${NAME:-Linux}")" oslogo "$(fastfetch -c none -s none --logo-type builtin --pipe 2>/dev/null | head -40 | tr '\n\t' '\037 ' || true)" browsers "$browsers" chromium "$cbrowsers" bar "$has_bar" dock "$has_dock" boards "$has_boards" autosun "$(ls -d /usr/lib/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib64/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib/*-linux-gnu/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so 2>/dev/null | wc -l)" inbar "$(grep -o 'b-[a-z]*' <<< "$there" | sed 's/b-//' | paste -sd, - || true)" others "$others" oldwidgets "$nold" screens "$screens" panels "$shapes" barbottom "$(grep -c ' barbottom' <<< "$there" || true)" dockat "$(grep -o 'dockat:[a-z]*' <<< "$there" | head -1 | cut -d: -f2 || true)" programs "$here_now" fresh "$([ -d "$state/original" ] && echo n || echo y)" >> "$gdir/choices"
   { sed 's/^/app\t/' <<< "$apps"; sed 's/^/key\t/' <<< "$shorts"; } | grep -P '^\w+\t.' >> "$gdir/choices" || true
   { sed 's/^/check\t/' <<< "$checks"; [ -z "$news" ] || sed 's/^/news\t/' <<< "$news"; } >> "$gdir/choices"
   window_open "$qml" || return 1
@@ -704,6 +704,11 @@ case "$(dmi sys_vendor)" in
   LENOVO*) sed -i 's/{vendor}\\u001b\[0;1m {name}/{version}/' "$state/fastfetch-styles/dots.jsonc" ;;
   ?*) case "$(dmi product_name)" in "$(dmi sys_vendor)"*) sed -i 's/{vendor}\\u001b\[0;1m {name}/{name}/' "$state/fastfetch-styles/dots.jsonc" ;; esac ;;
 esac
+# the same designs with your system's own logo, which fastfetch brings
+mkdir -p "$state/fastfetch-styles/os"
+for x in dots:builtin compact:small; do
+  sed -E 's/"logo": \{ "type": "file", "source": "[^"]*", "color": \{[^}]*\}, /"logo": { "type": "'"${x#*:}"'", /; /^ *\/\/ In kitty/d; s/ In kitty, .*//; s/small dotted logo/small logo/' "$state/fastfetch-styles/${x%:*}.jsonc" > "$state/fastfetch-styles/os/${x%:*}.jsonc"
+done
 units_off=""      # background parts you've switched off yourself
 for u in mode.path mode.service wallaccent.path dictate.service beat.socket; do u="framework-dots-$u"
   if [ -z "$fresh" ] && [ -e "$C/systemd/user/$u" ] && [ "$(systemctl --user is-enabled "$u" 2>/dev/null)" = disabled ]; then units_off="$units_off $u "; fi; done
@@ -727,7 +732,7 @@ if [ "$term" = y ] || [ "$ghostty" = y ]; then
     # deleted since it was put there: that's how you want it
     if [ -z "$fresh" ] && [ ! -e "$HOME/$t" ] && grep -qsF "  $t" "$state/terminal.sha256"; then grep -F "  $t" "$state/terminal.sha256" >> "$new"; continue; fi
     src="$here/terminal/$f"
-    case "$f" in fastfetch/config.jsonc) src="$state/fastfetch-styles/${ff:-dots}.jsonc" ;; fastfetch/framework-dots*) src="$state/fastfetch-logos/$logo${f#fastfetch/framework-dots}" ;; esac
+    case "$f" in fastfetch/config.jsonc) src="$state/fastfetch-styles/$([ "$logo" != os ] || [ "$ff" = minimal ] || echo os/)${ff:-dots}.jsonc" ;; fastfetch/framework-dots*) src="$state/fastfetch-logos/${logo/#os/framework}${f#fastfetch/framework-dots}" ;; esac
     own=""        # (an update in light mode used to lose track of Konsole's profile)
     [ "$f" != "konsole/Framework Dots.profile" ] || [ "$(put_sum "$HOME/$t")" != "$(put_sum "$src")" ] || own=1
     if [ -e "$HOME/$t" ] && [ -z "$own" ] && ! cmp -s "$src" "$HOME/$t"; then

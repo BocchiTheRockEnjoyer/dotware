@@ -9,7 +9,7 @@
 
 Everything is recoloured from saved originals, so colours never drift and reset restores the exact files.
 """
-import glob, hashlib, json, math, os, re, shutil, struct, subprocess, sys, time, zlib
+import fcntl, glob, hashlib, json, math, os, re, shutil, struct, subprocess, sys, time, zlib
 
 HOME = os.path.expanduser("~")
 REAL = os.path.realpath(HOME)                       # /home can be a link (Fedora Atomic, Bazzite)
@@ -114,6 +114,8 @@ def recolour(path, data, p):
     elif "/ghostty/themes/" in path: s = re.sub(r"(?m)^((?:selection-foreground|cursor-text) = )#141414", r"\g<1>" + on, s)
     elif name == "Framework Dots.profile": s = s.replace("CustomCursorTextColor=20,20,20", "CustomCursorTextColor=" + ",".join(map(str, p.on)))
     elif name.endswith(".micro"): s = s.replace("#141414,#", on + ",#")
+    elif path.endswith("/fastfetch/config.jsonc"):      # your system's own logo: all of it in the accent
+        s = re.sub(r'("logo": { "type": "(?:builtin|small)", )', lambda m: m[1] + '"color": { %s }, ' % ", ".join('"%d": "38;2;%d;%d;%d"' % (n, *p.accent) for n in range(1, 10)), s)
     elif path.endswith("/nvim/colors/framework-dots.lua"): s = s.replace('fg = "#141414", bg = acc', f'fg = "{on}", bg = acc')
     elif name.endswith(".theme"): s = re.sub(r'(theme\[selected_fg\]=")#141414', r"\g<1>" + on, s)
     elif name.startswith("user") and name.endswith(".css"): s = s.replace("#141414", on)
@@ -145,6 +147,7 @@ def undo(path, data, p):
         for v in (p.shade(k), hexs(readable(rgb(p.shade(k)), (26, 26, 26), 4.5)), hexs(readable(rgb(p.shade(k)), (215, 215, 215), 4.5)), hexs(readable(rgb(p.shade(k)), (244, 244, 244), 4.5))): back.setdefault(v, k)
     n = re.sub("(?<![0-9a-fA-F])(" + "|".join(back) + ")(?![0-9a-fA-F])", lambda m: back[m[1].lower()], s, flags=re.I)
     n = re.sub(r"(?<![\d.])(" + "|".join("[,;] ?".join(map(str, rgb(v))) for v in back) + r")(?![\d.])", lambda m: re.sub(r"^\d+(\D+)\d+(\D+)\d+$", lambda q: str(rgb(back[hexs(map(int, re.findall(r"\d+", m[1])))])[0]) + q[1] + str(rgb(back[hexs(map(int, re.findall(r"\d+", m[1])))])[1]) + q[2] + str(rgb(back[hexs(map(int, re.findall(r"\d+", m[1])))])[2]), m[1]), n)
+    if path.endswith("/fastfetch/config.jsonc"): n = re.sub(r'("type": "(?:builtin|small)", )"color": {[^}]*}, ', r"\1", n)
     on = "#" + hexs(p.on)
     if "/kitty/" in path: n = re.sub(r"(?m)^((?:selection_foreground|cursor_text_color|active_tab_foreground)\s+)" + on, r"\g<1>#141414", n)
     if "/Kvantum/FrameworkDots" in path and path.endswith(".kvconfig"): n = re.sub(r"(?m)^((?:highlight\.text|progress\.indicator\.text)\.color=)" + on, r"\g<1>#141414", n)
@@ -184,6 +187,11 @@ def apply_files(accent, scheme_done=None, plain=False):
     try: db = json.load(open(STATE + "/files.json"))
     except (OSError, ValueError): db = {}
     main, new, changed, skipped, seen = Palette(accent), {}, 0, [], set()
+    # the colour on its way in is noted first, so if this is cut off (a logout, say), the files it had already done are still known as ours
+    try: halfway = open(STATE + "/pending").read().split()
+    except OSError: halfway = []
+    with open(STATE + "/pending", "w") as f: f.write("\n".join(dict.fromkeys([*halfway, "#" + hexs(main.accent)])) + "\n")
+    halfway = [Palette(a) for a in halfway]
     own = brand() if main.default and not plain else None
     text, dark, light = map(Palette, own or (accent,) * 3)
     first = [f for f in BASE_FILES if f.endswith(SCHEMES)]
@@ -200,6 +208,9 @@ def apply_files(accent, scheme_done=None, plain=False):
                 try: base = open(store, "rb").read()
                 except OSError: base = None
                 if base is not None and sha(base) != old["base"]: base = None
+            if base is None and halfway and os.path.exists(store):
+                kept = open(store, "rb").read()
+                if any(recolour(real, kept, q) == data for q in halfway): base = kept
             if base is None:
                 if old and not wanted(real, data):
                     data0 = undo(real, data, Palette(old.get("accent", DEFAULT)))
@@ -216,7 +227,7 @@ def apply_files(accent, scheme_done=None, plain=False):
                 write(real, out); changed += 1
             new[rel] = dict(base=sha(base), out=sha(out), accent="#" + hexs(p.accent))
     with open(STATE + "/files.json.tmp", "w") as f: json.dump(new, f)
-    os.replace(STATE + "/files.json.tmp", STATE + "/files.json")
+    os.replace(STATE + "/files.json.tmp", STATE + "/files.json"); os.remove(STATE + "/pending")
     if main.default and not own: shutil.rmtree(STATE, ignore_errors=True)
     return changed, skipped
 
@@ -277,6 +288,8 @@ def main(a):
         r = subprocess.run(["kdialog", "--title", "Accent colour", "--getcolor", "--default", current()], capture_output=True, text=True)
         if r.returncode: say("Nothing was changed."); return 0
         a = [r.stdout.strip()]
+    # one change at a time: two at once would each take the other's colours for your own edits. The last one asked for wins.
+    os.makedirs(os.path.dirname(STATE), exist_ok=True); lock = open(STATE + ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
     c = DEFAULT if a[0] == "reset" else current() if a[0] == "reapply" else parse(a[0])
     if not c: print(f"'{a[0]}' isn't a colour. Use #rrggbb, or one of: {' '.join(PRESETS)}"); return 2
     L, C, h = lch(rgb(c[1:])); note = ""

@@ -19,7 +19,7 @@ from a terminal:
   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
 Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
-      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  fastfetch.logo (framework|tuxedo|system76|thinkpad)  size (normal|large|larger)  mode (dark|light)
+      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  fastfetch.logo (os: your system's own|framework|tuxedo|system76|thinkpad)  size (normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
       wallpaper (dots|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
@@ -402,12 +402,13 @@ def screen_rate(low):
         if best["id"] != cur["id"]: quiet("kscreen-doctor", "output.%s.mode.%s" % (o["name"], best["id"]))
 
 def power_tick():
-    """60 Hz on battery; Auto: Laptop on battery, PC plugged in; and the looks that switch by themselves. The battery widget
+    """60 Hz on battery; Auto: Laptop on battery, PC plugged in; the looks that switch by themselves; and a new city for light by day. The battery widget
     runs it when the charger or a screen goes in or out, and after logging in."""
     if has(HZ60): screen_rate(low=not plugged())
     if has(AUTO):
         want = "pc" if plugged() else "laptop"
         if power_now(plasma_get()) != want: power_apply(want)
+    sun_tick()
     looks_tick()
 
 def power(v):
@@ -550,6 +551,8 @@ AUTO_WAS = STATE + "/mode-auto"
 NIGHT = [("General", "Source"), ("Location", "Automatic"), ("Location", "Latitude"), ("Location", "Longitude"),
          ("Times", "SunriseStart"), ("Times", "SunsetStart")]
 
+SUN_CITY = STATE + "/mode-city"      # the city "sun" goes by, if it's the clock's
+
 def night(group, key, value):
     """one of the day and night times; Plasma is told, so it takes effect straight away ("" = back to its default)"""
     quiet("kwriteconfig6", "--notify", "--file", "knighttimerc", "--group", group, "--key", key, *(["--", str(value)] if value != "" else ["--delete"]))      # -- : a longitude can start with a minus
@@ -570,10 +573,13 @@ def mode_auto_now():
     if kread("knighttimerc", "General", "Source") != "Times": return "sun"
     return "-".join(shift(kread("knighttimerc", "Times", k, d), 1) for k, d in (("SunriseStart", "06:00"), ("SunsetStart", "18:00")))
 
-def clock_place():
-    """where the clock's (or the weather board's) city is, asked from the service they use; None without a city"""
-    city = next((l[5:] for l in plasma(EACH + 'each(["local.dotclock", "local.dotweather"], function (w) { print("city=" + (w.readConfig("city") || "") + "\\n") })')
+def clock_city():
+    """the clock's city, or the weather board's"""
+    return next((l[5:] for l in plasma(EACH + 'each(["local.dotclock", "local.dotweather"], function (w) { print("city=" + (w.readConfig("city") || "") + "\\n") })')
                  if l.startswith("city=") and l[5:].strip()), "")
+
+def clock_place(city):
+    """where that is, asked from the service the clock uses; None without a city"""
     if not city: return None
     try:
         g = json.loads(out("curl", "-fsS", "--max-time", "10", "-G", "--data-urlencode", "name=" + city, "https://geocoding-api.open-meteo.com/v1/search?count=1"))["results"][0]
@@ -587,6 +593,7 @@ def mode_auto(v):
         if has(AUTO_WAS):
             for (group, key), old in zip(NIGHT, json.loads(read(AUTO_WAS))): night(group, key, old)
             mark(AUTO_WAS, False)
+        mark(SUN_CITY, False)
         return
     times = re.fullmatch("([01][0-9]|2[0-3]):([0-5][0-9])-([01][0-9]|2[0-3]):([0-5][0-9])", v)
     if v != "sun" and not (times and v[:5] < v[6:]): raise Bad
@@ -595,11 +602,18 @@ def mode_auto(v):
         night("Times", "SunriseStart", shift(v[:5], -1) + ":00"); night("Times", "SunsetStart", shift(v[6:], -1) + ":00"); night("General", "Source", "Times")
     else:
         # the clock's city is a surer guess than Plasma's location lookup; a place you gave Night Light yourself stays
-        place = None if kread("knighttimerc", "Location", "Automatic") == "false" else clock_place()
+        city = "" if json.loads(read(AUTO_WAS))[1] == "false" else clock_city()
+        place = clock_place(city)
         if place:
+            write(SUN_CITY, city + "\n")
             night("Location", "Latitude", place[0]); night("Location", "Longitude", place[1]); night("Location", "Automatic", "false")
         night("General", "Source", "Location")
     quiet("kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "KDE", "--key", "AutomaticLookAndFeel", "--type", "bool", "true")
+
+
+def sun_tick():
+    """the clock has a new city: day and night go by that one from now on"""
+    if has(SUN_CITY) and mode_auto_now() == "sun" and clock_city() not in ("", read(SUN_CITY)): mode_auto("sun")
 
 
 # ---- the size of everything ----
@@ -664,18 +678,22 @@ def size(v):
 
 # ---- fastfetch ----
 FF, FF_STYLES = C + "/fastfetch/config.jsonc", STATE + "/fastfetch-styles/"
-FF_LOGO, FF_LOGOS, LOGOS = CONF + "/logo", STATE + "/fastfetch-logos/", ("framework", "tuxedo", "system76", "thinkpad")
+FF_LOGO, FF_LOGOS, LOGOS = CONF + "/logo", STATE + "/fastfetch-logos/", ("os", "framework", "tuxedo", "system76", "thinkpad")
+
+def ff_style(name, brand):
+    """the file of a design; with your system's own logo it's a copy that asks fastfetch for that one"""
+    return FF_STYLES + ("os/" if brand == "os" and name != "minimal" else "") + name + ".jsonc"
 
 def fastfetch_now():
     """the design in place: one of ours, "edited" (your own changes; left alone) or "none" """
     if not has(FF): return "none"
     # an accent colour or another brand's logo recolours the file in place, so then the colours don't count
-    plain = (lambda t: re.sub(r'#[0-9a-fA-F]{6}|38;2;\d+;\d+;\d+|(?<="1": ")39', "", t)) if has(CONF + "/accent") or has(FF_LOGO) else (lambda t: t)
+    plain = (lambda t: re.sub(r'#[0-9a-fA-F]{6}|38;2;\d+;\d+;\d+|(?<="1": ")39', "", re.sub(r'("type": "(?:builtin|small)", )"color": {[^}]*}, ', r"\1", t))) if has(CONF + "/accent") or has(FF_LOGO) else (lambda t: t)
     mine = plain(read(FF))
-    return next((s for s in ("dots", "compact", "minimal") if has(FF_STYLES + s + ".jsonc") and plain(read(FF_STYLES + s + ".jsonc")) == mine), "edited")
+    return next((s for s in ("dots", "compact", "minimal") if has(ff_style(s, logo_now())) and plain(read(ff_style(s, logo_now()))) == mine), "edited")
 
 def fastfetch(v):
-    src = FF_STYLES + pick(v, "dots", "compact", "minimal") + ".jsonc"
+    src = ff_style(pick(v, "dots", "compact", "minimal"), logo_now())
     if not has(src): raise Fail("The fastfetch designs aren't installed. Run the installer again.")
     if fastfetch_now() == "edited": raise Fail("Your fastfetch config has your own changes, so it was left alone.")
     ff_put(src, "config.jsonc")
@@ -692,8 +710,13 @@ def logo_now(): return next((l for l in LOGOS if l == read(FF_LOGO).strip()), "f
 
 def logo(v):
     pick(v, *LOGOS)
-    if not has(FF_LOGOS + v + ".png"): raise Fail("The fastfetch logos aren't installed. Run the installer again.")
-    for end in (".png", "-light.png", ".txt", "-small.txt"): ff_put(FF_LOGOS + v + end, "framework-dots" + end)
+    if not has(FF_LOGOS + v + ".png" if v != "os" else ff_style("dots", v)): raise Fail("The fastfetch logos aren't installed. Run the installer again.")
+    if "os" in (v, logo_now()) and v != logo_now():      # the design itself says which kind of logo
+        style = fastfetch_now()
+        if style == "edited": raise Fail("Your fastfetch config has your own changes, so it was left alone.")
+        if style != "none": ff_put(ff_style(style, v), "config.jsonc")
+    if v != "os":
+        for end in (".png", "-light.png", ".txt", "-small.txt"): ff_put(FF_LOGOS + v + end, "framework-dots" + end)
     if v != "framework": write(FF_LOGO, v + "\n")
     elif has(FF_LOGO): os.remove(FF_LOGO)
     quiet(BIN + "framework-dots-accent", "reapply", "--files-only", "--quiet")
@@ -798,6 +821,10 @@ def look_name(name):
     if not name or len(name) > 40 or name[0] == "." or "/" in name or not name.isprintable(): raise Fail("Give it a name of up to 40 letters, without a slash.")
     return name
 
+def same_look(name):
+    """your looks of that name, big or small letters alike: saving "work" replaces "Work", say"""
+    return [p for p in glob.glob(LOOKS + "/*.json") if os.path.basename(p)[:-5].lower() == name.lower()]
+
 def settable(key, v, own=False):
     """"none", "mixed" and "other" say that something isn't there to set, or is your own (which only an undo can put back)"""
     return v not in ("", "none", "mixed", "other") or (own and key == "wallpaper" and v == "other")
@@ -831,12 +858,16 @@ def look(verb, name):
         d = look_read(BEFORE)
         if not d: raise Fail("There's nothing to go back to.")
         look_use(d, True); os.remove(BEFORE)
-    elif verb == "save": look_save(LOOKS + "/" + look_name(name) + ".json")
+    elif verb == "save":
+        name = look_name(name); old = same_look(name)
+        look_save(LOOKS + "/" + name + ".json")
+        for path in old:
+            if os.path.basename(path) != name + ".json": os.remove(path)
     elif verb == "import":
         d = look_read(name)
         if not d: raise Fail("That file isn't a Dotware look.")
         n = base = look_name(os.path.basename(name).rsplit(".json", 1)[0])[:36]; i = 2
-        while has(LOOKS + "/" + n + ".json"): n, i = "%s %d" % (base, i), i + 1
+        while same_look(n): n, i = "%s %d" % (base, i), i + 1
         write(LOOKS + "/" + n + ".json", json.dumps({"look": d}, indent=1) + "\n"); print(n)
     else:
         n, ready, d = next((l for l in looks() if l[0].lower() == name.strip().lower()), (None, None, None))
@@ -976,7 +1007,7 @@ def setup_line():
     if s.get("accent.wallpaper") == "on": a += ["--accent", "wallpaper"]
     elif re.fullmatch("#[0-9a-fA-F]{6}", s.get("accent", "")): a += ["--accent", "'" + s["accent"].lower() + "'"]
     if s.get("wallpaper") == "dots":
-        add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life")
+        add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life", "jet")
         if s.get("wp.Lyrics") == "off": a.append("--no-lyrics")
         if s.get("wp.HearMusic") == "off": a.append("--no-wallpaper-music")
         for o, k in (("--wallpaper-speed", "wp.Speed"), ("--wallpaper-brightness", "wp.Brightness")):

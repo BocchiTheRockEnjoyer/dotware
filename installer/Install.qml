@@ -44,6 +44,8 @@ Window {
     property var shorts: []             // [keys, what for, the part it needs, what has them now]
     property bool moreApps: false
     readonly property bool blocked: checks.some(c => c[0] === "stop")
+    // "CachyOS Linux" is "CachyOS" under its little picture, and a long name is its first word
+    readonly property string osShort: { var n = (info.osname || "Your system").replace(/ (GNU\/)?Linux$/, ""); return n.length > 10 && info.osname ? n.split(" ")[0] : n }
     readonly property bool updating: info.fresh === "n" && !removing
     property bool undoing: false        // an undo right after installing
     property bool sure: false           // asked once already
@@ -204,10 +206,10 @@ Window {
         glow: { name: "Window glow", about: "A ring of dots around the window you're using, that follows it as you move it. Uses about half a watt.", pic: v => v === "y" ? "glow-on" : "glow-off" },
         dsearch: { name: "Dot Search on the desktop", about: "Just start typing on the desktop to search. Without it, KDE's own search opens.", pic: "search", needs: () => has("dock"), needsWhat: "This needs the dock, which has the search in it." },
         term: { name: "Terminal looks", about: info.programs ? "For what you have here: " + info.programs.split(" ").join(", ") + "." + (missing.length ? " Ready for " + missing.join(", ") + " too, if you add " + (missing.length > 1 ? "them." : "it.") : "") + " Your own files stay." : "For fastfetch, fish, btop and 8 more, once you install them. Your own files are never replaced.", pic: "windows" },
-        ff: { name: "Fastfetch design", about: ({ dots: "The big dotted logo and everything about your computer.", compact: "A small logo and the essentials.", minimal: "No logo, just a few short lines." })[val.ff] || "", pic: v => "fetch-" + v,
+        ff: { name: "Fastfetch design", about: ({ dots: "The big logo and everything about your computer.", compact: "A small logo and the essentials.", minimal: "No logo, just a few short lines." })[val.ff] || "", pic: v => "fetch-" + v,
               options: [["dots", "Full"], ["compact", "Compact"], ["minimal", "Minimal"]], thumb: v => "fetch-" + v, needs: () => val.term === "y", needsWhat: "This is part of the terminal looks." },
-        logo: { name: "Fastfetch logo", across: 4, about: "In the brand's own colours, until you pick an accent colour.", pic: v => "logo-" + v,
-              options: [["framework", "Framework"], ["tuxedo", "TUXEDO"], ["system76", "System76"], ["thinkpad", "ThinkPad"]], thumb: v => "logo-" + v, needs: () => val.term === "y" && val.ff !== "minimal", needsWhat: val.term === "y" ? "Minimal has no logo." : "This is part of the terminal looks." },
+        logo: { name: "Fastfetch logo", across: 5, about: (val.logo === "os" ? "The logo of " + (info.osname || "your system") + ", in its" : "In the brand's") + " own colours, until you pick an accent colour.", pic: v => "logo-" + v,
+              options: [["os", osShort], ["framework", "Framework"], ["tuxedo", "TUXEDO"], ["system76", "System76"], ["thinkpad", "ThinkPad"]], thumb: v => "logo-" + v, needs: () => val.term === "y" && val.ff !== "minimal", needsWhat: val.term === "y" ? "Minimal has no logo." : "This is part of the terminal looks." },
         ghostty: { name: "Ghostty", about: "Dotware's colours and font, in light and dark. Adds one line to your own config.", pic: "ghostty" },
         kitty: { name: "kitty", about: "Dotware's colours and font, in light and dark. Replaces your kitty.conf; the old one is saved.", pic: "kitty" },
         floorp: { name: "Browser theme", about: "Dotted window buttons and a dark, dotted look for " + (info.browsers || "your browser") + ".", pic: "browser" },
@@ -462,7 +464,7 @@ Window {
         property real keepTo: 2
         readonly property bool paint: String(app.accent) !== "#f3531a" && GraphicsInfo.api !== GraphicsInfo.Software && im.status === Image.Ready
         property alias part: im.sourceClipRect      // only this piece of it
-        Image { id: im; anchors.fill: parent; visible: !shot.paint; source: shot.name ? "pictures/" + shot.name + shot.kind : ""; mipmap: true }
+        Image { id: im; anchors.fill: parent; visible: !shot.paint; source: shot.name && shot.name !== "logo-os" ? "pictures/" + shot.name + shot.kind : ""; mipmap: true }
         ShaderEffect {
             anchors.fill: parent; visible: shot.paint
             property var source: shot.paint ? im : null
@@ -470,6 +472,19 @@ Window {
             property real keepFrom: shot.keepFrom
             property real keepTo: shot.keepTo
             fragmentShader: "tint.frag.qsb"
+        }
+        // your system's own logo: as fastfetch prints it, or just its name if fastfetch isn't here yet
+        Rectangle {
+            anchors.fill: parent; visible: shot.name === "logo-os"; color: "#0c0c0c"; clip: true
+            Text {
+                id: osart
+                readonly property bool art: !!app.info.oslogo
+                anchors.centerIn: parent; textFormat: Text.PlainText
+                text: art ? app.info.oslogo.split("\u001f").join("\n").replace(/\s+$/, "") : app.info.osname || "Linux"
+                font.family: art ? "monospace" : app.dots; font.pixelSize: 14; lineHeight: art ? 0.9 : 1
+                color: String(app.accent) !== "#f3531a" ? app.accent : "#e6e6e6"
+                scale: Math.min(parent.width * 0.8 / Math.max(1, implicitWidth), parent.height * 0.8 / Math.max(1, implicitHeight))
+            }
         }
     }
     // one part of the desktop, placed on a screen drawn at k of its size
