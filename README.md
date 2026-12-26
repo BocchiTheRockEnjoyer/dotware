@@ -77,6 +77,9 @@ only the extras ask for your password.
 - **Dot Settings:** one window for all of it
 - **Framework Laptop 13 Pro:** clearer speakers, and the touchpad's click force and haptics
 
+<img src="preview/search.png" width="100%" alt="Dot Search: typing black lists matching files, apps and settings, with a preview of the picture beside them">
+<p align="center"><sub>Dot Search</sub></p>
+
 ## Screenshots
 
 <details>
@@ -84,6 +87,7 @@ only the extras ask for your password.
 
 <table>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/menu.png" width="100%" alt="The app menu in three of its layouts: Rail, Search first and Index"><br><sub>App menu: Rail, Search first and Index</sub></td></tr>
+<tr><td colspan="2" align="center" valign="top"><img src="preview/search-start.png" width="100%" alt="Dot Search before you type"><br><sub>Dot Search before you type</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/swirl.png" width="100%" alt="Swirl wallpaper"><br><sub>Swirl wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/dunes.png" width="100%" alt="Dunes wallpaper"><br><sub>Dunes wallpaper</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/life.png" width="100%" alt="Life wallpaper"><br><sub>Life wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/phone.png" width="100%" alt="Phone board"><br><sub>Phone board</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/lyrics.png" width="100%" alt="Lyrics in dots"><br><sub>Lyrics in dots</sub></td><td width="50%" align="center" valign="top"><img src="preview/lyrics-serif.png" width="100%" alt="Lyrics in serif italic"><br><sub>Lyrics in serif italic</sub></td></tr>
