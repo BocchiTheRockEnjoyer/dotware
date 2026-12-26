@@ -116,7 +116,9 @@ PlasmoidItem {
     function words(c) { return c === 0 ? "CLEAR" : c === 1 ? "FAIR" : c === 2 ? "CLOUDY" : c === 3 ? "OVERCAST" : c <= 48 ? "FOG" : c <= 57 ? "DRIZZLE" : c <= 67 ? "RAIN" : c <= 77 ? "SNOW" : c <= 82 ? "SHOWERS" : c <= 86 ? "SNOW" : "STORM" }
     readonly property bool twelve: ({ "12": true, "24": false })[Plasmoid.configuration.hours] ?? /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))      // 12 or 24 hours (Dot Settings), or as KDE has it
     function stamp(h) { return twelve ? (h % 12 || 12) + (h < 12 ? "AM" : "PM") : h + ":00" }
-    function plain(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase() }
+    // the dot letters have no accents, and some letters aren't an accent on another one
+    readonly property var alike: ({ "\u0142": "l", "\u0141": "L", "\u00f8": "o", "\u00d8": "O", "\u0111": "d", "\u0110": "D", "\u00f0": "d", "\u00d0": "D", "\u0131": "i", "\u00e6": "ae", "\u00c6": "AE", "\u0153": "oe", "\u0152": "OE", "\u00fe": "th", "\u00de": "Th", "\u2018": "'", "\u2019": "'", "\u02bb": "'", "\u02bc": "'" })
+    function plain(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x00-\x7f]/g, c => alike[c] || c).toUpperCase() }
 
     // moved: only the picture moved, so just the dots that changed are drawn again. That leaves a trace of their soft edges,
     // so anything new, and every tenth second or so of moving, is drawn from scratch.

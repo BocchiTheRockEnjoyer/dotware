@@ -23,7 +23,7 @@ PlasmoidItem {
 
     function pct(t, k) { var l = (all[t] || blank).limits[k]; return l && l.used_percentage !== undefined ? l.used_percentage : -1 }
     function shortText(t) { return pct(t, "five_hour") >= 0 ? Math.round(pct(t, "five_hour")) + "%" : fmt((all[t] || blank).output) }
-    function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n) }
+    function fmt(n) { return n >= 999500 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n) }
     function resetText(t, k) {
         var l = (all[t] || blank).limits[k]; if (!l || !l.resets_at) return ""
         var m = Math.max(0, Math.round((l.resets_at - now) / 60)), h = Math.floor(m / 60), d = Math.floor(h / 24)
@@ -115,6 +115,7 @@ PlasmoidItem {
     }
 
     fullRepresentation: Item {
+        LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true      // the same way round in every language: only some of it would flip
         Layout.preferredWidth: col.implicitWidth + 32
         Layout.preferredHeight: col.implicitHeight + 32
         Layout.minimumWidth: Layout.preferredWidth

@@ -150,6 +150,7 @@ PlasmoidItem {
     }
 
     fullRepresentation: Item {
+        LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true      // the same way round in every language: only some of it would flip
         id: full
         Layout.preferredWidth: 416
         Layout.preferredHeight: 221

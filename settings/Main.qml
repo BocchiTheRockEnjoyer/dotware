@@ -154,7 +154,7 @@ QQC2.ApplicationWindow {
     }
     function set(key, value, done) {
         busy++; message = ""
-        run(tool + " set " + key + " '" + String(value).replace(/'/g, "") + "'", (code, out, err) => {
+        run(tool + " set " + key + " " + quote(value), (code, out, err) => {
             busy--
             if (code !== 0) message = err.trim() || "That didn't work."
             refresh(); if (done) done(code)
@@ -797,14 +797,15 @@ QQC2.ApplicationWindow {
                             RowLayout {
                                 component Clock: QQC2.SpinBox {      // in steps of a quarter of an hour
                                     property int part
-                                    implicitWidth: 110; from: 1; to: 95
+                                    implicitWidth: 110; from: 1 + part; to: 94 + part
                                     value: { var t = (auto.now.split("-")[part] || "0:0").split(":"); return Number(t[0]) * 4 + Math.floor(Number(t[1]) / 15) }
                                     textFromValue: v => String(Math.floor(v / 4)).padStart(2, "0") + ":" + String(v % 4 * 15).padStart(2, "0")
                                     enabled: app.busy === 0
-                                    onValueModified: timesApply.restart()
+                                    // light stays before dark. (Not as each other's from and to: those cut a time that loads before the other one has)
+                                    onValueModified: { while (dayAt.value >= nightAt.value) part ? increase() : decrease(); timesApply.restart() }
                                 }
-                                Clock { id: dayAt; part: 0; to: nightAt.value - 1 }
-                                Clock { id: nightAt; part: 1; from: dayAt.value + 1 }
+                                Clock { id: dayAt; part: 0 }
+                                Clock { id: nightAt; part: 1 }
                                 Timer { id: timesApply; interval: 900; onTriggered: app.set("mode.auto", dayAt.textFromValue(dayAt.value) + "-" + dayAt.textFromValue(nightAt.value)) }
                             }
                         }

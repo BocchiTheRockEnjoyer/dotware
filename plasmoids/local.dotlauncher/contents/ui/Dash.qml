@@ -42,6 +42,7 @@ Kicker.DashboardWindow {
     mainItem: MouseArea {
         id: page
         anchors.fill: parent
+        LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true      // the same way round in every language: only some of it would flip
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
         readonly property color ink: Kirigami.Theme.textColor

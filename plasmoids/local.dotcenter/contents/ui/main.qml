@@ -43,6 +43,7 @@ PlasmoidItem {
     }
 
     fullRepresentation: Item {
+        LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true      // the same way round in every language: only some of it would flip
         id: view
         Layout.preferredWidth: 372; Layout.minimumWidth: 372; Layout.maximumWidth: 372
         Layout.preferredHeight: col.implicitHeight + 28; Layout.minimumHeight: Layout.preferredHeight; Layout.maximumHeight: Layout.preferredHeight

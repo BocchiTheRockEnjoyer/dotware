@@ -66,6 +66,7 @@ PlasmoidItem {
     function setMode(m) { if (root.phase !== "idle") return; root.mode = m; root.call("SetMode", null, [new DBus.string(m)]) }
 
     fullRepresentation: Item {
+        LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true      // the same way round in every language: only some of it would flip
         Layout.preferredWidth: col.width + 28           // the column is a fixed 300; its implicit width counts wrapped lines unwrapped
         Layout.preferredHeight: col.implicitHeight + 24
         Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth

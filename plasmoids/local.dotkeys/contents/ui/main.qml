@@ -26,6 +26,7 @@ PlasmoidItem {
         Row { id: row; anchors.centerIn: parent; DotIcon { rows: root.glyph } }
     }
     fullRepresentation: Item {
+        LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true      // the same way round in every language: only some of it would flip
         // A fixed size, like the other pop-ups, so a size KDE remembered from an older layout can't leave empty space
         Layout.preferredWidth: cols.implicitWidth + 20
         Layout.preferredHeight: cols.implicitHeight + 20

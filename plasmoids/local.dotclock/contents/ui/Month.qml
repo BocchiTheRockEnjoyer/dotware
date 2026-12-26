@@ -9,6 +9,9 @@ ColumnLayout {
     property int ahead: 0                   // months from this one
     readonly property date first: new Date(today.getFullYear(), today.getMonth() + ahead, 1, 12)
     readonly property int weekStart: Qt.locale().firstDayOfWeek % 7
+    // two letters a day, or the language's own shortest ones where those are mostly the same (Arabic's all start with "the")
+    readonly property var heads: { var l = Qt.locale(), all = [0, 1, 2, 3, 4, 5, 6], two = all.map(d => l.dayName(d, Locale.ShortFormat).slice(0, 2))
+        return new Set(two).size > 4 ? two : all.map(d => l.dayName(d, Locale.NarrowFormat)) }
     readonly property int before: (first.getDay() - weekStart + 7) % 7
     property int wide: 360
     property int tall: 0                    // the days stretch to this height, to end level with what's beside them
@@ -52,7 +55,7 @@ ColumnLayout {
             Text {
                 required property int index
                 width: month.cell; height: 26; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                text: Qt.locale().dayName((month.weekStart + index) % 7, Locale.ShortFormat).slice(0, 2)
+                text: month.heads[(month.weekStart + index) % 7]
                 font: Kirigami.Theme.smallFont; color: Kirigami.Theme.textColor; opacity: 0.6
             }
         }

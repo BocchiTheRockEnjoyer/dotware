@@ -38,7 +38,7 @@ PlasmoidItem {
         Accessible.role: Accessible.Button; Accessible.name: "Apps"; Accessible.onPressAction: root.expanded = !root.expanded
         Kirigami.Icon { anchors.fill: parent; source: root.cfg.icon; active: button.containsMouse; fallback: "start-here-kde" }
     }
-    fullRepresentation: Menu { owner: root }
+    fullRepresentation: Menu { owner: root; LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true }      // the same way round in every language: only some of it would flip
 
     Kicker.RootModel {
         id: apps

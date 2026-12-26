@@ -166,6 +166,7 @@ PlasmoidItem {
         }
     }
     fullRepresentation: Item {
+        LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true      // the same way round in every language: only some of it would flip
         Layout.minimumWidth: page.implicitWidth + 48
         Layout.minimumHeight: page.implicitHeight + 40
         Layout.preferredWidth: Layout.minimumWidth
@@ -182,7 +183,7 @@ PlasmoidItem {
                 spacing: 16
                 ColumnLayout {
                     spacing: 4
-                    Dots { text: Qt.locale().dayName(root.now.getDay()); font.pointSize: 28; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Dots { text: Qt.locale().dayName(root.now.getDay()); font.pointSize: 28; Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft; elide: Text.ElideRight }
                     // the long date, without the weekday that's above it
                     Text { text: Qt.formatDate(root.now, Qt.locale().dateFormat(Locale.LongFormat).replace(/^d{3,4}[^dMy']*|[^dMy']*\bd{3,4}$/g, "")); color: Kirigami.Theme.textColor; opacity: 0.6; font: Kirigami.Theme.defaultFont }
                 }

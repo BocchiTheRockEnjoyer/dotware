@@ -327,6 +327,7 @@ PlasmoidItem {
         }
     }
     fullRepresentation: Item {
+        LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true      // the same way round in every language: only some of it would flip
         id: view
         // In the tray the pop-up is the tray's size, wider than this asks for, so everything fills it, keeping the same
         // margin all round, instead of sitting in the middle with wide sides.
