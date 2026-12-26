@@ -16,7 +16,7 @@ Window {
     title: removing ? "Remove Dotware" : updating ? "Update Dotware" : "Install Dotware"
     width: 1100; height: 630
     minimumWidth: 720; minimumHeight: 560
-    visible: true
+    visible: false       // until it has its name, below
     color: "#161616"
 
     readonly property color ink: "#e8e8e8"
@@ -55,16 +55,30 @@ Window {
     // (not the synchronous kind: Qt leaves the file empty then)
     function put(name, text, then) { var x = new XMLHttpRequest(); x.onreadystatechange = () => { if (x.readyState === XMLHttpRequest.DONE && then) then() }; x.open("PUT", "file://" + dir + "/" + name); x.send(text + "\n") }
     Component.onCompleted: {
-        Qt.application.name = "Dotware"
+        Qt.application.domain = "install.dots.framework"; Qt.application.name = "Dotware"      // Wayland's name for it, which gives it its icon (common.sh)
+        visible = true
         get("choices", t => {
             var v = {}, l = {}, i = {}, c = [], n = []
             t.split("\n").forEach(r => { var p = r.split("\t"); if (p.length < 2) return; if (p[0] === "check") c.push(p.slice(1)); else if (p[0] === "news") n.push(p[1]); else if (p[0].startsWith("info.")) i[p[0].slice(5)] = p[1]; else { v[p[0]] = p[1]; l[p[0]] = p[2] || p[0] } })
-            info = i; label = l; val = v; checks = c; news = n; if (i.remove !== "y") readLooks()
+            barWant = v.bar || "n"; edgeWant = v.barat || "top"; info = i; label = l; settle(v); val = v; checks = c; news = n; if (i.remove !== "y") readLooks()
             put("open", "yes")
         })
     }
+    // The new bar can't go where a panel you're keeping is: it takes the other edge, or stays off if both are taken.
+    // What you asked for is remembered, for when there's room (install.sh does the same: settle_bar)
+    property string barWant: "y"
+    property string edgeWant: "top"
+    function settle(c) {
+        if (c.bar === undefined) return
+        var free = e => c.oldpanel === "y" || !panelAt(e, c.screen || "1"), other = edgeWant === "top" ? "bottom" : "top"
+        c.barat = free(edgeWant) || !free(other) ? edgeWant : other; c.bar = free(c.barat) ? barWant : "n"
+    }
     function set(key, v) {
         var c = Object.assign({}, val); c[key] = v
+        if (key === "bar") { barWant = v; if (v === "n" && full) c.oldpanel = "n" }
+        if (key === "barat") edgeWant = v
+        if (key === "oldpanel" && v === "y" && full) barWant = "y"
+        settle(c)
         if (key === "look" && looks[v]) {       // a look is these three, and some smaller settings install.sh knows
             var l = looks[v]; c.color = l.accent; c.wall = l["wp.Pattern"]; c.speed = l["wp.Speed"]; c.bright = l["wp.Brightness"]; c.hear = l["wp.HearMusic"] === "off" ? "n" : "y"; if (l.glow === "off") c.glow = "n"
         } else if (["color", "wall", "speed", "bright", "hear"].indexOf(key) >= 0) c.look = "none"
@@ -113,19 +127,24 @@ Window {
     readonly property var screens: (info.screens || "").split("|")
     // where things go, as layout.js decides it: the dock is on the left when something has the bottom already
     readonly property bool barLow: val.barat !== undefined ? val.barat === "bottom" : info.barbottom === "1"
-    // the panels you have now, on the screen that's being set up, as install.sh found them
-    readonly property var panels: (info.panels || "").split(";").filter(p => p).map(p => { var a = p.split("/")
+    // the panels you have now, as install.sh found them, and those on the screen that's being set up
+    readonly property var allPanels: (info.panels || "").split(";").filter(p => p).map(p => { var a = p.split("/")
         return { screen: a[0], edge: a[1], thick: Number(a[2]), long: Number(a[3]), align: a[4], offset: Number(a[5]), floats: a[6] === "1", w: Number(a[7]), h: Number(a[8]),
-                 bits: (a[9] || "").split("_").filter(b => b).map(b => { var c = b.slice(1).split("-").map(Number); return { text: b[0] === "t", at: c[0], size: c[1], many: c[2] } }) } }).filter(p => p.screen === (val.screen || "1"))
+                 bits: (a[9] || "").split("_").filter(b => b).map(b => { var c = b.slice(1).split("-").map(Number); return { text: b[0] === "t", at: c[0], size: c[1], many: c[2] } }) } })
+    readonly property var panels: allPanels.filter(p => p.screen === (val.screen || "1"))
+    function panelAt(e, screen) { return allPanels.some(p => p.edge === e && p.screen === screen) }
     function edgeTaken(e) { return val.oldpanel !== "y" && panels.some(p => p.edge === e) }
-    readonly property bool clash: val.bar === "y" && edgeTaken(barLow ? "bottom" : "top")
-    readonly property string clashes: "Your old panel is at the " + (barLow ? "bottom" : "top") + " too, and the two would overlap. Tick \"Take off my old panel\"" + (now.id === "review" ? " under Your desktop" : " below") + (edgeTaken(barLow ? "top" : "bottom") ? "." : ", or pick the " + (barLow ? "top." : "bottom."))
+    readonly property bool full: panelAt("top", val.screen || "1") && panelAt("bottom", val.screen || "1")
+    readonly property string takeOff: "Take off my old panel" + (panels.length > 1 ? "s" : "")
+    readonly property string fullUp: "You have panels at the top and the bottom already. Tick \"" + takeOff + "\" to make room for it."
+    readonly property string noRoom: edgeTaken("top") ? "top" : edgeTaken("bottom") ? "bottom" : ""
     readonly property string dockSide: val.dock === undefined ? info.dockat || "bottom" : ["bottom", "left", "right"].filter(e => !edgeTaken(e) && !(e === "bottom" && barLow && has("bar")))[0] || "left"
     readonly property real big: ({ large: 1.2, larger: 1.4 })[val.size] || 1
     readonly property bool moves: ["still", "none"].indexOf(val.wall) < 0
     readonly property var known: ({
-        bar: { name: "Bar", about: clash ? clashes : "The app menu, workspaces, music, clock, battery and Wi-Fi. Your own panels stay" + (info.others === "1" ? ", unless you say otherwise below." : ".") },
-        barat: { name: "Where the bar goes", about: clash ? clashes : val.barat === "bottom" ? "Along the bottom, like Windows and KDE's own. The dock goes on the " + dockSide + "." : "Along the top, like a Mac.", options: [["top", "Top"], ["bottom", "Bottom"]], needs: () => val.bar === "y", needsWhat: "This is for the bar." },
+        bar: { name: "Bar", about: "The app menu, workspaces, music, clock, battery and Wi-Fi. Your own panels stay" + (info.others === "1" ? ", unless you say otherwise below." : "."),
+               needs: () => !full || val.oldpanel === "y", needsWhat: fullUp },
+        barat: { name: "Where the bar goes", about: noRoom ? "Your old panel is at the " + noRoom + ". To put the bar there, tick \"" + takeOff + "\" below." : val.barat === "bottom" ? "Along the bottom, like Windows and KDE's own. The dock goes on the " + dockSide + "." : "Along the top, like a Mac.", off: v => edgeTaken(v), options: [["top", "Top"], ["bottom", "Bottom"]], needs: () => val.bar === "y", needsWhat: full && val.oldpanel !== "y" ? fullUp : "This is for the bar." },
         screen: { name: "Screen", about: "Where the new bar, dock and widgets go. The wallpaper is on all of them.", options: screens.map((n, i) => [String(i + 1), n]), needs: () => val.bar === "y" || val.dock === "y" || (val.boards || "none") !== "none", needsWhat: "This is for the bar, dock and widgets." },
         own: { name: "Keep my own", many: true, about: own[0] === "none" ? "Tick any you'd rather keep. Otherwise you get dotted icons, a dotted pointer and the Space Mono font." : "Stays as you have it, now and when you update.", options: [["icons", "Icons"], ["fonts", "Fonts"], ["pointer", "Pointer"]] },
         size: { name: "Size", about: ({ normal: "Everything as big as it is now.", large: "Everything on screen a fifth bigger: the bar, widgets, pop-ups and your apps.", larger: "Everything on screen two fifths bigger: the bar, widgets, pop-ups and your apps." })[val.size] || "", options: [["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]] },
@@ -137,7 +156,7 @@ Window {
         oldwidgets: { name: "Take off my old widgets", about: (info.oldwidgets === "1" ? "The widget" : "The " + info.oldwidgets + " widgets") + " on your desktop now, for a clean start. Untick this to keep " + (info.oldwidgets === "1" ? "it" : "them") + ". Uninstalling puts " + (info.oldwidgets === "1" ? "it" : "them") + " back." },
         inbar: { name: "In the bar", many: true, about: "The app menu, workspaces, clock, bell and Wi-Fi are always there." + (parts.indexOf("battery") < 0 ? " KDE's own battery icon stays in the tray." : ""),
                  options: [["shortcuts", "Shortcuts"], ["meters", "CPU and memory"], ["music", "Music"], ["timer", "Focus timer"], ["claude", "AI usage"], ["battery", "Battery"]], needs: () => val.bar === "y", needsWhat: "This is in the bar." },
-        oldpanel: { name: "Take off my old panel", about: "The panel you have now, on the screen the bar goes on. Uninstalling puts it back just as it is.", needs: () => has("bar"), needsWhat: "Without the bar, you'd have no clock or tray left." },
+        oldpanel: { name: takeOff, about: (panels.length > 1 ? (panels.length === 2 ? "Both" : "All " + panels.length) + " panels you have now, on the screen the bar goes on. Uninstalling puts them back just as they are." : "The panel you have now, on the screen the bar goes on. Uninstalling puts it back just as it is."), needs: () => has("bar") || full, needsWhat: "Without the bar, you'd have no clock or tray left." },
         rules: { name: "Take out the system rules too", about: "They let dictation type and set the charge limit, the fan and the touchpad. KDE asks for your password." },
         dock: { name: "Dock", about: "Your apps " + (dockSide !== "bottom" ? "on the " + dockSide + " of the screen, as the bottom is taken." : "at the bottom of the screen.") + " The nine dots open the app launcher and Dot Search." },
         look: { name: "Start from a look", wide: true, about: ({ Dotware: "Orange dots and the black hole.", Phosphor: "Green, like an old screen, over drifting dunes.", Quiet: "White, slow and dim, without the glow.", Tide: "Blue, with a slow swirl." })[val.look] || "Your own mix. Pick one to start over from it.",
@@ -286,7 +305,7 @@ Window {
             if (!w.options) { app.set(key, on ? "n" : "y"); return }
             var n = w.options.length
             if (w.many) at = (at + by + n) % n
-            else { var i = w.options.findIndex(o => o[0] === app.val[key]); pick(w.options[(i + by + n) % n][0]) }
+            else { var i = w.options.findIndex(o => o[0] === app.val[key]); do i = (i + by + n) % n; while (w.off && w.off(w.options[i][0]) && w.options[i][0] !== app.val[key]); pick(w.options[i][0]) }
         }
         width: parent ? parent.width : 0; height: under ? body.y + body.height + 10 : 43; radius: 7; opacity: can ? 1 : 0.45
         color: app.shown === key ? "#262626" : "transparent"
@@ -310,7 +329,8 @@ Window {
                 Repeater {
                     model: c.w.options || []
                     Chip { required property var modelData; required property int index
-                        text: modelData[1]; can: c.can; on: c.w.many ? c.picked.indexOf(modelData[0]) >= 0 : app.val[c.key] === modelData[0]
+                        readonly property bool shut: !!c.w.off && c.w.off(modelData[0])      // greyed out, on its own
+                        text: modelData[1]; can: c.can && !shut; opacity: shut && c.can ? 0.4 : 1; on: c.w.many ? c.picked.indexOf(modelData[0]) >= 0 : app.val[c.key] === modelData[0]
                         dot: c.key === "look" && app.looks[modelData[0]] ? app.looks[modelData[0]].accent : "transparent"
                         border.color: c.w.many && c.activeFocus && c.at === index ? "#ffffff" : on ? app.accent : "#4a4a4a"
                         onPicked: c.pick(modelData[0]) }
@@ -667,7 +687,7 @@ Window {
                 width: list.width - (list.contentHeight > list.height ? 12 : 0); spacing: app.now.keys && app.phase === "choose" ? 2 : 10
                 // the look at this computer: one line if it's all fine, and a line for each thing that isn't
                 Repeater {
-                    model: app.phase !== "choose" ? [] : app.page === 0 ? app.checks.filter(c => c[0] !== "ok") : app.now.id === "review" && app.clash ? [["warn", "Two bars in one place", app.clashes]] : []
+                    model: app.phase !== "choose" ? [] : app.page === 0 ? app.checks.filter(c => c[0] !== "ok") : []
                     Rectangle {
                         id: chk
                         required property var modelData

@@ -11,7 +11,7 @@ set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 qml=""; for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/qt6/qml; do if command -v "$q" >/dev/null; then qml="$q"; break; fi; done
 [ -n "$qml" ] || { echo "This needs Qt's qml program (qt6-declarative)."; exit 1; }
-d="$(mktemp -d)"; trap 'rm -rf "$d"' EXIT
+d="$(mktemp -d)"; . "$here/../common.sh"; gdir="$d"; trap window_gone EXIT
 for c in look:Dotware mode:dark color:#f3531a wall:blackhole bar:y barat:top menu:rail size:normal own:none speed:100 bright:100 lyrics:y hear:y anims:dissolve,minimize,maximize,desktops screen:1 oldwidgets:y inbar:shortcuts,meters,music,timer,claude,battery oldpanel:n dock:y dsearch:n glow:n gap:0 power:auto boards:none bstyle:card city: temps:c term:y ff:dots ghostty:y kitty:y floorp:y chromium:y claude:y x_speakers:y x_dictation:y x_typing:y x_fan:y x_glass:y x_titlebars:y x_charge:y x_touchpad:y; do
   printf '%s\t%s\t\n' "${c%%:*}" "${c#*:}"
 done > "$d/choices"
@@ -30,6 +30,7 @@ case "${1:-}" in
   --remove) printf '%s\t%s\t\n' color "#f3531a" wall blackhole bstyle card boards clock,music,weather rules y > "$d/choices"
     printf 'info.%s\t%s\n' remove y bar 1 dock 1 oldpanel "old panel and desktop widgets" old y pretend y >> "$d/choices" ;;
 esac
+here="$here/.." window_icon "$qml"
 QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1 QT_WAYLAND_DISABLED_INTERFACES=xdg_toplevel_icon_manager_v1 \
   "$qml" "$here/Install.qml" -- "$d" >/dev/null 2>&1 &
 w=$!

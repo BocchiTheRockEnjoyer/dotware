@@ -66,13 +66,13 @@ window() {      # what goes and what comes back, over a picture of the desktop a
     printf 'info.%s\t%s\n' remove y bar "$(grep -c ' bar ' <<< "$a")" dock "$(grep -c ' dock ' <<< "$a")" inbar "$(grep -o 'b-[a-z]*' <<< "$a" | sed 's/b-//' | paste -sd, -)" oldpanel "$([ -d "$state/old-panels" ] && echo "$had")" barbottom "$(grep -c ' barbottom' <<< "$a")" dockat "$(grep -o 'dockat:[a-z]*' <<< "$a" | head -1 | cut -d: -f2)" old "$([ -n "$orig" ] && echo y)"; } | tr '[:upper:]' '[:lower:]' > "$gdir/choices"
   window_open "$qml" || return 1
   echo "  It's in the window that just opened. To do it here instead, press Ctrl+C and add --text."
-  trap 'kill "$gpid" 2>/dev/null; rm -rf "$gdir"' EXIT
+  trap 'kill "$gpid" 2>/dev/null; window_gone' EXIT
   while [ ! -s "$gdir/answer" ]; do kill -0 "$gpid" 2>/dev/null || break; sleep 0.2; done
   a="$(cat "$gdir/answer" 2>/dev/null)"
   case "$a" in go|"go "*) ;; *) echo "Nothing was changed."; exit 0 ;; esac
   yes=1; case " $a " in *" rules=y "*) rmrules=1 ;; esac
   trap '' HUP; : > "$gdir/log"; exec > >(tee -a "$gdir/log") 2>&1
-  trap 'step "done" ""; wait "$gpid" 2>/dev/null; rm -rf "$gdir"' EXIT
+  trap 'step "done" ""; wait "$gpid" 2>/dev/null; window_gone' EXIT
 }
 if [ -n "$qml" ] && ! window; then qml=""; [ -t 0 ] || { echo "Run it in a terminal, or add --yes."; exit 1; }; fi
 [ -n "$qml" ] || ask "Remove it now?" n || [ "$yes" = 1 ] || { echo "Nothing was changed."; exit 0; }

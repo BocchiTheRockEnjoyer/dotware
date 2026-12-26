@@ -178,7 +178,7 @@ panels_do() {
 
 # ---- the window (installer/Install.qml) ----
 # install.sh and uninstall.sh share a folder with it, $gdir; the top of Install.qml says what's in it
-gdir="" gpid=""
+gdir="" gpid="" gicon=""
 qml_program() {      # Qt's qml program, if there's a desktop to open a window on. Not over SSH.
   local q
   [ -z "${FD_ANSWERS:-}${FD_TEST:-}${SSH_CONNECTION:-}" ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || return 0
@@ -186,13 +186,21 @@ qml_program() {      # Qt's qml program, if there's a desktop to open a window o
     if command -v "$q" >/dev/null; then echo "$q"; return 0; fi
   done
 }
+window_icon() {      # $1: the qml program. KWin gives a window the icon of the menu entry with its name, so it has one while it's open
+  local f
+  for f in "$here/icons/hicolor/dotware.svg" "$here/installer/dotware.svg"; do [ ! -f "$f" ] || { cp "$f" "$gdir/dotware.svg"; break; }; done
+  gicon="$S/applications/framework.dots.install.$(basename "$(readlink -f "$(command -v "$1")")").desktop"; mkdir -p "$S/applications"
+  printf '[Desktop Entry]\nType=Application\nName=Dotware\nExec=true\nIcon=%s\nNoDisplay=true\n' "$gdir/dotware.svg" > "$gicon" || true
+}
+window_gone() { rm -rf "$gdir"; [ -z "$gicon" ] || rm -f "$gicon"; }
 window_open() {      # $1: the qml program. Fails if the window doesn't come up
   local i
+  window_icon "$1"
   QML_XHR_ALLOW_FILE_READ=1 QML_XHR_ALLOW_FILE_WRITE=1 QT_WAYLAND_DISABLED_INTERFACES=xdg_toplevel_icon_manager_v1 \
     setsid "$1" "$here/installer/Install.qml" -- "$gdir" >"$gdir/qml.log" 2>&1 < /dev/null &
   gpid=$!
   for ((i = 0; i < 100; i++)); do [ ! -s "$gdir/open" ] || return 0; kill -0 "$gpid" 2>/dev/null || break; sleep 0.2; done
-  kill "$gpid" 2>/dev/null || true; rm -rf "$gdir"; gdir=""; return 1
+  kill "$gpid" 2>/dev/null || true; window_gone; gdir=""; return 1
 }
 # how far it is (0-100), and what it's doing. FD_STEPS: the same, for an uninstall the installer's window asked for
 step() { local f="${FD_STEPS:-${gdir:+$gdir/step}}"; [ -z "$f" ] || printf '%s\t%s\n' "$1" "$2" >> "$f"; }

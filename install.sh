@@ -6,7 +6,7 @@
 #   --bar, --dock, --widgets     add the top bar, the dock or the desktop widgets (--no-bar and so on: don't)
 #   --widgets=clock,weather      only these widgets: clock music weather calendar notes system countdown phone
 #   --layout / --no-layout       all three, or none of them
-#   --bar-at top|bottom          where the new bar goes (the new dock takes the first free edge: bottom, left or right)
+#   --bar-at top|bottom          where the new bar goes, if no panel of yours is there (the new dock takes the first free edge: bottom, left or right)
 #   --screen 1|2|...             which screen the new bar, dock and widgets go on
 #   --clear-widgets              takes off the desktop widgets you have now; uninstalling puts them back
 #   --in-bar=LIST                what the new bar has besides the menu, workspaces and clock: shortcuts meters music timer claude battery, or none
@@ -297,6 +297,17 @@ for x in $missing; do if [ "$extras" != n ]; then eval "x_$x=y"; else eval "x_$x
 if [ "$speakers" = y ] && [ -z "$ee" ]; then speakers=n; [ "$extras" = n ] || x_speakers=y; fi
 if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n; fi
 
+# The new bar can't go where a panel you're keeping is: it takes the other edge, or stays off if both are taken. Says so in $moved.
+barwant="$barat" moved=""
+taken() { case ",$edges," in *",$screen/$1,"*) return 0 ;; esac; return 1; }
+settle_bar() {
+  local other=bottom; [ "$barwant" = top ] || other=top
+  moved=""; barat="$barwant"
+  if [ "$bar$oldpanel" != yn ] || ! taken "$barwant"; then return 0; fi
+  if ! taken "$other"; then barat="$other"; moved="Your old panel is at the $barwant of the screen, so the new bar goes at the $other. To have it at the $barwant, take off the old panel"
+  else bar=n; moved="You have panels at the top and the bottom of the screen already, so the new bar is left out. To have it, take off the old panels"; fi
+}
+
 # ---- a look at the computer first ----
 # what could get in the way: "ok", "warn" or "stop" (it can't be installed like this), what it is, and what that means
 free="${FD_FREE:-$(df -Pk "$HOME" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }')}"
@@ -341,7 +352,7 @@ choices() {
     if [ "$has_bar" = 1 ]; then note "Top bar: already there"; else line bar "Top bar" "$bar"; if [ "$bar" = y ] || [ -n "$gdir" ]; then line barat "  Where it goes" "$barat"; line inbar "  In it, besides the menu, workspaces and clock" "$inbar"; fi; fi
     if [ "$has_bar$bar" != 0n ] || [ -n "$gdir" ]; then line menu "App menu in the bar" "$menu"; fi
     if [ "$has_dock" = 1 ]; then note "Dock: already there"; else line dock "Dock, with the app launcher" "$dock"; fi
-    if [ "$others" = 1 ] && { [ "$has_bar$bar" != 0n ] || [ -n "$gdir" ]; }; then line oldpanel "Take off the panel you have now (uninstalling puts it back)" "$oldpanel"; fi
+    if [ "$others" = 1 ] && { [ "$has_bar$bar" != 0n ] || [ -n "$gdir" ] || { taken top && taken bottom; }; }; then line oldpanel "Take off the panel you have now (uninstalling puts it back)" "$oldpanel"; fi
     if [ "$nscreens" -gt 1 ] && { [ "$has_bar$has_dock" != 11 ] || [ -z "$has_boards" ]; }; then line screen "Screen for the new parts ($(tr '|' '\n' <<< "$screens" | cat -n | awk '{ printf "%s%s is %s", (NR > 1 ? ", " : ""), $1, $2 }'))" "$screen"; fi
     line dsearch "Dot Search opens when you type on the desktop (instead of KRunner)" "$dsearch"
     line glow "Window glow: dots that follow the window you're using (about half a watt)" "$glow"
@@ -398,7 +409,7 @@ finish() {      # however this ends, the window hears about it; then wait until 
   done
   wait "$gpid" 2>/dev/null || true
   if grep -qs '^tour' "$gdir/answer"; then setsid "$HOME/.local/bin/framework-dots-settings" tour >/dev/null 2>&1 < /dev/null & fi
-  rm -rf "$gdir"; exit "$code"
+  window_gone; exit "$code"
 }
 window() {      # shows the choices and reads the answer into them; fails if the window can't open
   local kv k v ok
@@ -410,7 +421,7 @@ window() {      # shows the choices and reads the answer into them; fails if the
   { sed 's/^/check\t/' <<< "$checks"; [ -z "$news" ] || sed 's/^/news\t/' <<< "$news"; } >> "$gdir/choices"
   window_open "$qml" || return 1
   echo "  The choices are in the window that just opened. To have them here instead, press Ctrl+C and run this again with --text."
-  trap 'kill "$gpid" 2>/dev/null || true; rm -rf "$gdir"' EXIT
+  trap 'kill "$gpid" 2>/dev/null || true; window_gone' EXIT
   . "$here/installer/city.sh"
   while [ ! -s "$gdir/answer" ]; do kill -0 "$gpid" 2>/dev/null || break; city_answer "$gdir"; sleep 0.2; done
   read -r -a ok < "$gdir/answer" 2>/dev/null || true
@@ -444,7 +455,7 @@ if [ "$yes" = 0 ] && [ -z "$qml" ]; then
   case "$news" in "") ;; same) echo "  You have the newest version already. Installing it again repairs Dotware's own files." ;; *) echo; echo "  WHAT'S NEW"; sed 's/^/    - /' <<< "$news"; echo ;; esac
   while :; do
     echo "  The theme itself: always"
-    choices
+    settle_bar; choices; [ -z "$moved" ] || { echo; echo "  Note: $moved."; }
     echo
     printf '  Type numbers to change them (like 3 5), or q to quit. [Enter to install] '
     read -r a || { echo; echo "No answer, so nothing more was done."; exit 1; }
@@ -460,13 +471,15 @@ if [ "$yes" = 0 ] && [ -z "$qml" ]; then
           if fits "$k" "$v"; then printf -v "$k" '%s' "$v"; else echo "  That wasn't one of them."; fi ;;
         *) v="$(options "$k") $(options "$k")"      # the next one, and round again
           case " $v " in *" ${!k} "*) v="${v#*"${!k}" }" ;; esac; printf -v "$k" '%s' "${v%% *}"
-          case "$k" in look) use_look all ;; color|wall|speed|bright|hear) look=none ;; glow) if [ "$glow" = y ] && [ "$gap" = 0 ]; then gap=10; fi ;; esac ;;
+          case "$k" in look) use_look all ;; color|wall|speed|bright|hear) look=none ;; glow) if [ "$glow" = y ] && [ "$gap" = 0 ]; then gap=10; fi ;; barat) barwant="$barat" ;;
+            oldpanel) if [ "$oldpanel" = y ] && [ "$has_bar" = 0 ] && taken top && taken bottom; then bar=y; fi ;; esac ;;
       esac
     done
     echo
   done
 fi
-if [ "$bar$oldpanel" = yn ]; then case ",$edges," in *",$screen/$barat,"*) echo "Note: your old panel is at the $barat too, so it and the new bar overlap. Adding --replace-panel takes it off, or right-click it to remove it." ;; esac; fi
+[ -z "$qml" ] || barwant="$barat"
+settle_bar; [ -z "$moved" ] || echo "Note: $moved$([ "$yes" = 0 ] || echo " (--replace-panel)")."
 # Dot Search on the desktop needs the dock's launcher
 [ "$dock" = y ] || [ "$has_dock" = 1 ] || dsearch=n
 
@@ -495,7 +508,7 @@ bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$bak" "$state";
 cp "$here/uninstall.sh" "$here/common.sh" "$state/"
 # and its window: the installer's own, with the pictures it needs. The fonts and the wallpaper it shows are the installed ones.
 rm -rf "$state/installer"; mkdir -p "$state/installer/pictures" "$state/wallpapers"
-cp "$here"/installer/{Install.qml,place.js,tint.frag.qsb,dots.frag.qsb} "$state/installer/"; cp "$here"/installer/pictures/{w-*,bar,dock,dock-left}.png "$here"/installer/pictures/{pat-*,bare-still}.jpg "$state/installer/pictures/"
+cp "$here"/installer/{Install.qml,place.js,tint.frag.qsb,dots.frag.qsb} "$here/icons/hicolor/dotware.svg" "$state/installer/"; cp "$here"/installer/pictures/{w-*,bar,dock,dock-left}.png "$here"/installer/pictures/{pat-*,bare-still}.jpg "$state/installer/pictures/"
 ln -sfn "$S/fonts" "$state/fonts"; ln -sfn "$S/plasma/wallpapers" "$state/wallpapers/plugin"
 # for Dot Settings: the password extras, and what the glass Dolphin needs once Kvantum is there
 cp "$here/system-extras.sh" "$state/system-extras.sh"; mkdir -p "$state/extras"; cp "$here/kvantum/dolphin" "$here/kvantum/plasma-dolphin-kvantum.conf" "$state/extras/"
