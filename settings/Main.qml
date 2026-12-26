@@ -957,6 +957,8 @@ QQC2.ApplicationWindow {
                             }
                         }
                         Heading { text: "WHAT DOT SEARCH DOES"; visible: app.loaded && app.s["w.dotlauncher.searchClip"] !== undefined }
+                        WSetting { wkey: "w.dotlauncher.searchFiles"; name: "All your files"; about: "Any file or folder in your home, by name. <tt>pic beach</tt>, <tt>pdf invoice</tt> or <tt>folder music</tt> shows only that kind." }
+                        WSetting { wkey: "w.dotlauncher.searchInside"; name: "Inside files"; about: "<tt>in: poster</tt> finds notes, PDFs and documents with that word in them. Keys and password files are never opened." }
                         WSetting { wkey: "w.dotlauncher.searchClip"; name: "Clipboard"; about: "<tt>clip</tt> lists what you've copied lately." }
                         WSetting { wkey: "w.dotlauncher.searchMoney"; name: "Money"; about: "<tt>10 usd in eur</tt>. The only one that goes online: it fetches the European Central Bank's daily rates when you type money." }
                         WSetting { wkey: "w.dotlauncher.searchAnswers"; name: "Quick answers"; about: "<tt>ip</tt>, <tt>disk</tt>, <tt>uptime</tt>, <tt>battery</tt>, <tt>memory</tt>, <tt>cpu</tt>, <tt>version</tt>, <tt>wifi</tt>." }
@@ -966,6 +968,7 @@ QQC2.ApplicationWindow {
                         WSetting { wkey: "w.dotlauncher.searchLooks"; name: "Looks"; about: "<tt>look night</tt> switches to a look you saved." }
                         WSetting { wkey: "w.dotlauncher.searchQuiet"; name: "Do Not Disturb"; about: "<tt>quiet 1h</tt>, <tt>quiet until 3pm</tt>." }
                         WSetting { wkey: "w.dotlauncher.searchContacts"; name: "Phone contacts"; about: "<tt>call</tt> and <tt>text</tt>, through KDE Connect." }
+                        WSetting { wkey: "w.dotlauncher.searchHistory"; name: "Last searches"; about: "The Up arrow brings back what you searched for, before you type. Kept on this computer." }
                         WSetting { wkey: "w.dotlauncher.appsEmpty"; name: "Apps before you type"; about: "The ones you use most, in a row." }
                         WSetting { wkey: "w.dotlauncher.preview"; name: "Preview"; about: "The picture, the first lines of a file or what's in a folder, beside the results. Keys, password files and hidden files are never opened." }
                         WSetting { wkey: "w.dotlauncher.recentEmpty"; name: "Recent files before you type"; about: "The latest files and folders, when Dot Search opens." }

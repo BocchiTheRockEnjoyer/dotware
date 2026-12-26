@@ -195,7 +195,7 @@ hiding things from the bar) stays there; Dot Settings has buttons that open the 
 
 ### Dot Search
 
-**Alt+Space** opens it, with the apps you use most and your latest files. Type to find apps, windows, settings, files, bookmarks, open tabs, maths, site searches, your
+**Alt+Space** opens it, with the apps you use most and your latest files. Type to find apps, windows, settings, any file (`pic beach`, or `in: poster` to look inside them), bookmarks, open tabs, maths, site searches, your
 phone's contacts, your clipboard history (`clip`), money (`10 usd in eur`), Do Not Disturb (`quiet 1h`), timers
 (`timer 10m tea`), your open windows (`win`), your looks (`look`), quick answers (`ip`, `disk`, `uptime`...) and `quit <app>`, with a
 preview beside the list. KRunner stays on **Alt+F2**.

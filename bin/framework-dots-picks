@@ -3,6 +3,8 @@
 # in ~/.local/share/framework-dots/search-picks.json.
 #   framework-dots-picks                     prints [[typed, id, score], ...] for Dot Search (score fades over weeks)
 #   framework-dots-picks add TYPED ID        remembers that ID was opened after typing TYPED
+#   framework-dots-picks searched TYPED      remembers a search, for the Up arrow (the last 30, in search-history.json)
+#   framework-dots-picks searches            prints them, newest first
 #   framework-dots-picks forget              forgets everything
 # An ID says what was opened: "APP:Firefox", "FILE:/home/you/notes.txt", "MARK:https://..." and so on.
 import json
@@ -12,8 +14,18 @@ import time
 
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
 FILE = os.path.join(DATA, "framework-dots", "search-picks.json")
+PAST = os.path.join(os.path.dirname(FILE), "search-history.json")
 HALF_LIFE = 30 * 86400      # a pick counts half as much after a month
 KEEP = 400                  # the most it remembers; the faintest go first
+
+
+def searches():
+    try:
+        with open(PAST) as f:
+            d = json.load(f)
+        return [s for s in d if isinstance(s, str)] if isinstance(d, list) else []
+    except (OSError, ValueError):
+        return []
 
 
 def load():
@@ -29,12 +41,12 @@ def weight(p, now):
     return p[2] * 0.5 ** ((now - p[3]) / HALF_LIFE)
 
 
-def save(picks):
-    os.makedirs(os.path.dirname(FILE), exist_ok=True)
-    tmp = FILE + ".new"
+def save(picks, file=FILE):
+    os.makedirs(os.path.dirname(file), exist_ok=True)
+    tmp = "%s.%d" % (file, os.getpid())
     with open(tmp, "w") as f:
         json.dump(picks, f, separators=(",", ":"))
-    os.replace(tmp, FILE)
+    os.replace(tmp, file)
 
 
 def main(args):
@@ -55,12 +67,18 @@ def main(args):
         picks.sort(key=lambda p: weight(p, now), reverse=True)
         save(picks[:KEEP])
     elif args[0] == "forget":
-        try:
-            os.remove(FILE)
-        except FileNotFoundError:
-            pass
+        for f in (FILE, PAST):
+            try:
+                os.remove(f)
+            except FileNotFoundError:
+                pass
+    elif args[0] == "searches":
+        print(json.dumps(searches()))
+    elif args[0] == "searched" and len(args) == 2 and args[1].strip():
+        s = args[1].strip()[:200]
+        save([s] + [p for p in searches() if p != s][:29], PAST)
     else:
-        print("Use: framework-dots-picks [add TYPED ID | forget]", file=sys.stderr)
+        print("Use: framework-dots-picks [add TYPED ID | searched TYPED | searches | forget]", file=sys.stderr)
         return 2
     return 0
 

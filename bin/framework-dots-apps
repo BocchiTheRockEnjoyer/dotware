@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+# Dotware: your apps, for Dot Search's typing slips, initials, the apps' own actions ("New private window") and "open with".
+#   framework-dots-apps                     prints [{ id, name, icon, page, acts: [[id, name], ...] }, ...]  (page: a System Settings page)
+#   framework-dots-apps with PATH           the apps that can open PATH, the usual one first: [[id, name, icon], ...]
+#   framework-dots-apps act ID ACTION       does one of an app's actions
+#   framework-dots-apps open ID [PATH]      opens an app, or PATH with it
+import json, mimetypes, os, shlex, shutil, subprocess, sys
+
+DATA = [os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), os.path.expanduser("~/.local/share/flatpak/exports/share")] + \
+    (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") + ["/var/lib/flatpak/exports/share"]
+DIRS = list(dict.fromkeys(os.path.join(d, "applications") for d in DATA if d))
+LANG = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").split(".")[0].split("@")[0]
+LANGS = [l for l in (LANG, LANG.split("_")[0]) if l]
+DESK = set((os.environ.get("XDG_CURRENT_DESKTOP") or "KDE").split(":"))
+
+
+def parse(path):
+    """{ section: { key: value } } of a .desktop file"""
+    out, now = {}, None
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for l in f:
+            l = l.strip()
+            if l[:1] == "[" and l[-1:] == "]": now = out.setdefault(l[1:-1], {})
+            elif now is not None and "=" in l and l[0] != "#": k, v = l.split("=", 1); now.setdefault(k.strip(), v.strip())
+    return out
+
+
+def name_of(s): return next((s["Name[%s]" % l] for l in LANGS if "Name[%s]" % l in s), s.get("Name", ""))
+
+
+def files():
+    """{ id: path }, the first folder that has it wins"""
+    out = {}
+    for d in DIRS:
+        for base, _, names in os.walk(d):
+            for n in names:
+                if n.endswith(".desktop"): p = os.path.join(base, n); out.setdefault(os.path.relpath(p, d).replace("/", "-"), p)
+    return out
+
+
+def shown(m):
+    only, never = [set(filter(None, m.get(k, "").split(";"))) for k in ("OnlyShowIn", "NotShowIn")]
+    return not (only and not only & DESK) and not never & DESK and m.get("Hidden") != "true"
+
+
+def acts_of(d):
+    m = d["Desktop Entry"]; out = []
+    for a in filter(None, m.get("Actions", "").split(";")):
+        s = d.get("Desktop Action " + a, {})
+        if s.get("Exec") and name_of(s): out.append([a, name_of(s)])
+    return out
+
+
+def every():
+    out = []
+    for i, p in files().items():
+        try: d = parse(p); m = d.get("Desktop Entry") or {}
+        except OSError: continue
+        page = m.get("NoDisplay") == "true" and m.get("Exec", "").startswith("systemsettings kcm_")
+        if m.get("Type") != "Application" or not name_of(m) or not shown(m) or (m.get("NoDisplay") == "true" and not page): continue
+        out.append({"id": i, "name": name_of(m), "icon": m.get("Icon", ""), "page": page, "acts": acts_of(d)})
+    return out
+
+
+def can_open(path):
+    mime = "inode/directory" if os.path.isdir(path) else mimetypes.guess_type(path)[0] or "text/plain"
+    kinds = [mime] + (["text/plain"] if mime.startswith("text/") and mime != "text/plain" else [])
+    conf = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    first, rest, gone, have = [], [], set(), files()
+    for f in [os.path.join(conf, "mimeapps.list")] + [os.path.join(d, n) for d in DIRS for n in ("mimeapps.list", "mimeinfo.cache")]:
+        try: d = parse(f)
+        except OSError: continue
+        for k in kinds:
+            first += d.get("Default Applications", {}).get(k, "").split(";")
+            for s in ("Added Associations", "MIME Cache"): rest += d.get(s, {}).get(k, "").split(";")
+            gone |= set(d.get("Removed Associations", {}).get(k, "").split(";"))
+    out, names = [], set()
+    for i in dict.fromkeys(first + rest):
+        if not i or i in gone or i not in have: continue
+        try: m = parse(have[i]).get("Desktop Entry") or {}
+        except OSError: continue
+        n = name_of(m)
+        if not n or n in names or not shown(m): continue
+        names.add(n); out.append([i, n, m.get("Icon", "")])
+    return out[:6]
+
+
+def start(cmd): subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=os.path.expanduser("~"))
+
+
+def main(a):
+    if not a: print(json.dumps(every())); return 0
+    if a[0] == "with" and len(a) == 2: print(json.dumps(can_open(a[1]))); return 0
+    if a[0] in ("open", "act") and len(a) >= 2:
+        path = files().get(a[1])
+        if not path: return 1
+        d = parse(path)
+        if a[0] == "act":
+            s = d.get("Desktop Action " + (a[2] if len(a) > 2 else ""), {})
+            cmd = [w for w in shlex.split(s.get("Exec", "").replace("%%", "%")) if not (len(w) == 2 and w[0] == "%")]
+            if not cmd: return 1
+            start(cmd)
+        elif d["Desktop Entry"].get("Exec", "").startswith("systemsettings "): start(shlex.split(d["Desktop Entry"]["Exec"]))
+        elif shutil.which("kstart"): start(["kstart", "--application", a[1][:-8]] + (["--url", a[2]] if len(a) > 2 else []))
+        else: start(["gtk-launch", a[1]] + a[2:3])
+        return 0
+    print("Use: framework-dots-apps [with PATH | act ID ACTION | open ID [PATH]]", file=sys.stderr); return 2
+
+
+if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

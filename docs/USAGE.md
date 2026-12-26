@@ -9,8 +9,14 @@ The longer guides for Dotware's bigger features. For installing, see the [README
 itself, a text file's first lines, or what's in a folder. Keys, password files and hidden files are never opened for it.
 The apps, the files and the preview can each be turned off in **Dot Settings** → **Desktop**. It finds:
 
-- apps, windows, settings, files and maths (the same results as KRunner)
-- recent files and folders
+- apps, windows, settings and maths (the same results as KRunner). A typing slip (`fierfox`) or the initials (`ss` for System
+  Settings) will do, and an app's own actions come with it: `firefox private` opens a private window
+- any file or folder in your home, by name. It looks when you type, so nothing runs in the background. Hidden files and
+  network drives are left out
+- one kind of file: `pic beach`, `pdf invoice`, `doc taxes`, `video`, `song`, `sheet`, `slides`, `zip`, `folder music`. A space and
+  nothing more (`pic `) lists the latest
+- what's inside files: `in: poster` finds the notes, text files, PDFs (with `pdftotext` installed) and Word or LibreOffice
+  documents with that word, and the preview shows where
 - bookmarks from Firefox-based browsers (Floorp, Firefox, LibreWolf, Zen), and open tabs with KDE's
   [Plasma Integration](https://addons.mozilla.org/firefox/addon/plasma-integration/) add-on
 - site searches by keyword: `yt lofi`, `gh kitty`, `w`, `aw` and more (add your own in
@@ -28,8 +34,12 @@ The apps, the files and the preview can each be turned off in **Dot Settings** �
   `temp`), `version` and `wifi`
 - `quit firefox` (or `kill`, `close`) asks a program to close, every window and process of it
 
+**→** (or a right click) on a result shows what else you can do with it: show a file in its folder (**Ctrl+Enter**), copy its
+path (**Ctrl+C**), open it with another app, or use an app's own actions. **←** goes back. **↑** before you type brings back your
+last searches, one at a time.
+
 It learns: whatever you open after typing something comes first the next time you type the same start. The list stays
-on your computer and fades over a few weeks; **Dot Settings** → **Desktop** → **Forget it all** clears it.
+on your computer and fades over a few weeks; **Dot Settings** → **Desktop** → **Forget it all** clears it, and your last searches.
 
 KRunner stays on **Alt+F2**.
 

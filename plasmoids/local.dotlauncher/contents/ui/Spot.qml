@@ -26,6 +26,10 @@ import org.kde.taskmanager as TaskManager
 // Quick answers, read from this computer by framework-dots-answer when one of these is typed (Enter copies it): "ip", "uptime",
 // "disk", "battery", "memory", "cpu" (or "temp"), "version", "wifi". "quit firefox" (or kill, close) asks a program to close.
 // Windows: "win" lists every open window on every desktop, most recent first; "win" and words finds one; Enter goes there.
+// Files: any file or folder in your home by name (framework-dots-find looks while you type; nothing runs otherwise). A kind of file
+// first shows only those: "pic beach", "pdf invoice", "folder music"; "pic " alone lists the latest. "in: poster" looks inside files.
+// Apps: slips ("fierfox") and initials ("ss") find them too, and an app's own actions are listed with it (framework-dots-apps).
+// Right on a result: more to do with it (its folder, its path, open it with another app...). Up, with nothing typed: your last searches.
 // It learns: what you open after typing something moves up the next time you type the same start (framework-dots-picks
 // keeps the list on this computer; picks fade over a few weeks, and Dot Settings can forget them all).
 // Contacts come from a phone paired with KDE Connect (framework-dots-contacts): "Call Sam" opens the phone's dialer with
@@ -69,7 +73,116 @@ Kicker.DashboardWindow {
     readonly property int appCount: 6
     property int tiles: 0               // how many of the rows, from the first, are app tiles (only before anything is typed)
     property var peeks: ({})            // what's in the files looked at so far: { path: what framework-dots-peek said }
-    onTopChanged: { var p = pathOf(top); if (owner.cfg.preview && p && peeks[p] === undefined) look.restart() }
+    readonly property var shown: held ? held.row : top                       // what the preview is about
+    onShownChanged: { var p = pathOf(shown); if (owner.cfg.preview && p && peeks[p] === undefined) look.restart() }
+    // ---- finding files (framework-dots-find) ----
+    property var found: ({ key: "", rows: [] })          // what it found, and for what
+    property bool finding: false
+    readonly property var filters: ({ pic: "picture", pics: "picture", picture: "picture", pictures: "picture", photo: "picture", photos: "picture", image: "picture", images: "picture", img: "picture",
+        video: "video", videos: "video", movie: "video", movies: "video", music: "sound", song: "sound", songs: "sound", audio: "sound", sound: "sound", pdf: "pdf", pdfs: "pdf",
+        doc: "document", docs: "document", document: "document", documents: "document", note: "document", notes: "document", sheet: "sheet", sheets: "sheet", spreadsheet: "sheet",
+        slides: "slides", presentation: "slides", zip: "archive", archive: "archive", folder: "folder", folders: "folder", dir: "folder", file: "file", files: "file" })
+    // "pic beach": { kind, words }; "in: poster": the words to look for inside files
+    function filterOf(q) { var m = /^\s*([a-z]+)\s+(.*)$/i.exec(q), k = m ? m[1].toLowerCase() : ""; return owner.cfg.searchFiles && filters.hasOwnProperty(k) && !keyedSite(q) ? { kind: filters[k], words: m[2].trim() } : null }
+    function insideOf(q) { var m = /^\s*in\s*:\s*(.*)$/i.exec(q); return m && owner.cfg.searchInside ? m[1].trim() : null }
+    function want() {
+        var q = input.text, ins = insideOf(q), f = filterOf(q)
+        if (ins !== null) return ins.length >= 3 ? ["text", ins] : null
+        if (!owner.cfg.searchFiles || clipMode(q) !== null || keyedSite(q)) return null
+        return f ? ["name", f.kind, f.words] : q.trim().length >= 3 ? ["name", "any", q.trim()] : null
+    }
+    // the files for what's typed; until those are in, the ones from a letter ago that still fit
+    function hits() {
+        var w = want(); if (!w) return []
+        var list = found.rows
+        if (found.key !== JSON.stringify(w)) {
+            var old = found.key ? JSON.parse(found.key) : []
+            if (w[0] !== "name" || old[1] !== w[1]) return []
+            var ws = w[2].toLowerCase().split(/\s+/)
+            list = list.filter(f => { var n = f[0].slice(f[0].lastIndexOf("/") + 1).toLowerCase(); return ws.every(x => n.indexOf(x) >= 0) })
+        }
+        return list.map(f => ({ file: true, path: f[0], title: f[0].slice(f[0].lastIndexOf("/") + 1), sub: f[2], verb: "Open", label: f[1] ? "FOLDER" : "FILE", icon: f[3], lines: f[4] }))
+    }
+    // ---- apps: slips, initials and their own actions (framework-dots-apps) ----
+    property var appList: []            // [{ id, name, icon, page, acts: [[id, name]] }]
+    // how many letters are wrong, missing, extra or swapped
+    function slips(a, b) {
+        var d = []
+        for (var i = 0; i <= a.length; i++) { d.push([i]); for (var j = 1; j <= b.length; j++) {
+            if (!i) { d[0].push(j); continue }
+            var n = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+            if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) n = Math.min(n, d[i - 2][j - 2] + 1)
+            d[i].push(n)
+        } }
+        return d[a.length][b.length]
+    }
+    function appRow(a) { return { app: true, id: a.id, title: a.name, sub: "", icon: a.icon, verb: "Open", label: a.page ? "SETTING" : "APP", say: " \u2192 " + a.name } }
+    function actRow(a, x) { return { act: x[0], id: a.id, title: x[1], sub: a.name, icon: a.icon, verb: "", label: "ACTION", say: " \u2192 " + x[1] } }
+    // apps by their initials, or by a name with a slip in it (known: something already has what's typed in its name)
+    function findApps(q, known) {
+        var t = q.trim().toLowerCase(), out = []; if (t.length < 2 || t.length > 24) return []
+        appList.forEach(a => {
+            var n = a.name.toLowerCase(), ws = n.split(/[\s\-_.,:;()\/&+]+/).filter(x => x), ini = ws.map(x => x[0]).join("")
+            if (!a.page && ws.length > 1 && (ini === t || (t.length > 2 && ini.indexOf(t) === 0))) { out.push({ a: a, d: -1 }); return }
+            if (known || t.length < 4) return
+            var most = t.length < 8 ? 1 : 2, best = 9
+            ws.concat([n]).forEach(w => {
+                if (w[0] !== t[0] && t.length < 6) return
+                if (Math.abs(w.length - t.length) <= most) best = Math.min(best, slips(t, w))
+                if (t.length > 4 && w.length > t.length) best = Math.min(best, slips(t, w.slice(0, t.length)))
+            })
+            if (best <= most) out.push({ a: a, d: best + (a.page ? 0.5 : 0) })
+        })
+        return out.sort((x, y) => x.d - y.d).slice(0, 2).map(x => appRow(x.a))
+    }
+    // "firefox private": an app and one of its actions
+    function findActs(q) {
+        var ws = q.toLowerCase().split(/\s+/).filter(x => x), out = []; if (ws.length < 2) return []
+        appList.forEach(a => a.acts.forEach(x => {
+            var n = " " + a.name.toLowerCase(), d = " " + x[1].toLowerCase()
+            if (ws.some(w => w.length > 2 && n.indexOf(" " + w) >= 0) && ws.some(w => d.indexOf(" " + w) >= 0) && ws.every(w => n.indexOf(" " + w) >= 0 || d.indexOf(" " + w) >= 0)) out.push(actRow(a, x))
+        }))
+        return out.slice(0, 3)
+    }
+    // ---- more to do with a result (Right, or a right click); Left or Esc goes back ----
+    property var held: null             // { row, pick }: the result it's about, and where it was in the list
+    property var openers: ({})          // { path: [[id, name, icon]] }: the apps that open it, the usual one first
+    function addressOf(r) { return r && r.url && (r.mark || r.site) ? r.url : "" }
+    function moreOf(r) {
+        if (!r) return []
+        function row(todo, title, sub, icon, extra) { return Object.assign({ more: todo, title: title, sub: sub || "", icon: icon, verb: "", label: "MORE" }, extra) }
+        var p = pathOf(r), url = addressOf(r), out = []
+        if (p) {
+            var w = openers[p] || []
+            out = [row("open", "Open", w.length ? "in " + w[0][1] : "", r.icon), row("folder", "Show in its folder", "Ctrl+Enter", "folder-symbolic"), row("copy", "Copy its path", "Ctrl+C", "edit-copy-symbolic", { text: p })]
+            w.slice(1).forEach(a => out.push(row("with", "Open with " + a[1], "", a[2], { id: a[0], path: "", file: false, target: p })))
+        } else if (url) out = [row("open", "Open", "", "internet-web-browser-symbolic"), row("copy", "Copy its address", "Ctrl+C", "edit-copy-symbolic", { text: url })]
+        else if (r.label === "APP") {
+            var a = appList.find(x => x.name === r.title && !x.page)
+            if (a && a.acts.length) out = [row("open", "Open", "", r.icon)].concat(a.acts.map(x => row("act", x[1], "", r.icon, { id: a.id, act: x[0] })))
+        }
+        return out.slice(0, most)
+    }
+    function hold(k) {
+        if (held || k < tiles || !moreOf(rows[k]).length) return
+        held = { row: rows[k], pick: k }; pick = 0
+        var p = pathOf(held.row); if (p && !openers[p]) withApps.connectSource("python3 \"$HOME/.local/bin/framework-dots-apps\" with " + qq(p) + " 2>/dev/null")
+        rebuild()
+    }
+    function letGo() { var k = held.pick; held = null; rebuild(); pick = Math.min(k, Math.max(0, rows.length - 1)) }
+    function copy(t) { browser.connectSource("python3 \"$HOME/.local/bin/framework-dots-clipboard\" copy " + qq(t) + " >/dev/null 2>&1 # " + Date.now()); done() }
+    function showInFolder(p) {
+        var u = "file://" + p.split("/").map(encodeURIComponent).join("/")
+        browser.connectSource("busctl --user call org.freedesktop.FileManager1 /org/freedesktop/FileManager1 org.freedesktop.FileManager1 ShowItems ass 1 " + qq(u) + " '' >/dev/null 2>&1 || setsid -f xdg-open " + qq(p.slice(0, p.lastIndexOf("/")) || "/") + " >/dev/null 2>&1 # " + Date.now()); done()
+    }
+    // ---- your last searches: Up, with nothing typed ----
+    property var past: []               // newest first (framework-dots-picks)
+    property int back: -1               // the one that's showing, or -1
+    function older() {
+        if (held || pick >= Math.max(1, tiles) || back + 1 >= past.length || !owner.cfg.searchHistory || !(input.text === "" || (back >= 0 && input.text === past[back]))) return false
+        back++; input.text = past[back]; input.cursorPosition = input.text.length
+        return true
+    }
     // arrows: along the apps, and down into the list
     function step(dx, dy) {
         if (pick < tiles) { if (dy > 0) pick = Math.min(tiles, rows.length - 1); else pick = Math.max(0, Math.min(tiles - 1, pick + dx)) }
@@ -102,6 +215,8 @@ Kicker.DashboardWindow {
     // what kind it is, or where: the folder for a file, the address for a bookmark...
     readonly property var kinds: ({ "APP": "App", "SETTING": "Setting", "OPEN NOW": "Open window", "TAB": "Browser tab", "MATHS": "Maths", "CONVERT": "Conversion", "COMMAND": "Command", "WEB": "Web", "SEARCH": "Web", "TIMER": "Timer", "QUIET": "Do Not Disturb", "LOOK": "Look" })
     function whereOf(r) {
+        if (r.lines && !page.side) return short(r.lines[0], 60)
+        if (r.more) return r.sub
         if (kinds[r.label]) return kinds[r.label]
         if (r.file) return r.sub.replace(/^~\//, "").replace(/(.)\/(?=.)/g, "$1 / ")
         return r.sub || r.label.charAt(0) + r.label.slice(1).toLowerCase()
@@ -109,10 +224,13 @@ Kicker.DashboardWindow {
     function verbOf(r) { return r.verb && ["Open", "Go to", "Copy", "Search"].indexOf(r.verb) < 0 ? r.verb + " " : "" }
     // the title, with what you typed in the accent colour; opening goes without saying
     function lit(r) {
-        var t = String(r.title), q = input.text.trim(), k = q ? t.toLowerCase().indexOf(q.toLowerCase()) : -1
-        var verb = verbOf(r)
-        if (k < 0 || t.toLowerCase().length !== t.length) return verb + esc(t)
-        return verb + esc(t.slice(0, k)) + "<font color='" + page.accent + "'>" + esc(t.slice(k, k + q.length)) + "</font>" + esc(t.slice(k + q.length))
+        var t = String(r.title), f = filterOf(input.text), q = f && r.file ? f.words : input.text.trim()
+        return verbOf(r) + (r.more ? esc(t) : paint(t, t.toLowerCase().indexOf(q.toLowerCase()) >= 0 ? [q] : q.split(/\s+/)))
+    }
+    function paint(t, words) {
+        words = words.filter(w => w); if (!words.length) return esc(t)
+        var re = new RegExp("(" + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "ig")
+        return t.split(re).map((x, k) => k % 2 ? "<font color='" + page.accent + "'>" + esc(x) + "</font>" : esc(x)).join("")
     }
     function pathOf(r) { return !r ? "" : r.file ? r.path : r.path || "" }
     function facts(r, p) {
@@ -453,6 +571,8 @@ Kicker.DashboardWindow {
         if (!r) return ""
         if (r.file) return "FILE:" + r.path
         if (r.mark) return "MARK:" + r.url
+        if (r.app) return r.label + ":" + r.title
+        if (r.act) return "ACT:" + r.id + ":" + r.act
         if (r.slackLink) return "SLACK:" + r.slackLink
         if (r.contact) return r.act === "send" ? "" : "CONTACT:" + r.act + ":" + r.title
         if (r.m && !r.eq && r.label !== "OPEN NOW") return r.label + ":" + r.title
@@ -479,6 +599,7 @@ Kicker.DashboardWindow {
     function rebuild() {
         var out = [], q = input.text
         var cfg = owner.cfg
+        if (held) { tiles = 0; rows = moreOf(held.row); pick = Math.min(pick, Math.max(0, rows.length - 1)); return }
         if (q.trim() === "") {                                         // nothing typed yet: the latest files and folders
             var had = {}
             for (var a = 0; a < 2 && cfg.appsEmpty; a++) {              // the apps used most, then the launcher's favourites until the row is full
@@ -503,14 +624,20 @@ Kicker.DashboardWindow {
             pick = Math.min(pick, Math.max(0, out.length - 1))
             return
         }
+        if (insideOf(q) !== null) { rows = hits().slice(0, spot.most); pick = Math.min(pick, Math.max(0, rows.length - 1)); return }
+        var fl = filterOf(q), extra = hits()
+        if (fl && finding && !extra.length) return                    // in a moment
+        var only1 = !!fl && extra.length > 0                          // "pic beach": those files, and an app if one fits all of it
         // "win ...", "quiet ...", "timer ...": only those (and when they find nothing, the usual search, e.g. Window settings)
         var only = cfg.searchWindows ? findWindows(q) || [] : []
         if (!only.length) only = (cfg.searchQuiet ? findQuiet(q) : []).concat(cfg.searchTimers ? findTimer(q) : []).concat(cfg.searchQuit ? findQuit(q) : []).concat(cfg.searchLooks ? findLooks(q) : [])
         if (only.length) { rows = labelled(only); pick = Math.min(pick, only.length - 1); return }
         var cash = cfg.searchMoney ? findMoney(q) : []
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
-        var found = findMarks(q), files = findRecent(q), keyedNow = !!keyedSite(q), slk = findSlack(q), ppl = cfg.searchContacts ? findContacts(q) : []
-        var most = spot.most - (web ? 1 : 0) - found.length - files.length - slk.length - ppl.length - (keyedNow ? 1 : Math.min(2, sites.length, siteRows))   // room for site rows
+        var found = only1 ? [] : findMarks(q), files = only1 ? [] : findRecent(q), keyedNow = !!keyedSite(q), slk = only1 ? [] : findSlack(q), ppl = cfg.searchContacts && !only1 ? findContacts(q) : []
+        extra = extra.filter(x => !files.some(f => recent[f.i][0] === x.path))
+        var room = spot.most - (web ? 1 : 0) - found.length - files.length - slk.length - ppl.length - (keyedNow ? 1 : only1 ? 0 : Math.min(extra.length ? 1 : 2, sites.length, siteRows))   // room for site rows
+        var most = only1 ? (fl.words ? 2 : 0) : room - Math.min(2, extra.length), known = false
         for (var i = 0; i < groups.count && out.length < most; i++) {
             var g = groups.objectAt(i); if (!g || !g.m) continue
             var w = word(g.m.name), cap = out.length === 0 ? Math.max(3, most - 3) : 3, shown = 0
@@ -518,6 +645,9 @@ Kicker.DashboardWindow {
             for (var j = 0; j < g.count && out.length < most; j++) {
                 var r = g.objectAt(j); if (!r || !r.title) continue
                 if (w[1] === "OPEN NOW" && r.title === "plasmashell") continue     // the desktop and panels themselves
+                if (only1 && w[1] !== "APP" && w[1] !== "SETTING") continue
+                if (r.path && (extra.some(x => x.path === r.path) || files.some(f => recent[f.i][0] === r.path))) continue
+                if (r.title.toLowerCase().indexOf(q.trim().toLowerCase()) >= 0) known = true
                 var row = { m: g.m, i: j, title: r.title, sub: r.sub, verb: w[0], label: w[1], eq: !!w[2], first: shown === 0, icon: r.icon, path: r.path }
                 if (w[1] === "CONVERT") { if (cash.length) continue; row = tidyUnit(row) }      // our money rows replace KRunner's
                 if (shown >= cap && learned(row, q) < 0.5) continue                // past a few per engine, only ones opened before
@@ -525,12 +655,20 @@ Kicker.DashboardWindow {
                 shown++
             }
         }
+        if (!only1) {
+            var near = findApps(q, known).filter(a => !out.some(r => r.title === a.title))
+            out = near.concat(findActs(q).filter(x => !out.some(r => r.title.toLowerCase().indexOf(x.title.toLowerCase()) >= 0))).concat(out)
+            // the app you're typing the name of: a couple of its own actions under it
+            var one = out[0], t1 = q.trim().toLowerCase(), info = one && one.label === "APP" && t1.length >= Math.min(4, one.title.length) && one.title.toLowerCase().indexOf(t1) === 0 ? appList.find(x => x.name === one.title && !x.page) : null
+            if (info) out.splice.apply(out, [1, 0].concat(info.acts.filter(x => !out.some(r => r.title.toLowerCase().indexOf(x[1].toLowerCase()) >= 0)).slice(0, 2).map(x => actRow(info, x))))
+            out = out.slice(0, Math.max(1, room))
+        }
         var bm = found.map(function (f, k) { return { mark: true, url: f.url, title: f.title, sub: f.host, verb: "Open", label: "BOOKMARK", first: k === 0 } })
         // a bookmark whose title starts with what's typed goes first, unless the best result already does too
         var lead = q.trim().toLowerCase(), topStarts = out.length && String(out[0].title).toLowerCase().indexOf(lead) === 0
         out = found.length && found[0].score === 3 && !topStarts ? bm.concat(out) : out.concat(bm)
-        var fr = files.map(function (f) { return fileRow(f.i, f.score) })
-        out = files.length && files[0].score === 3 && !topStarts && !(found.length && found[0].score === 3) ? fr.concat(out) : out.concat(fr)
+        var fr = files.map(function (f) { return fileRow(f.i, f.score) }).concat(extra.slice(0, Math.max(0, (only1 ? spot.most - (web ? 1 : 0) : room) - out.length)))
+        out = fr.length && (only1 || (files.length ? files[0].score === 3 : fr[0].title.toLowerCase().indexOf(lead) === 0)) && !topStarts && !(found.length && found[0].score === 3) ? fr.concat(out) : out.concat(fr)
         out = slk.length && slk[0].score === 3 && !topStarts ? slk.concat(out) : out.concat(slk)
         out = ppl.length && (ppl[0].score === 4 || (ppl[0].score === 3 && !topStarts)) ? ppl.concat(out) : out.concat(ppl)
         out = favour(out, q)
@@ -540,20 +678,30 @@ Kicker.DashboardWindow {
         out = labelled(out)
         if (web) out.push({ web: true, title: q.trim() + " in " + browser.name, sub: "", verb: "Search", label: "WEB", first: true, say: " in " + browser.name })
         // the space that's left: search a few sites for the same words
-        if (!keyed && q.trim() !== "") for (var k = 0; k < sites.length && k < siteRows && out.length < spot.most; k++) {
+        if (!keyed && !only1 && q.trim() !== "") for (var k = 0; k < sites.length && k < siteRows && out.length < spot.most; k++) {
             var sr = siteRow(sites[k], q.trim(), false); sr.first = k === 0; out.push(sr)
         }
         rows = out
         pick = Math.min(pick, Math.max(0, out.length - 1))
     }
-    function run(k) {
-        var r = rows[k]; if (!r) return
+    function run(k) { var r = rows[k]; if (r && r.more) more(r); else if (r) open(r) }
+    function more(r) {
+        if (r.more === "open") { open(held.row); return }
+        if (r.more === "folder") { showInFolder(pathOf(held.row)); return }
+        if (r.more === "copy") { copy(r.text); return }
+        browser.connectSource("setsid -f python3 \"$HOME/.local/bin/framework-dots-apps\" " + (r.more === "act" ? "act " + qq(r.id) + " " + qq(r.act) : "open " + qq(r.id) + " " + qq(r.target)) + " >/dev/null 2>&1 # " + Date.now())
+        done()
+    }
+    function open(r) {
         var id = ident(r)
+        // your searches, for Up; not what you looked for in the clipboard, or a text to someone
+        if (owner.cfg.searchHistory && input.text.trim().length > 1 && !r.clip && !r.contact) learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" searched " + qq(input.text.trim()) + " >/dev/null 2>&1 # " + Date.now())
         if (id && input.text.trim()) learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" add " + qq(input.text) + " " + qq(id) + " >/dev/null 2>&1 # " + Date.now())
         if (r.quiet) { setQuiet(r.until); done(); return }
         if (r.timer) { sendTimer(r.timer); done(); return }
         if (r.look) { browser.connectSource("setsid -f \"$HOME/.local/bin/framework-dots-settings\" look use " + qq(r.look) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
         if (r.win) { wins.requestActivate(wins.makeModelIndex(r.at)); done(); return }
+        if (r.app || r.act) { browser.connectSource("setsid -f python3 \"$HOME/.local/bin/framework-dots-apps\" " + (r.act ? "act " + qq(r.id) + " " + qq(r.act) : "open " + qq(r.id)) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
         if (r.quitApp) {
             answerSrc.connectSource("python3 \"$HOME/.local/bin/framework-dots-answer\" quit " + qq(r.name) + " " + r.pids.join(" ") + " >/dev/null 2>&1 # quitting " + Date.now())
             osd.connectSource("busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService showText ss application-exit " + qq("Closing " + r.title.slice(5)) + " >/dev/null 2>&1 # " + Date.now())
@@ -592,10 +740,10 @@ Kicker.DashboardWindow {
     }
     function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
 
-    onKeyEscapePressed: input.text !== "" ? input.clear() : done()
+    onKeyEscapePressed: held ? letGo() : input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
     onMostRecentChanged: Qt.callLater(rebuild)
-    onVisibleChanged: if (visible) { input.clear(); pick = 0; peeks = {}; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else runner.query = ""
+    onVisibleChanged: if (visible) { held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
 
     mainItem: MouseArea {
         id: page
@@ -645,8 +793,52 @@ Kicker.DashboardWindow {
         }
         Apps { id: popular; model: Kicker.RecentUsageModel { shownItems: Kicker.RecentUsageModel.OnlyApps; ordering: 1 } }
         Apps { id: favourites; model: spot.owner.favourites }
+        // files, looked for a moment after the last letter
+        Timer { id: seek; interval: spot.insideOf(input.text) !== null ? 300 : 90; onTriggered: finder.go() }
+        P5Support.DataSource {
+            id: finder
+            engine: "executable"
+            property string key: ""
+            property string now: ""
+            function stop() { seek.stop(); if (now) disconnectSource(now); now = ""; spot.finding = false }
+            function go() {
+                stop(); var w = spot.want(); if (!w || !spot.visible) return
+                key = JSON.stringify(w); spot.finding = true
+                now = "python3 \"$HOME/.local/bin/framework-dots-find\" " + w.map(spot.qq).join(" ") + " 2>/dev/null # " + Date.now(); connectSource(now)
+            }
+            onNewData: function (c, data) {
+                disconnectSource(c); if (c !== now) return
+                now = ""; spot.finding = false
+                try { spot.found = { key: key, rows: JSON.parse(data["stdout"] || "[]") } } catch (e) { spot.found = { key: key, rows: [] } }
+                Qt.callLater(spot.rebuild)
+            }
+        }
+        // your apps and their actions, read each time Dot Search opens
+        P5Support.DataSource {
+            id: appSource
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-apps\" 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) { disconnectSource(c); try { spot.appList = JSON.parse(data["stdout"] || "[]") } catch (e) {} Qt.callLater(spot.rebuild) }
+        }
+        // which apps can open the file you asked more about
+        P5Support.DataSource {
+            id: withApps
+            engine: "executable"
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                var p = c.slice(c.indexOf("framework-dots-apps\" with ") + 26, -12).slice(1, -1).replace(/'\\''/g, "'")
+                try { var all = Object.assign({}, spot.openers); all[p] = JSON.parse(data["stdout"] || "[]"); spot.openers = all } catch (e) {}
+                Qt.callLater(spot.rebuild)
+            }
+        }
+        P5Support.DataSource {
+            id: pastList
+            engine: "executable"
+            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-picks\" searches 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) { disconnectSource(c); try { spot.past = JSON.parse(data["stdout"] || "[]") } catch (e) { spot.past = [] } }
+        }
         // a look into the file or folder you're on, once you've stayed on it a moment
-        Timer { id: look; interval: 70; onTriggered: { var p = spot.pathOf(spot.top); if (p) peeker.connectSource("python3 \"$HOME/.local/bin/framework-dots-peek\" " + spot.qq(p) + " 2>/dev/null") } }
+        Timer { id: look; interval: 70; onTriggered: { var p = spot.pathOf(spot.shown); if (p) peeker.connectSource("python3 \"$HOME/.local/bin/framework-dots-peek\" " + spot.qq(p) + " 2>/dev/null") } }
         P5Support.DataSource {
             id: peeker
             engine: "executable"
@@ -717,7 +909,7 @@ Kicker.DashboardWindow {
             function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-picks\" 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) {
                 disconnectSource(c)
-                if (c.indexOf(" add ") >= 0) return
+                if (/ (add|searched) /.test(c)) return
                 try { var l = JSON.parse(data["stdout"] || "[]"); spot.picks = Array.isArray(l) ? l : [] } catch (e) { spot.picks = [] }
                 Qt.callLater(spot.rebuild)
             }
@@ -843,14 +1035,19 @@ Kicker.DashboardWindow {
             id: input
             width: 1; height: 1; opacity: 0
             focus: true
-            onTextChanged: { runner.query = text; spot.pick = 0; if (text !== "") ripple.drop(); Qt.callLater(spot.rebuild) }
-            Keys.onUpPressed: spot.step(0, -1)
+            onTextChanged: { spot.held = null; if (spot.back >= 0 && text !== spot.past[spot.back]) spot.back = -1; runner.query = spot.insideOf(text) !== null ? "" : text; spot.pick = 0; spot.finding = !!spot.want(); seek.restart(); if (text !== "") ripple.drop(); Qt.callLater(spot.rebuild) }
+            Keys.onUpPressed: if (!spot.older()) spot.step(0, -1)
             Keys.onDownPressed: spot.step(0, 1)
-            Keys.onLeftPressed: spot.step(-1, 0)
-            Keys.onRightPressed: spot.step(1, 0)
+            Keys.onLeftPressed: spot.held ? spot.letGo() : spot.step(-1, 0)
+            Keys.onRightPressed: spot.pick < spot.tiles ? spot.step(1, 0) : spot.hold(spot.pick)
             Keys.onTabPressed: if (head.ghost) { text = text + head.ghost; cursorPosition = text.length }
-            Keys.onReturnPressed: spot.run(spot.pick)
-            Keys.onEnterPressed: spot.run(spot.pick)
+            Keys.onReturnPressed: event => enter(event)
+            Keys.onEnterPressed: event => enter(event)
+            function enter(event) { var p = spot.pathOf(spot.shown); if (p && event.modifiers & Qt.ControlModifier) spot.showInFolder(p); else spot.run(spot.pick) }
+            Keys.onPressed: event => {
+                var t = event.key === Qt.Key_C && event.modifiers === Qt.ControlModifier ? spot.pathOf(spot.shown) || spot.addressOf(spot.shown) : ""
+                if (t) { event.accepted = true; spot.copy(t) }
+            }
         }
 
         // One block, in the same place before and after you type: what's typed, then the apps and recent files, or the matches
@@ -867,8 +1064,8 @@ Kicker.DashboardWindow {
             id: head
             x: page.edge; width: page.wide; height: typed.implicitHeight
             y: Math.round(parent.height * 0.15)
-            readonly property string q: input.text
-            readonly property var r: spot.top
+            readonly property string q: spot.held ? spot.held.row.title : input.text
+            readonly property var r: spot.held ? null : spot.top
             readonly property bool prefix: !!r && !r.say && q !== "" && r.title.toLowerCase().indexOf(q.toLowerCase()) === 0
             readonly property string ghost: prefix ? r.title.slice(q.length) : ""
             Kirigami.Icon { id: glass; x: page.pad; width: page.pt * 2.9; height: width; anchors.verticalCenter: parent.verticalCenter; source: "edit-find-symbolic"; isMask: true; color: page.ink }
@@ -892,7 +1089,7 @@ Kicker.DashboardWindow {
                 x: caret.x + caret.width + 2; width: Math.max(0, head.width - x)
                 elide: Text.ElideRight; textFormat: Text.PlainText
                 font: typed.font; color: page.ink; opacity: 0.35
-                text: { var r = head.r; return head.q === "" ? "" : !r ? (runner.querying ? "" : "  nothing found") : head.prefix ? head.ghost : r.say || (r.eq ? " = " + r.title : "") }
+                text: { var r = head.r; return head.q === "" ? "" : spot.held ? "" : !r ? (spot.insideOf(input.text) !== null && !spot.want() ? "  a word to look for" : spot.finding ? "  looking\u2026" : runner.querying ? "" : "  nothing found") : head.prefix ? head.ghost : r.say || (r.eq ? " = " + r.title : "") }
             }
         }
 
@@ -927,7 +1124,7 @@ Kicker.DashboardWindow {
                 }
             }
         }
-        Label { id: recentLabel; visible: input.text === "" && spot.rows.length > spot.tiles; x: page.edge + page.pad; y: spot.tiles ? tileRow.y + page.tileH + page.rowH * 0.6 : page.start; text: "RECENT" }
+        Label { id: recentLabel; visible: !spot.held && input.text === "" && spot.rows.length > spot.tiles; x: page.edge + page.pad; y: spot.tiles ? tileRow.y + page.tileH + page.rowH * 0.6 : page.start; text: "RECENT" }
 
         // ---- the matches, or the recent files ----
         Item {
@@ -964,7 +1161,8 @@ Kicker.DashboardWindow {
                         width: parent.width; height: page.rowH
                         hoverEnabled: true
                         onPositionChanged: mouse => spot.hover(row, mouse, at)
-                        onClicked: spot.run(at)
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: mouse => mouse.button === Qt.RightButton ? spot.hold(at) : spot.run(at)
                         Accessible.role: Accessible.Button; Accessible.name: modelData.title; Accessible.onPressAction: spot.run(at)
                         RowIcon {
                             id: icon
@@ -993,13 +1191,14 @@ Kicker.DashboardWindow {
         // ---- the preview ----
         Rectangle {
             id: card
-            readonly property var r: spot.top
+            readonly property var r: spot.shown
             readonly property var p: r && spot.pathOf(r) ? spot.peeks[spot.pathOf(r)] || null : null       // what framework-dots-peek said about it
-            readonly property string words: r && r.clip ? r.text.split("\n").slice(0, 40).join("\n") : p && p.text || ""
+            readonly property var hit: r && r.lines || null                    // what was found inside it
+            readonly property string words: hit ? hit.slice(1).join("\n") : r && r.clip ? r.text.split("\n").slice(0, 40).join("\n") : p && p.text || ""
             readonly property string shot: p && p.image ? "file://" + String(p.image).split("/").map(encodeURIComponent).join("/") : ""
             readonly property var items: p && p.items || []
             readonly property bool plain: shot === "" && words === "" && !items.length
-            visible: page.side && !!r && spot.pick >= spot.tiles
+            visible: page.side && !!r && (!!spot.held || spot.pick >= spot.tiles)
             x: page.edge + page.listW + page.dotW * 3; width: page.wide - page.listW - page.dotW * 3
             y: list.y; height: Math.min(width * 0.9, hints.y - y - page.rowH * 0.5)
             radius: 10; color: page.dark ? "#d9141414" : "#e6ffffff"; border.width: 1; border.color: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, 0.16)
@@ -1013,7 +1212,8 @@ Kicker.DashboardWindow {
                 }
                 Text {
                     anchors.fill: parent; visible: card.words !== "" && card.shot === ""
-                    text: visible ? card.words : ""; textFormat: Text.PlainText; wrapMode: card.r && card.r.clip ? Text.Wrap : Text.NoWrap; clip: true
+                    text: !visible ? "" : card.hit ? card.hit.slice(1).map(l => spot.paint(l, (spot.insideOf(input.text) || "").split(/\s+/))).join("<br>") : card.words
+                    textFormat: card.hit ? Text.StyledText : Text.PlainText; wrapMode: card.r && (card.r.clip || card.hit) ? Text.Wrap : Text.NoWrap; clip: true
                     font.family: "Space Mono"; font.pointSize: page.pt * 0.92; lineHeight: 1.1; color: page.ink; opacity: 0.75
                 }
                 Column {
@@ -1054,7 +1254,8 @@ Kicker.DashboardWindow {
         Label {
             id: hints
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: page.rowH }
-            text: input.text === "" ? "ARROWS CHOOSE    ENTER OPEN    ESC CLOSE" : "ENTER OPEN    TAB FINISH THE WORD    ESC CLOSE"
+            text: spot.held ? "ENTER CHOOSE    LEFT GO BACK" : input.text === "" ? "ARROWS CHOOSE    ENTER OPEN" + (spot.past.length ? "    UP LAST SEARCH" : "") + "    ESC CLOSE"
+                : "ENTER OPEN" + (spot.moreOf(spot.top).length ? "    RIGHT MORE" : "") + (head.ghost ? "    TAB FINISH THE WORD" : "") + "    ESC CLOSE"
             opacity: 0.35
         }
     }
