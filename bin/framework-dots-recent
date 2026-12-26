@@ -29,6 +29,7 @@ def main():
                 if os.path.exists(DB + ext):
                     shutil.copyfile(DB + ext, os.path.join(tmp, "database" + ext))
             db = sqlite3.connect(os.path.join(tmp, "database"))
+            db.text_factory = lambda b: b.decode("utf-8", "replace")      # one odd file name shouldn't empty the list
             try:
                 rows = db.execute("SELECT targettedResource, MAX(lastUpdate) FROM ResourceScoreCache "
                                   "GROUP BY targettedResource ORDER BY MAX(lastUpdate) DESC LIMIT 600").fetchall()

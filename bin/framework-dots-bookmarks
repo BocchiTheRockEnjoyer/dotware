@@ -16,8 +16,12 @@ ROOTS = {   # where each browser keeps profiles.ini, newest layout first
 }
 
 
-def profile(browser):
-    for root in ROOTS.get(browser, []):
+def profile(browser, flatpak=""):
+    roots = ROOTS.get(browser, [])
+    if flatpak:             # a Flatpak keeps its own copy of these folders
+        box = os.path.join(HOME, ".var", "app", flatpak)
+        roots = [os.path.join(box, "config", os.path.relpath(r, XDG)) if r.startswith(XDG + "/") else os.path.join(box, os.path.relpath(r, HOME)) for r in roots]
+    for root in roots:
         ini = os.path.join(root, "profiles.ini")
         if not os.path.isfile(ini):
             continue
@@ -51,6 +55,7 @@ def read(prof):
             if os.path.exists(src):
                 shutil.copyfile(src, os.path.join(tmp, "places.sqlite" + ext))
         db = sqlite3.connect(os.path.join(tmp, "places.sqlite"))
+        db.text_factory = lambda b: b.decode("utf-8", "replace")
         try:
             rows = db.execute(
                 "SELECT COALESCE(NULLIF(b.title, ''), NULLIF(p.title, ''), p.url), p.url FROM moz_bookmarks b "
@@ -62,9 +67,11 @@ def read(prof):
 
 
 def main():
-    browser = os.path.basename(sys.argv[1] if len(sys.argv) > 1 else "").split()[0:1]
-    browser = next((b for b in ROOTS if browser and b in browser[0].lower()), None)
-    prof = profile(browser) if browser else None
+    cmd = (sys.argv[1] if len(sys.argv) > 1 else "").split()
+    box = next((w for w in cmd[2:] if w.count(".") >= 2 and not w.startswith("-")), "") if cmd[1:2] == ["run"] and cmd[0].endswith("flatpak") else ""
+    name = (box or os.path.basename(cmd[0]) if cmd else "").lower()
+    browser = next((b for b in ROOTS if b in name), None)
+    prof = profile(browser, box) if browser else None
     if not prof:
         print("[]")
         return

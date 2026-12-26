@@ -25,7 +25,7 @@ def cached():
 
 def fetch():
     try:
-        xml = subprocess.run(["curl", "-fsSL", "--max-time", "6", URL], capture_output=True, text=True, timeout=10).stdout
+        xml = subprocess.run(["curl", "-fsSL", "--max-time", "6", URL], capture_output=True, encoding="utf-8", errors="replace", timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     rates = {c: float(r) for c, r in re.findall(r"currency=['\"]([A-Z]{3})['\"]\s+rate=['\"]([\d.]+)['\"]", xml)}

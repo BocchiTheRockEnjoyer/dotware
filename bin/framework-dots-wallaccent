@@ -27,7 +27,7 @@ def ask_plasma():
             cmd = [q, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", SCRIPT]; break
     else:
         cmd = ["busctl", "--user", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", SCRIPT]
-    try: out = subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout
+    try: out = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=10).stdout
     except (OSError, subprocess.TimeoutExpired): return None, None
     out = out.replace("\\n", "\n")
     p, i = re.search(r'P=([^\n"]*)', out), re.search(r'I=([^\n"]*)', out)
@@ -49,7 +49,7 @@ def colours(img):
     q = next((shutil.which(x) for x in ("qml6", "qml") if shutil.which(x)), None) or next((p for p in ("/usr/lib/qt6/bin/qml", "/usr/lib64/qt6/bin/qml") if os.path.exists(p)), None)
     if not q or not os.path.exists(PICKER): return []
     env = dict(os.environ, QT_FORCE_STDERR_LOGGING="1", QT_QPA_PLATFORM="offscreen")
-    try: r = subprocess.run([q, PICKER, "--", "file://" + quote(img)], env=env, capture_output=True, text=True, timeout=15)
+    try: r = subprocess.run([q, PICKER, "--", "file://" + quote(img)], env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=15)
     except (OSError, subprocess.TimeoutExpired): return []
     m = re.search(r"FDC ?(.*)", r.stderr + r.stdout)
     return [(c, float(s)) for c, s in re.findall(r"#([0-9a-fA-F]{6})/([\d.]+)", m.group(1) if m else "")]

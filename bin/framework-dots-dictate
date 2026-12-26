@@ -13,7 +13,7 @@
 # Settings, optional, in ~/.config/framework-dots/dictate:
 #   mode=accurate|live   language=auto (or en, de, ...)   fan=40 (its speed in percent, or no to leave it alone)
 #   cool=yes (power-saver while whisper works: about half the speed, but hardly any heat)   model= / live_model=
-import array, json, math, os, shutil, signal, subprocess, tempfile, threading, time, wave
+import array, glob, json, math, os, shutil, signal, subprocess, tempfile, threading, time, wave
 import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib
@@ -42,7 +42,7 @@ IFACE = """<node><interface name="org.frameworkdots.Dictate">
 def settings():
     s = dict(DEFAULTS)
     try:
-        with open(CONF) as f:
+        with open(CONF, encoding="utf-8", errors="replace") as f:
             for line in f:
                 k, _, v = line.partition("=")
                 if v.strip() and not k.strip().startswith("#"):
@@ -55,7 +55,7 @@ def settings():
 def save_setting(key, value):
     lines, done = [], False
     try:
-        with open(CONF) as f:
+        with open(CONF, encoding="utf-8", errors="replace") as f:
             for line in f:
                 if line.partition("=")[0].strip() == key:
                     line, done = f"{key}={value}\n", True
@@ -109,7 +109,7 @@ def whisper(model, audio, language, short_window=True):
     # whisper marks silence and noises like [BLANK_AUDIO] or (wind blowing); leave those out
     text = " ".join(l for l in lines if l and not (l[0] in "[(" and l[-1] in "])")).strip()
     if r.returncode != 0 and not text:
-        GLib.idle_add(notify, "Dictation failed", (r.stderr.strip().splitlines() or [""])[-1][:200])
+        raise RuntimeError((r.stderr.strip().splitlines() or ["whisper-cli stopped with an error"])[-1])
     return text
 
 
@@ -274,15 +274,23 @@ class Dictate:
         notify("Downloading a speech model", f"{name}, once. Dictation works when it's done.")
 
         def run():
-            os.makedirs(MODELS, exist_ok=True)
-            part = f"{path}.part{os.getpid()}"         # its own file, so two downloads can't mix
-            ok = subprocess.run(["curl", "-fsSL", "-o", part, MODEL_URL + name]).returncode == 0
-            if ok:
-                os.replace(part, path)
-            else:
-                try: os.remove(part)
-                except OSError: pass
-            self.downloading.discard(name)
+            ok, part = False, f"{path}.part{os.getpid()}"         # its own file, so two downloads can't mix
+            try:
+                os.makedirs(MODELS, exist_ok=True)
+                for old in glob.glob(glob.escape(path) + ".part*"):          # cut off by logging out: up to 574 MB
+                    if not os.path.exists("/proc/" + old.rpartition(".part")[2]):
+                        os.remove(old)
+                ok = subprocess.run(["curl", "-fsSL", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60",
+                                     "-o", part, MODEL_URL + name]).returncode == 0
+                if ok:
+                    os.replace(part, path)
+            except OSError:
+                ok = False
+            finally:
+                if not ok:
+                    try: os.remove(part)
+                    except OSError: pass
+                self.downloading.discard(name)
             GLib.idle_add(notify, "Dictation is ready" if ok else "Couldn't download the speech model",
                           "Press Super+H and talk." if ok else "Check the internet connection, then press Super+H to try again.")
         threading.Thread(target=run, daemon=True).start()
@@ -318,7 +326,7 @@ class Dictate:
         self.fan.set()                            # get it moving while you talk, before whisper heats the CPU
         if self.mode == "live":
             self.cool(True)
-            self.live = threading.Thread(target=self.write_live, daemon=True)
+            self.live = threading.Thread(target=self.write_live, args=(self.rec,), daemon=True)
             self.live.start()
         return True
 
@@ -352,10 +360,10 @@ class Dictate:
         ls = sorted(self.loud) or [0]
         return max(250, ls[len(ls) // 5] * 2.5)
 
-    def write_live(self):
+    def write_live(self, rec):
         """while you talk: write each phrase when you pause, and show the one you're in the middle of"""
         model, lang = self.model("live_model"), settings()["language"]
-        while self.state == "listening":
+        while self.state == "listening" and self.rec is rec:         # not into the next recording
             with self.lock:
                 start, loud = self.cut // CHUNK, list(self.loud)
             if len(loud) - start < 10:
@@ -374,7 +382,10 @@ class Dictate:
             with self.lock:
                 piece = bytes(self.audio[start * CHUNK:(end if end is not None else len(loud)) * CHUNK])
             speech = any(x >= q * 1.5 for x in loud[start:end if end is not None else len(loud)])
-            text = whisper(model, piece, lang, short_window=False) if speech else ""
+            try:
+                text = whisper(model, piece, lang, short_window=False) if speech else ""
+            except Exception:
+                return                                # finish() tries what's left once more, and says so if that fails too
             if end is not None:
                 if text:
                     self.done.append(text)

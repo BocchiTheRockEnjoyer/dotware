@@ -105,6 +105,7 @@ rm -f "$C/framework-dots/logo"
 if [ -x "$HOME/.local/bin/framework-dots-accent" ]; then "$HOME/.local/bin/framework-dots-accent" reset --files-only --quiet; fi
 if [ -d "$C/framework-dots/looks" ]; then mv "$C/framework-dots/looks" "$bak/looks"; fi     # the looks you saved
 if [ -e "$C/framework-dots/look-rules.json" ]; then mv "$C/framework-dots/look-rules.json" "$bak/"; fi     # and when they switch
+if [ -d "$state/contacts" ]; then mv "$state/contacts" "$bak/contacts"; fi     # contacts you exported from your phone
 rm -f "$C/framework-dots/accent" "$C/framework-dots/dictate" "$C/framework-dots/touchpad"; rmdir "$C/framework-dots" 2>/dev/null
 
 ours_cs() { case "$1" in FrameworkGraphite|FrameworkGraphiteLight) return 0 ;; esac; return 1; }
@@ -296,6 +297,7 @@ for x in glow gaps; do
 done
 # Dot Settings' glow rate and gap size
 kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_glow --key Fps --delete 2>/dev/null || true
+kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_glow --key Beat --delete 2>/dev/null || true
 kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_gaps --key Gap --delete 2>/dev/null || true
 [ -n "${FD_TEST:-}" ] || busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects unloadEffect s framework_dots_focusdim >/dev/null 2>&1 || true
 kwriteconfig6 --file "$C/kwinrc" --group Plugins --key framework_dots_focusdimEnabled --delete 2>/dev/null || true
@@ -340,7 +342,7 @@ if [ -s "$state/terminal.sha256" ]; then
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
 for x in $TOOLS framework-dots-symbols; do rm -f "$HOME/.local/bin/$x"; done
-rm -f "$S/applications/framework-dots-accent.desktop" "$S/applications/framework-dots-settings.desktop" "$S/applications/framework.dots.qml.desktop" "$C/framework-dots/wallpaper-accent"
+rm -f "$S/applications/framework-dots-accent.desktop" "$S/applications/framework-dots-settings.desktop" "$S/applications/framework.dots.qml.desktop" "$C/framework-dots/wallpaper-accent"; rmdir "$C/framework-dots" 2>/dev/null
 for x in rates symbols bookmarks; do rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/$x.json"; done
 # Claude Code: the status line comes back out if the installer added it and it's still ours
 [ ! -f "$state/claude-statusline" ] || claude_line off

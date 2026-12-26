@@ -36,7 +36,9 @@ def gather(text):
     # Keys typed before Dot Search has the keyboard arrive as more calls: keep them all, in order
     now = time.monotonic()
     if text and now - last["at"] < 1.0:          # a burst of typing
-        text = text if text.startswith(last["text"]) else last["text"] + text
+        # (each call has one letter, or everything so far; the same letter twice is two letters, as in "eel")
+        again = text.startswith(last["text"]) and (len(text) > len(last["text"]) or len(text) > 1)
+        text = text if again else last["text"] + text
     last["text"], last["at"] = text, now
     return text
 

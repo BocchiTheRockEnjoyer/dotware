@@ -22,7 +22,7 @@ EOF
 udevadm control --reload
 udevadm trigger --subsystem-match=hwmon --action=change
 sleep 1
-if [ -w "$found/pwm1" ] || su "$user" -s /bin/sh -c "test -w '$found/pwm1'"; then
+if su "$user" -s /bin/sh -c "test -w '$found/pwm1'"; then
   echo "Done. Dictation can now start the fan for $user."
 else
   echo "The rule is in place but didn't take effect yet; it will after a restart."

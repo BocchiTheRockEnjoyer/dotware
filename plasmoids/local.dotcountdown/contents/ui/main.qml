@@ -18,7 +18,7 @@ PlasmoidItem {
     readonly property bool round: Plasmoid.configuration.boardStyle === "round"
     readonly property int cols: round ? 62 : 64 * k
     readonly property int rows: round ? 62 : 34 * k
-    readonly property string settings: [Plasmoid.configuration.label, Plasmoid.configuration.date, Plasmoid.configuration.time, dense, round].join("\n")
+    readonly property string settings: [Plasmoid.configuration.label, Plasmoid.configuration.date, Plasmoid.configuration.time, dense, round, hm].join("\n")
     onSettingsChanged: Qt.callLater(build)
     property var dots: []
     // on each minute, and at least every 10 s (a timer stands still while the laptop sleeps); it redraws only if something changed

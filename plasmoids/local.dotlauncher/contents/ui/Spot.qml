@@ -33,7 +33,7 @@ import org.kde.taskmanager as TaskManager
 // typing on the desktop: whatever was typed is waiting in ~/.cache/framework-dots/search when it opens.
 Kicker.DashboardWindow {
     id: spot
-    readonly property string hm: ({ "12": "h:mm AP", "24": "HH:mm" })[Plasmoid.configuration.hours] || Qt.locale().timeFormat(Locale.ShortFormat)      // 12 or 24 hours (Dot Settings), or as KDE has it
+    readonly property string hm: ({ "12": "h:mm AP", "24": "HH:mm" })[owner.cfg.hours] || Qt.locale().timeFormat(Locale.ShortFormat)      // 12 or 24 hours (Dot Settings), or as KDE has it
     required property var owner
     signal done()
     backgroundColor: "transparent"
@@ -575,7 +575,7 @@ Kicker.DashboardWindow {
             property string name: ""
             property string exec: ""
             readonly property bool search: exec !== "" && /(floorp|firefox|librewolf|zen|waterfox|mullvad)/i.test(exec)
-            readonly property string find: "d=$(xdg-settings get default-web-browser 2>/dev/null); for a in \"${XDG_DATA_HOME:-$HOME/.local/share}/applications\" /usr/local/share/applications /usr/share/applications; do if [ -n \"$d\" ] && [ -f \"$a/$d\" ]; then grep -m1 '^Name=' \"$a/$d\" | cut -d= -f2-; grep -m1 '^Exec=' \"$a/$d\" | cut -d= -f2- | sed 's/ *%[a-zA-Z]//g'; break; fi; done"
+            readonly property string find: "d=$(xdg-settings get default-web-browser 2>/dev/null); for a in \"${XDG_DATA_HOME:-$HOME/.local/share}/applications\" \"$HOME/.local/share/flatpak/exports/share/applications\" /usr/local/share/applications /usr/share/applications /var/lib/flatpak/exports/share/applications; do if [ -n \"$d\" ] && [ -f \"$a/$d\" ]; then grep -m1 '^Name=' \"$a/$d\" | cut -d= -f2-; grep -m1 '^Exec=' \"$a/$d\" | cut -d= -f2- | sed 's/ *%[a-zA-Z]//g'; break; fi; done"
             onNewData: function (c, data) {
                 disconnectSource(c)
                 if (c !== find) return

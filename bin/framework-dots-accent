@@ -12,6 +12,7 @@ Everything is recoloured from saved originals, so colours never drift and reset 
 import glob, hashlib, json, math, os, re, shutil, struct, subprocess, sys, time, zlib
 
 HOME = os.path.expanduser("~")
+REAL = os.path.realpath(HOME)                       # /home can be a link (Fedora Atomic, Bazzite)
 SHARE, CONF = HOME + "/.local/share", os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config"
 STATE = SHARE + "/framework-dots/accent"          # originals and what was written
 CHOICE = CONF + "/framework-dots/accent"          # the chosen colour, read by framework-dots-mode
@@ -190,8 +191,8 @@ def apply_files(accent, scheme_done=None, plain=False):
         if pat is None and scheme_done: scheme_done()
         for path in sorted(glob.glob(pat, recursive=True) if pat else []):
             real = os.path.realpath(path)
-            if real in seen or not os.path.isfile(real) or not real.startswith(HOME + "/") or real.endswith(".fdtmp"): continue
-            seen.add(real); rel = os.path.relpath(real, HOME)
+            if real in seen or not os.path.isfile(real) or not real.startswith(REAL + "/") or real.endswith(".fdtmp"): continue
+            seen.add(real); rel = os.path.relpath(real, REAL)
             p = main if "/fastfetch/" not in path else text if path.endswith(".jsonc") else light if path.endswith("-light.png") else dark
             data = open(real, "rb").read(); old = db.get(rel); base = None
             store = f"{STATE}/base/{sha(rel.encode())[:24]}"

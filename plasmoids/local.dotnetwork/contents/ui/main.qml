@@ -87,7 +87,7 @@ PlasmoidItem {
         id: bandProbe
         engine: "executable"
         interval: root.expanded ? 5000 : 0
-        readonly property string cmd: "c=$(nmcli -t -f UUID,TYPE con show --active 2>/dev/null | grep -m1 ':802-11-wireless$' | cut -d: -f1); [ -n \"$c\" ] || exit 0; "
+        readonly property string cmd: "export LC_ALL=C; c=$(nmcli -t -f UUID,TYPE con show --active 2>/dev/null | grep -m1 ':802-11-wireless$' | cut -d: -f1); [ -n \"$c\" ] || exit 0; "
             + "echo \"U|$c\"; echo \"B|$(nmcli -g 802-11-wireless.band con show \"$c\")\"; echo \"S|$(nmcli -g 802-11-wireless.ssid con show \"$c\")\"; "
             + "nmcli -t -f ACTIVE,FREQ,SSID dev wifi list --rescan no 2>/dev/null | sed 's/^/W|/'"
         connectedSources: root.expanded && root.net.wifi && Plasmoid.configuration.showBand ? [cmd] : []

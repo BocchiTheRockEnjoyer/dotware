@@ -84,7 +84,7 @@ PlasmoidItem {
         P5Support.DataSource {
             engine: "executable"
             interval: 5000
-            connectedSources: view.live ? ["LC_ALL=C; for b in /sys/class/power_supply/BAT*; do [ -e $b/power_now ] && awk '{printf \"W %.1f\\n\", $1/1e6}' $b/power_now || { [ -e $b/current_now ] && paste $b/current_now $b/voltage_now | awk '{printf \"W %.1f\\n\", $1*$2/1e12}'; }; echo \"S $(cat $b/status)\"; break; done; top -b -n 2 -d 0.6 -w 120 | awk '/^top/{n++} n==2 && $1 ~ /^[0-9]+$/ && $12 != \"top\" {c[$12]+=$9} END{for(k in c) if(c[k]>=1) print \"P\", c[k], k}' | sort -k2 -rn | head -4"] : []
+            connectedSources: view.live ? ["export LC_ALL=C; for b in /sys/class/power_supply/BAT*; do [ -e $b/power_now ] && awk '{printf \"W %.1f\\n\", $1/1e6}' $b/power_now || { [ -e $b/current_now ] && paste $b/current_now $b/voltage_now | awk '{printf \"W %.1f\\n\", $1*$2/1e12}'; }; echo \"S $(cat $b/status)\"; break; done; top -b -n 2 -d 0.6 -w 120 | awk '/^top/{n++} n==2 && $1 ~ /^[0-9]+$/ && $12 != \"top\" {c[$12]+=$9} END{for(k in c) if(c[k]>=1) print \"P\", c[k], k}' | sort -k2 -rn | head -4"] : []
             onNewData: (src, d) => {
                 var w = "", st = "", list = []
                 d.stdout.split("\n").forEach(l => {

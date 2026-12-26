@@ -11,19 +11,32 @@ DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 KINDS = {"cell": "mobile", "mobile": "mobile", "home": "home", "work": "work", "main": "main", "voice": "", "pref": ""}
 
 
+def quoted(params):
+    return any(p.upper() in ("ENCODING=QUOTED-PRINTABLE", "QUOTED-PRINTABLE") for p in params)     # older Android exports
+
+
 def unfold(text):
-    text = re.sub(r"=\r?\n", "=", re.sub(r"(ENCODING=QUOTED-PRINTABLE[^\n]*?)=\r?\n", r"\1", text))   # quoted-printable soft breaks
-    return re.sub(r"\r?\n[ \t]", "", text)        # vCard lines can continue on the next line after a space
+    """the card's lines, each put back together: one can go on after a space, and a quoted-printable one after a = at its end"""
+    out, soft = [], False
+    for line in re.split(r"\r?\n", text):
+        if soft:
+            out[-1] = out[-1][:-1] + line
+        elif out and line[:1] in (" ", "\t"):
+            out[-1] += line[1:]
+        else:
+            out.append(line)
+        soft = out[-1].endswith("=") and quoted(out[-1].partition(":")[0].split(";")[1:])      # (other lines can end in = too: photos, links)
+    return out
 
 
 def card(text):
     name, nums = "", []
-    for line in unfold(text).splitlines():
+    for line in unfold(text):
         key, _, value = line.partition(":")
         head = key.split(";")
         field = head[0].split(".")[-1].upper()     # "item1.TEL" -> TEL
         if field == "FN" and value.strip():
-            if any(h.upper() == "ENCODING=QUOTED-PRINTABLE" for h in head[1:]):     # older Android exports
+            if quoted(head[1:]):
                 value = quopri.decodestring(value.encode()).decode("utf-8", "replace")
             name = value.strip().replace("\\,", ",").replace("\\;", ";")
         elif field == "TEL" and value.strip():
@@ -44,7 +57,7 @@ def ids(reachable):
     """the paired devices, or only those in reach (kdeconnect-cli --list-devices takes 2 seconds, asking its service 5 ms)"""
     try:
         r = subprocess.run(["busctl", "--user", "--json=short", "call", "org.kde.kdeconnect", "/modules/kdeconnect", "org.kde.kdeconnect.daemon",
-                            "devices", "bb", "true" if reachable else "false", "true"], capture_output=True, text=True, timeout=3)
+                            "devices", "bb", "true" if reachable else "false", "true"], capture_output=True, encoding="utf-8", errors="replace", timeout=3)
         return json.loads(r.stdout)["data"][0]
     except (OSError, subprocess.SubprocessError, ValueError, LookupError):
         return []
