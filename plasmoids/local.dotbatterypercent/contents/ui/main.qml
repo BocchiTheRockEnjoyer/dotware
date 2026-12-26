@@ -172,7 +172,11 @@ PlasmoidItem {
     P5Support.DataSource {
         id: probe
         engine: "executable"
-        readonly property string cmd: "export LC_ALL=C; b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && upower -i \"$b\" | sed -n 's/^ *\\(time to empty\\|time to full\\|energy-rate\\|capacity\\|charge-cycles\\|state\\): *\\(.*\\)$/U|\\1|\\2/p'; echo \"P|$(powerprofilesctl get 2>/dev/null)\"; command -v kde-inhibit >/dev/null && echo 'A|1' || echo 'A|0'; { systemctl --user is-active --quiet " + root.awakeUnit + " || pgrep -fx '" + root.awakeCmd + "' >/dev/null; } && echo 'K|1' || echo 'K|0'; echo \"C|$(" + root.tool + " charge 2>/dev/null)\"; echo \"O|$(" + root.tool + " charge-once status 2>/dev/null)\""
+        // Closed, the bar needs only these two, so only they are read: the rest takes 40 times as long
+        readonly property string few: "command -v kde-inhibit >/dev/null && echo 'A|1' || echo 'A|0'; { systemctl --user is-active --quiet " + root.awakeUnit + " || pgrep -fx '" + root.awakeCmd + "' >/dev/null; } && echo 'K|1' || echo 'K|0'; [ -e \"${XDG_CONFIG_HOME:-$HOME/.config}/framework-dots/charge-once\" ] && echo 'O|on' || echo 'O|off'"
+        readonly property string all: "export LC_ALL=C; b=$(upower -e 2>/dev/null | grep -m1 BAT); [ -n \"$b\" ] && upower -i \"$b\" | sed -n 's/^ *\\(time to empty\\|time to full\\|energy-rate\\|capacity\\|charge-cycles\\|state\\): *\\(.*\\)$/U|\\1|\\2/p'; p=$(busctl --system get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile 2>/dev/null || busctl --system get-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile 2>/dev/null); p=${p#*\\\"}; echo \"P|${p%\\\"*}\"; echo \"C|$(" + root.tool + " charge 2>/dev/null)\"; "
+        property bool read: false          // all of it, once
+        readonly property string cmd: root.expanded || !read ? all + few : few
         interval: root.expanded ? 5000 : 60000
         connectedSources: [cmd]
         onNewData: (src, d) => {
@@ -186,7 +190,7 @@ PlasmoidItem {
                 else if (f[0] === "O") { var o = f[1] === "on"; if (o === root.once || now > root.onceHold) { root.once = o; root.onceHold = 0 } }
                 else if (f[0] === "C") { var c = f[1] || "none"; if ((Number(c) > 0 && Number(c) < 100) === (root.chargeAt > 0) || now > root.chargeHold) { root.charge = c; root.chargeHold = 0 } }
             })
-            root.info = i
+            if (src !== few) { root.info = i; read = true }
             if (root.once && root.percent >= 99) sh.run(root.tool + " charge-once tick >/dev/null 2>&1; true")      // full: the limit comes back
         }
     }
@@ -201,7 +205,8 @@ PlasmoidItem {
         id: nap
         engine: "executable"
         interval: 30000
-        readonly property string cmd: "b=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1); [ -n \"$b\" ] || exit 0; if [ -r \"$b/energy_now\" ]; then echo \"E|$(cat \"$b/energy_now\")|$(cat \"$b/energy_full\")\"; else v=$(cat \"$b/voltage_min_design\"); echo \"E|$(( $(cat \"$b/charge_now\") * v / 1000000 ))|$(( $(cat \"$b/charge_full\") * v / 1000000 ))\"; fi; echo \"S|$(cat /sys/power/suspend_stats/success 2>/dev/null)|$(cat /sys/power/suspend_stats/last_hw_sleep 2>/dev/null || echo -1)\""
+        // (with the shell's own read, so that no other program has to start)
+        readonly property string cmd: "r() { v=; { read -r v < \"$1\"; } 2>/dev/null; }; for b in /sys/class/power_supply/BAT*; do [ -e \"$b\" ] && break; done; [ -e \"$b\" ] || exit 0; if [ -r \"$b/energy_now\" ]; then r \"$b/energy_now\"; e=$v; r \"$b/energy_full\"; else r \"$b/voltage_min_design\"; m=$v; r \"$b/charge_now\"; e=$((v * m / 1000000)); r \"$b/charge_full\"; v=$((v * m / 1000000)); fi; echo \"E|$e|$v\"; r /sys/power/suspend_stats/success; n=$v; r /sys/power/suspend_stats/last_hw_sleep; echo \"S|$n|${v:--1}\""
         connectedSources: root.present && Plasmoid.configuration.trackSleep ? [cmd] : []
         onNewData: (src, d) => {
             var e = 0, full = 0, n = -1, hw = -1
@@ -266,7 +271,7 @@ PlasmoidItem {
     P5Support.DataSource {
         id: reportSource
         engine: "executable"
-        readonly property string cmd: "python3 \"$HOME/.local/bin/framework-dots-battery-report\" --top " + Math.max(1, Math.min(10, Plasmoid.configuration.busiestCount)) + " 2>/dev/null"
+        readonly property string cmd: "python3 -I -S \"$HOME/.local/bin/framework-dots-battery-report\" --top " + Math.max(1, Math.min(10, Plasmoid.configuration.busiestCount)) + " 2>/dev/null"
         interval: 30000
         connectedSources: root.expanded ? [cmd] : []
         onNewData: (src, d) => { try { root.report = JSON.parse(d.stdout || "{}") } catch (e) {} }

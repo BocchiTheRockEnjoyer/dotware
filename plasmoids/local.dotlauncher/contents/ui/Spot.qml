@@ -116,7 +116,7 @@ Kicker.DashboardWindow {
     function togglePin(r) {
         var p = pinOf(r); if (!p) return false
         var on = pins.some(x => x.key === p.key); if (!on && pinsHere.length >= appCount) { say("6 PINS IS THE MOST"); return false }
-        learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" " + (on ? "unpin " + qq(p.key) : "pin " + qq(JSON.stringify(p))) + " >/dev/null 2>&1 # " + Date.now())
+        learn.connectSource("python3 -I -S \"$HOME/.local/bin/framework-dots-picks\" " + (on ? "unpin " + qq(p.key) : "pin " + qq(JSON.stringify(p))) + " >/dev/null 2>&1 # " + Date.now())
         pins = on ? pins.filter(x => x.key !== p.key) : pins.concat([p])
         say(on ? "UNPINNED" : "PINNED TO THE START")
         if (held) letGo(); else rebuild()
@@ -258,7 +258,7 @@ Kicker.DashboardWindow {
     function hold(k) {
         if (held || !moreOf(rows[k]).length) return
         held = { row: rows[k], pick: k }; pick = 0
-        var p = pathOf(held.row); if (p && !openers[p]) withApps.connectSource("python3 \"$HOME/.local/bin/framework-dots-apps\" with " + qq(p) + " 2>/dev/null")
+        var p = pathOf(held.row); if (p && !openers[p]) withApps.connectSource("python3 -I -S \"$HOME/.local/bin/framework-dots-apps\" with " + qq(p) + " 2>/dev/null")
         rebuild()
     }
     function letGo() { var h = held; held = null; build(); var k = rows.findIndex(r => same(r) === same(h.row)); pick = k >= 0 ? k : Math.min(h.pick, Math.max(0, rows.length - 1)) }
@@ -620,7 +620,7 @@ Kicker.DashboardWindow {
     function ask(key) {
         if (answerAsked[key]) return
         answerAsked[key] = true
-        answerSrc.connectSource("python3 \"$HOME/.local/bin/framework-dots-answer\" " + key + " 2>/dev/null # " + key + " " + Date.now())
+        answerSrc.connectSource("python3 -I -S \"$HOME/.local/bin/framework-dots-answer\" " + key + " 2>/dev/null # " + key + " " + Date.now())
     }
     function gb(b) { var g = b / 1073741824; return g >= 1000 ? (g / 1024).toFixed(1) + " TB" : g >= 10 ? Math.round(g) + " GB" : g >= 1 ? g.toFixed(1) + " GB" : Math.round(b / 1048576) + " MB" }
     function span(sec) {
@@ -800,21 +800,21 @@ Kicker.DashboardWindow {
         if (r.more === "big") { lookBig(); return }
         if (r.more === "pin") { togglePin(held.row); return }
         if (r.more === "copy") { copy(r.text); return }
-        browser.connectSource("setsid -f python3 \"$HOME/.local/bin/framework-dots-apps\" " + (r.more === "act" ? "act " + qq(r.id) + " " + qq(r.act) : "open " + qq(r.id) + " " + qq(r.target)) + " >/dev/null 2>&1 # " + Date.now())
+        browser.connectSource("setsid -f python3 -I -S \"$HOME/.local/bin/framework-dots-apps\" " + (r.more === "act" ? "act " + qq(r.id) + " " + qq(r.act) : "open " + qq(r.id) + " " + qq(r.target)) + " >/dev/null 2>&1 # " + Date.now())
         done()
     }
     function open(r) {
         var id = ident(r)
         // your searches, for Up; not what you looked for in the clipboard, or a text to someone
-        if (owner.cfg.searchHistory && input.text.trim().length > 1 && !r.clip && !r.contact) learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" searched " + qq(input.text.trim()) + " >/dev/null 2>&1 # " + Date.now())
-        if (id && input.text.trim()) learn.connectSource("python3 \"$HOME/.local/bin/framework-dots-picks\" add " + qq(input.text) + " " + qq(id) + " >/dev/null 2>&1 # " + Date.now())
+        if (owner.cfg.searchHistory && input.text.trim().length > 1 && !r.clip && !r.contact) learn.connectSource("python3 -I -S \"$HOME/.local/bin/framework-dots-picks\" searched " + qq(input.text.trim()) + " >/dev/null 2>&1 # " + Date.now())
+        if (id && input.text.trim()) learn.connectSource("python3 -I -S \"$HOME/.local/bin/framework-dots-picks\" add " + qq(input.text) + " " + qq(id) + " >/dev/null 2>&1 # " + Date.now())
         if (r.quiet) { setQuiet(r.until); done(); return }
         if (r.timer) { sendTimer(r.timer); done(); return }
         if (r.look) { browser.connectSource("setsid -f \"$HOME/.local/bin/framework-dots-settings\" look use " + qq(r.look) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
         if (r.win) { wins.requestActivate(wins.makeModelIndex(r.at)); done(); return }
-        if (r.app || r.act) { browser.connectSource("setsid -f python3 \"$HOME/.local/bin/framework-dots-apps\" " + (r.act ? "act " + qq(r.id) + " " + qq(r.act) : "open " + qq(r.id)) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
+        if (r.app || r.act) { browser.connectSource("setsid -f python3 -I -S \"$HOME/.local/bin/framework-dots-apps\" " + (r.act ? "act " + qq(r.id) + " " + qq(r.act) : "open " + qq(r.id)) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
         if (r.quitApp) {
-            answerSrc.connectSource("python3 \"$HOME/.local/bin/framework-dots-answer\" quit " + qq(r.name) + " " + r.pids.join(" ") + " >/dev/null 2>&1 # quitting " + Date.now())
+            answerSrc.connectSource("python3 -I -S \"$HOME/.local/bin/framework-dots-answer\" quit " + qq(r.name) + " " + r.pids.join(" ") + " >/dev/null 2>&1 # quitting " + Date.now())
             osd.connectSource("busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService showText ss application-exit " + qq("Closing " + r.title.slice(5)) + " >/dev/null 2>&1 # " + Date.now())
             done(); return
         }
@@ -916,7 +916,7 @@ Kicker.DashboardWindow {
             function go() {
                 stop(); var w = spot.want(); if (!w || !spot.visible) return
                 key = JSON.stringify(w); spot.finding = true
-                now = "python3 \"$HOME/.local/bin/framework-dots-find\" " + w.map(spot.qq).join(" ") + " 2>/dev/null # " + Date.now(); connectSource(now)
+                now = "python3 -I -S \"$HOME/.local/bin/framework-dots-find\" " + w.map(spot.qq).join(" ") + " 2>/dev/null # " + Date.now(); connectSource(now)
             }
             onNewData: function (c, data) {
                 disconnectSource(c); if (c !== now) return
@@ -929,7 +929,7 @@ Kicker.DashboardWindow {
         P5Support.DataSource {
             id: appSource
             engine: "executable"
-            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-apps\" 2>/dev/null # " + Date.now() }
+            function cmd() { return "python3 -I -S \"$HOME/.local/bin/framework-dots-apps\" 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) { disconnectSource(c); try { spot.appList = JSON.parse(data["stdout"] || "[]") } catch (e) {} Qt.callLater(spot.rebuild) }
         }
         // which apps can open the file you asked more about
@@ -946,13 +946,13 @@ Kicker.DashboardWindow {
         P5Support.DataSource {
             id: pinList
             engine: "executable"
-            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-picks\" pins 2>/dev/null # " + Date.now() }
+            function cmd() { return "python3 -I -S \"$HOME/.local/bin/framework-dots-picks\" pins 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) { disconnectSource(c); try { spot.pins = JSON.parse(data["stdout"] || "[]") } catch (e) { spot.pins = [] } Qt.callLater(spot.rebuild) }
         }
         P5Support.DataSource {
             id: pastList
             engine: "executable"
-            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-picks\" searches 2>/dev/null # " + Date.now() }
+            function cmd() { return "python3 -I -S \"$HOME/.local/bin/framework-dots-picks\" searches 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) { disconnectSource(c); try { spot.past = JSON.parse(data["stdout"] || "[]") } catch (e) { spot.past = [] } }
         }
         // a look into the file or folder you're on, once you've stayed on it a moment
@@ -961,7 +961,7 @@ Kicker.DashboardWindow {
             id: peeker
             engine: "executable"
             property var asked: ({})
-            function ask(p, full) { var c = "python3 \"$HOME/.local/bin/framework-dots-peek\" " + (full ? "full " : "") + spot.qq(p) + " 2>/dev/null"; asked[c] = [p, full]; connectSource(c) }
+            function ask(p, full) { var c = "python3 -I -S \"$HOME/.local/bin/framework-dots-peek\" " + (full ? "full " : "") + spot.qq(p) + " 2>/dev/null"; asked[c] = [p, full]; connectSource(c) }
             onNewData: function (c, data) {
                 disconnectSource(c)
                 var a = asked[c]; delete asked[c]; if (!a) return
@@ -1004,7 +1004,7 @@ Kicker.DashboardWindow {
         P5Support.DataSource {
             id: slackList
             engine: "executable"
-            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-slack\" 2>/dev/null # " + Date.now() }
+            function cmd() { return "python3 -I -S \"$HOME/.local/bin/framework-dots-slack\" 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) {
                 disconnectSource(c)
                 try { var l = JSON.parse(data["stdout"] || "[]"); spot.slack = Array.isArray(l) ? l : [] } catch (e) { spot.slack = [] }
@@ -1015,7 +1015,7 @@ Kicker.DashboardWindow {
         P5Support.DataSource {
             id: people
             engine: "executable"
-            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-contacts\" 2>/dev/null # " + Date.now() }
+            function cmd() { return "python3 -I -S \"$HOME/.local/bin/framework-dots-contacts\" 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) {
                 disconnectSource(c)
                 try { var l = JSON.parse(data["stdout"] || "[]"); spot.contacts = Array.isArray(l) ? l : [] } catch (e) { spot.contacts = [] }
@@ -1026,7 +1026,7 @@ Kicker.DashboardWindow {
         P5Support.DataSource {
             id: learn
             engine: "executable"
-            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-picks\" 2>/dev/null # " + Date.now() }
+            function cmd() { return "python3 -I -S \"$HOME/.local/bin/framework-dots-picks\" 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) {
                 disconnectSource(c)
                 if (/ (add|searched|pin|unpin) /.test(c)) return
@@ -1059,7 +1059,7 @@ Kicker.DashboardWindow {
         P5Support.DataSource {
             id: rateList
             engine: "executable"
-            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-rates\" 2>/dev/null # " + Date.now() }
+            function cmd() { return "python3 -I -S \"$HOME/.local/bin/framework-dots-rates\" 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) {
                 disconnectSource(c)
                 try { var d = JSON.parse(data["stdout"] || "{}"); if (d && d.rates) spot.rates = d } catch (e) {}
@@ -1092,7 +1092,7 @@ Kicker.DashboardWindow {
         P5Support.DataSource {
             id: recents
             engine: "executable"
-            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-recent\" 2>/dev/null # " + Date.now() }
+            function cmd() { return "python3 -I -S \"$HOME/.local/bin/framework-dots-recent\" 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) {
                 disconnectSource(c)
                 try { var l = JSON.parse(data["stdout"] || "[]"); spot.recent = Array.isArray(l) ? l : [] } catch (e) { spot.recent = [] }
@@ -1103,7 +1103,7 @@ Kicker.DashboardWindow {
         P5Support.DataSource {
             id: bookmarks
             engine: "executable"
-            function cmd() { return "python3 \"$HOME/.local/bin/framework-dots-bookmarks\" '" + browser.exec.replace(/'/g, "") + "' 2>/dev/null # " + Date.now() }
+            function cmd() { return "python3 -I -S \"$HOME/.local/bin/framework-dots-bookmarks\" '" + browser.exec.replace(/'/g, "") + "' 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) {
                 disconnectSource(c)
                 try { var l = JSON.parse(data["stdout"] || "[]"); spot.marks = Array.isArray(l) ? l : [] } catch (e) { spot.marks = [] }

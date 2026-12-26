@@ -7,7 +7,7 @@
 
 Only plain pictures count: Dotware's own moving and still wallpapers are left alone, as are slideshows.
 """
-import colorsys, glob, math, os, re, shutil, subprocess, sys, time
+import glob, math, os, re, shutil, subprocess, sys
 from urllib.parse import quote, unquote, urlparse
 
 HOME = os.path.expanduser("~")

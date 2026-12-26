@@ -1,5 +1,4 @@
 import QtQuick
-import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PC
 
 // Something taller than its place, with a thin scroll bar. Its rows get `inner` to be as wide as.
