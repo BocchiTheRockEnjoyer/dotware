@@ -191,8 +191,10 @@ ee_dir() {  # where EasyEffects keeps its presets: its own folder (version 8, or
 ee="$(ee_dir)"
 
 # defaults; an option on the command line wins. An update keeps the browser theme up to date if you had it.
-[ -n "$floorp" ] || [ ! -s "$state/floorp" ] || floorp=y
-[ -n "$chromium" ] || [ ! -s "$state/chromium" ] || chromium=y
+# (Taken out by hand since, or Chrome's own title bar turned back on? Then that's how you want it.)
+any() { local f; while read -r f; do ! grep -qsE "$2" "$f$3" || return 0; done < "$1"; return 1; }
+[ -n "$floorp" ] || [ ! -s "$state/floorp" ] || ! any "$state/floorp" 'Graphite / orange dot theme' /chrome/userChrome.css || floorp=y
+[ -n "$chromium" ] || [ ! -s "$state/chromium" ] || ! any "$state/chromium" '"custom_chrome_frame": ?false' "" || chromium=y
 if [ "$yes" = 1 ]; then    # no questions: the theme only, plus what the options ask for
   [ -n "$bar" ] || bar=n; [ -n "$dock" ] || dock=n; [ -n "$boards" ] || boards=none; [ -n "$term" ] || term=n; [ -n "$ghostty" ] || ghostty="$term"; [ -n "$wall" ] || wall="$was_wall"; [ -n "$power" ] || power="$was_power"; [ -n "$kitty" ] || kitty=n
   [ -n "$floorp" ] || floorp=n; [ -n "$chromium" ] || chromium=n; [ -n "$claude" ] || claude=n; [ -n "$speakers" ] || speakers=n
@@ -201,8 +203,8 @@ fi
 if [ -n "$now" ]; then
   had() { if "$@" >/dev/null 2>&1; then echo y; else echo n; fi; }
   [ -n "$term" ] || term="$(had grep -v '  \.config/ghostty/' "$state/terminal.sha256")"
-  [ -n "$ghostty" ] || ghostty="$(had [ -e "$state/ghostty" ])"
-  [ -n "$kitty" ] || kitty="$(had cmp "$state/kitty.conf.ours" "$C/kitty/kitty.conf")"
+  [ -n "$ghostty" ] || ghostty="$(had grep -sF framework-dots.ghostty "$C/ghostty/config.ghostty" "$C/ghostty/config")"
+  [ -n "$kitty" ] || kitty="$(plain() { sed 's/#[0-9a-fA-F]\{6\}//g' "$1" 2>/dev/null; }; had [ -n "$(plain "$C/kitty/kitty.conf")" -a "$(plain "$state/kitty.conf.ours")" = "$(plain "$C/kitty/kitty.conf")" ])"      # (an accent colour changes only its colours)
   [ -n "$floorp" ] || floorp=n; [ -n "$chromium" ] || chromium=n; [ -n "$claude" ] || claude=n; [ -n "$extras" ] || extras=n
   [ -n "$speakers" ] || speakers="$(had [ -s "$state/speakers" ])"
   [ -n "$dsearch" ] || dsearch="$(had [ -e "$state/desktop-search" ])"
@@ -379,7 +381,7 @@ if [ "$yes" = 0 ] && [ -z "$qml" ]; then
   note() { echo "            $1"; }
   if [ -n "$stop" ]; then echo "$stop Nothing was changed."; exit 1; fi
   sed -n 's/^warn\t\(.*\)\t\(.*\)/  Note: \1. \2/p' <<< "$checks"
-  case "$news" in "") ;; same) echo "  You have the newest version already. Installing it again repairs anything that's missing." ;; *) echo; echo "  WHAT'S NEW"; sed 's/^/    - /' <<< "$news"; echo ;; esac
+  case "$news" in "") ;; same) echo "  You have the newest version already. Installing it again repairs Dotware's own files." ;; *) echo; echo "  WHAT'S NEW"; sed 's/^/    - /' <<< "$news"; echo ;; esac
   while :; do
     echo "  The theme itself: always"
     choices
@@ -447,6 +449,35 @@ if [ ! -d "$state/original" ]; then
   mv "$state/original.new" "$state/original"
 fi
 
+# Which settings are ours to change. $state/set lists each one written so far, with its value. On an update, one that still has a
+# value of ours gets the new one; anything else is what you chose since, and stays. Versions before this list set all of them.
+before=""; [ -n "$fresh" ] || [ -e "$state/set" ] || { [ ! -e "$state/commit" ] && [ ! -e "$state/tray-network" ] && [ ! -e "$state/taskbar-2" ]; } || before=y
+kept=""
+ours() {      # FILE GROUP KEY VALUE [OTHER VALUES OF OURS]
+  local cur was x
+  [ -z "$fresh" ] || return 0
+  if was="$(awk -v k="$1|$2|$3|" 'index($0, k) == 1 { print substr($0, length(k) + 1); r = 1; exit } END { exit !r }' "$state/set" 2>/dev/null)"; then :
+  elif [ -z "$before" ]; then return 0; else was="$4"; fi
+  if cur="$(now "$1" "$2" "$3")"; then for x in "${@:4}" "$was"; do [ "$cur" != "$x" ] || return 0; done; fi
+  return 1
+}
+wrote() { { grep -vsF "$1|$2|$3|" "$state/set" || true; echo "$1|$2|$3|$4"; } > "$state/set.new"; mv "$state/set.new" "$state/set"; }
+mine() {      # writes a setting if it's still ours; if not, notes what you kept
+  local cur x name
+  if ours "$@"; then
+    cur="$(now "$1" "$2" "$3" || true)"; wrote "$1" "$2" "$3" "$4"
+    # (the light mode's value is as good as the dark one's, and one that's right already isn't written again)
+    if [ -z "$fresh" ]; then for x in "${@:4}"; do [ "$cur" != "$x" ] || return 0; done; fi
+    kwriteconfig6 --file "$1" --group "$2" --key "$3" "$4"
+  else
+    wrote "$1" "$2" "$3" "$4"
+    case "$1 $3" in *[fF]ont*|*" fixed") name=fonts ;; "kdeglobals Theme") name=icons ;; *cursorTheme) name=pointer ;; *ColorScheme) name=colours ;; *LookAndFeel*) name="Global Theme" ;; plasmarc*) name="panel style" ;;
+      ksplashrc*) name="splash screen" ;; dolphinrc*) name="Dolphin's settings" ;; *LayoutName) name="Alt+Tab" ;; "kwinrc theme") name="title bars" ;; kwinrc*) name="window animations" ;; *) name="window style" ;; esac
+    case ", $kept," in *", $name,"*) ;; *) kept="${kept:+$kept, }$name" ;; esac
+    return 1
+  fi
+}
+
 # Installed before the pointer was added? Then keep a note of the one in use now.
 if [ ! -e "$state/original/kcminputrc" ] && [ -e "$C/kcminputrc" ] && ! grep -qs '^cursorTheme=framework-dots$' "$C/kcminputrc"; then cp -a "$C/kcminputrc" "$state/original/kcminputrc"; fi
 
@@ -498,12 +529,17 @@ settings() { XDG_DATA_HOME="$S" XDG_CONFIG_HOME="$C" "$HOME/.local/bin/framework
 # Glass Dolphin: our Kvantum style, used by Dolphin only (needs the kvantum package; other apps keep their look)
 put "$here/kvantum/FrameworkDots" "$C/Kvantum"; put "$here/kvantum/FrameworkDotsLight" "$C/Kvantum"
 kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && kvp=1; done
-[ -z "$kvp" ] || settings glass
+# (not if you've taken its part out since)
+[ -z "$kvp" ] || { [ -z "$fresh" ] && [ -e "$state/kvantum" ] && [ ! -e "$HOME/.local/bin/dolphin" ]; } || settings glass
 
 rm -f "$S/applications/framework-dots-accent.desktop"     # the accent colour is in Dot Settings now
 # Dot Settings (the window that framework-dots-settings opens), and the fastfetch designs it can switch between
 put "$here/applications/framework-dots-settings.desktop" "$S/applications"; put "$here/applications/framework.dots.qml.desktop" "$S/applications"; put "$here/settings" "$state"; put "$here/looks" "$state"
 mkdir -p "$state/fastfetch-styles"; cp "$here"/terminal/fastfetch/styles/*.jsonc "$state/fastfetch-styles/"
+units_off=""      # background parts you've switched off yourself
+for u in mode.path mode.service wallaccent.path dictate.service beat.socket; do u="framework-dots-$u"
+  if [ -z "$fresh" ] && [ -e "$C/systemd/user/$u" ] && [ "$(systemctl --user is-enabled "$u" 2>/dev/null)" = disabled ]; then units_off="$units_off $u "; fi; done
+unit() { case "$units_off" in *" $1 "*) return 1 ;; esac; }
 mkdir -p "$C/systemd/user"; cp "$here"/systemd/* "$C/systemd/user/"
 if [ "$kitty" = y ]; then mkdir -p "$C/kitty"; rm -f "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$state/kitty.conf.ours"
   # kitty switches between these by itself
@@ -520,6 +556,8 @@ if [ "$term" = y ] || [ "$ghostty" = y ]; then
     case "$f" in alacritty/*) command -v alacritty >/dev/null || continue ;; ghostty/*) command -v ghostty >/dev/null || continue ;; esac
     case "$f" in ghostty/*) pick="$ghostty" ;; *) pick="$term" ;; esac
     if [ "$pick" != y ]; then grep -sF "  $t" "$state/terminal.sha256" >> "$new" || true; continue; fi
+    # deleted since it was put there: that's how you want it
+    if [ -z "$fresh" ] && [ ! -e "$HOME/$t" ] && grep -qsF "  $t" "$state/terminal.sha256"; then grep -F "  $t" "$state/terminal.sha256" >> "$new"; continue; fi
     src="$here/terminal/$f"; [ "$f" != fastfetch/config.jsonc ] || src="$here/terminal/fastfetch/styles/${ff:-dots}.jsonc"
     if [ -e "$HOME/$t" ] && ! cmp -s "$src" "$HOME/$t"; then
       h="$(sha256sum < "$HOME/$t" | cut -d' ' -f1)"
@@ -538,15 +576,16 @@ if [ "$term" = y ]; then
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1 || true; fi
   # Only a pointer to our colours is added to your git settings
   # shellcheck disable=SC2088  # git expands the ~ itself
-  if command -v delta >/dev/null && command -v git >/dev/null && ! grep -qx '~/.config/delta/framework-dots.gitconfig' <<< "$(git config --global --get-all include.path 2>/dev/null)"; then
+  if [ ! -e "$state/delta" ] && command -v delta >/dev/null && command -v git >/dev/null && ! grep -qx '~/.config/delta/framework-dots.gitconfig' <<< "$(git config --global --get-all include.path 2>/dev/null)"; then
     # shellcheck disable=SC2088  # git expands the ~ itself
-    git config --global --add include.path '~/.config/delta/framework-dots.gitconfig' || true
+    git config --global --add include.path '~/.config/delta/framework-dots.gitconfig' && touch "$state/delta" || true
   fi
   # Alacritty: one import line in your own alacritty.toml points to our colours, which follow light/dark mode
   if command -v alacritty >/dev/null; then
     a="$C/alacritty/alacritty.toml"; line='import = ["~/.config/alacritty/framework-dots.toml"]'
     cp "$here/terminal/alacritty/framework-dots-dark.toml" "$C/alacritty/framework-dots.toml" 2>/dev/null || { mkdir -p "$C/alacritty"; cp "$here/terminal/alacritty/framework-dots-dark.toml" "$C/alacritty/framework-dots.toml"; }
-    if [ ! -e "$a" ]; then printf '[general]\n%s\n' "$line" > "$a"; echo "created" > "$state/alacritty"
+    if [ -e "$state/alacritty" ]; then :      # added before; if it's gone, you took it out
+    elif [ ! -e "$a" ]; then printf '[general]\n%s\n' "$line" > "$a"; echo "created" > "$state/alacritty"
     elif ! grep -qF 'framework-dots.toml' "$a"; then
       cp "$a" "$state/alacritty.toml.before"
       # goes last in your own import list if you have one, so its colours win; otherwise it gets a line of its own
@@ -588,7 +627,7 @@ P
     fi
   fi
   # Konsole: our profile becomes the default only if you haven't picked one
-  if command -v konsole >/dev/null && [ -z "$(kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile)" ]; then
+  if [ ! -e "$state/konsole-default" ] && command -v konsole >/dev/null && [ -z "$(kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile)" ]; then
     kwriteconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile 'Framework Dots.profile'; touch "$state/konsole-default"
   fi
 fi
@@ -629,20 +668,26 @@ fc-cache -f "$S/fonts" 2>/dev/null || true
 # Firefox-based browsers: the theme's two files in each profile's chrome folder, and the setting that lets the browser
 # read them (user.js)
 if [ "$floorp" = y ] && [ -n "$fprofiles" ]; then
+  rm -f "$state/floorp.sums"
   { while read -r d; do
     mkdir -p "$d/chrome"
     for f in userChrome.css userContent.css; do
       if [ -e "$d/chrome/$f" ] && ! grep -qs 'Graphite / orange dot theme' "$d/chrome/$f"; then   # your own: kept for the uninstaller
         b="$state/floorp-before/$(basename "$d")"; mkdir -p "$b"; [ -e "$b/$f" ] || cp -a "$d/chrome/$f" "$b/$f"
       fi
-      cp "$here/floorp/$f" "$d/chrome/$f"
+      # your own edits to ours stay; from before those were noted, a copy of the file goes in this run's backup
+      if [ -z "$fresh" ] && grep -qs 'Graphite / orange dot theme' "$d/chrome/$f" && ! cmp -s "$here/floorp/$f" "$d/chrome/$f"; then
+        if [ ! -e "$state/floorp.sha256" ]; then mkdir -p "$bak/browser-theme"; cp "$d/chrome/$f" "$bak/browser-theme/"
+        elif ! grep -qsF "$(sha256sum < "$d/chrome/$f" | cut -d' ' -f1)  $d/chrome/$f" "$state/floorp.sha256"; then echo "Kept your own: $d/chrome/$f" >&2; grep -F "  $d/chrome/$f" "$state/floorp.sha256" >> "$state/floorp.sums" || true; continue; fi
+      fi
+      cp "$here/floorp/$f" "$d/chrome/$f"; sha256sum "$d/chrome/$f" >> "$state/floorp.sums"
     done
     if ! grep -qs '"toolkit.legacyUserProfileCustomizations.stylesheets", true' "$d/user.js"; then
       printf '// Dotware: lets Floorp read the theme in chrome/ (the uninstaller takes these two lines out)\nuser_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);\n' >> "$d/user.js"
     fi
     echo "$d"
   done <<< "$fprofiles"; cat "$state/floorp" 2>/dev/null || true; } | sort -u > "$state/floorp.new"
-  mv "$state/floorp.new" "$state/floorp"
+  mv "$state/floorp.new" "$state/floorp"; [ ! -e "$state/floorp.sums" ] || mv "$state/floorp.sums" "$state/floorp.sha256"
   echo "Added the browser theme to $browsers (restart the browser to see it)."
 fi
 # Chromium-based browsers: their "Use system title bar and borders" setting, so KWin draws the dotted title bar
@@ -662,10 +707,12 @@ fi
 if [ "$speakers" = y ] && [ -n "$ee" ]; then
   pname="Dotware FW13 Pro Speakers"; mkdir -p "$ee/output" "$ee/autoload/output" "$state"
   # EasyEffects watches its folder and can crash on a half-written file, so write under another name and rename
-  cp "$here/audio/$pname.json" "$ee/output/.fd-preset.tmp" && mv -f "$ee/output/.fd-preset.tmp" "$ee/output/$pname.json"
+  last="$state/speakers.json"; [ -e "$last" ] || last="$here/audio/$pname.json"
+  if [ -z "$fresh" ] && [ -e "$ee/output/$pname.json" ] && ! cmp -s "$last" "$ee/output/$pname.json"; then echo "Kept your own changes to the speaker preset."
+  else cp "$here/audio/$pname.json" "$ee/output/.fd-preset.tmp" && mv -f "$ee/output/.fd-preset.tmp" "$ee/output/$pname.json"; cp "$here/audio/$pname.json" "$state/speakers.json"; fi
   rec="preset $ee/output/$pname.json"
   # EasyEffects names an autoload file after the sound card and port, like "alsa_output...analog-stereo:Speakers.json"
-  al="$(command -v pactl >/dev/null && pactl -f json list sinks 2>/dev/null | EE="$ee" PN="$pname" python3 -I -c '
+  if grep -qs '^autoload ' "$state/speakers"; then al=before; else al="$(command -v pactl >/dev/null && pactl -f json list sinks 2>/dev/null | EE="$ee" PN="$pname" python3 -I -c '
 import json, os, sys
 try: sinks = json.load(sys.stdin)
 except Exception: sys.exit()
@@ -676,15 +723,16 @@ for s in sinks:
         if os.path.exists(f): print("kept"); sys.exit()
         json.dump({"device": s["name"], "device-description": s.get("description", ""), "device-profile": p["description"],
                    "preset-name": os.environ["PN"]}, open(f, "w"), indent=4)
-        print(f); sys.exit()' || true)"
+        print(f); sys.exit()' || true)"; fi
   case "$al" in
+    before) ;;      # set up by an earlier run; if you've changed that since, it stays changed
     kept) echo "Added the speaker preset \"$pname\". Your speakers already load a preset of their own, so pick it in EasyEffects → Presets to try it." ;;
     "") echo "Added the speaker preset \"$pname\". Pick it in EasyEffects → Presets." ;;
     *) rec="$rec
 autoload $al"; echo "Added the speaker preset \"$pname\", and the speakers now load it (EasyEffects → Presets switches it)." ;;
   esac
   # EasyEffects has to run in the background for the preset to play: start it with the desktop, unless something does already
-  if [ -z "$(grep -ls -i 'easyeffects' "$C"/autostart/*.desktop 2>/dev/null | head -1)" ]; then
+  if ! grep -qs '^autostart ' "$state/speakers" && [ -z "$(grep -ls -i 'easyeffects' "$C"/autostart/*.desktop 2>/dev/null | head -1)" ]; then
     x="easyeffects"; case "$ee" in */.var/app/*) x="flatpak run com.github.wwmm.easyeffects" ;; esac
     mkdir -p "$C/autostart"
     printf '[Desktop Entry]\nType=Application\nName=Easy Effects\nExec=%s --service-mode --hide-window\nIcon=com.github.wwmm.easyeffects\nX-KDE-autostart-phase=2\nX-Dotware=speakers\n' "$x" > "$C/autostart/easyeffects-service.desktop"
@@ -692,7 +740,7 @@ autoload $al"; echo "Added the speaker preset \"$pname\", and the speakers now l
 autostart $C/autostart/easyeffects-service.desktop"
   fi
   { cat "$state/speakers" 2>/dev/null || true; echo "$rec"; } | sort -u > "$state/speakers.new"; mv "$state/speakers.new" "$state/speakers"
-  if [ -z "${FD_TEST:-}" ] && [ "$al" != kept ] && [ -n "$al" ]; then
+  if [ -z "${FD_TEST:-}" ] && [ "$al" != kept ] && [ "$al" != before ] && [ -n "$al" ]; then
     if pgrep -u "$(id -u)" -x easyeffects >/dev/null; then easyeffects -l "$pname" >/dev/null 2>&1 || true
     else case "$ee" in */.var/app/*) setsid flatpak run com.github.wwmm.easyeffects --service-mode --hide-window >/dev/null 2>&1 & ;; *) setsid easyeffects --service-mode --hide-window >/dev/null 2>&1 & ;; esac; fi
   fi
@@ -704,36 +752,55 @@ if [ -e "$C/framework-dots/accent" ]; then "$accent" reapply --files-only --quie
 echo "Changing settings ..."
 step 45 "Changing settings"
 k() { kwriteconfig6 --file "$1" --group "$2" --key "$3" "$4"; }
-each_setting k; k ksplashrc KSplash Engine KSplashQML
+each_setting mine || true
+case "$kept" in *"splash screen"*) ;; *) k ksplashrc KSplash Engine KSplashQML ;; esac
 # What you switched off in Dot Settings stays off when you update
 off() { [ -e "$state/off.$1" ]; }
-off alttab || k kwinrc TabBox LayoutName framework_dots
+off alttab || mine kwinrc TabBox LayoutName framework_dots || true
 for x in $ANIMATIONS; do
   off fx.$x && continue
-  k kwinrc Plugins framework_dots_${x}Enabled true; for y in $(kde_fx $x); do k kwinrc Plugins ${y}Enabled false; done
+  # (one an older version didn't have yet isn't there at all)
+  if [ -n "$before" ] && ! now kwinrc Plugins framework_dots_${x}Enabled >/dev/null; then k kwinrc Plugins framework_dots_${x}Enabled true; fi
+  mine kwinrc Plugins framework_dots_${x}Enabled true || continue
+  for y in $(kde_fx $x); do if [ -n "$before" ] && ! now kwinrc Plugins ${y}Enabled >/dev/null; then k kwinrc Plugins ${y}Enabled false; fi; mine kwinrc Plugins ${y}Enabled false || true; done
 done
 # focus dimming: idle until the Focus Timer runs a round (and only if Dot Settings has it on)
-k kwinrc Plugins framework_dots_focusdimEnabled true
+mine kwinrc Plugins framework_dots_focusdimEnabled true || true
 # the window glow, and gaps for windows tiled with Super+arrows
 if [ "$glow" = y ]; then k kwinrc Plugins framework_dots_glowEnabled true; else k kwinrc Plugins framework_dots_glowEnabled false; fi
 if [ "$gap" != 0 ]; then k kwinrc Plugins framework_dots_gapsEnabled true; k kwinrc Script-framework_dots_gaps Gap "$gap"; else k kwinrc Plugins framework_dots_gapsEnabled false; fi
 # GTK 4 apps that draw their own title bar (libadwaita ones) get the same dotted buttons; KDE only does this for GTK 3
 mkdir -p "$C/gtk-4.0"; cp -R "$here/gtk4/." "$C/gtk-4.0/"
-if [ "$deco" = y ] && ! off titlebars; then settings gtk4-buttons on; else settings gtk4-buttons off; fi
-if [ "$deco" = y ] && ! off titlebars; then g=org.kde.kdecoration2; k kwinrc $g library org.kde.kwin.aurorae; k kwinrc $g theme __aurorae__svg__framework-dots; k kwinrc $g BorderSize Tiny; k kwinrc $g BorderSizeAuto false; fi
+g=org.kde.kdecoration2; ! off titlebars || deco=n
+# with the engine only just installed, there was nothing of ours to change before
+if [ "$deco" = y ] && [ -n "$before" ] && [ "$x_titlebars" = y ]; then k kwinrc $g theme __aurorae__svg__framework-dots; fi
+if [ "$deco" = y ] && mine kwinrc $g theme __aurorae__svg__framework-dots __aurorae__svg__framework-dots-light; then
+  k kwinrc $g library org.kde.kwin.aurorae; k kwinrc $g BorderSize Tiny; k kwinrc $g BorderSizeAuto false; settings gtk4-buttons on
+else settings gtk4-buttons off; fi
 if [ -n "${FD_TEST:-}" ]; then k kdeglobals General ColorScheme FrameworkGraphite; k kdeglobals Icons Theme nothing-dots; k kcminputrc Mouse cursorTheme framework-dots; echo "Done (test mode)."; exit 0; fi
 
-plasma-apply-colorscheme FrameworkGraphite >/dev/null || true
-ci="$(find /usr/lib /usr/lib64 /usr/libexec -name plasma-changeicons 2>/dev/null | head -1 || true)"
-if [ -n "$ci" ]; then "$ci" nothing-dots >/dev/null 2>&1 || k kdeglobals Icons Theme nothing-dots; else k kdeglobals Icons Theme nothing-dots; fi
-plasma-apply-cursortheme framework-dots >/dev/null 2>&1 || k kcminputrc Mouse cursorTheme framework-dots
+# colours, icons and pointer, through KDE's own programs so what's open changes too; light mode's stay light on an update
+pick() { local cur; cur="$(now "$1" "$2" "$3" || true)"; if [ -z "$fresh" ] && [ "$cur" = "$5" ]; then echo "$5"; else echo "$4"; fi; }
+to="$(pick kdeglobals General ColorScheme FrameworkGraphite FrameworkGraphiteLight)"      # (KDE skips a scheme that's written down already, so it does the writing)
+if ours kdeglobals General ColorScheme FrameworkGraphite FrameworkGraphiteLight; then plasma-apply-colorscheme "$to" >/dev/null || true; wrote kdeglobals General ColorScheme "$to"
+else mine kdeglobals General ColorScheme "$to" || true; fi
+to="$(pick kdeglobals Icons Theme nothing-dots nothing-dots-light)"
+if ours kdeglobals Icons Theme nothing-dots nothing-dots-light; then
+  ci="$(find /usr/lib /usr/lib64 /usr/libexec -name plasma-changeicons 2>/dev/null | head -1 || true)"
+  if [ -z "$ci" ] || ! "$ci" "$to" >/dev/null 2>&1; then k kdeglobals Icons Theme "$to"; fi; wrote kdeglobals Icons Theme "$to"
+else mine kdeglobals Icons Theme "$to" || true; fi
+to=framework-dots
+if ours kcminputrc Mouse cursorTheme "$to"; then plasma-apply-cursortheme "$to" >/dev/null 2>&1 || k kcminputrc Mouse cursorTheme "$to"; wrote kcminputrc Mouse cursorTheme "$to"
+else mine kcminputrc Mouse cursorTheme "$to" || true; fi
+[ -z "$kept" ] || echo "Kept your own $kept, changed since the last install."
 busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 || true
 # Super+T opens a terminal, and Edit Tiles moves to Super+Shift+T. Only if they're still KDE's defaults and the key is free.
 tiles='4 kwin "Edit Tiles" KWin "Toggle Tiles Editor"'
-if [ "$(eval ga shortcutKeys as $tiles)" = "a(ai) 1 4 268435540 0 0 0" ]; then
+# Once: a key you've changed or taken off since stays that way.
+if [ ! -e "$state/edit-tiles-moved" ] && [ "$(eval ga shortcutKeys as $tiles)" = "a(ai) 1 4 268435540 0 0 0" ]; then
   eval ga setForeignShortcutKeys "'asa(ai)'" $tiles 1 4 301989972 0 0 0 >/dev/null && touch "$state/edit-tiles-moved"
 fi
-if [ "$(ga actionList '(ai)' 4 268435540 0 0 0)" = "as 0" ]; then
+if [ ! -e "$state/terminal-shortcut" ] && [ "$(ga actionList '(ai)' 4 268435540 0 0 0)" = "as 0" ]; then
   term=""; for t in com.mitchellh.ghostty kitty org.kde.konsole; do for d in "$S/applications" /usr/share/applications /usr/local/share/applications; do [ -z "$term" ] && [ -f "$d/$t.desktop" ] && term="$t.desktop"; done; done
   if [ -n "$term" ]; then
     ga doRegister as 4 "$term" _launch "${term%.desktop}" "Launch ${term%.desktop}" >/dev/null
@@ -746,20 +813,20 @@ fi
 # nothing needs a logout. The glow loads its code fresh each start (see its main.qml), so KWin can't keep an old copy.
 for x in $ANIMATIONS; do
   off fx.$x && continue
-  for y in $(kde_fx $x); do fx unloadEffect $y; done; fx unloadEffect framework_dots_$x; fx loadEffect framework_dots_$x
+  [ "$(now kwinrc Plugins framework_dots_${x}Enabled || true)" = true ] || continue
+  for y in $(kde_fx $x); do [ "$(now kwinrc Plugins ${y}Enabled || true)" = true ] || fx unloadEffect $y; done; fx unloadEffect framework_dots_$x; fx loadEffect framework_dots_$x
 done
 fx unloadEffect framework_dots_focusdim; fx loadEffect framework_dots_focusdim
 for x in glow gaps; do busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s framework_dots_$x >/dev/null 2>&1 || true; done
 busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting start >/dev/null 2>&1 || true
 rm -f "$HOME"/.cache/plasma_theme_breeze-rounded-dock* "$HOME/.cache/ksvg-elements"
 systemctl --user daemon-reload 2>/dev/null || true
-systemctl --user enable --now framework-dots-mode.path framework-dots-mode.service >/dev/null 2>&1 || true
-systemctl --user enable --now framework-dots-wallaccent.path >/dev/null 2>&1 || true     # does nothing unless "Match my wallpaper" is on
+unit framework-dots-mode.service && systemctl --user enable --now framework-dots-mode.path framework-dots-mode.service >/dev/null 2>&1 || true
+unit framework-dots-wallaccent.path && systemctl --user enable --now framework-dots-wallaccent.path >/dev/null 2>&1 || true     # does nothing unless "Match my wallpaper" is on
 # dictation (Super+H); it tells you to install whisper-cpp the first time if it's missing
-systemctl --user enable framework-dots-dictate.service >/dev/null 2>&1 || true
-systemctl --user restart framework-dots-dictate.service >/dev/null 2>&1 || true
+if unit framework-dots-dictate.service; then systemctl --user enable framework-dots-dictate.service >/dev/null 2>&1 || true; systemctl --user restart framework-dots-dictate.service >/dev/null 2>&1 || true; fi
 # the glow's Pulse to music: systemd starts the listener only when the glow asks (and only if that's switched on)
-systemctl --user enable --now framework-dots-beat.socket >/dev/null 2>&1 || true
+unit framework-dots-beat.socket && systemctl --user enable --now framework-dots-beat.socket >/dev/null 2>&1 || true
 echo "Restarting the taskbar ..."
 step 65 "Restarting the taskbar"
 shell_do restart || echo "Couldn't restart the taskbar. Logging out and back in will do it."
@@ -858,9 +925,9 @@ $(cat "$here/taskbar.js")" || true)" in
   case "$has_bar$bar,$has_boards,$boards" in 0n,*weather*|1*|0y*)
     [ "$city" = "$was_city" ] || st city "$city"; [ "$temps" = "$was_temps" ] || st temps "$temps" ;; esac
   [ "$power" = "$was_power" ] || st power "$power"
-  # Light or dark. Everything above was set up in dark, so an update puts light back.
+  # Light or dark. (An update stays in the one it was in, and the terminals' colours follow.)
   if [ "$mode" != "$was_mode" ]; then st mode.auto off; st "$([ "$mode" = sun ] && echo mode.auto || echo mode)" "$mode"
-  elif [ "$(cur mode)" = light ]; then plasma-apply-lookandfeel -a "$L" >/dev/null 2>&1 || true; fi
+  elif [ "$(cur mode)" = light ]; then timeout 20 "$HOME/.local/bin/framework-dots-mode" >/dev/null 2>&1 || true; fi
 elif [ -n "$parts" ]; then
   echo "The taskbar took too long to come back, so these weren't added: $parts. Your style wasn't set either. Log in again and rerun this."
 fi

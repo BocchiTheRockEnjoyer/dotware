@@ -56,7 +56,8 @@ Your own panels stay unless you tick **Take off my old panel**, and then uninsta
 
 There's no need to log out afterwards: everything reloads by itself. Your old settings are saved first. If you don't like
 it, press **Put it all back** on the last page, or [uninstall it](#uninstall) later. To update, run the same command again, or use **Dot Settings** → **Updates**. It shows
-what's new first, and keeps the style you have.
+what's new first, and keeps the style you have and anything you've changed since, like your fonts, icons or
+shortcuts.
 
 **Same setup on another computer?** Press **Copy my setup** on the last page, or **Copy command** in **Dot Settings** →
 **Updates**. That gives you one command with all your choices in it, except your city.

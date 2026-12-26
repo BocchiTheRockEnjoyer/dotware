@@ -532,7 +532,7 @@ Window {
                 : frame.key ? [app.what(frame.key).name, app.allowed(frame.key) ? app.what(frame.key).about : app.what(frame.key).needsWhat]
                 : app.now.id === "review" ? ["What you'll get", "Your settings are saved first, and one command undoes it all."]
                 : app.now.id === "remove" ? ["Your desktop now", "Nothing changes until you press Remove."]
-                : app.now.id === "update" ? ["What you have stays", "Your colours, wallpaper, widgets and own files are kept. Only Dotware's own files are new."]
+                : app.now.id === "update" ? ["What you have stays", "Your colours, wallpaper and widgets are kept, and so is anything you've changed since installing."]
                 : ["Your desktop, in dots", "Icons, windows, a bar, widgets, and a wallpaper that moves."]
             T { width: parent.width; font.family: app.dots; font.pixelSize: 22; lineHeight: 1; text: parent.words[0]; elide: Text.ElideRight; wrapMode: Text.NoWrap }
             T { width: parent.width; font.pixelSize: 13; opacity: 0.75; text: parent.words[1]; maximumLineCount: 2; elide: Text.ElideRight }
@@ -554,7 +554,7 @@ Window {
                     : app.phase === "done" ? (app.removing ? "Dotware is off this computer." : app.updating ? "You have the newest version." : "Your desktop is made of dots now.")
                     : app.phase === "failed" ? "Something went wrong partway. The last lines below say what. You can run the installer again, or undo everything with:"
                     : app.now.id === "remove" ? "This is what happens to each part."
-                    : app.now.id === "update" ? (app.news[0] === "same" ? "You already have the newest version. Updating again repairs anything that's missing." : app.news.length ? "Since the version you have:" : "Couldn't get the list of changes from GitHub. Updating still works.")
+                    : app.now.id === "update" ? (app.news[0] === "same" ? "You already have the newest version. Updating again repairs Dotware's own files." : app.news.length ? "Since the version you have:" : "Couldn't get the list of changes from GitHub. Updating still works.")
                     : app.now.id === "hello" ? "Dotware is a dot-matrix look for KDE Plasma."
                     : app.now.id === "review" ? (app.needsPassword ? "This is what you picked. KDE asks for your password for the extras." : "This is what you picked.") : app.now.text }
         }

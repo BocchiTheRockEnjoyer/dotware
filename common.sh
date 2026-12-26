@@ -42,6 +42,15 @@ each_setting() {
   "$1" kdeglobals KDE DefaultLightLookAndFeel $L $D
 }
 
+# Reads a key from one file only, ignoring system defaults. Fails if it isn't set there.
+ini() {
+  [ -f "$1" ] || return 1
+  awk -v g="[$2]" -v k="$3=" '$0 == g { f = 1; next } /^\[/ { f = 0 } f && index($0, k) == 1 { print substr($0, length(k) + 1); r = 1; exit } END { exit !r }' "$1"
+}
+
+# The value in use: yours, or the copy KDE makes when switching light/dark mode
+now() { ini "$C/$1" "$2" "$3" || ini "$C/kdedefaults/$1" "$2" "$3"; }
+
 # ---- talking to Plasma and KWin ----
 plasma() {   # runs a Plasma script and prints its output on one line
   local q
