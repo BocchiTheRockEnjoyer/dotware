@@ -102,16 +102,16 @@ PlasmoidItem {
     }
     readonly property var dots: present ? buildDots() : []
 
-    // While charging, a green wave runs through the battery left to right every two seconds
+    // While charging, a green wave runs through the battery left to right every three seconds (each step redraws the bar, so few of them)
     readonly property color waveColor: "#5ec26a"
     property real wave: -10            // column at the front of the wave
     property real waveT: 0
     readonly property bool waving: present && charging && !held && percent < 100
     Timer {
-        interval: 50; repeat: true; running: root.waving
+        interval: root.wave < -5 && root.waveT > 0 ? 1700 : 80; repeat: true; running: root.waving
         onTriggered: {
-            root.waveT = (root.waveT + 0.05) % 2.0
-            root.wave = root.waveT < 1.2 ? root.waveT / 1.2 * (root.bodyCols + 5) - 1 : -10
+            root.waveT = root.wave < -5 ? 0.08 : root.waveT + 0.08
+            root.wave = root.waveT < 1.3 ? root.waveT / 1.3 * (root.bodyCols + 5) - 1 : -10
         }
         onRunningChanged: if (!running) { root.wave = -10; root.waveT = 0 }
     }
