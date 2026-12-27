@@ -282,11 +282,20 @@ QQC2.ApplicationWindow {
     property bool optChanged: false
     property string optError: ""
     onOptPageChanged: { optBox.close(); optRows = []; optValues = {}; optChanged = false; if (optPage !== "") options("list") }
-    function options(verb, rest) {
-        var page = optPage
-        run(tool + " options " + verb + " " + quote(page) + (rest || ""), (code, out, err) => {
+    // One at a time, in order: quick clicks would overtake each other, and what's saved wouldn't be what you see
+    property var optQueue: []
+    property bool optBusy: false
+    function options(verb, rest) { optQueue.push([optPage, verb, rest || ""]); if (!optBusy) optNext() }
+    function optNext() {
+        optBusy = optQueue.length > 0
+        if (!optBusy) return
+        var [page, verb, rest] = optQueue.shift()
+        run(tool + " options " + verb + " " + quote(page) + rest, (code, out, err) => {
+            var last = !optQueue.some(q => q[0] === page)
+            optNext()
             if (page !== optPage) return
-            optError = code === 0 ? "" : err.trim() || "That didn't work."
+            if (code !== 0 || last) optError = code === 0 ? "" : err.trim() || "That didn't work."
+            if (!last) return
             if (code !== 0) { optValues = Object.assign({}, optValues); return }        // the switch goes back
             var r; try { r = JSON.parse(out) } catch (e) { return }
             var v = {}; r.rows.forEach(o => v[o.key] = o.value)
@@ -308,7 +317,7 @@ QQC2.ApplicationWindow {
                 Layout.fillWidth: true
                 QQC2.TextField { id: optFind; visible: app.optRows.length > 12; placeholderText: "Find a setting"; Layout.fillWidth: true }
                 QQC2.Label { visible: !optFind.visible; text: app.s["wp.Title"] || ""; textFormat: Text.PlainText; elide: Text.ElideRight; opacity: 0.6; Layout.fillWidth: true }
-                DotButton { label: "Put back"; enabled: app.optChanged; onClicked: app.options("reset") }
+                DotButton { label: "Put back"; enabled: app.optChanged; onClicked: putBack.open() }
                 DotButton { label: "Done"; onClicked: optBox.close() }
             }
             QQC2.Label {
@@ -319,6 +328,7 @@ QQC2.ApplicationWindow {
                 id: optList
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 12; boundsBehavior: Flickable.StopAtBounds
                 QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: optBar }
+                ScrollOnly { parent: optList; anchors.fill: parent; z: 5; list: optList }
                 readonly property string wanted: optFind.visible ? optFind.text.trim().toLowerCase() : ""
                 model: wanted === "" ? app.optRows : app.optRows.filter(o => o.kind !== "title" && o.name.toLowerCase().indexOf(wanted) >= 0)
                 delegate: RowLayout {
@@ -344,7 +354,7 @@ QQC2.ApplicationWindow {
                                 id: os; implicitWidth: 180; Accessible.name: od.modelData.name
                                 from: od.modelData.low; to: od.modelData.high; stepSize: od.modelData.step; value: od.value
                                 onPressedChanged: if (!pressed) send()
-                                onMoved: if (!pressed) later.restart()          // arrow keys and the wheel
+                                onMoved: if (!pressed) later.restart()          // arrow keys
                                 function send() { later.stop(); if (value !== od.value) app.setOption(od.modelData.key, String(value)) }
                                 Timer { id: later; interval: 400; onTriggered: os.send() }
                             }
@@ -379,6 +389,13 @@ QQC2.ApplicationWindow {
             }
         }
     }
+    Kirigami.PromptDialog {
+        id: putBack
+        title: "Put them all back?"
+        subtitle: "Every setting of this " + app.filmName + " goes back to how its maker left it. What you changed is forgotten."
+        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+        onAccepted: app.options("reset")
+    }
     property string dropping: ""        // the look about to be deleted
     Kirigami.PromptDialog {
         id: dropLook
@@ -403,6 +420,20 @@ QQC2.ApplicationWindow {
                 }
             }
         }
+    }
+    // Lies over something that scrolls and takes the wheel, so it only ever scrolls. KDE's sliders, choices and number boxes would
+    // take it instead when they pass under the pointer, and change. Clicks go through.
+    component ScrollOnly: MouseArea {
+        id: so
+        property Flickable list
+        property real aim: 0
+        acceptedButtons: Qt.NoButton
+        function within(y) { return Math.max(list.originY, Math.min(y, list.originY + list.contentHeight - list.height)) }
+        onWheel: w => {
+            if (w.pixelDelta.y) { glide.stop(); list.contentY = within(list.contentY - w.pixelDelta.y) }        // a touchpad
+            else { aim = within((glide.running ? aim : list.contentY) - w.angleDelta.y * 0.6); glide.restart() }
+        }
+        NumberAnimation { id: glide; target: so.list; property: "contentY"; to: so.aim; duration: 120; easing.type: Easing.OutCubic }
     }
     component Heading: QQC2.Label {
         Layout.fillWidth: true; Layout.topMargin: Kirigami.Units.largeSpacing * 2
@@ -577,6 +608,7 @@ QQC2.ApplicationWindow {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 contentWidth: availableWidth
                 contentHeight: stack.height
+                ScrollOnly { parent: scroll; anchors.fill: parent; z: 5; list: scroll.contentItem }
                 // A StackLayout is as tall as its tallest page, so every page used to scroll as far as the longest one.
                 // It takes the open page's height instead.
                 StackLayout {

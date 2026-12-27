@@ -33,11 +33,13 @@ Item {
     function stop() { dial.stop(); look.stop(); web.base = ""; cost = -1; if (helper.running) helper.disconnectSource(helper.running); helper.running = "" }
     // hands the page its settings again, once it's there to hear it
     property bool stale: false
+    property int asked: 0
     onOptionsChanged: { stale = true; tell() }
     function tell() {
         if (!stale || base === "" || !shouldPlay || !view.item || !view.item.loaded) return
         stale = false
-        get(base + ".dotware/settings", text => { if (text !== null && view.item) view.item.runJavaScript("window.dotware && dotware.change(" + text + ")") })
+        var ask = ++asked
+        get(base + ".dotware/settings", text => { if (text !== null && view.item && ask === asked) view.item.runJavaScript("window.dotware && dotware.change(" + text + ")") })
     }
     function start() {
         stop(); failed = false; stale = false
@@ -159,6 +161,8 @@ Item {
             onRenderProcessTerminated: { if (++web.crashes > 3) { web.stop(); web.failed = true } else { web.stop(); later.start() } }
         }
     }
+    // a scene that never says it's there, nor that it failed, would leave the desktop black
+    Timer { interval: 45000; running: web.scene && view.active && !(view.item && view.item.loaded); onTriggered: { web.stop(); web.failed = true } }
     ShaderEffectSource {
         id: picture
         anchors.fill: parent
