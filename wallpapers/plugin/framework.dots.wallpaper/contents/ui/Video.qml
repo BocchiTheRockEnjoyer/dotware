@@ -12,6 +12,7 @@ Item {
     property int fps: 30
     property bool hearing: false
     readonly property int cost: web && film.item ? film.item.cost : -1
+    readonly property bool blank: web && !!film.item && film.item.blank
     property url file
     property bool playing: false
     property bool sound: false

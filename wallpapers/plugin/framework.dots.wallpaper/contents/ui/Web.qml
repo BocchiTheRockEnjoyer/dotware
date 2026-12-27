@@ -18,6 +18,15 @@ Item {
     property bool failed: false
     property int cost: -1                // the browser engine's work, in percent of one processor core (-1: not known yet)
 
+    property bool blank: false           // nothing to see: some pages start with every part switched off
+    // looks every few seconds until there is something
+    Timer {
+        interval: 6000; repeat: true; triggeredOnStart: true
+        running: !web.scene && web.shouldPlay && !!view.item && view.item.loaded && !web.seen
+        onTriggered: view.item.runJavaScript("window.dotware ? dotware.blank() : null", r => { if (r === true) web.blank = true; else if (r === false) { web.blank = false; web.seen = true } })
+    }
+    property bool seen: false
+
     property int port: 0
     property string name: ""
     property string base: ""             // the address of its folder, once the helper answers
@@ -38,7 +47,7 @@ Item {
     onOptionsChanged: { stale = true; tell() }
     function tell() {
         if (!stale || base === "" || !shouldPlay || !view.item || !view.item.loaded) return
-        stale = false
+        stale = false; seen = false
         var ask = ++asked
         get(base + ".dotware/settings", text => { if (text !== null && view.item && ask === asked) view.item.runJavaScript("window.dotware && dotware.change(" + text + ")") })
     }
@@ -52,7 +61,7 @@ Item {
     }
     Timer { id: moves; interval: 15; onTriggered: web.point() }
     function start() {
-        told = Qt.point(-1, -1); stop(); failed = false; stale = false
+        told = Qt.point(-1, -1); stop(); failed = false; stale = false; blank = false; seen = false
         if (page === "") return
         port = 20000 + Math.floor(Math.random() * 12000); name = ""
         for (var i = 0; i < 4; i++) name += Math.floor((1 + Math.random()) * 0x100000000).toString(36)
@@ -154,7 +163,7 @@ Item {
             readonly property bool sounds: web.sound
             onSoundsChanged: if (web.scene) runJavaScript("window.dotware && dotware.sound(" + sounds + ")")
             // a scene says when it's there, or can't be shown
-            onTitleChanged: if (web.scene) { if (title === "dotware-ready") settled.restart(); else if (title === "dotware-failed") { web.stop(); web.failed = true } }
+            onTitleChanged: if (web.scene) { if (title === "dotware-ready") settled.restart(); else if (title === "dotware-again") again.restart(); else if (title === "dotware-failed") { web.stop(); web.failed = true } }
             onJavaScriptConsoleMessage: {}           // some never stop talking, and it would all go in the system log
             onHearsChanged: runJavaScript("window.dotware && dotware.hear(" + hears + ")")
             onLoadingChanged: i => {

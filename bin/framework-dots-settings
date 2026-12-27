@@ -29,6 +29,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
       wp.Scene (a Wallpaper Engine scene's scene.pkg: shows it, with wp.WebSound, wp.WebPauseBattery and wp.WebFps)
       wp.ReactPointer (on|off: web pages and scenes follow the mouse)
+      With two screens or more, --screen N before get or set wallpaper/wp.* means that screen only (0 is the first one).
        dense (on|off: every board)
       boards (card|bare|paper|round: the style of every board)
       dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)  city (for both)
@@ -146,9 +147,11 @@ WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
                  "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoSound": False,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
-                 "WebFps": 30, "WebCost": -1, "Scene": ""}
+                 "WebFps": 30, "WebCost": -1, "WebBlank": False, "Scene": ""}
 FILMS = {"video": "Video", "web": "Web", "scene": "Scene"}        # what can stand in for the dots, and the setting with its file
 MOVING = ("dots", *FILMS)
+SCREEN = -1        # the screen whose wallpaper is meant (--screen), or -1: all of them
+def desks(): return "desktops().filter(function (d) { return %d < 0 || d.screen == %d })" % (SCREEN, SCREEN)
 
 def widget_set(types, key, value, missing=None):
     """one setting of every such widget"""
@@ -172,7 +175,7 @@ def clock(v):
 def wall_set(key, value, **more):
     """one setting of the moving wallpaper on every desktop that has it, or several at once"""
     write = "".join(" d.writeConfig(%s, %s);" % (js(k), js(v)) for k, v in {key: value, **more}.items())
-    r = plasma('var n = 0; desktops().forEach(function (d) { if (d.wallpaperPlugin == %s) { d.currentConfigGroup = ["Wallpaper", %s, "General"];'
+    r = plasma('var n = 0; ' + ("desktops()" if key == "WebOptions" else desks()) + '.forEach(function (d) { if (d.wallpaperPlugin == %s) { d.currentConfigGroup = ["Wallpaper", %s, "General"];'
                '%s d.reloadConfig(); n++ } }); print("n=" + n)' % (js(WALL), js(WALL), write))
     if not any(re.match("n=[1-9]", l) for l in r): raise Fail("No desktop uses the moving dot wallpaper.")
 
@@ -222,13 +225,17 @@ def widget_option(name, v):
     widget_set("local." + widget, key, value, "That widget isn't on a bar or the desktop.")
 
 def plasma_get():
-    """everything only Plasma knows, in one script: the wallpaper (from the first desktop that has ours), Dense dots on the
+    """everything only Plasma knows, in one script: the wallpaper (from the first desktop that has ours, or --screen's), Dense dots on the
     boards and in the bar, KDE's bell, the focus rounds' switches, and every widget option (from the first of
     each widget; a choice is "mixed" when two of a widget differ)"""
     lines = plasma(EACH + """
     var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", bell = "on", quiet = "none", fdim = "none", temps = "none", clock = "none", seen = {};
     function say(v, d) { if (v === undefined || v === null || v === "") v = d; return v === true || v === "true" ? "on" : off(v) ? "off" : v }
-    desktops().forEach(function (d) {
+    var screens = [], look = {}; for (var i = 0; i < screenCount; i++) { var g = screenGeometry(i); screens.push([i, g.x, g.y, g.width, g.height].join(" ")) }
+    desktops().forEach(function (d) { if (d.screen < 0) return; d.currentConfigGroup = ["Wallpaper", d.wallpaperPlugin, "General"];
+      look[["ShowScene", "ShowWeb", "ShowVideo"].map(function (k) { return d.wallpaperPlugin == wall && say(d.readConfig(k), false) == "on" ? k + d.readConfig(k.slice(4)) : "" }).join() + d.wallpaperPlugin] = 1 });
+    print("screens=" + screens.join("|") + "\\nscreens.differ=" + (Object.keys(look).length > 1 ? "on" : "off") + "\\n");
+    %s.forEach(function (d) {
       if (d.wallpaperPlugin == wall) { if (["dots", "video", "web", "scene"].indexOf(wp) < 0) { d.currentConfigGroup = ["Wallpaper", wall, "General"];
         wp = say(d.readConfig("ShowScene"), false) == "on" && String(d.readConfig("Scene") || "") ? "scene" : say(d.readConfig("ShowWeb"), false) == "on" && String(d.readConfig("Web") || "") ? "web" : say(d.readConfig("ShowVideo"), false) == "on" && String(d.readConfig("Video") || "") ? "video" : "dots";
         Object.keys(defaults).forEach(function (k) { o += "wp." + k + "=" + say(d.readConfig(k), defaults[k]) + "\\n" }) } }
@@ -251,7 +258,7 @@ def plasma_get():
       Object.keys(opts[t]).forEach(function (k) { var d = opts[t][k], n = "w." + t + "." + k, v = say(w.readConfig(k), Array.isArray(d) ? d[0] : d);
         if (seen[n] === undefined) seen[n] = v; else if (Array.isArray(d) && seen[n] != v) seen[n] = "mixed" }) });
     Object.keys(seen).forEach(function (n) { print(n + "=" + seen[n] + "\\n") })
-    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), js(BOARDS), js(TRAY), js(KBELL), js(WEATHER), js(CLOCKS), js(BOARDS), js(DENSE_BAR)))
+    """ % (js(WALL), js(WALL_DEFAULTS), js(WOPTS), desks(), js(BOARDS), js(TRAY), js(KBELL), js(WEATHER), js(CLOCKS), js(BOARDS), js(DENSE_BAR)))
     return dict(l.split("=", 1) for l in lines if "=" in l)
 
 
@@ -497,19 +504,26 @@ def gtk4_buttons(on):
 WALL_WAS = STATE + "/wallpaper-was.json"
 
 def wallpaper_keep():
-    now = next((l for l in plasma("""var all = [], own = false; desktops().forEach(function (d) { var p = d.wallpaperPlugin, i = "";
+    """what you had is kept for each screen until you have something else of your own there"""
+    now = next((l for l in plasma("""var all = [], own = false; """ + desks() + """.forEach(function (d) { var p = d.wallpaperPlugin, i = "";
       if (p == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", p, "General"]; i = String(d.readConfig("Image") || "") }
-      if (p != %s && i.indexOf("dot-matrix-blackhole") < 0) own = true; all.push([d.id, p, i]) }); print(own ? JSON.stringify(all) : "")""" % js(WALL)) if l.startswith("[")), "")
-    if now: write(WALL_WAS, now + "\n")
+      if (p != %s && i.indexOf("dot-matrix-blackhole") < 0) { own = true; all.push([d.id, p, i]) } }); print(own ? JSON.stringify(all) : "")""" % js(WALL)) if l.startswith("[")), "")
+    if not now: return
+    now = json.loads(now); ids = [w[0] for w in now]
+    try: now += [w for w in json.loads(read(WALL_WAS)) if w[0] not in ids and w[1] != WALL]
+    except (ValueError, TypeError, LookupError): pass
+    write(WALL_WAS, json.dumps(now) + "\n")
 
 def wallpaper_back():
     try: was = [[int(i), str(p), str(image)] for i, p, image in json.loads(read(WALL_WAS))]
     except (ValueError, TypeError): raise Fail("There's no wallpaper of your own to go back to.")
-    plasma("""var was = %s; desktops().forEach(function (d) { var w = was.filter(function (w) { return w[0] == d.id })[0] || was[0]; if (!w) return;
-      d.wallpaperPlugin = w[1]; if (w[2]) { d.currentConfigGroup = ["Wallpaper", w[1], "General"]; d.writeConfig("Image", w[2]); d.reloadConfig() } })""" % js(was))
+    plasma("""var was = %s; """ % js(was) + desks() + """.forEach(function (d) { var w = was.filter(function (w) { return w[0] == d.id })[0] || was[0]; if (!w) return;
+      d.wallpaperPlugin = w[1]; if (w[2]) { d.currentConfigGroup = ["Wallpaper", w[1], "General"]; d.writeConfig("Image", w[2]); d.reloadConfig() } })""")
 
 def wallpaper_ours():
-    if "ok" not in plasma('desktops().forEach(function (d) { d.wallpaperPlugin = %s }); print("ok")' % js(WALL)): raise Fail("Plasma didn't answer.")
+    r = plasma('var n = 0; ' + desks() + '.forEach(function (d) { d.wallpaperPlugin = %s; n++ }); print("n=" + n)' % js(WALL))
+    if "n=0" in r: raise Fail("That screen isn't there.")
+    if not any(l.startswith("n=") for l in r): raise Fail("Plasma didn't answer.")
 
 SCENES = ("scene.pkg", "scene.json")
 VIDEOS = (".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".wmv")
@@ -520,7 +534,7 @@ def qt_has(module, message):
 def show(what, path):
     wallpaper_keep(); wallpaper_ours()
     if plasma_get().get("wp." + what) == path: wall_set("Show" + what, False)       # the same one: open it afresh, it may have been away
-    wall_set(what, path, VideoError="", WebCost=-1, **{"Show" + k: k == what for k in FILMS.values()})
+    wall_set(what, path, VideoError="", WebCost=-1, WebBlank=False, **{"Show" + k: k == what for k in FILMS.values()})
 
 def video(path):
     """My video: shows this file, on every screen"""
@@ -604,7 +618,10 @@ def wallpaper(v):
         return wall_set("VideoError", "", **{"Show" + k: False for k in FILMS.values()})
     f = HOME + "/Pictures/Wallpapers/dot-matrix-blackhole%s.png" % ("-light" if is_light() else "")
     if not has(f): raise Fail("The black hole picture isn't in ~/Pictures/Wallpapers.")
-    if quiet("plasma-apply-wallpaperimage", f): raise Fail("Plasma couldn't set the wallpaper.")
+    if SCREEN >= 0:
+        plasma(desks() + """.forEach(function (d) { d.wallpaperPlugin = "org.kde.image"; d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+          d.writeConfig("Image", %s); d.reloadConfig() })""" % js("file://" + f))
+    elif quiet("plasma-apply-wallpaperimage", f): raise Fail("Plasma couldn't set the wallpaper.")
 
 def bell(on):
     plasma(EACH + 'each(%s, function (t) { var h = list(t.readConfig("hiddenItems")).filter(function (i) { return i !== %s }); if (%s) h.push(%s);'
@@ -1194,6 +1211,11 @@ def extras_install(items):
 
 
 def main(a):
+    global SCREEN
+    if a[:1] == ["--screen"]:
+        if len(a) < 3 or not re.fullmatch("[0-9]{1,2}", a[1]) or a[2] not in ("get", "set") or (a[2] == "set" and not (a[3:4] == ["wallpaper"] or a[3:4] and a[3].startswith("wp."))):
+            print("Use: --screen N get | --screen N set wallpaper VALUE | --screen N set wp.NAME VALUE", file=sys.stderr); return 2
+        SCREEN, a = int(a[1]), a[2:]
     cmd, arg = a[0] if a else "open", a[1] if len(a) > 1 else ""
     if cmd == "get": print("\n".join("%s=%s" % kv for kv in get().items()))
     elif cmd == "set":

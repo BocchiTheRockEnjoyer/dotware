@@ -147,7 +147,7 @@ QQC2.ApplicationWindow {
     }
     function run(cmd, cb) { var c = cmd; while (sh.cbs[c] !== undefined) c += " "; sh.cbs[c] = cb || null; sh.connectSource(c) }
     function refresh() {
-        run(tool + " get", (code, out) => {
+        run(tool + onScreen + " get", (code, out) => {
             var o = {}
             out.split("\n").forEach(l => { var i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1) })
             s = o; loaded = true
@@ -155,7 +155,7 @@ QQC2.ApplicationWindow {
     }
     function set(key, value, done) {
         busy++; message = ""
-        run(tool + " set " + key + " " + quote(value), (code, out, err) => {
+        run(tool + (key === "wallpaper" || key.indexOf("wp.") === 0 ? onScreen : "") + " set " + key + " " + quote(value), (code, out, err) => {
             busy--
             if (code !== 0) message = err.trim() || "That didn't work."
             refresh(); if (done) done(code)
@@ -207,6 +207,14 @@ QQC2.ApplicationWindow {
             }
         }
     }
+    // Which screen the wallpaper settings are about: -1 is all of them. Plasma numbers them; their names come from where they are.
+    property int wallScreen: -1
+    readonly property string onScreen: wallScreen < 0 ? "" : " --screen " + wallScreen
+    readonly property var screensNow: (s.screens || "").split("|").filter(l => l !== "").map(l => {
+        var [n, x, y, w, h] = l.split(" ").map(Number), it = Qt.application.screens.find(c => c.virtualX === x && c.virtualY === y)
+        return { n: n, name: "Screen " + (n + 1) + (it && it.name ? " (" + it.name + ")" : "") }
+    })
+    onScreensNowChanged: if (wallScreen >= 0 && loaded && !screensNow.some(c => c.n === wallScreen)) { wallScreen = -1; refresh() }        // unplugged
     // My video, web pages and scenes: the ones you have in Wallpaper Engine, and a button for any other file
     readonly property bool scene: s.wallpaper === "scene"
     readonly property bool webPage: s.wallpaper === "web" || scene        // (a scene is played by a web page, and has the same settings)
@@ -343,7 +351,7 @@ QQC2.ApplicationWindow {
                     }
                     Loader {
                         Layout.alignment: Qt.AlignVCenter
-                        sourceComponent: ({ bool: optSwitch, slider: optSlider, color: optColour, combo: optChoice, textinput: optText })[od.modelData.kind] || null
+                        sourceComponent: ({ bool: optSwitch, slider: optSlider, color: optColour, combo: optChoice, textinput: optText, file: optFile, folder: optFile })[od.modelData.kind] || null
                     }
                     Component { id: optSwitch; QQC2.Switch { Accessible.name: od.modelData.name; checked: od.value === true; onToggled: app.setOption(od.modelData.key, checked ? "on" : "off") } }
                     Component {
@@ -380,6 +388,23 @@ QQC2.ApplicationWindow {
                     Component {
                         id: optChoice
                         QQC2.ComboBox { implicitWidth: 220; Accessible.name: od.modelData.name; model: od.modelData.labels; currentIndex: od.value; onActivated: i => app.setOption(od.modelData.key, String(i)) }
+                    }
+                    Component {
+                        id: optFile
+                        RowLayout {
+                            readonly property bool folder: od.modelData.kind === "folder"
+                            QQC2.Button {
+                                implicitWidth: Math.min(220, fileName.implicitWidth + 28); Accessible.name: od.modelData.name
+                                contentItem: QQC2.Label { id: fileName; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: od.value ? String(od.value).split("/").pop() : "Choose…" }
+                                onClicked: {
+                                    var key = od.modelData.key, from = od.value ? app.quote(od.value) : '"$HOME"'
+                                    app.run("kdialog --title " + (parent.folder ? "'Choose a folder' --getexistingdirectory " + from
+                                        : "'Choose a file' --getopenfilename " + from + " " + app.quote("Files it can use (" + od.modelData.ends.map(e => "*" + e + " *" + e.toUpperCase()).join(" ") + ")")), (code, out) => {
+                                        var f = out.replace(/\n$/, ""); if (code === 0 && f) app.setOption(key, f) })
+                                }
+                            }
+                            QQC2.Button { visible: !!od.value; text: "×"; implicitWidth: 34; Accessible.name: "Clear " + od.modelData.name; onClicked: app.setOption(od.modelData.key, "") }
+                        }
                     }
                     Component {
                         id: optText
@@ -1038,8 +1063,18 @@ QQC2.ApplicationWindow {
                         }
                         Heading { text: "WALLPAPER" }
                         Setting {
+                            visible: app.screensNow.length > 1; name: "Screen"
+                            about: app.wallScreen >= 0 ? "What you choose below is for this screen only."
+                                 : app.s["screens.differ"] === "on" ? "Your screens have different wallpapers now. What you choose below goes to all of them." : "Pick one to give it a wallpaper of its own."
+                            QQC2.ComboBox {
+                                model: ["All screens"].concat(app.screensNow.map(c => c.name)); implicitWidth: 220
+                                currentIndex: 1 + app.screensNow.findIndex(c => c.n === app.wallScreen); enabled: app.busy === 0
+                                onActivated: i => { app.wallScreen = i < 1 ? -1 : app.screensNow[i - 1].n; app.refresh() }
+                            }
+                        }
+                        Setting {
                             name: "Wallpaper"
-                            about: app.s.wallpaper === "other" ? "Something else is on the desktop now." : "On every screen."
+                            about: app.s.wallpaper === "other" ? "Something else is on the desktop now." : app.wallScreen >= 0 ? "" : "On every screen."
                             QQC2.ComboBox {
                                 readonly property var values: ["dots", "video", "web", "scene", "picture"]
                                 model: ["Moving dots", "My video", "Web page", "Scene", "Black hole picture"]; implicitWidth: 220
@@ -1076,6 +1111,11 @@ QQC2.ApplicationWindow {
                                     text: "Paused, because you're on battery. It plays again when you plug in."
                                 }
                                 DotButton { label: "Play anyway"; enabled: app.busy === 0; onClicked: app.set(app.webPage ? "wp.WebPauseBattery" : "wp.VideoPauseBattery", "off") }
+                            }
+                            QQC2.Label {
+                                visible: app.webPage && app.s["wp.WebBlank"] === "on" && app.s.paused !== "on" && !app.s["wp.VideoError"]
+                                Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.warn
+                                text: "This page isn't showing anything yet. " + (app.optRows.length > 0 ? "Some start with every part switched off: open Settings and turn one on. Others wait for music." : "It may be waiting for music, or need the internet.")
                             }
                             Setting {
                                 name: "Look"; about: "Drawn in dots, it matches the rest of the theme."
@@ -1161,7 +1201,6 @@ QQC2.ApplicationWindow {
                             Setting { visible: app.s.wallpaper === "dots" || app.webPage; name: "Move with the beat"; about: app.webPage ? "Lets " + app.filmName + "s made for it hear how loud the music is." : "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
                             Setting { name: "Lyrics"; about: "The playing song's words, drawn on the wallpaper beside the boards. More options are in the wallpaper's own settings (right-click the desktop)."; Toggle { key: "wp.Lyrics" } }
                             Setting { visible: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
-                            Hint { text: "These go to every screen. For different settings on each screen, right-click that screen's desktop and choose <b>Desktop and Wallpaper</b>." }
                         }
                         Heading { text: "WIDGETS" }
                         Setting {

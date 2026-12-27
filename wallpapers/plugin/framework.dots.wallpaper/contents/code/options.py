@@ -7,7 +7,10 @@
 import fcntl, hashlib, html, json, math, os, re
 
 KEPT = (os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")) + "/framework-dots/wallpaper-options"
-KINDS = ("bool", "slider", "color", "combo", "textinput")       # the kinds that can be changed; files, folders and shortcuts can't
+FILES = ("file", "scenetexture", "directory")
+KINDS = ("bool", "slider", "color", "combo", "textinput", *FILES)       # the kinds that can be changed; keyboard shortcuts can't
+PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif", ".svg")
+FILMS = (".mp4", ".webm", ".m4v", ".mkv", ".mov", ".ogv", ".mp3", ".ogg", ".opus", ".flac", ".wav", ".m4a")
 
 
 def root(page):
@@ -67,6 +70,13 @@ def choices(p):
     return [o for o in found if isinstance(o, dict) and "value" in o] if isinstance(found, list) else []
 
 
+def endings(p):
+    """the files that a file or folder setting takes"""
+    if p.get("type") == "scenetexture":
+        return (".png", ".jpg", ".jpeg", ".webp")
+    return FILMS if p.get("fileType") == "video" else PICTURES
+
+
 def fit(p, v):
     """v as this setting's kind of value; ValueError when it can't be"""
     kind = p.get("type")
@@ -82,6 +92,9 @@ def fit(p, v):
         return v
     if kind == "textinput" and isinstance(v, str) and len(v) <= 2000:
         return v
+    if kind in FILES and isinstance(v, str) and v.startswith("/"):        # one of yours (it may have gone since)
+        if os.path.isdir(v) if kind == "directory" else v.lower().endswith(endings(p)) and os.path.isfile(v):
+            return v
     raise ValueError
 
 
@@ -98,6 +111,8 @@ def typed(p, text):
         return choices(p)[int(text)]["value"]
     if kind == "textinput" and (text == "" or text.isprintable()):
         return fit(p, text)
+    if kind in FILES:
+        return fit(p, text) if text else ""
     raise ValueError
 
 
@@ -118,12 +133,17 @@ def settings(folder):
     return found
 
 
-def project(folder):
-    """its project.json, with your changes in it"""
-    whole = load(folder + "/project.json")
-    if inner(whole, "general", "properties"):
-        whole["general"]["properties"] = {**whole["general"]["properties"], **settings(folder)}
-    return whole
+def own(folder):
+    """the files and folders you chose: {setting: path}"""
+    return {k: v["value"] for k, v in settings(folder).items() if v.get("type") in FILES and k in load(kept_in(folder)) and str(v.get("value")).startswith("/")}
+
+
+def inside(folder, ends):
+    """the pictures (or videos) in a folder you chose"""
+    try:
+        return [folder + "/" + n for n in sorted(os.listdir(folder)) if n[0] != "." and n.lower().endswith(ends) and os.path.isfile(folder + "/" + n)][:2000]
+    except OSError:
+        return []
 
 
 # ---- when a setting shows: "clock.value && (style.value == 2 || !small.value)" ----
@@ -348,6 +368,9 @@ def rows(folder):
                 continue
         elif kind == "color":
             row["value"] = hexed(row["value"])
+        elif kind in FILES:
+            row["kind"], row["ends"] = "folder" if kind == "directory" else "file", endings(p)
+            row["value"] = str(row["value"]) if row["changed"] else ""
         elif kind == "combo":
             row["labels"] = [names.of(o.get("label"), str(o["value"])) for o in choices(p)]
             row["value"] = next((i for i, o in enumerate(choices(p)) if same(o["value"], p.get("value"))), -1)
@@ -373,7 +396,9 @@ def change(folder, key=None, text=""):
             if not isinstance(p, dict):
                 raise ValueError
             mine[key], was = typed(p, text), p.get("value")
-            if type(mine[key]) is type(was) and (hexed(was) == text.lower() if p["type"] == "color" else mine[key] == was):
+            if p["type"] in FILES and mine[key] == "":
+                del mine[key]
+            elif type(mine[key]) is type(was) and (hexed(was) == text.lower() if p["type"] == "color" else mine[key] == was):
                 del mine[key]         # back to how it came
         if mine:
             with open(file + ".new", "w", encoding="utf-8") as f:

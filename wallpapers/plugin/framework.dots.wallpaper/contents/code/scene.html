@@ -19,6 +19,7 @@ try {
         dotware.sound = function (on) { player.setVolume(on ? 1 : 0) }
         dotware.sound(dotware.sounds)
         dotware.changed = function (some) {
+            if (Object.keys(some).some(function (k) { return some[k].type === "scenetexture" })) { document.title = "dotware-again"; return }      // a picture of yours: only shows from the start
             var values = {}
             Object.keys(some).forEach(function (k) { values[k] = some[k].value })
             player.setProperties(values)

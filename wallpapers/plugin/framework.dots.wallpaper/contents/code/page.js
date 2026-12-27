@@ -23,6 +23,7 @@
         queue = new Later(); waiting = false; last = performance.now()
         now.forEach(function (f, i) { if (!gone.has(i)) try { f(t) } catch (e) { setTimeout(function () { throw e }) } })
         gone.clear()
+        if (looking) look()
     }
     var gone = new Gone()
     window.requestAnimationFrame = function (f) {
@@ -36,13 +37,64 @@
     }
     window.cancelAnimationFrame = function (i) { if (!queue.delete(i)) gone.add(i) }
 
+    // Files of yours that you chose in its settings. Pages ask for them as Windows files ("file:///" and the name they were given), which
+    // the browser engine refuses: here they're pointed at web.py instead. Only watches the page once you've chosen one.
+    var folders = {}, home = DOTWARE.music.replace(".dotware/music", "dotware-own/"), watching = false
+    function mine(s) { return typeof s === "string" && s.indexOf("dotware-own") >= 0 ? s.replace(/file:\/*dotware-own(\/|%2F)/gi, home) : s }
+    function mend(el) {
+        if (el.nodeType !== 1) return
+        ;["src", "style", "poster", "href"].forEach(function (a) { var was = el.getAttribute(a), now = mine(was); if (now !== was) el.setAttribute(a, now) })
+        if (el.tagName === "STYLE" && mine(el.textContent) !== el.textContent) el.textContent = mine(el.textContent)
+    }
+    function watch() {
+        watching = true
+        ;[HTMLImageElement, HTMLMediaElement, HTMLSourceElement].forEach(function (k) {
+            var p = Object.getOwnPropertyDescriptor(k.prototype, "src")
+            Object.defineProperty(k.prototype, "src", { configurable: true, enumerable: true, get: p.get, set: function (v) { p.set.call(this, mine(String(v))) } })
+        })
+        new MutationObserver(function (all) {
+            all.forEach(function (m) {
+                if (m.type === "attributes") mend(m.target)
+                else m.addedNodes.forEach(function (n) { mend(n.nodeType === 3 ? n.parentNode || n : n); if (n.querySelectorAll) n.querySelectorAll("[src],[style],[poster],[href],style").forEach(mend) })
+            })
+        }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "style", "poster", "href"] })
+    }
+    // the settings as the page gets them: a copy, with the lists of files in your folders taken out and kept
+    function copy(some) {
+        some = JSON.parse(JSON.stringify(some))
+        var fresh = {}
+        Object.keys(some).forEach(function (k) {
+            var p = some[k], v = String(p && p.value)
+            if (!watching && v.indexOf("dotware-own") === 0) watch()
+            if (p && p.type === "directory") { fresh[k] = [folders[k] || [], p.files || [], p.mode]; folders[k] = p.files || []; delete p.files }
+        })
+        return [some, fresh]
+    }
+    // folders whose pictures the page wants all at once; others ask for one at a time
+    function fill(fresh) {
+        Object.keys(fresh).forEach(function (k) {
+            var was = fresh[k][0], now = fresh[k][1]
+            if (now.length && asking[k]) { window.wallpaperRequestRandomFileForProperty(k, asking[k]); delete asking[k] }
+            if (fresh[k][2] !== "fetchall") return
+            if (was.length && listener.userDirectoryFilesRemoved) listener.userDirectoryFilesRemoved(k, was)
+            if (now.length && listener.userDirectoryFilesAddedOrChanged) listener.userDirectoryFilesAddedOrChanged(k, now.slice())
+        })
+    }
+    var asking = {}          // asked before you had chosen a folder: answered once you have
+    window.wallpaperRequestRandomFileForProperty = function (k, f) {
+        var all = folders[k] || []
+        if (all.length) setTimeout(function () { f(k, all[Math.floor(Math.random() * all.length)]) }, 0); else asking[k] = f
+    }
+
     // Settings: handed to the page once it says it's listening
     var told = false
     function tell() {
         if (!listener) return
         told = true
+        var all = copy(DOTWARE.settings)
         try { if (listener.applyGeneralProperties) listener.applyGeneralProperties({ fps: fps }) } catch (e) { console.error(e) }
-        try { if (listener.applyUserProperties) listener.applyUserProperties(JSON.parse(JSON.stringify(DOTWARE.settings))) } catch (e) { console.error(e) }
+        try { if (listener.applyUserProperties) listener.applyUserProperties(all[0]) } catch (e) { console.error(e) }
+        try { fill(all[1]) } catch (e) { console.error(e) }
     }
     Object.defineProperty(window, "wallpaperPropertyListener", { configurable: true, get: function () { return listener },
         set: function (l) { listener = l; if (document.readyState === "complete") setTimeout(tell, 0) } })
@@ -66,8 +118,39 @@
         DOTWARE.settings = all
         if (!any) return
         if (this.changed) this.changed(some)
-        if (told && listener && listener.applyUserProperties) try { listener.applyUserProperties(JSON.parse(JSON.stringify(some))) } catch (e) { console.error(e) }
+        if (!told || !listener) return
+        var now = copy(some)
+        try { if (listener.applyUserProperties) listener.applyUserProperties(now[0]) } catch (e) { console.error(e) }
+        try { fill(now[1]) } catch (e) { console.error(e) }
     }
+    // Whether there's anything to see, for a hint in Dot Settings: some pages start with every part switched off. A 3D canvas can
+    // only be read in the same breath as it was drawn, so the look itself waits for the next frame, and says so the time after.
+    var looking = false, empty = null, small = null
+    function look() { looking = false; try { empty = !something() } catch (e) { empty = false } }
+    function drawn(c, back) {
+        if (!c.width || !c.height) return false
+        if (!small) { small = document.createElement("canvas"); small.width = small.height = 256; small = small.getContext("2d", { willReadFrequently: true }) }
+        small.fillStyle = back || "#000"; small.fillRect(0, 0, 256, 256); small.imageSmoothingQuality = "high"; small.drawImage(c, 0, 0, 256, 256)
+        var d = small.getImageData(0, 0, 256, 256).data
+        for (var i = 4; i < d.length; i++) if (Math.abs(d[i] - d[i % 4]) > 3) return true
+        return false
+    }
+    function something() {
+        var all = document.body ? document.body.querySelectorAll("*") : [], back = null
+        if (all.length > 5000) return true
+        for (var i = -1; i < all.length; i++) {
+            var el = i < 0 ? document.body : all[i], r = el.getBoundingClientRect(), tag = el.tagName.toLowerCase()
+            if (tag === "script" || tag === "style" || r.width * r.height < 16 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight
+                || (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) continue
+            if (tag === "canvas" ? drawn(el, back) : tag === "img" ? el.naturalWidth > 0 : tag === "video" ? el.readyState >= 2 : tag === "iframe" || tag === "svg" || tag === "object") return true
+            var s = getComputedStyle(el), c = s.backgroundColor
+            if (/url|gradient/.test(s.backgroundImage)) return true
+            if (!/^(transparent|rgba\(.*, 0\))$/.test(c)) { if (back !== null && back !== c) return true; back = c }
+            for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.nodeValue.trim()) return true
+        }
+        return false
+    }
+    function blank() { looking = true; setTimeout(function () { if (looking) look() }, 1000); return empty }
     // The pointer: the desktop's icons are in front of the wallpaper, so the browser engine never hears it. The same events, made here.
     var under = null, lastX = 0, lastY = 0, elementAt = document.elementFromPoint.bind(document)
     function send(el, kind, x, y, bubbles, other) {
@@ -91,10 +174,10 @@
         if (el) send(el, "move", x, y, true)
         lastX = x; lastY = y
     }
-    window.dotware = { change: change, point: point, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
+    window.dotware = { change: change, point: point, blank: blank, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
 
     // the rest of what pages may ask for: there, but with nothing to say
     ["wallpaperRegisterMediaStatusListener", "wallpaperRegisterMediaPropertiesListener", "wallpaperRegisterMediaThumbnailListener",
-     "wallpaperRegisterMediaPlaybackListener", "wallpaperRegisterMediaTimelineListener", "wallpaperRequestRandomFileForProperty"]
+     "wallpaperRegisterMediaPlaybackListener", "wallpaperRegisterMediaTimelineListener"]
         .forEach(function (n) { window[n] = function () {} })
 })()

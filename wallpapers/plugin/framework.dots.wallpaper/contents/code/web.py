@@ -10,10 +10,12 @@
 # way), only while the wallpaper asks for it; no sound is kept or sent anywhere.
 # A Wallpaper Engine scene (scene.pkg, or scene.json) works the same way: the page is then scene.html, which plays it, and it can
 # also get Wallpaper Engine's shared files. Scenes never get the internet.
+# The pictures, videos and folders you chose in its settings are handed over too, under made-up names: the page never learns where
+# they are, and can't ask for any others.
 # It quits with Plasma, or when the wallpaper stops saying it's still there.
 #
 # usage: web.py PORT NAME PAGE.html|scene.pkg|scene.json online|offline
-import array, cmath, http.server, json, math, mimetypes, os, re, subprocess, sys, threading, time, urllib.parse
+import array, cmath, hashlib, http.server, json, math, mimetypes, os, re, subprocess, sys, threading, time, urllib.parse
 
 import options
 
@@ -156,7 +158,10 @@ class Page(http.server.BaseHTTPRequestHandler):
         if path == ".dotware/settings":
             return self.text(json.dumps(given()), "application/json")
         if path == "project.json" and os.path.isfile(ROOT + "/project.json"):
-            return self.text(json.dumps(options.project(ROOT)), "application/json")      # with your changes: a scene reads them there
+            whole = options.load(ROOT + "/project.json")
+            if options.inner(whole, "general", "properties"):
+                whole["general"]["properties"] = {**whole["general"]["properties"], **given()}
+            return self.text(json.dumps(whole), "application/json")      # with your changes: a scene reads them there
         if path == ".dotware/here":
             seen = time.monotonic()
             return self.text("%.2f" % engine_time())
@@ -164,6 +169,9 @@ class Page(http.server.BaseHTTPRequestHandler):
             return self.music()
         if SCENE and path.startswith(".dotware/"):
             return self.scene(path[len(".dotware/"):])
+        if "dotware-own/" in path:
+            file = OWN.get(path.split("dotware-own/")[-1], "")
+            return self.file(file) if file else self.head(404)
         self.inside(ROOT, path)
 
     def inside(self, folder, path):
@@ -260,7 +268,23 @@ def anycase(folder, path):
 def given():
     """the page's settings, with the one Wallpaper Engine adds itself for pages that move to music (some draw nothing without it)"""
     music = options.inner(options.load(ROOT + "/project.json"), "general").get("supportsaudioprocessing") is True
-    return {**({"audioprocessing": {"type": "bool", "value": True}} if music else {}), **options.settings(ROOT)}
+    now = options.settings(ROOT)
+    for key, path in options.own(ROOT).items():
+        if now[key]["type"] == "directory":
+            now[key]["files"], now[key]["value"] = [lend(f) for f in options.inside(path, options.endings(now[key]))], "dotware-own"
+        else:
+            now[key]["value"] = lend(path)
+    return {**({"audioprocessing": {"type": "bool", "value": True}} if music else {}), **now}
+
+
+OWN = {}
+
+
+def lend(path):
+    """a made-up name for a file of yours, which the page can ask for from now on"""
+    name = hashlib.sha256((NAME + path).encode("utf-8", "surrogateescape")).hexdigest()[:20] + os.path.splitext(path)[1].lower()
+    OWN[name] = path
+    return "dotware-own/" + name
 
 
 def utf8(file):

@@ -26,6 +26,8 @@ WallpaperItem {
     function note(key, value) { root.configuration[key] = value; root.configuration.writeConfig() }
     readonly property int webCost: film.item ? film.item.cost : -1
     onWebCostChanged: if (webCost >= 0 && (root.cfg.WebCost < 0 || Math.abs(webCost - root.cfg.WebCost) >= 5)) note("WebCost", webCost)
+    readonly property bool webBlank: !!film.item && film.item.blank
+    onWebBlankChanged: if (webBlank !== root.cfg.WebBlank) note("WebBlank", webBlank)
     readonly property bool video: wantVideo && film.status !== Loader.Error && !(film.item && film.item.failed)
     readonly property bool dottedVideo: root.cfg.VideoLook === "dots"
     // a path as a link: a # or % in a file's name would otherwise cut it short

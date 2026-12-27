@@ -41,6 +41,7 @@ Kirigami.FormLayout {
 
     property string cfg_VideoError; property string cfg_VideoErrorDefault
     property int cfg_WebCost; property int cfg_WebCostDefault
+    property bool cfg_WebBlank; property bool cfg_WebBlankDefault
     property int cfg_WebOptions; property int cfg_WebOptionsDefault
     property alias cfg_ShowWeb: showWeb.checked; property bool cfg_ShowWebDefault
     property alias cfg_Web: webPage.text; property string cfg_WebDefault

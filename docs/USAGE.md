@@ -159,8 +159,12 @@ with the scenes downloaded, and Qt WebEngine. Scenes are kept apart like web pag
 missing, and clicks don't reach them.
 
 **Their own settings:** many web pages and scenes come with settings, like a clock to switch off or a colour to pick. **Settings**, next to
-**Change** in Dot Settings, lists them. Changes show while it plays and are kept for each wallpaper; **Put back** undoes them all. Choosing your own
-pictures, folders and keyboard shortcuts isn't there yet, and what you've set in Wallpaper Engine itself isn't picked up.
+**Change** in Dot Settings, lists them. Changes show while it plays and are kept for each wallpaper; **Put back** undoes them all. You can
+choose pictures, videos and folders of your own there too. The page gets only those, and isn't told where they are; think twice before choosing
+something private for a page that may use the internet. Keyboard shortcuts aren't there, and what you've set in Wallpaper Engine itself isn't picked up.
+
+**Two screens or more:** **Screen**, at the top of the wallpaper settings, gives a screen a wallpaper of its own, with its own settings. A page's or
+scene's **Settings** go with the wallpaper, so they're the same wherever it shows.
 
 **Matching colours:** with **Match my wallpaper** on (Dot Settings → **Colours**), the accent takes the main colour of your picture, video, web
 page or scene. Pages and scenes go by their maker's preview picture, so a page without one keeps the colour you have.
