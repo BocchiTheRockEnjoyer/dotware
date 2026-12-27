@@ -5,7 +5,7 @@
 # under a random name: it can only ask for what's in its own folder. Unless you allow it, every answer also tells the
 # browser engine to refuse anything from anywhere else (a Content-Security-Policy), so the page can't use the internet.
 # (One gap: that rule doesn't cover video calls, WebRTC. page.js takes those away, but a page made to get round it could still
-# send a few bytes out. It has nothing of yours to send: only its own files, and how loud the music is.)
+# send a few bytes out. It has nothing of yours to send: only its own files, how loud the music is, and where the pointer is over the desktop.)
 # It also gives pages that move to music the loudness of 64 notes, low to high, 30 times a second (Wallpaper Engine's own
 # way), only while the wallpaper asks for it; no sound is kept or sent anywhere.
 # A Wallpaper Engine scene (scene.pkg, or scene.json) works the same way: the page is then scene.html, which plays it, and it can

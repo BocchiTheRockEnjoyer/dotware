@@ -68,7 +68,30 @@
         if (this.changed) this.changed(some)
         if (told && listener && listener.applyUserProperties) try { listener.applyUserProperties(JSON.parse(JSON.stringify(some))) } catch (e) { console.error(e) }
     }
-    window.dotware = { change: change, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
+    // The pointer: the desktop's icons are in front of the wallpaper, so the browser engine never hears it. The same events, made here.
+    var under = null, lastX = 0, lastY = 0, elementAt = document.elementFromPoint.bind(document)
+    function send(el, kind, x, y, bubbles, other) {
+        var with_ = { bubbles: bubbles, cancelable: bubbles, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y,
+                      movementX: x - lastX, movementY: y - lastY, relatedTarget: other || null }
+        el.dispatchEvent(new PointerEvent("pointer" + kind, Object.assign({ pointerId: 1, pointerType: "mouse", isPrimary: true }, with_)))
+        el.dispatchEvent(new MouseEvent("mouse" + kind, with_))
+    }
+    function above(el) { var all = []; for (; el; el = el.parentNode) all.push(el); return all }
+    function point(x, y) {
+        var gone = x < 0 || y < 0
+        // Not on the last few pixels: with a taskbar there on Windows no page ever got the pointer in them, and some break there
+        if (gone) { x = lastX; y = lastY } else y = Math.min(y, window.innerHeight - 17)
+        var el = gone ? null : elementAt(x, y) || document.documentElement, was = under && under.isConnected ? under : null
+        if (el !== was) {
+            var old = above(was), now = above(el)
+            if (was) { send(was, "out", x, y, true, el); old.forEach(function (e) { if (now.indexOf(e) < 0) send(e, "leave", x, y, false, el) }) }
+            if (el) { send(el, "over", x, y, true, was); now.reverse().forEach(function (e) { if (old.indexOf(e) < 0) send(e, "enter", x, y, false, was) }) }
+            under = el
+        }
+        if (el) send(el, "move", x, y, true)
+        lastX = x; lastY = y
+    }
+    window.dotware = { change: change, point: point, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
 
     // the rest of what pages may ask for: there, but with nothing to say
     ["wallpaperRegisterMediaStatusListener", "wallpaperRegisterMediaPropertiesListener", "wallpaperRegisterMediaThumbnailListener",

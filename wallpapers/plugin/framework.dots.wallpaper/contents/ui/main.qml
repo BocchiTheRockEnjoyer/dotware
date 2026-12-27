@@ -71,9 +71,9 @@ WallpaperItem {
     property Item catcher: null
     property var listener: null
     property Item listenerIn: null
-    // The pointer reaction is switched off for now (the setting is hidden too); set this to true to bring it back.
+    // The dots' reaction to the pointer is switched off for now; set this to true to bring it back. Web pages and scenes get it.
     readonly property bool pointerFeature: false
-    readonly property Item desktopRoot: pointerFeature && root.cfg.ReactPointer ? root.Window.contentItem : null
+    readonly property Item desktopRoot: (root.web ? root.video : pointerFeature) && root.cfg.ReactPointer ? root.Window.contentItem : null
     function findItem(it, name, depth) {
         if (!it || depth > 8) return null
         var k = it.children || []
@@ -102,9 +102,10 @@ WallpaperItem {
     // over bare desktop the catcher knows where the pointer is; over a widget, the listener does
     readonly property bool onBare: !!catcher && catcher.containsMouse
     readonly property bool onWidget: !!listener && listener.hovered
-    readonly property bool hovering: (onBare || onWidget) && root.visible
+    readonly property bool hovering: (onBare || onWidget || edge.containsMouse) && root.visible
     readonly property point pointer: !hovering ? Qt.point(-1e5, -1e5)
         : onBare ? root.mapFromItem(catcher, catcher.mouseX, catcher.mouseY)
+        : edge.containsMouse ? Qt.point(edge.mouseX, edge.mouseY)
         : root.mapFromItem(listenerIn, listener.point.position.x, listener.point.position.y)
 
     readonly property bool awake: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !(power.item && power.item.onBattery)
@@ -127,6 +128,7 @@ WallpaperItem {
             item.web = Qt.binding(() => root.web)
             item.page = Qt.binding(() => root.scene ? root.cfg.Scene : root.web ? root.cfg.Web : "")
             item.options = Qt.binding(() => root.cfg.WebOptions)
+            item.pointer = Qt.binding(() => root.web && root.cfg.ReactPointer && root.hovering ? root.pointer : Qt.point(-1, -1))
             item.online = Qt.binding(() => root.cfg.WebOnline && !root.scene)
             item.fps = Qt.binding(() => Math.max(10, Math.min(60, root.cfg.WebFps)))
             item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5))
@@ -166,6 +168,9 @@ WallpaperItem {
         wet: sky.item ? sky.item.wet : 0
         storm: !!(sky.item && sky.item.storm)
     }
+    // Where the icon layer doesn't reach (strips beside panels that hide), the wallpaper does get the pointer. This takes it there, so
+    // a web page doesn't hear it from the browser engine in those strips only.
+    MouseArea { id: edge; anchors.fill: parent; enabled: root.web; hoverEnabled: true; acceptedButtons: Qt.NoButton }
     // The lyrics, drawn here so they take no room on the desktop
     Loader {
         id: words

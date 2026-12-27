@@ -28,6 +28,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoSound wp.VideoPauseBattery (on|off)
       wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
       wp.Scene (a Wallpaper Engine scene's scene.pkg: shows it, with wp.WebSound, wp.WebPauseBattery and wp.WebFps)
+      wp.ReactPointer (on|off: web pages and scenes follow the mouse)
        dense (on|off: every board)
       boards (card|bare|paper|round: the style of every board)
       dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)  city (for both)
@@ -142,7 +143,7 @@ BOARDS = ["local.dotboard", "local.dotcalendar", "local.dotcountdown", "local.do
 DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "local.dotdictate", "local.dotplaying", "local.dotsysmon", "local.dottimer"]
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
-WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True,
+WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
                  "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoSound": False,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
                  "WebFps": 30, "WebCost": -1, "Scene": ""}
@@ -885,7 +886,7 @@ KEYS = {
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
     "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
-    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseBattery", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebOnline", "WebSound", "WebPauseBattery")},
+    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebOnline", "WebSound", "WebPauseBattery")},
     "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),

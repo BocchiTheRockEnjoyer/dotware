@@ -7,6 +7,7 @@ Item {
     property bool web: false             // a web page (Web.qml), not a video (FadePlayer.qml)
     property string page: ""
     property int options: 0
+    property point pointer: Qt.point(-1, -1)
     property bool online: false
     property int fps: 30
     property bool hearing: false
@@ -40,7 +41,7 @@ Item {
                 item.online = Qt.binding(() => v.online)
                 item.fps = Qt.binding(() => v.fps)
                 item.hearing = Qt.binding(() => v.hearing)
-                item.options = Qt.binding(() => v.options); item.page = Qt.binding(() => v.page)
+                item.options = Qt.binding(() => v.options); item.pointer = Qt.binding(() => v.pointer); item.page = Qt.binding(() => v.page)
             } else {
                 item.rate = Qt.binding(() => v.rate)
                 item.file = Qt.binding(() => v.file)

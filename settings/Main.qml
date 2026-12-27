@@ -1157,6 +1157,7 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting { visible: app.s.wallpaper === "dots"; name: "Pause on battery"; about: "It always pauses behind windows that cover the desktop."; Toggle { key: "wp.PauseBattery" } }
+                            Setting { visible: app.webPage; name: "Follow the mouse"; about: "Tells the " + app.filmName + " where your pointer is over the desktop, for the ones made to react to it. Clicks stay the desktop's."; Toggle { key: "wp.ReactPointer" } }
                             Setting { visible: app.s.wallpaper === "dots" || app.webPage; name: "Move with the beat"; about: app.webPage ? "Lets " + app.filmName + "s made for it hear how loud the music is." : "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
                             Setting { name: "Lyrics"; about: "The playing song's words, drawn on the wallpaper beside the boards. More options are in the wallpaper's own settings (right-click the desktop)."; Toggle { key: "wp.Lyrics" } }
                             Setting { visible: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }

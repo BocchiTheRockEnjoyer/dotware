@@ -150,13 +150,13 @@ pauses behind windows that cover the desktop and while the screen is locked; **P
 
 **Web page:** the same, with one of your Wallpaper Engine web pages or any `.html` in a folder of its own. It's a stranger's code, so it's kept
 apart: it can only read its own folder, and the internet is off until you turn on **Use the internet**. (That stops ordinary requests; a page
-built to get round it could still send a few bytes through WebRTC, but it has no files of yours to send.) Clicks don't reach it. Some
+built to get round it could still send a few bytes through WebRTC, but it has no files of yours to send.) Pages made for it follow the mouse (**Follow the mouse** turns that off); clicks don't reach them. Some
 pages are heavy: Dot Settings shows what yours costs after a minute, and it pauses on battery unless you say otherwise. It needs Qt WebEngine
 (`qt6-webengine` on Arch).
 
 **Scene:** your Wallpaper Engine scenes, playing live: clocks keep time and visualisers follow the music. You need Wallpaper Engine from Steam
 with the scenes downloaded, and Qt WebEngine. Scenes are kept apart like web pages, and never get the internet. Most work, but some have parts
-missing, and clicks and the pointer don't reach them.
+missing, and clicks don't reach them.
 
 **Their own settings:** many web pages and scenes come with settings, like a clock to switch off or a colour to pick. **Settings**, next to
 **Change** in Dot Settings, lists them. Changes show while it plays and are kept for each wallpaper; **Put back** undoes them all. Choosing your own
