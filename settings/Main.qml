@@ -229,7 +229,7 @@ QQC2.ApplicationWindow {
     // the wallpaper needs a moment to find out that something can't be shown
     function setFilm(key, value) { set(key, value, code => { if (code === 0) filmLook.restart() }) }
     Timer { id: filmLook; interval: 3500; onTriggered: app.refresh() }
-    Timer { interval: 20000; repeat: true; running: app.visible && app.webPage && app.pages[app.page] === "Desktop"; onTriggered: if (app.busy === 0) app.refresh() }
+    Timer { interval: 20000; repeat: true; running: app.visible && app.film && app.pages[app.page] === "Desktop"; onTriggered: if (app.busy === 0) app.refresh() }
     FileDialog {
         id: filmFile
         title: ({ web: "Choose a web page", scene: "Choose a scene (scene.pkg)" })[app.kind] || "Choose a video"
@@ -928,6 +928,14 @@ QQC2.ApplicationWindow {
                                 visible: (app.s["wp.VideoError"] || "") !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.bad
                                 text: app.s["wp.VideoError"] === "missing" ? "That file isn't there any more, so the dots are showing. It comes back by itself if the file does."
                                     : app.webPage ? "This " + app.filmName + " can't be shown, so the dots are showing. Try another one." : "This video can't be played, so the dots are showing. The file may be damaged, or have only sound. Try another one."
+                            }
+                            RowLayout {
+                                visible: app.s.paused === "on" && !app.s["wp.VideoError"]; Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
+                                QQC2.Label {
+                                    Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.warn
+                                    text: "Paused, because you're on battery. It plays again when you plug in."
+                                }
+                                DotButton { label: "Play anyway"; enabled: app.busy === 0; onClicked: app.set(app.webPage ? "wp.WebPauseBattery" : "wp.VideoPauseBattery", "off") }
                             }
                             Setting {
                                 name: "Look"; about: "Drawn in dots, it matches the rest of the theme."

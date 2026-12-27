@@ -818,6 +818,7 @@ def get():
     if from_plasma.get("wp.VideoError") and not os.path.isfile(film):
         from_plasma["wp.VideoError"] = "missing"
     if from_plasma["wallpaper"] in FILMS: from_plasma["wp.Title"] = film_title(film)
+    resting = from_plasma.get({"video": "wp.VideoPauseBattery", "web": "wp.WebPauseBattery", "scene": "wp.WebPauseBattery"}.get(from_plasma["wallpaper"], "")) == "on" and not plugged()
     return {
         "glow": enabled("glow"), "gaps": enabled("gaps"), "gap": kr(gaps, "Gap", "10"), "glow.fps": kr(glow, "Fps", "2"), "glow.beat": kr(glow, "Beat", "off"),
         "charge": charge_state(), "touchpad": touch_state(), "touchpad.click": conf_get(TOUCH, "click"), "touchpad.haptic": conf_get(TOUCH, "haptic"),
@@ -831,7 +832,7 @@ def get():
         "size": size_now(), "fastfetch": fastfetch_now(), "fastfetch.logo": logo_now(), "fastfetch.styles": "yes" if has(FF_STYLES + "dots.jsonc") else "no",
         "mode": "light" if is_light() else "dark", "mode.auto": mode_auto_now(), "look.before": "yes" if has(BEFORE) else "no", "alttab": onoff(kr("TabBox", "LayoutName") == "framework_dots"),
         "titlebars": onoff(kr("org.kde.kdecoration2", "theme").startswith("__aurorae__svg__framework-dots")),
-        **from_plasma,
+        **from_plasma, "paused": onoff(resting),
         "power": power_now(from_plasma), "power.auto": onoff(has(AUTO)), "hz60": onoff(has(HZ60)),
         "doctor.notify": onoff(not has(STATE + "/off.doctor-notify")), "battery": "yes" if battery_here() else "no",
     }
