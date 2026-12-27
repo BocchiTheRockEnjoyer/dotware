@@ -168,7 +168,7 @@ class Page(http.server.BaseHTTPRequestHandler):
 
     def inside(self, folder, path):
         """a file, if it's really in that folder"""
-        file = os.path.realpath(os.path.join(folder, path)) if "\0" not in path else ""
+        file = os.path.realpath(anycase(folder, path)) if "\0" not in path else ""
         if not file.startswith(folder.rstrip("/") + "/") or not os.path.isfile(file):
             return self.head(404)
         self.file(file)
@@ -239,6 +239,22 @@ class Page(http.server.BaseHTTPRequestHandler):
         finally:
             tap.kill()
             tap.wait()
+
+
+def anycase(folder, path):
+    """the file's place. Capitals don't matter on Windows, where these were made, so "song.MP3" will do for "Song.mp3"."""
+    if os.path.exists(os.path.join(folder, path)):
+        return os.path.join(folder, path)
+    for part in path.split("/"):
+        if part in ("", "."):
+            continue
+        if part != ".." and not os.path.exists(os.path.join(folder, part)):
+            try:
+                part = next((n for n in sorted(os.listdir(folder)) if n.lower() == part.lower()), part)
+            except OSError:
+                pass
+        folder = os.path.join(folder, part)
+    return folder
 
 
 def given():
