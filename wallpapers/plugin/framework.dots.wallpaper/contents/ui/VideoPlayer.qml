@@ -15,6 +15,7 @@ Item {
     property bool firstFrame: true
     readonly property alias mediaStatus: player.mediaStatus
     readonly property bool failed: player.error !== MediaPlayer.NoError || player.mediaStatus === MediaPlayer.InvalidMedia
+                                   || (player.mediaStatus >= MediaPlayer.LoadedMedia && !player.hasVideo)       // only sound
     // the sound comes in and goes out gently, at both ends of the video and with the fade between two videos
     readonly property int edge: Math.min(3000, player.duration / 3)
     readonly property real fade: {

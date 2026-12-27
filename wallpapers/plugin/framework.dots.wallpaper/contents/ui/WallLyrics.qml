@@ -13,7 +13,7 @@ Item {
     property alias backOpacity: core.backOpacity
     property alias offset: core.offset
     property bool dark: true
-    readonly property bool showing: !core.idle
+    readonly property bool showing: core.lines.length > 0       // (not while still looking for them)
     property real disc: -1               // how much of the disc shows, 0..1, or -1 for the other patterns
     property real horizon: 0.68          // the disc's horizon, 0 top .. 1 bottom
 

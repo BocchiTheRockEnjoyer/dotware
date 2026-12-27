@@ -9,6 +9,7 @@ Item {
     property alias sound: film.sound
     property alias rate: film.rate
     readonly property alias failed: film.failed
+    function retry() { film.retry() }
     property bool dotted: false
     property bool own: false             // the dots take the video's own colours, not the accent
     property color accent: "#f3531a"

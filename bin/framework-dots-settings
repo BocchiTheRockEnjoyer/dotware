@@ -508,6 +508,8 @@ def video(path):
     path = os.path.expanduser(path)
     if not path.isprintable() or not path.lower().endswith(VIDEOS): raise Fail("That isn't a video file (%s)." % " ".join(VIDEOS))
     if not os.path.isabs(path) or not os.path.isfile(path): raise Fail("That video isn't there any more.")
+    qml = [d for p in ("/usr/lib/qt6/qml", "/usr/lib64/qt6/qml", "/usr/lib/*/qt6/qml") for d in glob.glob(p)]
+    if qml and not any(has(d + "/QtMultimedia") for d in qml): raise Fail("Videos need Qt Multimedia (the qt6-multimedia package).")
     wallpaper_keep(); wallpaper_ours()
     if plasma_get().get("wp.Video") == path: wall_set("ShowVideo", False)       # the same one: open it afresh, it may have been away
     wall_set("Video", path); wall_set("ShowVideo", True)

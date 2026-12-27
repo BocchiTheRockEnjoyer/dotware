@@ -100,6 +100,12 @@ WallpaperItem {
 
     readonly property bool awake: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !(power.item && power.item.onBattery)
 
+    // a video on a drive that wasn't ready at login: look again for a few minutes
+    Timer {
+        property int tries: 0
+        interval: 15000; repeat: true; running: root.wantVideo && !root.video && film.status === Loader.Ready && tries < 20
+        onTriggered: { tries++; film.item.retry() }
+    }
     Loader { id: lock; active: root.video; source: "Lock.qml" }
     Loader {
         id: film
@@ -108,7 +114,7 @@ WallpaperItem {
         source: "Video.qml"
         onLoaded: {
             item.file = Qt.binding(() => root.link(root.cfg.Video))
-            item.playing = Qt.binding(() => root.awake && !(lock.item && lock.item.locked))
+            item.playing = Qt.binding(() => root.video && root.awake && !(lock.item && lock.item.locked))
             item.sound = Qt.binding(() => root.cfg.VideoSound)
             item.rate = Qt.binding(() => root.cfg.Speed / 100)
             item.gain = Qt.binding(() => root.cfg.Brightness / 100)
