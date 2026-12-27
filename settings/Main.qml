@@ -147,7 +147,9 @@ QQC2.ApplicationWindow {
     }
     function run(cmd, cb) { var c = cmd; while (sh.cbs[c] !== undefined) c += " "; sh.cbs[c] = cb || null; sh.connectSource(c) }
     function refresh() {
-        run(tool + onScreen + " get", (code, out) => {
+        var at = onScreen
+        run(tool + at + " get", (code, out) => {
+            if (at !== onScreen) return          // you've picked another screen since
             var o = {}
             out.split("\n").forEach(l => { var i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1) })
             s = o; loaded = true

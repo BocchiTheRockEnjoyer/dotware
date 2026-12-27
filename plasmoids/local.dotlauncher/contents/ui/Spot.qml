@@ -495,7 +495,8 @@ Kicker.DashboardWindow {
         if (!m || (m[1] && m[3])) return null
         var from = code(m[1] || m[3]), to = code(m[4])
         if (ecb.indexOf(from) < 0 || (to && ecb.indexOf(to) < 0)) return null
-        return { amount: parseFloat(m[2].replace(/,/g, "")), from: from, to: to }
+        var n = /^\d+,\d{1,2}$/.test(m[2]) ? m[2].replace(",", ".") : m[2].replace(/,/g, "")          // 12,50 is twelve and a half; 1,250 is a thousand
+        return { amount: parseFloat(n), from: from, to: to }
     }
     function findMoney(q) {
         var mo = money(q); if (!mo) return []

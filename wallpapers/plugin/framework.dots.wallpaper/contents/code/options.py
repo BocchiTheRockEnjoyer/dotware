@@ -17,16 +17,29 @@ def root(page):
     """a wallpaper's folder: where its project.json is (the page itself can be deeper), or just the page's own"""
     folder = os.path.dirname(page)
     for up in (folder, os.path.dirname(folder), os.path.dirname(os.path.dirname(folder))):
-        if os.path.isfile(up + "/project.json"):
+        if os.path.isfile(up + "/project.json") and (up == folder or not private(up)):
             return up
     return folder
 
 
+def private(folder):
+    """your home folder, one it's in, or one of its own (Documents, say): more than a page should get"""
+    home, folder = os.path.realpath(os.path.expanduser("~")), os.path.realpath(folder)
+    return (home + "/").startswith(folder.rstrip("/") + "/") or os.path.dirname(folder) == home
+
+
+def number(text):
+    n = float(text)
+    return n if abs(n) < 1e300 else 0.0
+
+
 def load(file):
-    """a JSON file with a {} in it, or {}"""
+    """a JSON file with a {} in it, or {}. (Not one that leads out of its folder, and no NaN or endless numbers: browsers can't read those)"""
     try:
+        if file.endswith("/project.json") and os.path.dirname(os.path.realpath(file)) != os.path.realpath(os.path.dirname(file)):
+            return {}
         with open(file, encoding="utf-8-sig", errors="replace") as f:
-            found = json.load(f)
+            found = json.load(f, parse_float=number, parse_constant=lambda _: 0)
         return found if isinstance(found, dict) else {}
     except (OSError, ValueError, RecursionError):
         return {}
@@ -135,7 +148,8 @@ def settings(folder):
 
 def own(folder):
     """the files and folders you chose: {setting: path}"""
-    return {k: v["value"] for k, v in settings(folder).items() if v.get("type") in FILES and k in load(kept_in(folder)) and str(v.get("value")).startswith("/")}
+    kept = load(kept_in(folder))          # and not the maker's own, which it goes back to once yours has gone
+    return {k: v["value"] for k, v in settings(folder).items() if v.get("type") in FILES and v.get("value") and v["value"] == kept.get(k)}
 
 
 def inside(folder, ends):
@@ -296,7 +310,7 @@ class Names:
         lang = re.sub(r"[.@].*", "", os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").lower().replace("_", "-")
         own = {str(k).lower(): v for k, v in inner(load(folder + "/project.json"), "general", "localization").items() if isinstance(v, dict)}
         self.lists = [own[k] for k in (lang, "en-us", *own) if k in own]
-        app = folder.split("/steamapps/")[0] + "/steamapps/common/wallpaper_engine/locale/ui_%s.json"
+        app = folder.split("/steamapps/")[0].replace("%", "%%") + "/steamapps/common/wallpaper_engine/locale/ui_%s.json"
         self.app = [app % k for k in (lang, "en-us") if re.fullmatch(r"[a-z]{2,3}-[a-z]{2,4}", k)]
 
     def of(self, text, key=""):

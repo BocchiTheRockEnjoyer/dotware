@@ -47,9 +47,9 @@ Item {
     onOptionsChanged: { stale = true; tell() }
     function tell() {
         if (!stale || base === "" || !shouldPlay || !view.item || !view.item.loaded) return
-        stale = false; seen = false
+        stale = false
         var ask = ++asked
-        get(base + ".dotware/settings", text => { if (text !== null && view.item && ask === asked) view.item.runJavaScript("window.dotware && dotware.change(" + text + ")") })
+        get(base + ".dotware/settings", text => { if (text !== null && view.item && ask === asked) { view.item.runJavaScript("window.dotware && dotware.change(" + text + ")"); seen = false } })
     }
     // tells the page where the pointer is, up to 60 times a second (fewer would leave gaps in trails)
     property point told: Qt.point(-1, -1)
@@ -61,15 +61,17 @@ Item {
     }
     Timer { id: moves; interval: 15; onTriggered: web.point() }
     function start() {
-        told = Qt.point(-1, -1); stop(); failed = false; stale = false; blank = false; seen = false
+        told = Qt.point(-1, -1); stop(); stale = false; blank = false; seen = false
         if (page === "") return
         port = 20000 + Math.floor(Math.random() * 12000); name = ""
         for (var i = 0; i < 4; i++) name += Math.floor((1 + Math.random()) * 0x100000000).toString(36)
-        helper.running = "exec python3 " + q(path(Qt.resolvedUrl("../code/web.py"))) + " " + port + " " + name + " " + q(page) + " " + (online ? "online" : "offline")
+        helper.running = "export FD_NAME=" + name + "; exec python3 " + q(path(Qt.resolvedUrl("../code/web.py"))) + " " + port + " " + q(page) + " " + (online ? "online" : "offline")
         helper.connectSource(helper.running)
         tries = 0; dial.start()
     }
+    // after a failure, the dots stay until the page is really there
     function retry() { crashes = 0; start() }
+    readonly property bool trying: helper.running !== "" || later.running
     onPageChanged: again.restart()
     onOnlineChanged: again.restart()
     onFpsChanged: again.restart()
@@ -139,7 +141,7 @@ Item {
         function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; awake.restart(); web.tell(); web.point() }
         Timer { id: giveUp; interval: 1500; onTriggered: view.freeze() }       // behind a window there may be no picture to take
         Timer { id: awake; interval: 400; onTriggered: if (web.shouldPlay) picture.visible = false }
-        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; if (!web.shouldPlay) view.rest(); web.tell(); web.point() } }
+        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; web.failed = false; if (!web.shouldPlay) view.rest(); web.tell(); web.point() } }
         onActiveChanged: { picture.visible = false; settled.stop(); giveUp.stop(); awake.stop() }
         sourceComponent: WebEngineView {
             id: engine

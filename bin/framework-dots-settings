@@ -550,7 +550,7 @@ def web_page(path):
     if not path.isprintable() or not path.lower().endswith((".html", ".htm")): raise Fail("That isn't a web page (.html).")
     if not os.path.isfile(path): raise Fail("That page isn't there any more.")
     folder = os.path.dirname(path)
-    if folder == "/" or (HOME + "/").startswith(folder + "/") or os.path.dirname(folder) == HOME:
+    if folder == "/" or (os.path.realpath(HOME) + "/").startswith(folder + "/") or os.path.dirname(folder) == os.path.realpath(HOME):
         raise Fail("Put the page in a folder of its own first: a page can read everything in the folder it's in.")
     qt_has("QtWebEngine", "Web pages need Qt WebEngine (the qt6-webengine package, about 280 MB).")
     show("Web", path)
@@ -577,7 +577,7 @@ def engine_list(kind, endings):
             if kind == "scene": file = next((p for p in (folder + "/" + n for n in SCENES) if os.path.isfile(p)), "")
             if str(d["type"]).lower() == kind and file.lower().endswith(endings) and os.path.isfile(file):
                 found.append({"title": str(d.get("title") or "Untitled"), "file": file, "preview": preview if os.path.isfile(preview) else ""})
-        except (OSError, ValueError, LookupError, TypeError): pass
+        except (OSError, ValueError, LookupError, TypeError, RecursionError): pass
     return sorted(found, key=lambda v: v["title"].lower())
 
 def options(verb, page, key="", value=""):
@@ -603,13 +603,15 @@ def film_title(path):
         try:
             with open(up + "/project.json", encoding="utf-8-sig", errors="replace") as f: title = " ".join(str(json.load(f).get("title") or "").split())
             if title and title.isprintable(): return title
-        except (OSError, ValueError, AttributeError): pass
+        except (OSError, ValueError, AttributeError, RecursionError): pass
     return os.path.basename(path) if path.lower().endswith(VIDEOS) else "/".join(path.split("/")[-2:])
 
 def wallpaper(v):
     if pick(v, *MOVING, "picture", "other") == "other": return wallpaper_back()
     if v in FILMS:
-        now = plasma_get().get("wp." + FILMS[v], "")
+        # the last one, also when something else is on the desktop now
+        now = next((l[2:] for l in plasma("var n = ''; " + desks() + """.forEach(function (d) { d.currentConfigGroup = ["Wallpaper", %s, "General"]; n = n || String(d.readConfig(%s) || "") }); print("n=" + n)"""
+                                          % (js(WALL), js(FILMS[v]))) if l.startswith("n=")), "")
         if not now: raise Fail("Choose a %s first." % {"web": "web page"}.get(v, v))
         return {"video": video, "web": web_page, "scene": scene}[v](now)
     wallpaper_keep()

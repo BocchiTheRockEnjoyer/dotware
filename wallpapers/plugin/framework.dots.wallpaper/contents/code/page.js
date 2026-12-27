@@ -117,6 +117,7 @@
         Object.keys(all).forEach(function (k) { if (JSON.stringify(all[k]) !== JSON.stringify(DOTWARE.settings[k])) { some[k] = all[k]; any = true } })
         DOTWARE.settings = all
         if (!any) return
+        empty = null
         if (this.changed) this.changed(some)
         if (!told || !listener) return
         var now = copy(some)

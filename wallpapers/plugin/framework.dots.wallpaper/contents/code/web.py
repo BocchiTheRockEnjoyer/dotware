@@ -14,12 +14,12 @@
 # they are, and can't ask for any others.
 # It quits with Plasma, or when the wallpaper stops saying it's still there.
 #
-# usage: web.py PORT NAME PAGE.html|scene.pkg|scene.json online|offline
+# usage: FD_NAME=NAME web.py PORT PAGE.html|scene.pkg|scene.json online|offline       (the name is a secret, which others could see in the command)
 import array, cmath, hashlib, http.server, json, math, mimetypes, os, re, subprocess, sys, threading, time, urllib.parse
 
 import options
 
-PORT, NAME, PAGE, ONLINE = int(sys.argv[1]), sys.argv[2], os.path.realpath(sys.argv[3]), sys.argv[4] == "online"
+PORT, NAME, PAGE, ONLINE = int(sys.argv[1]), os.environ.pop("FD_NAME", ""), os.path.realpath(sys.argv[2]), sys.argv[3] == "online"
 SCENE = PAGE.lower().endswith((".pkg", ".json"))
 ONLINE = ONLINE and not SCENE
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -32,6 +32,8 @@ for ext, kind in ((".js", "text/javascript"), (".mjs", "text/javascript"), (".wa
 
 # the wallpaper's folder: where its project.json is (the page itself can be deeper), or just the page's own
 ROOT = os.path.dirname(PAGE) if SCENE else options.root(PAGE)
+if options.private(ROOT) or len(NAME) < 20:
+    sys.exit(2)
 seen = time.monotonic()
 
 

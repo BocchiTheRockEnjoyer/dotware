@@ -28,6 +28,8 @@ WallpaperItem {
     onWebCostChanged: if (webCost >= 0 && (root.cfg.WebCost < 0 || Math.abs(webCost - root.cfg.WebCost) >= 5)) note("WebCost", webCost)
     readonly property bool webBlank: !!film.item && film.item.blank
     onWebBlankChanged: if (webBlank !== root.cfg.WebBlank) note("WebBlank", webBlank)
+    readonly property bool webSeen: !!film.item && film.item.seen          // there is something: also when it said otherwise last time
+    onWebSeenChanged: if (webSeen && root.cfg.WebBlank) note("WebBlank", false)
     readonly property bool video: wantVideo && film.status !== Loader.Error && !(film.item && film.item.failed)
     readonly property bool dottedVideo: root.cfg.VideoLook === "dots"
     // a path as a link: a # or % in a file's name would otherwise cut it short
@@ -114,15 +116,17 @@ WallpaperItem {
 
     // a video on a drive that wasn't ready at login: look again for a few minutes
     Timer {
+        id: again
         property int tries: 0
-        interval: 15000; repeat: true; running: root.wantVideo && !root.video && film.status === Loader.Ready && tries < 20
+        interval: 15000; repeat: true; running: root.wantVideo && !root.video && film.status === Loader.Ready && !film.item.trying && tries < 20
         onTriggered: { tries++; film.item.retry() }
     }
+    Timer { interval: 600000; running: root.video; onTriggered: again.tries = 0 }
     Loader { id: lock; active: root.video; source: "Lock.qml" }
     Loader {
         id: film
         anchors.fill: parent
-        active: root.wantVideo; visible: root.video
+        active: root.wantVideo; opacity: root.video ? 1 : 0        // not visible: false, or a scene being tried again never gets to draw
         source: "Video.qml"
         onLoaded: {
             item.file = Qt.binding(() => root.web ? "" : root.link(root.cfg.Video))
