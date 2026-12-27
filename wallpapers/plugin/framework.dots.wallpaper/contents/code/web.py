@@ -15,6 +15,8 @@
 # usage: web.py PORT NAME PAGE.html|scene.pkg|scene.json online|offline
 import array, cmath, http.server, json, math, mimetypes, os, re, subprocess, sys, threading, time, urllib.parse
 
+import options
+
 PORT, NAME, PAGE, ONLINE = int(sys.argv[1]), sys.argv[2], os.path.realpath(sys.argv[3]), sys.argv[4] == "online"
 SCENE = PAGE.lower().endswith((".pkg", ".json"))
 ONLINE = ONLINE and not SCENE
@@ -27,13 +29,7 @@ for ext, kind in ((".js", "text/javascript"), (".mjs", "text/javascript"), (".wa
     mimetypes.add_type(kind, ext)
 
 # the wallpaper's folder: where its project.json is (the page itself can be deeper), or just the page's own
-ROOT = os.path.dirname(PAGE)
-for up in (ROOT, os.path.dirname(ROOT), os.path.dirname(os.path.dirname(ROOT))):
-    if os.path.isfile(up + "/project.json"):
-        ROOT = up
-        break
-if SCENE:
-    ROOT = os.path.dirname(PAGE)
+ROOT = os.path.dirname(PAGE) if SCENE else options.root(PAGE)
 seen = time.monotonic()
 
 
@@ -47,16 +43,6 @@ def shared():
 
 
 ASSETS = shared() if SCENE else None
-
-
-def settings():
-    """the page's own settings, as its maker left them"""
-    try:
-        with open(ROOT + "/project.json", encoding="utf-8-sig", errors="replace") as f:
-            found = json.load(f)["general"]["properties"]
-        return {k: v for k, v in found.items() if isinstance(v, dict)}
-    except (OSError, ValueError, LookupError, TypeError, AttributeError):
-        return {}
 
 
 # ---- how much processor time the browser engine's processes are using ----
@@ -166,7 +152,11 @@ class Page(http.server.BaseHTTPRequestHandler):
             seen = time.monotonic()
             with open(HERE + "/page.js", encoding="utf-8") as f:
                 code = f.read()          # (QML may not read files itself)
-            return self.text(json.dumps({"page": ".dotware/scene.html" if SCENE else urllib.parse.quote(os.path.relpath(PAGE, ROOT)), "settings": settings(), "code": code}))
+            return self.text(json.dumps({"page": ".dotware/scene.html" if SCENE else urllib.parse.quote(os.path.relpath(PAGE, ROOT)), "settings": options.settings(ROOT), "code": code}))
+        if path == ".dotware/settings":
+            return self.text(json.dumps(options.settings(ROOT)), "application/json")
+        if path == "project.json" and os.path.isfile(ROOT + "/project.json"):
+            return self.text(json.dumps(options.project(ROOT)), "application/json")      # with your changes: a scene reads them there
         if path == ".dotware/here":
             seen = time.monotonic()
             return self.text("%.2f" % engine_time())

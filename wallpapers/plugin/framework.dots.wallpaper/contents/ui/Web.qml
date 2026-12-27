@@ -13,6 +13,7 @@ Item {
     property int fps: 30
     property bool shouldPlay: true       // otherwise it stops entirely, showing the last picture
     property bool hearing: false         // music is playing, and it may listen
+    property int options: 0              // goes up when you change one of the page's settings in Dot Settings
     property bool failed: false
     property int cost: -1                // the browser engine's work, in percent of one processor core (-1: not known yet)
 
@@ -30,8 +31,16 @@ Item {
     }
 
     function stop() { dial.stop(); look.stop(); web.base = ""; cost = -1; if (helper.running) helper.disconnectSource(helper.running); helper.running = "" }
+    // hands the page its settings again, once it's there to hear it
+    property bool stale: false
+    onOptionsChanged: { stale = true; tell() }
+    function tell() {
+        if (!stale || base === "" || !shouldPlay || !view.item || !view.item.loaded) return
+        stale = false
+        get(base + ".dotware/settings", text => { if (text !== null && view.item) view.item.runJavaScript("window.dotware && dotware.change(" + text + ")") })
+    }
     function start() {
-        stop(); failed = false
+        stop(); failed = false; stale = false
         if (page === "") return
         port = 20000 + Math.floor(Math.random() * 12000); name = ""
         for (var i = 0; i < 4; i++) name += Math.floor((1 + Math.random()) * 0x100000000).toString(36)
@@ -106,10 +115,10 @@ Item {
             picture.visible = true; picture.scheduleUpdate()
         }
         function freeze() { giveUp.stop(); if (item && !web.shouldPlay) { item.visible = false; item.lifecycleState = WebEngineView.LifecycleState.Frozen } }
-        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; awake.restart() }
+        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; awake.restart(); web.tell() }
         Timer { id: giveUp; interval: 1500; onTriggered: view.freeze() }       // behind a window there may be no picture to take
         Timer { id: awake; interval: 400; onTriggered: if (web.shouldPlay) picture.visible = false }
-        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; if (!web.shouldPlay) view.rest() } }
+        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; if (!web.shouldPlay) view.rest(); web.tell() } }
         onActiveChanged: { picture.visible = false; settled.stop(); giveUp.stop(); awake.stop() }
         sourceComponent: WebEngineView {
             id: engine

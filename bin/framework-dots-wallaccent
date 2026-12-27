@@ -1,13 +1,14 @@
 #!/usr/bin/env -S python3 -I
-"""Matches Dotware's accent colour to your wallpaper picture, when that's switched on in Dot Settings → Colours.
+"""Matches Dotware's accent colour to your wallpaper, when that's switched on in Dot Settings → Colours.
 
-  framework-dots-wallaccent          check the wallpaper, and recolour if it's a new picture (run by a watcher)
+  framework-dots-wallaccent          check the wallpaper, and recolour if it's a new one (run by a watcher)
   framework-dots-wallaccent now      recolour from the current picture even if it hasn't changed
   framework-dots-wallaccent show     print the colour it would pick, and from which picture
 
-Only plain pictures count: Dotware's own moving and still wallpapers are left alone, as are slideshows.
+Plain pictures count, and the videos, web pages and scenes you show with Dotware: a video by a typical frame, a page or scene by its
+maker's preview picture (a page without one is left alone). So are Dotware's own moving and still wallpapers, and slideshows.
 """
-import glob, math, os, re, shutil, subprocess, sys
+import glob, json, math, os, re, shutil, subprocess, sys, tempfile
 from urllib.parse import quote, unquote, urlparse
 
 HOME = os.path.expanduser("~")
@@ -16,28 +17,47 @@ SHARE = os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share"
 FLAG = CONF + "/framework-dots/wallpaper-accent"        # "on" when matching is switched on
 LAST = SHARE + "/framework-dots/wallpaper-accent-last"  # the picture last matched, so a watcher run with no change is quick
 PICKER = SHARE + "/framework-dots/settings/WallColors.qml"
+STILL = (".jpg", ".jpeg", ".png", ".webp", ".avif", ".jxl", ".bmp", ".svg", ".heic", ".tif", ".tiff")
 OURS = ("dot-matrix-blackhole", "dot-matrix-blackhole-light", "framework-logo-dots", "graphite-orange-dots")
 
-SCRIPT = """var d = desktopForScreen(0); if (d) { print("P=" + d.wallpaperPlugin + "\\n"); d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; print("I=" + d.readConfig("Image", "") + "\\n") }"""
+SCRIPT = """var d = desktopForScreen(0); if (d) { print("P=" + d.wallpaperPlugin + "\\n"); d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; print("I=" + d.readConfig("Image", "") + "\\n");
+  d.currentConfigGroup = ["Wallpaper", "framework.dots.wallpaper", "General"]; var f = "";
+  if (!String(d.readConfig("VideoError") || "")) ["Scene", "Web", "Video"].forEach(function (k) { if (!f && String(d.readConfig("Show" + k)) == "true") f = String(d.readConfig(k) || "") });
+  print("F=" + f + "\\n") }"""
 
 def ask_plasma():
-    """The main screen's wallpaper plugin and picture, from Plasma itself (its config file is saved a few seconds late)."""
+    """The main screen's wallpaper plugin and its file, from Plasma itself (its config file is saved a few seconds late)."""
     for q in ("qdbus6", "qdbus-qt6", "/usr/lib/qt6/bin/qdbus"):
         if shutil.which(q):
             cmd = [q, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", SCRIPT]; break
     else:
         cmd = ["busctl", "--user", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", SCRIPT]
     try: out = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=10).stdout
-    except (OSError, subprocess.TimeoutExpired): return None, None
+    except (OSError, subprocess.TimeoutExpired): return None, ""
     out = out.replace("\\n", "\n")
-    p, i = re.search(r'P=([^\n"]*)', out), re.search(r'I=([^\n"]*)', out)
-    return (p.group(1) if p else None), (i.group(1) if i else "")
+    p, i, f = (re.search(k + r'=([^\n"]*)', out) for k in "PIF")
+    plugin = p.group(1) if p else None
+    i = f if plugin == "framework.dots.wallpaper" else i
+    return plugin, (i.group(1) if i else "")
+
+def preview(film):
+    """the picture a page's or scene's maker gave it"""
+    folder = os.path.dirname(film)
+    for up in (folder, os.path.dirname(folder), os.path.dirname(os.path.dirname(folder))):
+        try:
+            with open(up + "/project.json", encoding="utf-8-sig", errors="replace") as f: p = os.path.join(up, str(json.load(f).get("preview") or ""))
+            return p if os.path.isfile(p) else None
+        except (OSError, ValueError, AttributeError): pass
+    return None
 
 def picture():
     """The picture on the main screen's desktop, or None if it isn't a plain picture."""
     plugin, img = ask_plasma()
-    if plugin != "org.kde.image" or not img: return None
+    if not img or plugin not in ("org.kde.image", "framework.dots.wallpaper"): return None
     if img.startswith("file:"): img = unquote(urlparse(img).path)
+    if plugin == "framework.dots.wallpaper":
+        if not os.path.isfile(img): return None
+        return preview(img) if img.lower().endswith((".html", ".htm", ".pkg", ".json")) else img
     if os.path.isdir(img):                       # a wallpaper package: its biggest picture
         files = [f for f in glob.glob(img.rstrip("/") + "/contents/images/*") if os.path.isfile(f)]
         if not files: return None
@@ -46,6 +66,17 @@ def picture():
     return img
 
 def colours(img):
+    """its main colours; for something that moves, those of a typical frame (the first is often black)"""
+    if os.path.splitext(img)[1].lower() in STILL: return colours_of(img)
+    with tempfile.TemporaryDirectory() as d:
+        shot = d + "/frame.png"
+        for start in (["-ss", "3"], []):             # past a fade-in, if it's that long
+            try: subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *start, "-i", "file:" + img, "-an", "-vf", "thumbnail=60,scale=640:-2", "-frames:v", "1", shot], capture_output=True, timeout=30)
+            except (OSError, subprocess.TimeoutExpired): break
+            if os.path.isfile(shot): return colours_of(shot)
+    return colours_of(preview(img) or img)           # no ffmpeg
+
+def colours_of(img):
     q = next((shutil.which(x) for x in ("qml6", "qml") if shutil.which(x)), None) or next((p for p in ("/usr/lib/qt6/bin/qml", "/usr/lib64/qt6/bin/qml") if os.path.exists(p)), None)
     if not q or not os.path.exists(PICKER): return []
     env = dict(os.environ, QT_FORCE_STDERR_LOGGING="1", QT_QPA_PLATFORM="offscreen")
@@ -91,7 +122,7 @@ def main():
     if arg != "show" and (not os.path.exists(FLAG) or open(FLAG).read().strip() != "on"): return 0
     img = picture()
     if arg == "show":
-        if not img: print("The wallpaper isn't a plain picture, so there's nothing to match."); return 0
+        if not img: print("The wallpaper isn't a picture, or something with one, so there's nothing to match."); return 0
         print(pick(colours(img)), img); return 0
     if not img: return 0
     stamp = "%s|%d" % (img, os.path.getmtime(img))

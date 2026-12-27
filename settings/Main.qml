@@ -275,6 +275,110 @@ QQC2.ApplicationWindow {
             }
         }
     }
+    // the settings a page's or scene's maker gave it (options.py in the wallpaper): the ones that show now
+    readonly property string optPage: webPage ? s[filmKeys[s.wallpaper]] || "" : ""
+    property var optRows: []
+    property var optValues: ({})
+    property bool optChanged: false
+    property string optError: ""
+    onOptPageChanged: { optBox.close(); optRows = []; optValues = {}; optChanged = false; if (optPage !== "") options("list") }
+    function options(verb, rest) {
+        var page = optPage
+        run(tool + " options " + verb + " " + quote(page) + (rest || ""), (code, out, err) => {
+            if (page !== optPage) return
+            optError = code === 0 ? "" : err.trim() || "That didn't work."
+            if (code !== 0) { optValues = Object.assign({}, optValues); return }        // the switch goes back
+            var r; try { r = JSON.parse(out) } catch (e) { return }
+            var v = {}; r.rows.forEach(o => v[o.key] = o.value)
+            optValues = v; optChanged = r.changed
+            // a new list only when others show now: it would lose your place, and the box you're typing in
+            if (r.rows.map(o => o.key).join("\n") !== optRows.map(o => o.key).join("\n")) { var y = optList.contentY; optRows = r.rows; optList.contentY = Math.max(0, Math.min(y, optList.contentHeight - optList.height)) }
+        })
+    }
+    function setOption(key, value) { options("set", " " + quote(key) + " " + quote(value)) }
+    QQC2.Dialog {
+        id: optBox
+        anchors.centerIn: parent; width: Math.min(app.width - 60, 700); height: Math.min(app.height - 70, 190 + optList.contentHeight)
+        modal: true; padding: 14
+        title: "The " + app.filmName + "'s own settings"
+        onOpened: { optFind.text = ""; app.options("list") }
+        contentItem: ColumnLayout {
+            spacing: 10
+            RowLayout {
+                Layout.fillWidth: true
+                QQC2.TextField { id: optFind; visible: app.optRows.length > 12; placeholderText: "Find a setting"; Layout.fillWidth: true }
+                QQC2.Label { visible: !optFind.visible; text: app.s["wp.Title"] || ""; textFormat: Text.PlainText; elide: Text.ElideRight; opacity: 0.6; Layout.fillWidth: true }
+                DotButton { label: "Put back"; enabled: app.optChanged; onClicked: app.options("reset") }
+                DotButton { label: "Done"; onClicked: optBox.close() }
+            }
+            QQC2.Label {
+                visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.optError ? app.healthColour.bad : app.healthColour.warn; textFormat: Text.PlainText
+                text: app.optError || (app.s.paused === "on" ? "It's paused, because you're on battery. Changes show once it plays again." : "")
+            }
+            ListView {
+                id: optList
+                Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 12; boundsBehavior: Flickable.StopAtBounds
+                QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: optBar }
+                readonly property string wanted: optFind.visible ? optFind.text.trim().toLowerCase() : ""
+                model: wanted === "" ? app.optRows : app.optRows.filter(o => o.kind !== "title" && o.name.toLowerCase().indexOf(wanted) >= 0)
+                delegate: RowLayout {
+                    id: od
+                    required property var modelData
+                    readonly property var value: { var v = app.optValues[modelData.key]; return v === undefined ? modelData.value : v }
+                    width: optList.width - optBar.width - 6; spacing: Kirigami.Units.largeSpacing
+                    QQC2.Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: od.modelData.name
+                        readonly property bool heading: od.modelData.kind === "title"
+                        font.bold: heading; color: heading ? app.accentText : app.ink; topPadding: heading ? 10 : 0
+                    }
+                    Loader {
+                        Layout.alignment: Qt.AlignVCenter
+                        sourceComponent: ({ bool: optSwitch, slider: optSlider, color: optColour, combo: optChoice, textinput: optText })[od.modelData.kind] || null
+                    }
+                    Component { id: optSwitch; QQC2.Switch { Accessible.name: od.modelData.name; checked: od.value === true; onToggled: app.setOption(od.modelData.key, checked ? "on" : "off") } }
+                    Component {
+                        id: optSlider
+                        RowLayout {
+                            function show(v) { return String(Number(Number(v).toFixed(4))) }
+                            QQC2.Slider {
+                                id: os; implicitWidth: 180; Accessible.name: od.modelData.name
+                                from: od.modelData.low; to: od.modelData.high; stepSize: od.modelData.step; value: od.value
+                                onPressedChanged: if (!pressed) send()
+                                onMoved: if (!pressed) later.restart()          // arrow keys and the wheel
+                                function send() { later.stop(); if (value !== od.value) app.setOption(od.modelData.key, String(value)) }
+                                Timer { id: later; interval: 400; onTriggered: os.send() }
+                            }
+                            QQC2.TextField {
+                                id: on; implicitWidth: 74; horizontalAlignment: Text.AlignRight; Accessible.name: od.modelData.name
+                                text: parent.show(os.value)
+                                onEditingFinished: { var n = Number(text.replace(",", ".")); if (text.trim() !== "" && isFinite(n) && n !== Number(parent.show(od.value))) app.setOption(od.modelData.key, String(n)); text = Qt.binding(() => parent.show(os.value)) }
+                            }
+                        }
+                    }
+                    Component {
+                        id: optColour
+                        QQC2.Button {
+                            implicitWidth: 74; implicitHeight: 32; Accessible.name: od.modelData.name + ", " + od.value
+                            Rectangle { anchors.fill: parent; anchors.margins: 7; radius: 3; color: String(od.value); border.width: 1; border.color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.35) }
+                            onClicked: {
+                                var key = od.modelData.key, was = String(od.value)       // (the row may be gone when the colour window closes)
+                                app.run("kdialog --title 'Colour' --getcolor --default " + app.quote(was), (code, out) => {
+                                    var h = out.trim(); if (code === 0 && /^#[0-9a-fA-F]{6}$/.test(h) && h.toLowerCase() !== was) app.setOption(key, h) })
+                            }
+                        }
+                    }
+                    Component {
+                        id: optChoice
+                        QQC2.ComboBox { implicitWidth: 220; Accessible.name: od.modelData.name; model: od.modelData.labels; currentIndex: od.value; onActivated: i => app.setOption(od.modelData.key, String(i)) }
+                    }
+                    Component {
+                        id: optText
+                        QQC2.TextField { implicitWidth: 260; maximumLength: 2000; Accessible.name: od.modelData.name; text: String(od.value); onEditingFinished: if (text !== String(od.value)) app.setOption(od.modelData.key, text) }
+                    }
+                }
+            }
+        }
+    }
     property string dropping: ""        // the look about to be deleted
     Kirigami.PromptDialog {
         id: dropLook
@@ -823,7 +927,7 @@ QQC2.ApplicationWindow {
                         }
                         Setting {
                             name: "Match my wallpaper"
-                            about: "When your wallpaper is a picture of your own, the accent takes its main colour, and changes again whenever you change the picture. Dotware's own wallpapers keep the colour you have."
+                            about: "When your wallpaper is your own (a picture, video, web page or scene), the accent takes its main colour, and changes again whenever you change it. Dotware's own wallpapers keep the colour you have."
                             Toggle { key: "accent.wallpaper" }
                         }
                         Heading { text: "LIGHT AND DARK" }
@@ -922,7 +1026,11 @@ QQC2.ApplicationWindow {
                             visible: app.film
                             Setting {
                                 name: app.scene ? "Scene" : app.webPage ? "Web page" : "Video"; about: app.plain(app.s["wp.Title"] || "")
-                                DotButton { label: "Change"; glyph: app.glyphs.folder; enabled: app.busy === 0; onClicked: app.pickFilm(app.s.wallpaper) }
+                                Row {
+                                    spacing: 8
+                                    DotButton { visible: app.optRows.length > 0; label: "Settings"; onClicked: optBox.open() }
+                                    DotButton { label: "Change"; glyph: app.glyphs.folder; enabled: app.busy === 0; onClicked: app.pickFilm(app.s.wallpaper) }
+                                }
                             }
                             QQC2.Label {
                                 visible: (app.s["wp.VideoError"] || "") !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.bad

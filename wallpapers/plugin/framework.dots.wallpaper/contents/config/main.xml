@@ -35,5 +35,6 @@
     <entry name="WebPauseBattery" type="Bool"><default>true</default></entry>
     <entry name="WebFps" type="Int"><default>30</default></entry>
     <entry name="WebCost" type="Int"><default>-1</default></entry>
+    <entry name="WebOptions" type="Int"><default>0</default></entry>
   </group>
 </kcfg>

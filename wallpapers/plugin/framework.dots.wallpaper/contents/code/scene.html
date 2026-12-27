@@ -18,6 +18,11 @@ try {
     }).then(function (player) {
         dotware.sound = function (on) { player.setVolume(on ? 1 : 0) }
         dotware.sound(dotware.sounds)
+        dotware.changed = function (some) {
+            var values = {}
+            Object.keys(some).forEach(function (k) { values[k] = some[k].value })
+            player.setProperties(values)
+        }
         document.title = "dotware-ready"
     }, failed)
 } catch (e) { failed(e) }

@@ -15,11 +15,12 @@ from a terminal:
   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
   framework-dots-settings videos | webpages | scenes    the video, web page or scene wallpapers you have in Wallpaper Engine
+  framework-dots-settings options list|reset PAGE    options set PAGE KEY VALUE    a web page's or scene's own settings, as its maker made them
   framework-dots-settings charge-apply         puts your battery charge limit back (the battery widget runs it after login)
   framework-dots-settings charge-once on|off|tick|status   charge to full this time, then the limit comes back by itself
   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
 Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
-      accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
+      accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper of your own)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  fastfetch.logo (os: your system's own|framework|tuxedo|system76|thinkpad)  size (normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
       wallpaper (dots|video|web|scene|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
@@ -564,6 +565,21 @@ def engine_list(kind, endings):
         except (OSError, ValueError, LookupError, TypeError): pass
     return sorted(found, key=lambda v: v["title"].lower())
 
+def options(verb, page, key="", value=""):
+    """the settings a page's or scene's maker gave it (the wallpaper's options.py): prints them, after changing one or putting them all back"""
+    code = S + "/plasma/wallpapers/" + WALL + "/contents/code"
+    if not has(code + "/options.py"): raise Fail("The moving dot wallpaper isn't installed.")
+    sys.dont_write_bytecode = True; sys.path.insert(0, code)
+    import options as o
+    folder = o.root(os.path.realpath(page))
+    if verb != "list":
+        try: o.change(folder, key if verb == "set" else None, value)
+        except ValueError: raise Bad
+        except OSError as e: raise Fail("Couldn't save that: " + str(e.strerror))
+        try: wall_set("WebOptions", int(time.time() * 10) % 10 ** 9)       # tells the page, if it's showing
+        except Fail: pass
+    print(json.dumps(o.rows(folder)))
+
 def film_title(path):
     """what to call a video or page: its name in Wallpaper Engine, or its file (and for a page, which is nearly always
     called index.html, its folder)"""
@@ -616,7 +632,7 @@ def accent(v):
     if subprocess.call([BIN + "framework-dots-accent", v], start_new_session=True): raise Fail("")
 
 def accent_wallpaper(on):
-    """match the accent to a wallpaper picture: a watcher recolours when the picture changes"""
+    """match the accent to your own wallpaper: a watcher recolours when it changes"""
     if not on: return mark(CONF + "/wallpaper-accent", False)
     write(CONF + "/wallpaper-accent", "on\n"); units("enable", "--now", "framework-dots-wallaccent.path")
     subprocess.call([BIN + "framework-dots-wallaccent", "now"])
@@ -1195,6 +1211,10 @@ def main(a):
     elif cmd == "videos": print(json.dumps(engine_list("video", VIDEOS)))
     elif cmd == "scenes": print(json.dumps(engine_list("scene", SCENES)))
     elif cmd == "webpages": print(json.dumps(engine_list("web", (".html", ".htm"))))
+    elif cmd == "options" and (arg, len(a)) in (("list", 3), ("reset", 3), ("set", 5)):
+        try: options(arg, *a[2:])
+        except Bad: print("That setting can't be changed to that.", file=sys.stderr); return 2
+    elif cmd == "options": print("Use: options list PAGE | options set PAGE KEY VALUE | options reset PAGE", file=sys.stderr); return 2
     elif cmd == "doctor": os.execv(BIN + "framework-dots-doctor", ["framework-dots-doctor", *a[1:]])
     elif cmd == "look" and arg == "rules": rules_set(a[2]) if len(a) > 2 else rules_show()
     elif cmd == "look" and arg == "tick": looks_tick()

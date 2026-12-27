@@ -37,8 +37,10 @@
     window.cancelAnimationFrame = function (i) { if (!queue.delete(i)) gone.add(i) }
 
     // Settings: handed to the page once it says it's listening
+    var told = false
     function tell() {
         if (!listener) return
+        told = true
         try { if (listener.applyGeneralProperties) listener.applyGeneralProperties({ fps: fps }) } catch (e) { console.error(e) }
         try { if (listener.applyUserProperties) listener.applyUserProperties(JSON.parse(JSON.stringify(DOTWARE.settings))) } catch (e) { console.error(e) }
     }
@@ -57,7 +59,16 @@
             source.onerror = function () { source.close(); source = null; hear(silent) }
         } else if (!wanted && source) { source.close(); source = null; hear(silent) }
     }
-    window.dotware = { sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
+    // you changed some in Dot Settings: the page hears about those only, as in Wallpaper Engine
+    function change(all) {
+        var some = {}, any = false
+        Object.keys(all).forEach(function (k) { if (JSON.stringify(all[k]) !== JSON.stringify(DOTWARE.settings[k])) { some[k] = all[k]; any = true } })
+        DOTWARE.settings = all
+        if (!any) return
+        if (this.changed) this.changed(some)
+        if (told && listener && listener.applyUserProperties) try { listener.applyUserProperties(JSON.parse(JSON.stringify(some))) } catch (e) { console.error(e) }
+    }
+    window.dotware = { change: change, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
 
     // the rest of what pages may ask for: there, but with nothing to say
     ["wallpaperRegisterMediaStatusListener", "wallpaperRegisterMediaPropertiesListener", "wallpaperRegisterMediaThumbnailListener",

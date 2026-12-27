@@ -126,6 +126,7 @@ WallpaperItem {
             item.playing = Qt.binding(() => root.video && root.awake && !(lock.item && lock.item.locked))
             item.web = Qt.binding(() => root.web)
             item.page = Qt.binding(() => root.scene ? root.cfg.Scene : root.web ? root.cfg.Web : "")
+            item.options = Qt.binding(() => root.cfg.WebOptions)
             item.online = Qt.binding(() => root.cfg.WebOnline && !root.scene)
             item.fps = Qt.binding(() => Math.max(10, Math.min(60, root.cfg.WebFps)))
             item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5))

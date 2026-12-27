@@ -158,6 +158,13 @@ pages are heavy: Dot Settings shows what yours costs after a minute, and it paus
 with the scenes downloaded, and Qt WebEngine. Scenes are kept apart like web pages, and never get the internet. Most work, but some have parts
 missing, and clicks and the pointer don't reach them.
 
+**Their own settings:** many web pages and scenes come with settings, like a clock to switch off or a colour to pick. **Settings**, next to
+**Change** in Dot Settings, lists them. Changes show while it plays and are kept for each wallpaper; **Put back** undoes them all. Choosing your own
+pictures, folders and keyboard shortcuts isn't there yet, and what you've set in Wallpaper Engine itself isn't picked up.
+
+**Matching colours:** with **Match my wallpaper** on (Dot Settings → **Colours**), the accent takes the main colour of your picture, video, web
+page or scene. Pages and scenes go by their maker's preview picture, so a page without one keeps the colour you have.
+
 **Lyrics:** change their spot, size and lettering in the wallpaper's settings. To place them anywhere, or on another wallpaper, add the
 **Dot Board Lyrics** widget (click a line there to jump to it). The wallpaper's own lyrics step aside while it's there.
 
