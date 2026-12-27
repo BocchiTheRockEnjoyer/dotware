@@ -143,6 +143,11 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
 
+**My video:** in Dot Settings → **Desktop**, set **Wallpaper** to **My video**. Pick one of your Wallpaper Engine videos or any other video
+file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own. Its sound is off until you turn it on. It
+pauses behind windows that cover the desktop and while the screen is locked; **Pause on battery** is a switch. It needs Qt Multimedia
+(`qt6-multimedia` and `qt6-multimedia-ffmpeg` on Arch); without it, the dots stay. Wallpaper Engine's scenes and web pages don't work here.
+
 **Lyrics:** change their spot, size and lettering in the wallpaper's settings. To place them anywhere, or on another wallpaper, add the
 **Dot Board Lyrics** widget (click a line there to jump to it). The wallpaper's own lyrics step aside while it's there.
 

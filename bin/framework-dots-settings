@@ -14,6 +14,7 @@ from a terminal:
   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
+  framework-dots-settings videos               the video wallpapers you have in Wallpaper Engine
   framework-dots-settings charge-apply         puts your battery charge limit back (the battery widget runs it after login)
   framework-dots-settings charge-once on|off|tick|status   charge to full this time, then the limit comes back by itself
   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
@@ -21,8 +22,10 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  fastfetch.logo (os: your system's own|framework|tuxedo|system76|thinkpad)  size (normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
-      wallpaper (dots|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
-      wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)  dense (on|off: every board)
+      wallpaper (dots|video|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
+      wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)
+      wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoSound wp.VideoPauseBattery (on|off)
+       dense (on|off: every board)
       boards (card|bare|paper|round: the style of every board)
       dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)  city (for both)
       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  hz60 (on|off: 60 Hz on battery)
@@ -137,7 +140,8 @@ DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "lo
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True,
-                 "ShowWeather": False, "Lyrics": True}
+                 "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoSound": False,
+                 "VideoPauseBattery": False}
 
 def widget_set(types, key, value, missing=None):
     """one setting of every such widget"""
@@ -216,7 +220,8 @@ def plasma_get():
     var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", bell = "on", quiet = "none", fdim = "none", temps = "none", clock = "none", seen = {};
     function say(v, d) { if (v === undefined || v === null || v === "") v = d; return v === true || v === "true" ? "on" : off(v) ? "off" : v }
     desktops().forEach(function (d) {
-      if (d.wallpaperPlugin == wall) { if (wp != "dots") { wp = "dots"; d.currentConfigGroup = ["Wallpaper", wall, "General"];
+      if (d.wallpaperPlugin == wall) { if (wp != "dots" && wp != "video") { d.currentConfigGroup = ["Wallpaper", wall, "General"];
+        wp = say(d.readConfig("ShowVideo"), false) == "on" && String(d.readConfig("Video") || "") ? "video" : "dots";
         Object.keys(defaults).forEach(function (k) { o += "wp." + k + "=" + say(d.readConfig(k), defaults[k]) + "\\n" }) } }
       else if (wp == "other" && d.wallpaperPlugin == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
         if (String(d.readConfig("Image")).indexOf("dot-matrix-blackhole") >= 0) wp = "picture" }
@@ -494,12 +499,44 @@ def wallpaper_back():
     plasma("""var was = %s; desktops().forEach(function (d) { var w = was.filter(function (w) { return w[0] == d.id })[0] || was[0]; if (!w) return;
       d.wallpaperPlugin = w[1]; if (w[2]) { d.currentConfigGroup = ["Wallpaper", w[1], "General"]; d.writeConfig("Image", w[2]); d.reloadConfig() } })""" % js(was))
 
+def wallpaper_ours():
+    if "ok" not in plasma('desktops().forEach(function (d) { d.wallpaperPlugin = %s }); print("ok")' % js(WALL)): raise Fail("Plasma didn't answer.")
+
+VIDEOS = (".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".wmv")
+def video(path):
+    """My video: shows this file, on every screen"""
+    path = os.path.expanduser(path)
+    if not path.isprintable() or not path.lower().endswith(VIDEOS): raise Fail("That isn't a video file (%s)." % " ".join(VIDEOS))
+    if not os.path.isabs(path) or not os.path.isfile(path): raise Fail("That video isn't there any more.")
+    wallpaper_keep(); wallpaper_ours()
+    if plasma_get().get("wp.Video") == path: wall_set("ShowVideo", False)       # the same one: open it afresh, it may have been away
+    wall_set("Video", path); wall_set("ShowVideo", True)
+
+def videos():
+    """your Wallpaper Engine videos, from every Steam library: [{title, file, preview}]"""
+    libs, found = set(), []
+    for steam in (S + "/Steam", HOME + "/.steam/steam", HOME + "/.var/app/com.valvesoftware.Steam/.local/share/Steam"):
+        libs.update(os.path.realpath(p) for p in [steam] + re.findall(r'"path"\s+"([^"]+)"', read(steam + "/steamapps/libraryfolders.vdf")))
+    for project in (p for lib in sorted(libs) for p in glob.glob(glob.escape(lib) + "/steamapps/workshop/content/431960/*/project.json")):
+        folder = os.path.dirname(project)
+        try:
+            with open(project, encoding="utf-8-sig", errors="replace") as f: d = json.load(f)
+            file, preview = os.path.join(folder, str(d["file"])), os.path.join(folder, str(d.get("preview") or ""))
+            if str(d["type"]).lower() == "video" and file.lower().endswith(VIDEOS) and os.path.isfile(file):
+                found.append({"title": str(d.get("title") or "Untitled"), "file": file, "preview": preview if os.path.isfile(preview) else ""})
+        except (OSError, ValueError, LookupError, TypeError): pass
+    return sorted(found, key=lambda v: v["title"].lower())
+
 def wallpaper(v):
-    if pick(v, "dots", "picture", "other") == "other": return wallpaper_back()
+    if pick(v, "dots", "video", "picture", "other") == "other": return wallpaper_back()
+    if v == "video":
+        now = plasma_get().get("wp.Video", "")
+        if not now: raise Fail("Choose a video first.")
+        return video(now)
     wallpaper_keep()
     if v == "dots":
-        if "ok" not in plasma('desktops().forEach(function (d) { d.wallpaperPlugin = %s }); print("ok")' % js(WALL)): raise Fail("Plasma didn't answer.")
-        return
+        wallpaper_ours()
+        return wall_set("ShowVideo", False)
     f = HOME + "/Pictures/Wallpapers/dot-matrix-blackhole%s.png" % ("-light" if is_light() else "")
     if not has(f): raise Fail("The black hole picture isn't in ~/Pictures/Wallpapers.")
     if quiet("plasma-apply-wallpaperimage", f): raise Fail("Plasma couldn't set the wallpaper.")
@@ -779,7 +816,9 @@ KEYS = {
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
     "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
-    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseBattery", "HearMusic", "ShowWeather", "Lyrics")},
+    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseBattery", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery")},
+    "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
+    "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
     **{"fx." + x: lambda v, x=x: animation(x, is_on(v)) for x in KDE_FX},
 }
 
@@ -796,7 +835,7 @@ def change(key, v):
 # changes how things look (LOOK_KEYS), and using one sets each through change(), so a shared file can't do anything else.
 LOOKS, READY, BEFORE = CONF + "/looks", STATE + "/looks", STATE + "/look-before.json"
 LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.Lyrics",
-             "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
+             "wp.VideoLook", "wp.VideoColour", "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
           + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile")) or k == "layout"]
 
 def look_read(path):
@@ -832,7 +871,7 @@ def settable(key, v, own=False):
 def look_save(path, own=False):
     now = get()
     d = {k: now[k] for k in LOOK_KEYS if settable(k, now.get(k, ""), own)}
-    if d.get("wallpaper") != "dots": d = {k: v for k, v in d.items() if not k.startswith("wp.")}
+    if d.get("wallpaper") not in ("dots", "video"): d = {k: v for k, v in d.items() if not k.startswith("wp.")}
     write(path, json.dumps({"look": d}, indent=1) + "\n")
 
 def look_use(d, undo=False):
@@ -843,7 +882,7 @@ def look_use(d, undo=False):
     # a pattern can only be set once the moving wallpaper is there, so the order is LOOK_KEYS'
     todo = [k for k in LOOK_KEYS if k in d and d[k].lower() != now.get(k, "").lower() and (now.get(k) != "none")
             and not (k.startswith("w.") and now.get(k, "mixed") == "mixed")]    # not there, or two with a layout each: left alone
-    if not d.get("wallpaper", now["wallpaper"]) == "dots": todo = [k for k in todo if not k.startswith("wp.")]
+    if d.get("wallpaper", now["wallpaper"]) not in ("dots", "video"): todo = [k for k in todo if not k.startswith("wp.")]
     for k in todo:
         try: change(k, d[k])
         except (Bad, Fail): failed.append(k)
@@ -1006,7 +1045,7 @@ def setup_line():
     elif s.get("mode") == "light": a += ["--mode", "light"]
     if s.get("accent.wallpaper") == "on": a += ["--accent", "wallpaper"]
     elif re.fullmatch("#[0-9a-fA-F]{6}", s.get("accent", "")): a += ["--accent", "'" + s["accent"].lower() + "'"]
-    if s.get("wallpaper") == "dots":
+    if s.get("wallpaper") in ("dots", "video"):       # (a video is a file of yours, so this can only say the dots)
         add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life", "jet")
         if s.get("wp.Lyrics") == "off": a.append("--no-lyrics")
         if s.get("wp.HearMusic") == "off": a.append("--no-wallpaper-music")
@@ -1099,6 +1138,7 @@ def main(a):
     elif cmd == "speakers":
         now, names = speakers(); print("speakers=" + now)
         if names is not None: print("speakers.list=" + "|".join(names))
+    elif cmd == "videos": print(json.dumps(videos()))
     elif cmd == "doctor": os.execv(BIN + "framework-dots-doctor", ["framework-dots-doctor", *a[1:]])
     elif cmd == "look" and arg == "rules": rules_set(a[2]) if len(a) > 2 else rules_show()
     elif cmd == "look" and arg == "tick": looks_tick()
