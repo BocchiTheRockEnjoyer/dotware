@@ -15,8 +15,16 @@ WallpaperItem {
     Behavior on mode { NumberAnimation { duration: 450; easing.type: Easing.InOutSine } }
     function mix(a, b, t) { a = Qt.color(a); b = Qt.color(b); return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }
     accentColor: scheme.accent
-    // My video, in place of the dots. If it can't play (no Qt Multimedia, or the file has gone) the dots come back.
-    readonly property bool wantVideo: root.cfg.ShowVideo && root.cfg.Video !== ""
+    // My video or a web page, in place of the dots. If it can't be shown (the file has gone, or Qt Multimedia or Qt
+    // WebEngine isn't there) the dots come back, and Dot Settings says so.
+    readonly property bool web: root.cfg.ShowWeb && root.cfg.Web !== ""
+    readonly property bool wantVideo: web || (root.cfg.ShowVideo && root.cfg.Video !== "")
+    readonly property bool noVideo: wantVideo && !video
+    Timer { interval: 1500; running: root.noVideo !== (root.cfg.VideoError !== ""); onTriggered: root.note("VideoError", root.noVideo ? "failed" : "") }
+    // for Dot Settings, which reads it from the settings file
+    function note(key, value) { root.configuration[key] = value; root.configuration.writeConfig() }
+    readonly property int webCost: film.item ? film.item.cost : -1
+    onWebCostChanged: if (webCost >= 0 && Math.abs(webCost - root.cfg.WebCost) >= 5) note("WebCost", webCost)
     readonly property bool video: wantVideo && film.status !== Loader.Error && !(film.item && film.item.failed)
     readonly property bool dottedVideo: root.cfg.VideoLook === "dots"
     // a path as a link: a # or % in a file's name would otherwise cut it short
@@ -35,13 +43,13 @@ WallpaperItem {
         source: "Covered.qml"
         onLoaded: item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
     }
-    Loader { id: power; active: root.video ? root.cfg.VideoPauseBattery : root.cfg.PauseBattery; source: "Battery.qml" }
+    Loader { id: power; active: root.wantVideo ? (root.web ? root.cfg.WebPauseBattery : root.cfg.VideoPauseBattery) : root.cfg.PauseBattery; source: "Battery.qml" }
     Loader { id: sky; active: root.cfg.ShowWeather && !root.video; source: "Weather.qml" }
     readonly property string chosen: ["swirl", "dunes", "dive", "jet", "life"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     // Auto: a tall (portrait) screen shows the jet, whatever is picked for the wide ones
     readonly property bool tall: root.height > root.width * 1.05
     readonly property string pattern: root.cfg.AutoTall && tall ? "jet" : chosen
-    Loader { id: musicWatch; active: !root.video && ["dunes", "dive", "jet", "life"].indexOf(root.pattern) >= 0; source: "Music.qml" }
+    Loader { id: musicWatch; active: root.web || !root.video && ["dunes", "dive", "jet", "life"].indexOf(root.pattern) >= 0; source: "Music.qml" }
     // Hearing the music (dunes, and the disc once the dive is wanted): only while it plays and at least half of the desktop can be seen, so the sound
     // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
     readonly property bool hearing: root.cfg.HearMusic && (root.pattern === "dunes" || root.pattern === "jet" || root.pattern === "life" || (root.pattern === "dive" && dots.diveWant)) && root.visible && !!(musicWatch.item && musicWatch.item.playing)
@@ -113,9 +121,14 @@ WallpaperItem {
         active: root.wantVideo; visible: root.video
         source: "Video.qml"
         onLoaded: {
-            item.file = Qt.binding(() => root.link(root.cfg.Video))
+            item.file = Qt.binding(() => root.web ? "" : root.link(root.cfg.Video))
             item.playing = Qt.binding(() => root.video && root.awake && !(lock.item && lock.item.locked))
-            item.sound = Qt.binding(() => root.cfg.VideoSound)
+            item.web = Qt.binding(() => root.web)
+            item.page = Qt.binding(() => root.web ? root.cfg.Web : "")
+            item.online = Qt.binding(() => root.cfg.WebOnline)
+            item.fps = Qt.binding(() => Math.max(10, Math.min(60, root.cfg.WebFps)))
+            item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5))
+            item.sound = Qt.binding(() => root.web ? root.cfg.WebSound : root.cfg.VideoSound)
             item.rate = Qt.binding(() => root.cfg.Speed / 100)
             item.gain = Qt.binding(() => root.cfg.Brightness / 100)
             item.dotted = Qt.binding(() => root.dottedVideo)

@@ -39,7 +39,17 @@ Kirigami.FormLayout {
     property alias cfg_VideoSound: videoSound.checked; property bool cfg_VideoSoundDefault
     property alias cfg_VideoPauseBattery: videoBattery.checked; property bool cfg_VideoPauseBatteryDefault
 
-    QQC2.CheckBox { id: showVideo; Kirigami.FormData.label: "My video:"; text: "Show a video instead of the moving dots" }
+    property string cfg_VideoError; property string cfg_VideoErrorDefault
+    property int cfg_WebCost; property int cfg_WebCostDefault
+    property alias cfg_ShowWeb: showWeb.checked; property bool cfg_ShowWebDefault
+    property alias cfg_Web: webPage.text; property string cfg_WebDefault
+    property alias cfg_WebOnline: webOnline.checked; property bool cfg_WebOnlineDefault
+    property alias cfg_WebSound: webSound.checked; property bool cfg_WebSoundDefault
+    property alias cfg_WebPauseBattery: webBattery.checked; property bool cfg_WebPauseBatteryDefault
+    property alias cfg_WebFps: webFps.value; property int cfg_WebFpsDefault
+    readonly property bool film: showVideo.checked || showWeb.checked
+
+    QQC2.CheckBox { id: showVideo; onToggled: if (checked) showWeb.checked = false; Kirigami.FormData.label: "My video:"; text: "Show a video instead of the moving dots" }
     RowLayout {
         visible: showVideo.checked
         QQC2.TextField { id: video; placeholderText: "Choose a video"; Layout.preferredWidth: Kirigami.Units.gridUnit * 16 }
@@ -50,16 +60,30 @@ Kirigami.FormLayout {
             onAccepted: video.text = decodeURIComponent(String(selectedFile).replace(/^file:\/\//, ""))
         }
     }
+    QQC2.CheckBox { id: showWeb; onToggled: if (checked) showVideo.checked = false; Kirigami.FormData.label: "Web page:"; text: "Show a web page instead of the moving dots" }
+    RowLayout {
+        visible: showWeb.checked
+        QQC2.TextField { id: webPage; placeholderText: "Choose a page (.html)"; Layout.preferredWidth: Kirigami.Units.gridUnit * 16 }
+        QQC2.Button { icon.name: "document-open"; text: "Choose…"; onClicked: pickPage.open() }
+        FileDialog {
+            id: pickPage
+            nameFilters: ["Web pages (*.html *.htm)"]
+            onAccepted: webPage.text = decodeURIComponent(String(selectedFile).replace(/^file:\/\//, ""))
+        }
+    }
+    QQC2.SpinBox { id: webFps; visible: showWeb.checked; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
+    QQC2.CheckBox { id: webOnline; visible: showWeb.checked; text: "Let it use the internet (only for pages you trust)" }
+    QQC2.CheckBox { id: webSound; visible: showWeb.checked; text: "Play its sound" }
+    QQC2.CheckBox { id: webBattery; visible: showWeb.checked; text: "Pause it on battery" }
     QQC2.ComboBox {
-        id: videoLook
-        visible: showVideo.checked
+        visible: page.film
         textRole: "text"; valueRole: "value"
         model: [{ text: "As it is", value: "plain" }, { text: "Drawn in dots", value: "dots" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoLook))
         onActivated: page.cfg_VideoLook = currentValue
     }
     QQC2.ComboBox {
-        visible: showVideo.checked && page.cfg_VideoLook === "dots"
+        visible: page.film && page.cfg_VideoLook === "dots"
         textRole: "text"; valueRole: "value"
         model: [{ text: "Dots in your accent colour", value: "accent" }, { text: "Dots in the video's own colours", value: "own" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoColour))
@@ -68,7 +92,7 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: videoSound; visible: showVideo.checked; text: "Play its sound" }
     QQC2.CheckBox { id: videoBattery; visible: showVideo.checked; text: "Pause it on battery" }
     QQC2.ComboBox {
-        visible: !showVideo.checked
+        visible: !page.film
         Kirigami.FormData.label: "Pattern:"
         textRole: "text"; valueRole: "value"
         model: [{ text: "Black hole", value: "blackhole" }, { text: "Swirl", value: "swirl" },
@@ -81,12 +105,12 @@ Kirigami.FormLayout {
     }
     RowLayout { Kirigami.FormData.label: "Speed:"; QQC2.Slider { id: speed; from: 25; to: 200; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: speed.value + "%" } }
     RowLayout { Kirigami.FormData.label: "Brightness:"; QQC2.Slider { id: bright; from: 40; to: 250; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: bright.value + "%" } }
-    QQC2.SpinBox { id: fps; visible: !showVideo.checked; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
+    QQC2.SpinBox { id: fps; visible: !page.film; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
     QQC2.CheckBox { id: covered; Kirigami.FormData.label: "Pause:"; text: "When windows cover the desktop (maximised, full screen or side by side)" }
-    QQC2.CheckBox { id: battery; visible: !showVideo.checked; text: "On battery" }
-    QQC2.CheckBox { id: autoTall; visible: !showVideo.checked; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
-    QQC2.CheckBox { id: sky; visible: !showVideo.checked; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
-    QQC2.CheckBox { id: hear; visible: !showVideo.checked; Kirigami.FormData.label: "Music:"; text: "Move with the beat: Dunes, the disc, the jet and Life (listens only while music plays and you can see the desktop)" }
+    QQC2.CheckBox { id: battery; visible: !page.film; text: "On battery" }
+    QQC2.CheckBox { id: autoTall; visible: !page.film; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
+    QQC2.CheckBox { id: sky; visible: !page.film; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
+    QQC2.CheckBox { id: hear; visible: !page.film; Kirigami.FormData.label: "Music:"; text: "Move with the beat: Dunes, the disc, the jet and Life (listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: lyrics; Kirigami.FormData.label: "Lyrics:"; text: "Show the playing song's lyrics (from lrclib.net)" }
     QQC2.ComboBox {
         enabled: lyrics.checked

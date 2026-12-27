@@ -66,8 +66,8 @@ only the extras ask for your password.
 - **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser
 - **Moving wallpaper:** a black hole, swirl, dunes, jet, Game of Life or the weather. Most move with your music, with the song's lyrics
   in time
-- **My video:** your own video as the wallpaper, as it is or redrawn in dots, with the lyrics on top. Lists your Wallpaper Engine
-  videos too
+- **My video or web page:** your own as the wallpaper, as it is or redrawn in dots, with the lyrics on top. Lists the ones you
+  have in Wallpaper Engine too
 - **Windows:** they form from dots, dissolve, and pour into the dock, with an optional [glow](docs/USAGE.md#window-glow) around the one
   you're using
 - **[Dot Search](docs/USAGE.md#dot-search):** apps, files and what's inside them, settings, bookmarks, maths, timers and more, with a

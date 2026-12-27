@@ -1,15 +1,21 @@
 import QtQuick
 import QtQuick.Window
 
-// My video: a video file as the wallpaper, as it is or redrawn as dots (sources/wallpaper/film.frag)
+// My video, or a web page: as it is or redrawn as dots (sources/wallpaper/film.frag)
 Item {
     id: v
-    property alias file: film.file
-    property alias playing: film.shouldPlay
-    property alias sound: film.sound
-    property alias rate: film.rate
-    readonly property alias failed: film.failed
-    function retry() { film.retry() }
+    property bool web: false             // a web page (Web.qml), not a video (FadePlayer.qml)
+    property string page: ""
+    property bool online: false
+    property int fps: 30
+    property bool hearing: false
+    readonly property int cost: web && film.item ? film.item.cost : -1
+    property url file
+    property bool playing: false
+    property bool sound: false
+    property real rate: 1
+    readonly property bool failed: film.status === Loader.Error || !!(film.item && film.item.failed)
+    function retry() { if (film.item) film.item.retry() }
     property bool dotted: false
     property bool own: false             // the dots take the video's own colours, not the accent
     property color accent: "#f3531a"
@@ -22,7 +28,24 @@ Item {
     readonly property real dpr: Screen.devicePixelRatio || 1
 
     Rectangle { anchors.fill: parent; color: v.dotted ? v.background : "black" }
-    FadePlayer { id: film; anchors.fill: parent }
+    Loader {
+        id: film
+        anchors.fill: parent
+        source: v.web ? "Web.qml" : "FadePlayer.qml"
+        onLoaded: {
+            item.shouldPlay = Qt.binding(() => v.playing)
+            item.sound = Qt.binding(() => v.sound)
+            if (v.web) {
+                item.online = Qt.binding(() => v.online)
+                item.fps = Qt.binding(() => v.fps)
+                item.hearing = Qt.binding(() => v.hearing)
+                item.page = Qt.binding(() => v.page)
+            } else {
+                item.rate = Qt.binding(() => v.rate)
+                item.file = Qt.binding(() => v.file)
+            }
+        }
+    }
     // four by four samples a dot, averaged on the graphics card (the third mipmap)
     ShaderEffectSource {
         id: small

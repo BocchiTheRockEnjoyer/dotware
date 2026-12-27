@@ -25,5 +25,13 @@
     <entry name="VideoColour" type="String"><default>accent</default></entry>
     <entry name="VideoSound" type="Bool"><default>false</default></entry>
     <entry name="VideoPauseBattery" type="Bool"><default>false</default></entry>
+    <entry name="VideoError" type="String"><default></default></entry>
+    <entry name="ShowWeb" type="Bool"><default>false</default></entry>
+    <entry name="Web" type="String"><default></default></entry>
+    <entry name="WebOnline" type="Bool"><default>false</default></entry>
+    <entry name="WebSound" type="Bool"><default>false</default></entry>
+    <entry name="WebPauseBattery" type="Bool"><default>true</default></entry>
+    <entry name="WebFps" type="Int"><default>30</default></entry>
+    <entry name="WebCost" type="Int"><default>-1</default></entry>
   </group>
 </kcfg>

@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+# Dotware wallpaper: hands a web page wallpaper its own files, and nothing else.
+#
+# A page opened straight from the disk could read your other files. So the page is served from here instead, on 127.0.0.1
+# under a random name: it can only ask for what's in its own folder. Unless you allow it, every answer also tells the
+# browser engine to refuse anything from anywhere else (a Content-Security-Policy), so the page can't use the internet.
+# (One gap: that rule doesn't cover video calls, WebRTC. page.js takes those away, but a page made to get round it could still
+# send a few bytes out. It has nothing of yours to send: only its own files, and how loud the music is.)
+# It also gives pages that move to music the loudness of 64 notes, low to high, 30 times a second (Wallpaper Engine's own
+# way), only while the wallpaper asks for it; no sound is kept or sent anywhere.
+# It quits with Plasma, or when the wallpaper stops saying it's still there.
+#
+# usage: web.py PORT NAME PAGE.html online|offline
+import array, cmath, http.server, json, math, mimetypes, os, re, subprocess, sys, threading, time, urllib.parse
+
+PORT, NAME, PAGE, ONLINE = int(sys.argv[1]), sys.argv[2], os.path.realpath(sys.argv[3]), sys.argv[4] == "online"
+PARENT = os.getppid()
+POLICY = ("default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'self'; base-uri 'self'; "
+          "object-src 'none'")
+for ext, kind in ((".js", "text/javascript"), (".mjs", "text/javascript"), (".wasm", "application/wasm"), (".json", "application/json"),
+                  (".woff2", "font/woff2"), (".webm", "video/webm"), (".mp4", "video/mp4"), (".ogg", "audio/ogg")):
+    mimetypes.add_type(kind, ext)
+
+# the wallpaper's folder: where its project.json is (the page itself can be deeper), or just the page's own
+ROOT = os.path.dirname(PAGE)
+for up in (ROOT, os.path.dirname(ROOT), os.path.dirname(os.path.dirname(ROOT))):
+    if os.path.isfile(up + "/project.json"):
+        ROOT = up
+        break
+seen = time.monotonic()
+
+
+def settings():
+    """the page's own settings, as its maker left them"""
+    try:
+        with open(ROOT + "/project.json", encoding="utf-8-sig", errors="replace") as f:
+            found = json.load(f)["general"]["properties"]
+        return {k: v for k, v in found.items() if isinstance(v, dict)}
+    except (OSError, ValueError, LookupError, TypeError, AttributeError):
+        return {}
+
+
+# ---- how much processor time the browser engine's processes are using ----
+def engine_time():
+    """seconds used so far by every QtWebEngine process under this Plasma"""
+    stat = {}
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open("/proc/%s/stat" % pid) as f:
+                line = f.read()
+        except OSError:
+            continue
+        rest = line[line.rindex(")") + 2:].split()
+        stat[int(pid)] = (line[line.index("(") + 1:line.rindex(")")], int(rest[1]), int(rest[11]) + int(rest[12]))
+    total = 0
+    for pid, (name, up, used) in stat.items():
+        if not name.startswith("QtWebEngine"):
+            continue
+        while up in stat and up != PARENT:
+            up = stat[up][1]
+        if up == PARENT:
+            total += used
+    return total / os.sysconf("SC_CLK_TCK")
+
+
+# ---- the music ----
+RATE, SIZE, NOTES = 16000, 512, 64
+
+
+def fft(x):
+    n = len(x)
+    if n == 1:
+        return x
+    even, odd = fft(x[::2]), fft(x[1::2])
+    turned = [TURN[n][k] * odd[k] for k in range(n // 2)]
+    return [e + o for e, o in zip(even, turned)] + [e - o for e, o in zip(even, turned)]
+
+
+TURN = {n: [cmath.exp(-2j * math.pi * k / n) for k in range(n // 2)] for n in (2 ** i for i in range(1, 10))}
+SOFT = [0.5 - 0.5 * math.cos(2 * math.pi * i / SIZE) for i in range(SIZE)]
+EDGES = [40 * (7600 / 40) ** (i / NOTES) * SIZE / RATE for i in range(NOTES + 1)]
+
+
+def notes(tap):
+    """the loudness of each note, 0 to 1, for every thirtieth of a second of sound"""
+    hop, last, peak = RATE // 30, array.array("h", bytes(SIZE * 2)), 200.0
+    while True:
+        raw = tap.stdout.read(hop * 2)
+        if len(raw) < hop * 2:
+            return
+        last = (last + array.array("h", raw))[-SIZE:]
+        if not any(raw):
+            yield [0.0] * NOTES
+            continue
+        f = [abs(v) for v in fft([a * b for a, b in zip(last, SOFT)])[:SIZE // 2]]
+        out = []
+        for i in range(NOTES):
+            a, b = EDGES[i], EDGES[i + 1]
+            if b - a < 1:       # low notes are closer together than what can be told apart: in between two of them
+                k = int(a)
+                v = f[k] + (f[k + 1] - f[k]) * (a - k)
+            else:
+                v = max(f[int(a):int(b) + 1])
+            out.append(v * (1 + i / NOTES * 2))        # high notes are always quieter
+        peak = max(peak * 0.995, max(out), 200.0)
+        yield [min(1.0, (v / peak) ** 0.7) for v in out]
+
+
+class Page(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def head(self, code, kind="text/plain; charset=utf-8", size=0, **more):
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        if size is not None:
+            self.send_header("Content-Length", str(size))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-DNS-Prefetch-Control", "off")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-cache")
+        if not ONLINE:
+            self.send_header("Content-Security-Policy", POLICY)
+        for k, v in more.items():
+            self.send_header(k.replace("_", "-"), v)
+        self.end_headers()
+
+    def text(self, body, kind="text/plain; charset=utf-8"):
+        body = body.encode()
+        self.head(200, kind, len(body))
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        global seen
+        path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+        # only our own page knows the name, and only this address (not a website pointed at it)
+        if self.headers.get("Host") != "127.0.0.1:%d" % PORT or not path.startswith("/" + NAME + "/"):
+            return self.head(404)
+        path = path[len(NAME) + 2:]
+        if path == ".dotware/ready":
+            seen = time.monotonic()
+            with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "page.js"), encoding="utf-8") as f:
+                code = f.read()          # (QML may not read files itself)
+            return self.text(json.dumps({"page": urllib.parse.quote(os.path.relpath(PAGE, ROOT)), "settings": settings(), "code": code}))
+        if path == ".dotware/here":
+            seen = time.monotonic()
+            return self.text("%.2f" % engine_time())
+        if path == ".dotware/music":
+            return self.music()
+        file = os.path.realpath(os.path.join(ROOT, path))
+        if "\0" in path or not file.startswith(ROOT.rstrip("/") + "/") or not os.path.isfile(file):
+            return self.head(404)
+        self.file(file)
+
+    def file(self, file):
+        kind = mimetypes.guess_type(file)[0] or "application/octet-stream"
+        if kind.startswith("text/") and kind != "text/javascript" and "charset" not in kind:
+            kind += "; charset=utf-8" if utf8(file) else ""
+        try:
+            f = open(file, "rb")
+        except OSError:
+            return self.head(404)
+        with f:
+            size = os.fstat(f.fileno()).st_size
+            # a part of it, which is how videos and sounds are played
+            part = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+            if part and any(part.groups()):
+                a, b = part.groups()
+                start, end = (int(a), min(int(b or size - 1), size - 1)) if a else (max(0, size - int(b)), size - 1)
+                if start > end:
+                    return self.head(416, Content_Range="bytes */%d" % size)
+                self.head(206, kind, end - start + 1, Content_Range="bytes %d-%d/%d" % (start, end, size), Accept_Ranges="bytes")
+            else:
+                start, end = 0, size - 1
+                self.head(200, kind, size, Accept_Ranges="bytes")
+            if self.command == "HEAD":
+                return
+            f.seek(start)
+            left = end - start + 1
+            while left > 0:
+                some = f.read(min(left, 262144))
+                if not some:
+                    self.close_connection = True
+                    return
+                self.wfile.write(some)
+                left -= len(some)
+
+    def music(self):
+        self.close_connection = True
+        try:
+            from audio import graph_latency_ms       # (asks for the buffer size already in use, so the music doesn't hiccup)
+            tap = subprocess.Popen(["parec", "--device=@DEFAULT_MONITOR@", "--format=s16le", "--rate=%d" % RATE, "--channels=1",
+                                    "--latency-msec=%d" % graph_latency_ms(), "--client-name=Dotware wallpaper"],
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except (OSError, ImportError):
+            return self.head(404)
+        try:
+            self.head(200, "text/event-stream", None, Connection="close")
+            for n in notes(tap):
+                self.wfile.write(("data:" + ",".join("%d" % (v * 100) for v in n) + "\n\n").encode())
+        finally:
+            tap.kill()
+            tap.wait()
+
+
+def utf8(file):
+    """whether a page is in UTF-8 (older ones say for themselves what they're in)"""
+    try:
+        with open(file, "rb") as f:
+            f.read(200000).decode("utf-8")
+        return True
+    except UnicodeDecodeError as e:
+        return e.start > 199990
+    except OSError:
+        return False
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, *_):         # the page went away in the middle of an answer
+        pass
+
+
+def main():
+    if not os.path.isfile(PAGE):
+        sys.exit(2)
+    try:
+        server = Server(("127.0.0.1", PORT), Page)
+    except OSError:
+        sys.exit(3)                     # port taken: the wallpaper tries another
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    while os.getppid() == PARENT and time.monotonic() - seen < 100:
+        time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()

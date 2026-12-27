@@ -1,0 +1,153 @@
+import QtQuick
+import QtWebEngine
+import org.kde.plasma.plasma5support as P5Support
+
+// A web page as the wallpaper, Wallpaper Engine's included. ../code/web.py serves the page's own folder on 127.0.0.1 and
+// (unless online is on) has the browser engine refuse everything else; ../code/page.js gives it what Wallpaper Engine would.
+Item {
+    id: web
+    property string page: ""             // the path of its .html
+    property bool online: false
+    property bool sound: false
+    property int fps: 30
+    property bool shouldPlay: true       // otherwise it stops entirely, showing the last picture
+    property bool hearing: false         // music is playing, and it may listen
+    property bool failed: false
+    property int cost: -1                // the browser engine's work, in percent of one processor core (-1: not known yet)
+
+    property int port: 0
+    property string name: ""
+    property string base: ""             // the address of its folder, once the helper answers
+    property int tries: 0
+    property int crashes: 0
+    function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
+    function path(u) { return decodeURIComponent(String(u).replace(/^file:\/\//, "")) }
+    function get(what, done) {
+        var x = new XMLHttpRequest(), from = web.port
+        x.onreadystatechange = () => { if (x.readyState === XMLHttpRequest.DONE && from === web.port) done(x.status === 200 ? x.responseText : null) }
+        x.open("GET", what); x.send()
+    }
+
+    function stop() { dial.stop(); look.stop(); web.base = ""; cost = -1; if (helper.running) helper.disconnectSource(helper.running); helper.running = "" }
+    function start() {
+        stop(); failed = false
+        if (page === "") return
+        port = 20000 + Math.floor(Math.random() * 12000); name = ""
+        for (var i = 0; i < 4; i++) name += Math.floor((1 + Math.random()) * 0x100000000).toString(36)
+        helper.running = "exec python3 " + q(path(Qt.resolvedUrl("../code/web.py"))) + " " + port + " " + name + " " + q(page) + " " + (online ? "online" : "offline")
+        helper.connectSource(helper.running)
+        tries = 0; dial.start()
+    }
+    function retry() { crashes = 0; start() }
+    onPageChanged: again.restart()
+    onOnlineChanged: again.restart()
+    onFpsChanged: again.restart()
+    Timer { id: again; interval: 50; onTriggered: web.retry() }        // once, however many of these change together
+    Component.onDestruction: stop()
+
+    P5Support.DataSource {
+        id: helper
+        engine: "executable"
+        property string running: ""
+        onNewData: cmd => {        // it has quit
+            disconnectSource(cmd)
+            if (cmd !== running) return
+            running = ""
+            if (++web.crashes > 3) { web.stop(); web.failed = true } else { web.stop(); later.start() }
+        }
+    }
+    Timer { id: later; interval: 1500; onTriggered: web.start() }
+    // the helper needs a moment
+    Timer {
+        id: dial
+        interval: 200; repeat: true
+        onTriggered: {
+            if (++web.tries > 40) { web.stop(); web.failed = true; return }
+            var at = "http://127.0.0.1:" + web.port + "/" + web.name + "/"
+            web.get(at + ".dotware/ready", text => {
+                if (text === null || web.base !== "") return
+                dial.stop()
+                var r = JSON.parse(text)
+                view.code = "var DOTWARE = " + JSON.stringify({ online: web.online, fps: web.fps, settings: r.settings, music: at + ".dotware/music" }) + ";\n" + r.code
+                view.first = at + r.page; web.base = at; look.used = -1; look.start()
+            })
+        }
+    }
+    // says we're still here, and finds out what the page costs (once it has settled, then now and then)
+    Timer {
+        id: look
+        property real used: -1
+        property real at: 0
+        interval: 20000; repeat: true
+        onTriggered: web.get(web.base + ".dotware/here", text => {
+            if (text === null) return
+            var now = Date.now(), u = Number(text)
+            // stopped pages cost nothing, which isn't what we want to know
+            if (used >= 0 && web.shouldPlay && steady && now - at < 30000) web.cost = Math.round((u - used) * 100000 / (now - at))
+            used = u; at = now; steady = web.shouldPlay
+        })
+        property bool steady: false
+    }
+    onShouldPlayChanged: { look.steady = false; if (view.item) shouldPlay ? view.wake() : view.rest() }
+
+    Loader {
+        id: view
+        anchors.fill: parent
+        property string first: ""
+        property string code: ""
+        active: web.base !== ""
+        // Stopping: a picture of the page takes its place, and then the engine stops it completely (which it only does
+        // for a page that isn't shown). The picture is a ShaderEffectSource and not grabToImage(), which crashes Plasma when
+        // the page is taken away before it's done.
+        function rest() {
+            if (!item.loaded) return                 // it stops once it has something to show
+            giveUp.restart(); awake.stop()
+            picture.visible = true; picture.scheduleUpdate()
+        }
+        function freeze() { giveUp.stop(); if (item && !web.shouldPlay) { item.visible = false; item.lifecycleState = WebEngineView.LifecycleState.Frozen } }
+        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; awake.restart() }
+        Timer { id: giveUp; interval: 1500; onTriggered: view.freeze() }       // behind a window there may be no picture to take
+        Timer { id: awake; interval: 400; onTriggered: if (web.shouldPlay) picture.visible = false }
+        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; if (!web.shouldPlay) view.rest() } }
+        onActiveChanged: { picture.visible = false; settled.stop(); giveUp.stop(); awake.stop() }
+        sourceComponent: WebEngineView {
+            id: engine
+            property bool loaded: false
+            anchors.fill: parent
+            enabled: false                           // clicks are the desktop's
+            backgroundColor: "black"
+            audioMuted: !web.sound || !web.shouldPlay
+            profile: WebEngineProfile { offTheRecord: true }       // keeps nothing
+            settings.localContentCanAccessFileUrls: false; settings.localContentCanAccessRemoteUrls: false
+            settings.playbackRequiresUserGesture: false; settings.showScrollBars: false; settings.errorPageEnabled: false
+            settings.javascriptCanAccessClipboard: false; settings.javascriptCanOpenWindows: false; settings.pluginsEnabled: false
+            settings.webRTCPublicInterfacesOnly: true
+            Component.onCompleted: {
+                var s = WebEngine.script()
+                s.name = "dotware"; s.sourceCode = view.code; s.injectionPoint = WebEngineScript.DocumentCreation; s.worldId = WebEngineScript.MainWorld; s.runsOnSubFrames = true
+                userScripts.collection = [s]
+                url = view.first
+            }
+            readonly property bool hears: web.hearing && web.shouldPlay && loaded
+            onHearsChanged: runJavaScript("window.dotware && dotware.hear(" + hears + ")")
+            onLoadingChanged: i => {
+                if (i.status === WebEngineView.LoadSucceededStatus) settled.restart()
+                else if (i.status === WebEngineView.LoadFailedStatus && !loaded) { web.stop(); web.failed = true }
+            }
+            // the page may not go anywhere else, or ask you things
+            onNavigationRequested: r => { if (r.isMainFrame !== false && String(r.url).indexOf(web.base) !== 0) r.reject() }
+            onJavaScriptDialogRequested: r => { r.accepted = true; r.dialogReject() }
+            onContextMenuRequested: r => { r.accepted = true }
+            onFileDialogRequested: r => { r.accepted = true; r.dialogReject() }
+            onColorDialogRequested: r => { r.accepted = true; r.dialogReject() }
+            onAuthenticationDialogRequested: r => { r.accepted = true; r.dialogReject() }
+            onRenderProcessTerminated: { if (++web.crashes > 3) { web.stop(); web.failed = true } else { web.stop(); later.start() } }
+        }
+    }
+    ShaderEffectSource {
+        id: picture
+        anchors.fill: parent
+        visible: false; live: false; sourceItem: view.item
+        onScheduledUpdateCompleted: if (!web.shouldPlay) view.freeze()
+    }
+}

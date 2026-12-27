@@ -7,13 +7,14 @@ Canvas {
     property var set: ({})            // the look's settings
     property string wallpaper: "dots"  // the one on now, for a look that doesn't say
     readonly property bool light: set.mode ? set.mode === "light" : Kirigami.Theme.backgroundColor.hslLightness > 0.5
-    readonly property string pattern: (set.wallpaper || wallpaper) === "dots" ? set["wp.Pattern"] || "blackhole" : (set.wallpaper || wallpaper) === "video" ? "video" : "blackhole"
+    readonly property string pattern: (set.wallpaper || wallpaper) === "dots" ? set["wp.Pattern"] || "blackhole" : (set.wallpaper || wallpaper) === "video" ? "video" : (set.wallpaper || wallpaper) === "web" ? "web" : "blackhole"
     onSetChanged: requestPaint()
     onLightChanged: requestPaint()
     onPatternChanged: requestPaint()
     // how lit the dot at (x, y) is, 0 to 1; x runs from -1.7 to 1.7 and y from -1 to 1
     function lit(x, y) {
         var r = Math.hypot(x, y), a = Math.atan2(y, x), hash = Math.abs(Math.sin(x * 91.7 + y * 47.3) * 437.58) % 1
+        if (pattern === "web") return Math.abs(r - 0.7) < 0.07 || r < 0.7 && (Math.abs(x) < 0.05 || Math.abs(y) < 0.05 || Math.abs(Math.abs(x) - 0.38 * Math.sqrt(Math.max(0, 1 - y * y * 2))) < 0.06) ? 1 : 0.18 * hash     // a globe
         if (pattern === "video") return x > -0.45 && Math.abs(y) < (0.6 - x) * 0.62 ? 1 : 0.18 * hash       // a play button
         if (pattern === "swirl") return r > 1.5 ? 0 : Math.pow(0.5 + 0.5 * Math.sin(a * 2 - r * 6), 2) * (1.3 - r * 0.7)
         if (pattern === "dunes") { var top = 0.15 + 0.18 * Math.sin(x * 2.2 + 1) + 0.08 * Math.sin(x * 5); return y > top ? 0.35 + 0.6 * Math.exp(-(y - top) * 5) - 0.25 * hash : hash > 0.97 ? 0.5 : 0 }
