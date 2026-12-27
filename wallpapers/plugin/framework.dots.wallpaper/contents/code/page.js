@@ -49,7 +49,7 @@
     window.addEventListener("load", function () { setTimeout(tell, 0) })
 
     // Music: 64 notes, for the left and the right
-    window.wallpaperRegisterAudioListener = function (f) { if (typeof f === "function") ears.push(f); open() }
+    window.wallpaperRegisterAudioListener = function (f) { if (typeof f === "function") ears.push(f); else ears = []; open() }
     function hear(notes) { ears.forEach(function (f) { try { f(notes.slice()) } catch (e) { console.error(e) } }) }
     var wanted = false
     function open() {

@@ -152,9 +152,9 @@ class Page(http.server.BaseHTTPRequestHandler):
             seen = time.monotonic()
             with open(HERE + "/page.js", encoding="utf-8") as f:
                 code = f.read()          # (QML may not read files itself)
-            return self.text(json.dumps({"page": ".dotware/scene.html" if SCENE else urllib.parse.quote(os.path.relpath(PAGE, ROOT)), "settings": options.settings(ROOT), "code": code}))
+            return self.text(json.dumps({"page": ".dotware/scene.html" if SCENE else urllib.parse.quote(os.path.relpath(PAGE, ROOT)), "settings": given(), "code": code}))
         if path == ".dotware/settings":
-            return self.text(json.dumps(options.settings(ROOT)), "application/json")
+            return self.text(json.dumps(given()), "application/json")
         if path == "project.json" and os.path.isfile(ROOT + "/project.json"):
             return self.text(json.dumps(options.project(ROOT)), "application/json")      # with your changes: a scene reads them there
         if path == ".dotware/here":
@@ -239,6 +239,12 @@ class Page(http.server.BaseHTTPRequestHandler):
         finally:
             tap.kill()
             tap.wait()
+
+
+def given():
+    """the page's settings, with the one Wallpaper Engine adds itself for pages that move to music (some draw nothing without it)"""
+    music = options.inner(options.load(ROOT + "/project.json"), "general").get("supportsaudioprocessing") is True
+    return {**({"audioprocessing": {"type": "bool", "value": True}} if music else {}), **options.settings(ROOT)}
 
 
 def utf8(file):
