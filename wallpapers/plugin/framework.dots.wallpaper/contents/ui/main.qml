@@ -15,6 +15,12 @@ WallpaperItem {
     Behavior on mode { NumberAnimation { duration: 450; easing.type: Easing.InOutSine } }
     function mix(a, b, t) { a = Qt.color(a); b = Qt.color(b); return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }
     accentColor: scheme.accent
+    // My video, in place of the dots. If it can't play (no Qt Multimedia, or the file has gone) the dots come back.
+    readonly property bool wantVideo: root.cfg.ShowVideo && root.cfg.Video !== ""
+    readonly property bool video: wantVideo && film.status !== Loader.Error && !(film.item && film.item.failed)
+    readonly property bool dottedVideo: root.cfg.VideoLook === "dots"
+    // a path as a link: a # or % in a file's name would otherwise cut it short
+    function link(p) { return p.indexOf("file:") === 0 ? p : "file://" + p.split("/").map(encodeURIComponent).join("/") }
     // For desktop widgets that follow the dive (the lyrics board): how much of the disc shows, 0..1, or -1 when this
     // isn't the Black hole → Disc pattern. They find it by looking for this name on the desktop.
     readonly property real fdDisc: dots.diving ? dots.sand : -1
@@ -29,18 +35,18 @@ WallpaperItem {
         source: "Covered.qml"
         onLoaded: item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
     }
-    Loader { id: power; active: root.cfg.PauseBattery; source: "Battery.qml" }
-    Loader { id: sky; active: root.cfg.ShowWeather; source: "Weather.qml" }
+    Loader { id: power; active: root.video ? root.cfg.VideoPauseBattery : root.cfg.PauseBattery; source: "Battery.qml" }
+    Loader { id: sky; active: root.cfg.ShowWeather && !root.video; source: "Weather.qml" }
     readonly property string chosen: ["swirl", "dunes", "dive", "jet", "life"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     // Auto: a tall (portrait) screen shows the jet, whatever is picked for the wide ones
     readonly property bool tall: root.height > root.width * 1.05
     readonly property string pattern: root.cfg.AutoTall && tall ? "jet" : chosen
-    Loader { id: musicWatch; active: ["dunes", "dive", "jet", "life"].indexOf(root.pattern) >= 0; source: "Music.qml" }
+    Loader { id: musicWatch; active: !root.video && ["dunes", "dive", "jet", "life"].indexOf(root.pattern) >= 0; source: "Music.qml" }
     // Hearing the music (dunes, and the disc once the dive is wanted): only while it plays and at least half of the desktop can be seen, so the sound
     // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
     readonly property bool hearing: root.cfg.HearMusic && (root.pattern === "dunes" || root.pattern === "jet" || root.pattern === "life" || (root.pattern === "dive" && dots.diveWant)) && root.visible && !!(musicWatch.item && musicWatch.item.playing)
         && (!cover.item || cover.item.seen >= 0.5) && !(power.item && power.item.onBattery)
-    Loader { id: ears; active: root.cfg.HearMusic && ["dunes", "dive", "jet", "life"].indexOf(root.pattern) >= 0; source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
+    Loader { id: ears; active: !root.video && root.cfg.HearMusic && ["dunes", "dive", "jet", "life"].indexOf(root.pattern) >= 0; source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
     Connections { target: ears.item; function onHit(strength) { dots.burst(strength) } }
     // The pointer. On Plasma's desktop the icon and widget layers sit above the wallpaper and take mouse presses, and Qt
     // then sends hover to nothing underneath them, so the wallpaper never hears the pointer by itself. Two small helpers
@@ -92,11 +98,36 @@ WallpaperItem {
         : onBare ? root.mapFromItem(catcher, catcher.mouseX, catcher.mouseY)
         : root.mapFromItem(listenerIn, listener.point.position.x, listener.point.position.y)
 
+    readonly property bool awake: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !(power.item && power.item.onBattery)
+
+    Loader { id: lock; active: root.video; source: "Lock.qml" }
+    Loader {
+        id: film
+        anchors.fill: parent
+        active: root.wantVideo; visible: root.video
+        source: "Video.qml"
+        onLoaded: {
+            item.file = Qt.binding(() => root.link(root.cfg.Video))
+            item.playing = Qt.binding(() => root.awake && !(lock.item && lock.item.locked))
+            item.sound = Qt.binding(() => root.cfg.VideoSound)
+            item.rate = Qt.binding(() => root.cfg.Speed / 100)
+            item.gain = Qt.binding(() => root.cfg.Brightness / 100)
+            item.dotted = Qt.binding(() => root.dottedVideo)
+            item.own = Qt.binding(() => root.cfg.VideoColour === "own")
+            item.accent = Qt.binding(() => scheme.accent)
+            item.hotColor = Qt.binding(() => dots.hotColor)
+            item.background = Qt.binding(() => dots.background)
+            item.lightness = Qt.binding(() => root.mode)
+            item.pitch = Qt.binding(() => dots.pitch)
+            item.quiet = Qt.binding(() => !!(words.item && words.item.showing))
+        }
+    }
     Dots {
         id: dots
         anchors.fill: parent
         // the cover watcher also runs for hearing, so pausing behind windows checks its own setting
-        running: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !(power.item && power.item.onBattery)
+        visible: !root.video
+        running: root.awake && !root.video
         fps: Math.max(10, Math.min(60, root.cfg.Fps))
         speed: root.cfg.Speed / 100
         gain: 2.6 * root.cfg.Brightness / 100
@@ -104,7 +135,7 @@ WallpaperItem {
         hotColor: root.mix(root.mix(scheme.accent, "white", 0.38), root.mix(scheme.accent, "black", 0.3), root.mode)
         background: root.mix("#090909", "#ededed", root.mode)
         lightness: root.mode
-        pattern: root.pattern
+        pattern: root.video ? "blackhole" : root.pattern
         music: !!(musicWatch.item && musicWatch.item.playing)
         heard: !!(ears.item && ears.item.live)
         level: ears.item ? ears.item.level : 0
@@ -116,6 +147,7 @@ WallpaperItem {
     }
     // The lyrics, drawn here so they take no room on the desktop
     Loader {
+        id: words
         anchors.fill: parent
         active: root.cfg.Lyrics && root.fdLyricsBoards <= 0
         source: "WallLyrics.qml"
@@ -123,9 +155,9 @@ WallpaperItem {
             item.place = Qt.binding(() => root.cfg.LyricsPlace)
             item.size = Qt.binding(() => root.cfg.LyricsSize)
             item.style = Qt.binding(() => root.cfg.LyricsStyle)
-            item.backOpacity = Qt.binding(() => root.cfg.LyricsBack)
+            item.backOpacity = Qt.binding(() => root.video && !root.dottedVideo && root.cfg.LyricsBack > 0 ? Math.max(88, root.cfg.LyricsBack) : root.cfg.LyricsBack)      // a plain video can be bright
             item.offset = Qt.binding(() => root.cfg.LyricsOffset)
-            item.dark = Qt.binding(() => !root.light)
+            item.dark = Qt.binding(() => !root.light || (root.video && !root.dottedVideo))
             item.disc = Qt.binding(() => root.fdDisc)
             item.horizon = Qt.binding(() => root.fdHorizon)
         }

@@ -66,6 +66,8 @@ only the extras ask for your password.
 - **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser
 - **Moving wallpaper:** a black hole, swirl, dunes, jet, Game of Life or the weather. Most move with your music, with the song's lyrics
   in time
+- **My video:** your own video as the wallpaper, as it is or redrawn in dots, with the lyrics on top. Lists your Wallpaper Engine
+  videos too
 - **Windows:** they form from dots, dissolve, and pour into the dock, with an optional [glow](docs/USAGE.md#window-glow) around the one
   you're using
 - **[Dot Search](docs/USAGE.md#dot-search):** apps, files and what's inside them, settings, bookmarks, maths, timers and more, with a
@@ -233,6 +235,9 @@ So far it's only been tested on one laptop. If you run Dotware on **NVIDIA or AM
 - Design inspired by [Nothing](https://nothing.tech)'s dot-matrix style
 - The lyrics board and dunes wallpaper are inspired by [seg6](https://github.com/seg6)'s
   [folio shell](https://github.com/seg6/dotfiles). The code here is our own.
+- My video plays with code from [Smart Video Wallpaper Reborn](https://github.com/luisbocanegra/plasma-smart-video-wallpaper-reborn)
+  by [Luis Bocanegra](https://github.com/luisbocanegra), and by Rog131 and adhe before that (GPL-2.0-or-later):
+  `VideoPlayer.qml` and `FadePlayer.qml` in the wallpaper
 - [KDE](https://kde.org): Plasma and Breeze. `osd/OsdItem.qml` is modified from Plasma (GPL-2.0-or-later)
 - Fonts: [Space Mono](https://fonts.google.com/specimen/Space+Mono), [Newsreader](https://github.com/productiontype/Newsreader)
   by Production Type, and **FD Dots**, modified from [Doto](https://github.com/oliverlalan/Doto) by Óliver Lalan. All SIL Open
