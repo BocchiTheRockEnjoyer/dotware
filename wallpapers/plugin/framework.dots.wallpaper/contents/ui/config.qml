@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 
 Kirigami.FormLayout {
@@ -32,43 +31,7 @@ Kirigami.FormLayout {
     property int cfg_SpeedDefault; property int cfg_BrightnessDefault; property int cfg_FpsDefault
     property bool cfg_PauseCoveredDefault; property bool cfg_PauseBatteryDefault; property bool cfg_FollowModeDefault
 
-    property alias cfg_ShowVideo: showVideo.checked; property bool cfg_ShowVideoDefault
-    property alias cfg_Video: video.text; property string cfg_VideoDefault
-    property string cfg_VideoLook; property string cfg_VideoLookDefault
-    property string cfg_VideoColour; property string cfg_VideoColourDefault
-    property alias cfg_VideoSound: videoSound.checked; property bool cfg_VideoSoundDefault
-    property alias cfg_VideoPauseBattery: videoBattery.checked; property bool cfg_VideoPauseBatteryDefault
-
-    QQC2.CheckBox { id: showVideo; Kirigami.FormData.label: "My video:"; text: "Show a video instead of the moving dots" }
-    RowLayout {
-        visible: showVideo.checked
-        QQC2.TextField { id: video; placeholderText: "Choose a video"; Layout.preferredWidth: Kirigami.Units.gridUnit * 16 }
-        QQC2.Button { icon.name: "document-open"; text: "Choose…"; onClicked: pick.open() }
-        FileDialog {
-            id: pick
-            nameFilters: ["Videos (*.mp4 *.m4v *.webm *.mkv *.mov *.avi *.wmv *.MP4 *.MOV)", "All files (*)"]
-            onAccepted: video.text = decodeURIComponent(String(selectedFile).replace(/^file:\/\//, ""))
-        }
-    }
     QQC2.ComboBox {
-        id: videoLook
-        visible: showVideo.checked
-        textRole: "text"; valueRole: "value"
-        model: [{ text: "As it is", value: "plain" }, { text: "Drawn in dots", value: "dots" }]
-        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoLook))
-        onActivated: page.cfg_VideoLook = currentValue
-    }
-    QQC2.ComboBox {
-        visible: showVideo.checked && page.cfg_VideoLook === "dots"
-        textRole: "text"; valueRole: "value"
-        model: [{ text: "Dots in your accent colour", value: "accent" }, { text: "Dots in the video's own colours", value: "own" }]
-        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoColour))
-        onActivated: page.cfg_VideoColour = currentValue
-    }
-    QQC2.CheckBox { id: videoSound; visible: showVideo.checked; text: "Play its sound" }
-    QQC2.CheckBox { id: videoBattery; visible: showVideo.checked; text: "Pause it on battery" }
-    QQC2.ComboBox {
-        visible: !showVideo.checked
         Kirigami.FormData.label: "Pattern:"
         textRole: "text"; valueRole: "value"
         model: [{ text: "Black hole", value: "blackhole" }, { text: "Swirl", value: "swirl" },
@@ -81,12 +44,12 @@ Kirigami.FormLayout {
     }
     RowLayout { Kirigami.FormData.label: "Speed:"; QQC2.Slider { id: speed; from: 25; to: 200; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: speed.value + "%" } }
     RowLayout { Kirigami.FormData.label: "Brightness:"; QQC2.Slider { id: bright; from: 40; to: 250; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: bright.value + "%" } }
-    QQC2.SpinBox { id: fps; visible: !showVideo.checked; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
+    QQC2.SpinBox { id: fps; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
     QQC2.CheckBox { id: covered; Kirigami.FormData.label: "Pause:"; text: "When windows cover the desktop (maximised, full screen or side by side)" }
-    QQC2.CheckBox { id: battery; visible: !showVideo.checked; text: "On battery" }
-    QQC2.CheckBox { id: autoTall; visible: !showVideo.checked; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
-    QQC2.CheckBox { id: sky; visible: !showVideo.checked; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
-    QQC2.CheckBox { id: hear; visible: !showVideo.checked; Kirigami.FormData.label: "Music:"; text: "Move with the beat: Dunes, the disc, the jet and Life (listens only while music plays and you can see the desktop)" }
+    QQC2.CheckBox { id: battery; text: "On battery" }
+    QQC2.CheckBox { id: autoTall; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
+    QQC2.CheckBox { id: sky; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
+    QQC2.CheckBox { id: hear; Kirigami.FormData.label: "Music:"; text: "Move with the beat: Dunes, the disc, the jet and Life (listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: lyrics; Kirigami.FormData.label: "Lyrics:"; text: "Show the playing song's lyrics (from lrclib.net)" }
     QQC2.ComboBox {
         enabled: lyrics.checked

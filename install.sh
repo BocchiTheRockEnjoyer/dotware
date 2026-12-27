@@ -201,7 +201,7 @@ if [ -n "$now" ]; then
   case "$(cur fastfetch)" in none|"") ;; *) [ -n "$logo" ] || logo="$(cur fastfetch.logo)" ;; esac
   was_mode="$(cur mode)"; case "$(cur mode.auto)" in sun) was_mode=sun ;; off|none|"") ;; *) was_mode="times" was_day="$(cur mode.auto)"; was_night="${was_day#*-}" was_day="${was_day%-*}" ;; esac
   was_color="$(cur accent)"; was_color="${was_color,,}"; [ "$(cur accent.wallpaper)" != on ] || was_color=wallpaper
-  case "$(cur wallpaper)" in dots) was_wall="$(cur wp.Pattern)" ;; video) was_wall=video ;; picture) was_wall=still ;; esac
+  case "$(cur wallpaper)" in dots) was_wall="$(cur wp.Pattern)" ;; picture) was_wall=still ;; esac
   was_menu="$(cur w.dotmenu.layout)"; [ "$(cur appmenu)" != kde ] || was_menu=kde
   was_bstyle="$(cur boards)"; was_temps="$(cur temps)" was_clock="$(cur clock)"; was_power="$(cur power)"; [ "$(cur power.auto)" != on ] || was_power=auto
   [ "$(cur gaps)" != on ] || was_gap="$(cur gap)"
@@ -1102,7 +1102,7 @@ $(cat "$here/taskbar.js")" || true)" in
   if [ "$look" != none ] && [ "$look$now" != Dotware ]; then settings look use "$look" >/dev/null
     was_speed="$(v wp.Speed)" was_bright="$(v wp.Brightness)"; if [ "$(v wp.HearMusic)" = off ]; then was_hear=n; fi
   else
-    case "$wall" in "$was_wall"|still|none) ;; *) [ "$was_wall" != video ] || st wallpaper dots; st wp.Pattern "$wall" ;; esac
+    case "$wall" in "$was_wall"|still|none) ;; *) st wp.Pattern "$wall" ;; esac
     if [ "$color" = wallpaper ]; then [ "$was_color" = wallpaper ] || st accent.wallpaper on
     elif [ "$color" != "$was_color" ]; then [ "$was_color" != wallpaper ] || st accent.wallpaper off; st accent "$color"; fi
   fi

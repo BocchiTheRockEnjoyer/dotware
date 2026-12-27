@@ -5,7 +5,6 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
 
@@ -204,60 +203,6 @@ QQC2.ApplicationWindow {
                 anchors.centerIn: parent; spacing: 7
                 DotGlyph { visible: db.glyph.length > 0; rows: db.glyph; dot: 2.4; color: db.enabled ? app.ink : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.4); Layout.alignment: Qt.AlignVCenter }
                 QQC2.Label { text: db.label; opacity: db.enabled ? 1 : 0.4; Layout.alignment: Qt.AlignVCenter }
-            }
-        }
-    }
-    // My video: your Wallpaper Engine videos, and a button for any other file
-    property var films: []
-    property bool filmsRead: false
-    function plain(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;") }
-    function link(p) { return p ? "file://" + p.split("/").map(encodeURIComponent).join("/") : "" }
-    function pickVideo() {
-        filmsRead = false; filmBox.open()
-        run(tool + " videos", (code, out) => { try { films = JSON.parse(out) } catch (e) { films = [] } filmsRead = true; if (!films.length && filmBox.visible) { filmBox.close(); filmFile.open() } })
-    }
-    FileDialog {
-        id: filmFile
-        title: "Choose a video"
-        nameFilters: ["Videos (*.mp4 *.m4v *.webm *.mkv *.mov *.avi *.wmv *.MP4 *.MOV)", "All files (*)"]
-        onAccepted: app.set("wp.Video", decodeURIComponent(String(selectedFile).replace(/^file:\/\//, "")))
-    }
-    QQC2.Dialog {
-        id: filmBox
-        anchors.centerIn: parent; width: Math.min(app.width - 60, 780); height: app.height - 70
-        modal: true; padding: 14
-        title: app.filmsRead ? "Your Wallpaper Engine videos (" + app.films.length + ")" : "Looking for videos…"
-        contentItem: ColumnLayout {
-            spacing: 10
-            RowLayout {
-                Layout.fillWidth: true
-                QQC2.TextField { id: filmFind; placeholderText: "Find by name"; Layout.fillWidth: true }
-                DotButton { label: "Another file"; glyph: app.glyphs.folder; onClicked: { filmBox.close(); filmFile.open() } }
-            }
-            GridView {
-                id: filmGrid
-                Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-                readonly property int across: Math.max(2, Math.floor(width / 170))
-                cellWidth: Math.floor(width / across); cellHeight: 146
-                QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
-                model: app.films.filter(f => f.title.toLowerCase().indexOf(filmFind.text.trim().toLowerCase()) >= 0)
-                delegate: QQC2.ItemDelegate {
-                    id: fd
-                    required property var modelData
-                    width: filmGrid.cellWidth - 8; height: filmGrid.cellHeight - 8; padding: 5
-                    Accessible.name: modelData.title
-                    highlighted: app.s["wp.Video"] === modelData.file
-                    contentItem: ColumnLayout {
-                        spacing: 4
-                        Image {
-                            Layout.fillWidth: true; Layout.fillHeight: true
-                            source: app.link(fd.modelData.preview); fillMode: Image.PreserveAspectCrop; clip: true
-                            asynchronous: true; sourceSize.width: 320
-                        }
-                        QQC2.Label { text: fd.modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 12; Layout.fillWidth: true }
-                    }
-                    onClicked: { filmBox.close(); app.set("wp.Video", modelData.file) }
-                }
             }
         }
     }
@@ -891,50 +836,18 @@ QQC2.ApplicationWindow {
                             name: "Wallpaper"
                             about: app.s.wallpaper === "other" ? "Something else is on the desktop now." : "On every screen."
                             QQC2.ComboBox {
-                                readonly property var values: ["dots", "video", "picture"]
-                                model: ["Moving dots", "My video", "Black hole picture"]; implicitWidth: 220
-                                currentIndex: values.indexOf(app.s.wallpaper)
+                                model: ["Moving dots", "Black hole picture"]; implicitWidth: 220
+                                currentIndex: app.s.wallpaper === "dots" ? 0 : app.s.wallpaper === "picture" ? 1 : -1
                                 displayText: currentIndex < 0 ? "Choose…" : currentText
                                 enabled: app.busy === 0
-                                onActivated: i => {
-                                    if (values[i] !== "video" || app.s["wp.Video"]) app.set("wallpaper", values[i])
-                                    else { currentIndex = Qt.binding(() => values.indexOf(app.s.wallpaper)); app.pickVideo() }       // none yet: choose one first
-                                }
+                                onActivated: i => app.set("wallpaper", i === 0 ? "dots" : "picture")
                             }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
-                            visible: app.s.wallpaper === "video"
+                            visible: app.s.wallpaper === "dots"
                             Setting {
-                                name: "Video"; about: app.plain((app.s["wp.Video"] || "").split("/").pop())
-                                DotButton { label: "Change"; glyph: app.glyphs.folder; enabled: app.busy === 0; onClicked: app.pickVideo() }
-                            }
-                            Setting {
-                                name: "Look"; about: "Drawn in dots, it matches the rest of the theme."
-                                QQC2.ComboBox {
-                                    readonly property var values: ["plain", "dots"]
-                                    model: ["As it is", "Drawn in dots"]; implicitWidth: 220
-                                    currentIndex: Math.max(0, values.indexOf(app.s["wp.VideoLook"])); enabled: app.busy === 0
-                                    onActivated: i => app.set("wp.VideoLook", values[i])
-                                }
-                            }
-                            Setting {
-                                name: "Dot colours"; visible: app.s["wp.VideoLook"] === "dots"
-                                QQC2.ComboBox {
-                                    readonly property var values: ["accent", "own"]
-                                    model: ["Your accent colour", "The video's own"]; implicitWidth: 220
-                                    currentIndex: Math.max(0, values.indexOf(app.s["wp.VideoColour"])); enabled: app.busy === 0
-                                    onActivated: i => app.set("wp.VideoColour", values[i])
-                                }
-                            }
-                            Setting { name: "Sound"; about: "Plays the video's own sound, if it has any."; Toggle { key: "wp.VideoSound" } }
-                            Setting { name: "Pause on battery"; about: "Videos use more power than the dots. They always pause behind windows that cover the desktop, and while the screen is locked."; Toggle { key: "wp.VideoPauseBattery" } }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
-                            visible: app.s.wallpaper === "dots" || app.s.wallpaper === "video"
-                            Setting {
-                                name: "Pattern"; visible: app.s.wallpaper === "dots"
+                                name: "Pattern"
                                 QQC2.ComboBox {
                                     id: pat
                                     readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life"]
@@ -945,7 +858,7 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                name: "Frames per second"; visible: app.s.wallpaper === "dots"; about: "Fewer save battery."
+                                name: "Frames per second"; about: "Fewer save battery."
                                 QQC2.SpinBox {
                                     from: 10; to: 60; stepSize: 5; editable: true
                                     value: Number(app.s["wp.Fps"] || 20); enabled: app.busy === 0
@@ -964,15 +877,15 @@ QQC2.ApplicationWindow {
                             Setting {
                                 name: "Brightness"; about: Math.round(br.value) + "%"
                                 QQC2.Slider {
-                                    id: br; from: 40; to: app.s.wallpaper === "video" && app.s["wp.VideoLook"] !== "dots" ? 100 : 250; stepSize: 5; implicitWidth: 220
+                                    id: br; from: 40; to: 250; stepSize: 5; implicitWidth: 220
                                     value: Number(app.s["wp.Brightness"] || 100); enabled: app.busy === 0
                                     onPressedChanged: if (!pressed) app.set("wp.Brightness", Math.round(value))
                                 }
                             }
-                            Setting { visible: app.s.wallpaper === "dots"; name: "Pause on battery"; about: "It always pauses behind windows that cover the desktop."; Toggle { key: "wp.PauseBattery" } }
-                            Setting { visible: app.s.wallpaper === "dots"; name: "Move with the beat"; about: "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
+                            Setting { name: "Pause on battery"; about: "It always pauses behind windows that cover the desktop."; Toggle { key: "wp.PauseBattery" } }
+                            Setting { name: "Move with the beat"; about: "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
                             Setting { name: "Lyrics"; about: "The playing song's words, drawn on the wallpaper beside the boards. More options are in the wallpaper's own settings (right-click the desktop)."; Toggle { key: "wp.Lyrics" } }
-                            Setting { visible: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
+                            Setting { name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
                             Hint { text: "These go to every screen. For different settings on each screen, right-click that screen's desktop and choose <b>Desktop and Wallpaper</b>." }
                         }
                         Heading { text: "WIDGETS" }
