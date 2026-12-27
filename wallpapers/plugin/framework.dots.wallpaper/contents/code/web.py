@@ -8,12 +8,17 @@
 # send a few bytes out. It has nothing of yours to send: only its own files, and how loud the music is.)
 # It also gives pages that move to music the loudness of 64 notes, low to high, 30 times a second (Wallpaper Engine's own
 # way), only while the wallpaper asks for it; no sound is kept or sent anywhere.
+# A Wallpaper Engine scene (scene.pkg, or scene.json) works the same way: the page is then scene.html, which plays it, and it can
+# also get Wallpaper Engine's shared files. Scenes never get the internet.
 # It quits with Plasma, or when the wallpaper stops saying it's still there.
 #
-# usage: web.py PORT NAME PAGE.html online|offline
+# usage: web.py PORT NAME PAGE.html|scene.pkg|scene.json online|offline
 import array, cmath, http.server, json, math, mimetypes, os, re, subprocess, sys, threading, time, urllib.parse
 
 PORT, NAME, PAGE, ONLINE = int(sys.argv[1]), sys.argv[2], os.path.realpath(sys.argv[3]), sys.argv[4] == "online"
+SCENE = PAGE.lower().endswith((".pkg", ".json"))
+ONLINE = ONLINE and not SCENE
+HERE = os.path.dirname(os.path.realpath(__file__))
 PARENT = os.getppid()
 POLICY = ("default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'self'; base-uri 'self'; "
           "object-src 'none'")
@@ -27,7 +32,21 @@ for up in (ROOT, os.path.dirname(ROOT), os.path.dirname(os.path.dirname(ROOT))):
     if os.path.isfile(up + "/project.json"):
         ROOT = up
         break
+if SCENE:
+    ROOT = os.path.dirname(PAGE)
 seen = time.monotonic()
+
+
+def shared():
+    """Wallpaper Engine's shared files, in the Steam library the scene is in, or else the usual one"""
+    for lib in (ROOT.split("/steamapps/")[0], os.path.expanduser("~/.local/share/Steam"), os.path.expanduser("~/.steam/steam"),
+                os.path.expanduser("~/.var/app/com.valvesoftware.Steam/.local/share/Steam")):
+        if os.path.isdir(lib + "/steamapps/common/wallpaper_engine/assets"):
+            return os.path.realpath(lib + "/steamapps/common/wallpaper_engine/assets")
+    return None
+
+
+ASSETS = shared() if SCENE else None
 
 
 def settings():
@@ -145,18 +164,41 @@ class Page(http.server.BaseHTTPRequestHandler):
         path = path[len(NAME) + 2:]
         if path == ".dotware/ready":
             seen = time.monotonic()
-            with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "page.js"), encoding="utf-8") as f:
+            with open(HERE + "/page.js", encoding="utf-8") as f:
                 code = f.read()          # (QML may not read files itself)
-            return self.text(json.dumps({"page": urllib.parse.quote(os.path.relpath(PAGE, ROOT)), "settings": settings(), "code": code}))
+            return self.text(json.dumps({"page": ".dotware/scene.html" if SCENE else urllib.parse.quote(os.path.relpath(PAGE, ROOT)), "settings": settings(), "code": code}))
         if path == ".dotware/here":
             seen = time.monotonic()
             return self.text("%.2f" % engine_time())
         if path == ".dotware/music":
             return self.music()
-        file = os.path.realpath(os.path.join(ROOT, path))
-        if "\0" in path or not file.startswith(ROOT.rstrip("/") + "/") or not os.path.isfile(file):
+        if SCENE and path.startswith(".dotware/"):
+            return self.scene(path[len(".dotware/"):])
+        self.inside(ROOT, path)
+
+    def inside(self, folder, path):
+        """a file, if it's really in that folder"""
+        file = os.path.realpath(os.path.join(folder, path)) if "\0" not in path else ""
+        if not file.startswith(folder.rstrip("/") + "/") or not os.path.isfile(file):
             return self.head(404)
         self.file(file)
+
+    def scene(self, path):
+        """what scene.html needs: the player, and Wallpaper Engine's shared files the way the player asks for them"""
+        if path == "scene.html":
+            return self.file(HERE + "/scene.html")
+        if path == "webwallgl.js":
+            with open(os.path.dirname(HERE) + "/webwallgl/webwallgl.global.min.js", encoding="utf-8") as f:
+                return self.text(f.read().replace('"/api/local-assets"', '"/%s/.dotware/shared"' % NAME), "text/javascript; charset=utf-8")
+        if path == "shared":
+            return self.text(json.dumps({"ok": bool(ASSETS), "roots": [{"id": "we"}] if ASSETS else []}), "application/json")
+        if ASSETS and path == "shared/we/materials/index.json":
+            top = ASSETS + "/materials/"
+            return self.text(json.dumps({"names": [os.path.join(d, f)[len(top):-4] for d, _, files in os.walk(top) for f in files if f.endswith(".tex")]}),
+                             "application/json")
+        if ASSETS and path.startswith("shared/we/"):
+            return self.inside(ASSETS, path[len("shared/we/"):])
+        self.head(404)
 
     def file(self, file):
         kind = mimetypes.guess_type(file)[0] or "application/octet-stream"

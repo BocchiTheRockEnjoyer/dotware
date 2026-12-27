@@ -66,7 +66,7 @@ only the extras ask for your password.
 - **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser
 - **Moving wallpaper:** a black hole, swirl, dunes, jet, Game of Life or the weather. Most move with your music, with the song's lyrics
   in time
-- **My video or web page:** your own as the wallpaper, as it is or redrawn in dots, with the lyrics on top. Lists the ones you
+- **My video, web page or scene:** your own as the wallpaper, as it is or redrawn in dots, with the lyrics on top. Lists the ones you
   have in Wallpaper Engine too
 - **Windows:** they form from dots, dissolve, and pour into the dock, with an optional [glow](docs/USAGE.md#window-glow) around the one
   you're using
@@ -235,6 +235,8 @@ So far it's only been tested on one laptop. If you run Dotware on **NVIDIA or AM
 - Design inspired by [Nothing](https://nothing.tech)'s dot-matrix style
 - The lyrics board and dunes wallpaper are inspired by [seg6](https://github.com/seg6)'s
   [folio shell](https://github.com/seg6/dotfiles). The code here is our own.
+- Scenes are played by [WebWallGL](https://github.com/oneincase/webwallgl) by oneincase (MIT), which includes
+  [Mediabunny](https://github.com/Vanilagy/mediabunny) (MPL-2.0)
 - My video plays with code from [Smart Video Wallpaper Reborn](https://github.com/luisbocanegra/plasma-smart-video-wallpaper-reborn)
   by [Luis Bocanegra](https://github.com/luisbocanegra), and by Rog131 and adhe before that (GPL-2.0-or-later):
   `VideoPlayer.qml` and `FadePlayer.qml` in the wallpaper

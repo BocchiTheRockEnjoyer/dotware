@@ -185,7 +185,7 @@ Window {
         color: { name: "Accent colour", about: val.color === "wallpaper" ? "Takes the main colour of your wallpaper, and follows when you change it." : "For the icons, widgets, windows, wallpaper and terminal.",
                  options: [["#f3531a", "Orange"], ["#ff3b3b", "Red"], ["#ff4fa3", "Pink"], ["#a970ff", "Purple"], ["#4c8dff", "Blue"], ["#22d3ee", "Cyan"], ["#39d353", "Green"], ["#39ff14", "Lime"], ["#ffd60a", "Yellow"], ["#f2f2f2", "White"]].concat(val.wall === "none" ? [["wallpaper", "Match my wallpaper"]] : []) },
         wall: { name: "Wallpaper", about: ({ blackhole: "A black hole that slowly turns.", swirl: "A slow swirl of dots.", dunes: "Dunes that drift, faster with your music.", dive: "Dives into the black hole's disc while music plays.", life: "The Game of Life: dots that live, spread and die.",
-                    still: "The black hole as a still picture, which uses no power.", none: "Your own wallpaper stays.", video: "Your own video stays.", web: "Your web page stays." })[val.wall] + (moves ? " Shows song lyrics, and pauses behind windows." : ""),
+                    still: "The black hole as a still picture, which uses no power.", none: "Your own wallpaper stays.", video: "Your own video stays.", web: "Your web page stays.", scene: "Your scene stays." })[val.wall] + (moves ? " Shows song lyrics, and pauses behind windows." : ""),
                 options: [["blackhole", "Black hole"], ["swirl", "Swirl"], ["dunes", "Dunes"], ["dive", "Dive"], ["life", "Life"], ["still", "Still"], ["none", "Keep mine"]], across: 4,
                 thumb: v => v === "none" ? "" : v === "still" ? "bare-still" : "pat-" + v },
         menu: { name: "App menu", wide: true, about: ({ rail: "Favorites and recent apps, with the categories down the side.", search: "A big search box first, with your favorites under it.", index: "Every app from A to Z.", lists: "Favorites beside all your apps.", small: "Just a search box and your favorites.", kde: "KDE's own menu, with dotted icons." })[val.menu] || "",
@@ -567,7 +567,7 @@ Window {
         property real beat: 0
         SequentialAnimation on beat { running: desk.beating; loops: Animation.Infinite; NumberAnimation { to: 1; duration: 70 } NumberAnimation { to: 0; duration: 430; easing.type: Easing.OutQuad } }
         // the moving wallpaper itself, over a picture of it for computers that can't draw it
-        Shot { anchors.fill: parent; name: app.moves ? "pat-" + (["jet", "video", "web"].indexOf(app.val.wall) >= 0 ? "blackhole" : app.val.wall || "blackhole") : "" }
+        Shot { anchors.fill: parent; name: app.moves ? "pat-" + (["jet", "video", "web", "scene"].indexOf(app.val.wall) >= 0 ? "blackhole" : app.val.wall || "blackhole") : "" }
         Loader { id: live; anchors.fill: parent; opacity: 0; source: "../wallpapers/plugin/framework.dots.wallpaper/contents/ui/Dots.qml"
             onLoaded: {
                 item.fps = Qt.binding(() => app.val.power === "pc" ? 60 : 20); item.running = Qt.binding(() => desk.run); item.settle = 0
@@ -577,8 +577,8 @@ Window {
                 item.heard = Qt.binding(() => desk.beating); item.level = Qt.binding(() => desk.beating ? 0.35 + 0.4 * desk.beat : 0); item.bass = Qt.binding(() => desk.beating ? desk.beat : 0); fadeIn.start()
             }
             SequentialAnimation { id: fadeIn; PauseAnimation { duration: 900 } NumberAnimation { target: live; property: "opacity"; to: 1; duration: 500 } } }
-        Rectangle { anchors.fill: parent; color: "#2b2b2b"; opacity: ["none", "video", "web"].indexOf(app.val.wall) >= 0 ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
-            T { x: parent.width * 0.5 - width / 2; y: parent.height * 0.76; text: app.val.wall === "video" ? "your video" : app.val.wall === "web" ? "your web page" : "your wallpaper"; font.family: app.dots; font.pixelSize: 26; opacity: 0.3 } }
+        Rectangle { anchors.fill: parent; color: "#2b2b2b"; opacity: ["none", "video", "web", "scene"].indexOf(app.val.wall) >= 0 ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
+            T { x: parent.width * 0.5 - width / 2; y: parent.height * 0.76; text: app.val.wall === "video" ? "your video" : app.val.wall === "web" ? "your web page" : app.val.wall === "scene" ? "your scene" : "your wallpaper"; font.family: app.dots; font.pixelSize: 26; opacity: 0.3 } }
         Shot { anchors.fill: parent; name: "bare-still"; opacity: app.val.wall === "still" ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } } }
         T { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.42; text: "the words of your song\nlight up here"; horizontalAlignment: Text.AlignHCenter; font.family: app.dots; font.pixelSize: 44 * desk.k
             opacity: desk.look === "lyrics" && app.val.lyrics === "y" && app.moves ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } } }

@@ -207,8 +207,11 @@ QQC2.ApplicationWindow {
             }
         }
     }
-    // My video and web pages: the ones you have in Wallpaper Engine, and a button for any other file
-    readonly property bool webPage: s.wallpaper === "web"
+    // My video, web pages and scenes: the ones you have in Wallpaper Engine, and a button for any other file
+    readonly property bool scene: s.wallpaper === "scene"
+    readonly property bool webPage: s.wallpaper === "web" || scene        // (a scene is played by a web page, and has the same settings)
+    readonly property var filmKeys: ({ video: "wp.Video", web: "wp.Web", scene: "wp.Scene" })
+    readonly property string filmName: scene ? "scene" : webPage ? "page" : "video"
     readonly property bool film: s.wallpaper === "video" || webPage
     property var films: []
     property bool filmsRead: false
@@ -217,7 +220,7 @@ QQC2.ApplicationWindow {
     function link(p) { return p ? "file://" + p.split("/").map(encodeURIComponent).join("/") : "" }
     function pickFilm(what) {
         kind = what; films = []; filmsRead = false; filmBox.open()
-        run(tool + (what === "web" ? " webpages" : " videos"), (code, out) => {
+        run(tool + ({ web: " webpages", scene: " scenes" }[what] || " videos"), (code, out) => {
             try { films = JSON.parse(out) } catch (e) { films = [] }
             filmsRead = true
             if (!films.length && filmBox.visible) { filmBox.close(); filmFile.open() }
@@ -229,15 +232,15 @@ QQC2.ApplicationWindow {
     Timer { interval: 20000; repeat: true; running: app.visible && app.webPage && app.pages[app.page] === "Desktop"; onTriggered: if (app.busy === 0) app.refresh() }
     FileDialog {
         id: filmFile
-        title: app.kind === "web" ? "Choose a web page" : "Choose a video"
-        nameFilters: app.kind === "web" ? ["Web pages (*.html *.htm)"] : ["Videos (*.mp4 *.m4v *.webm *.mkv *.mov *.avi *.wmv *.MP4 *.MOV)", "All files (*)"]
-        onAccepted: app.setFilm(app.kind === "web" ? "wp.Web" : "wp.Video", decodeURIComponent(String(selectedFile).replace(/^file:\/\//, "")))
+        title: ({ web: "Choose a web page", scene: "Choose a scene (scene.pkg)" })[app.kind] || "Choose a video"
+        nameFilters: app.kind === "scene" ? ["Scenes (*.pkg scene.json)"] : app.kind === "web" ? ["Web pages (*.html *.htm)"] : ["Videos (*.mp4 *.m4v *.webm *.mkv *.mov *.avi *.wmv *.MP4 *.MOV)", "All files (*)"]
+        onAccepted: app.setFilm(app.filmKeys[app.kind], decodeURIComponent(String(selectedFile).replace(/^file:\/\//, "")))
     }
     QQC2.Dialog {
         id: filmBox
         anchors.centerIn: parent; width: Math.min(app.width - 60, 780); height: app.height - 70
         modal: true; padding: 14
-        title: !app.filmsRead ? "Looking…" : "Your Wallpaper Engine " + (app.kind === "web" ? "web pages (" : "videos (") + app.films.length + ")"
+        title: !app.filmsRead ? "Looking…" : "Your Wallpaper Engine " + ({ web: "web pages (", scene: "scenes (" }[app.kind] || "videos (") + app.films.length + ")"
         contentItem: ColumnLayout {
             spacing: 10
             RowLayout {
@@ -257,7 +260,7 @@ QQC2.ApplicationWindow {
                     required property var modelData
                     width: filmGrid.cellWidth - 8; height: filmGrid.cellHeight - 8; padding: 5
                     Accessible.name: modelData.title
-                    highlighted: app.s[app.kind === "web" ? "wp.Web" : "wp.Video"] === modelData.file
+                    highlighted: app.s[app.filmKeys[app.kind]] === modelData.file
                     contentItem: ColumnLayout {
                         spacing: 4
                         Image {
@@ -267,7 +270,7 @@ QQC2.ApplicationWindow {
                         }
                         QQC2.Label { text: fd.modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 12; Layout.fillWidth: true }
                     }
-                    onClicked: { filmBox.close(); app.setFilm(app.kind === "web" ? "wp.Web" : "wp.Video", modelData.file) }
+                    onClicked: { filmBox.close(); app.setFilm(app.filmKeys[app.kind], modelData.file) }
                 }
             }
         }
@@ -902,13 +905,13 @@ QQC2.ApplicationWindow {
                             name: "Wallpaper"
                             about: app.s.wallpaper === "other" ? "Something else is on the desktop now." : "On every screen."
                             QQC2.ComboBox {
-                                readonly property var values: ["dots", "video", "web", "picture"]
-                                model: ["Moving dots", "My video", "Web page", "Black hole picture"]; implicitWidth: 220
+                                readonly property var values: ["dots", "video", "web", "scene", "picture"]
+                                model: ["Moving dots", "My video", "Web page", "Scene", "Black hole picture"]; implicitWidth: 220
                                 currentIndex: values.indexOf(app.s.wallpaper)
                                 displayText: currentIndex < 0 ? "Choose…" : currentText
                                 enabled: app.busy === 0
                                 onActivated: i => {
-                                    var has = { video: "wp.Video", web: "wp.Web" }[values[i]]
+                                    var has = app.filmKeys[values[i]]
                                     if (!has || app.s[has]) app.setFilm("wallpaper", values[i])
                                     else { currentIndex = Qt.binding(() => values.indexOf(app.s.wallpaper)); app.pickFilm(values[i]) }       // none yet: choose one first
                                 }
@@ -918,13 +921,13 @@ QQC2.ApplicationWindow {
                             Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
                             visible: app.film
                             Setting {
-                                name: app.webPage ? "Web page" : "Video"; about: app.plain(app.s["wp.Title"] || "")
+                                name: app.scene ? "Scene" : app.webPage ? "Web page" : "Video"; about: app.plain(app.s["wp.Title"] || "")
                                 DotButton { label: "Change"; glyph: app.glyphs.folder; enabled: app.busy === 0; onClicked: app.pickFilm(app.s.wallpaper) }
                             }
                             QQC2.Label {
                                 visible: (app.s["wp.VideoError"] || "") !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.bad
                                 text: app.s["wp.VideoError"] === "missing" ? "That file isn't there any more, so the dots are showing. It comes back by itself if the file does."
-                                    : app.webPage ? "This page can't be shown, so the dots are showing. Try another one." : "This video can't be played, so the dots are showing. The file may be damaged, or have only sound. Try another one."
+                                    : app.webPage ? "This " + app.filmName + " can't be shown, so the dots are showing. Try another one." : "This video can't be played, so the dots are showing. The file may be damaged, or have only sound. Try another one."
                             }
                             Setting {
                                 name: "Look"; about: "Drawn in dots, it matches the rest of the theme."
@@ -939,24 +942,24 @@ QQC2.ApplicationWindow {
                                 name: "Dot colours"; visible: app.s["wp.VideoLook"] === "dots"
                                 QQC2.ComboBox {
                                     readonly property var values: ["accent", "own"]
-                                    model: ["Your accent colour", "The video's own"]; implicitWidth: 220
+                                    model: ["Your accent colour", "The " + app.filmName + "'s own"]; implicitWidth: 220
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.VideoColour"])); enabled: app.busy === 0
                                     onActivated: i => app.set("wp.VideoColour", values[i])
                                 }
                             }
-                            Setting { name: "Sound"; about: app.webPage ? "Plays the page's own sound, if it has any." : "Plays the video's own sound, if it has any."; Toggle { key: app.webPage ? "wp.WebSound" : "wp.VideoSound" } }
+                            Setting { name: "Sound"; about: "Plays the " + app.filmName + "'s own sound, if it has any."; Toggle { key: app.webPage ? "wp.WebSound" : "wp.VideoSound" } }
                             Setting {
-                                visible: app.webPage; name: "Use the internet"
+                                visible: app.webPage && !app.scene; name: "Use the internet"
                                 about: "Off, the page only gets its own files. Some need this to look right. Turn it on only for pages you trust: it's someone else's code, running on your computer."
                                 Toggle { key: "wp.WebOnline" }
                             }
                             Setting {
                                 visible: app.webPage; name: "Frames per second"
                                 readonly property int cost: Number(app.s["wp.WebCost"] || -1)
-                                about: cost < 0 ? "Fewer save battery. What this page costs shows here after about a minute."
-                                     : cost < 15 ? "Fewer save battery. This page is light: about " + cost + "% of one processor core."
-                                     : cost < 50 ? "Fewer save battery. This page uses about " + cost + "% of one processor core."
-                                     : "<b>This page is heavy: about " + cost + "% of one processor core.</b> It will drain the battery and may spin up the fan. Fewer frames can help."
+                                about: cost < 0 ? "Fewer save battery. What this " + app.filmName + " costs shows here after about a minute."
+                                     : cost < 15 ? "Fewer save battery. This " + app.filmName + " is light: about " + cost + "% of one processor core."
+                                     : cost < 50 ? "Fewer save battery. This " + app.filmName + " uses about " + cost + "% of one processor core."
+                                     : "<b>This " + app.filmName + " is heavy: about " + cost + "% of one processor core.</b> It will drain the battery and may spin up the fan. Fewer frames can help."
                                 QQC2.SpinBox {
                                     from: 10; to: 60; stepSize: 5; editable: true
                                     value: Number(app.s["wp.WebFps"] || 30); enabled: app.busy === 0
@@ -964,7 +967,7 @@ QQC2.ApplicationWindow {
                                     Timer { id: webFpsApply; interval: 600; onTriggered: app.set("wp.WebFps", parent.value) }
                                 }
                             }
-                            Setting { name: "Pause on battery"; about: (app.webPage ? "Web pages can use a lot of power." : "Videos use more power than the dots.") + " They always pause behind windows that cover the desktop, and while the screen is locked."; Toggle { key: app.webPage ? "wp.WebPauseBattery" : "wp.VideoPauseBattery" } }
+                            Setting { name: "Pause on battery"; about: (app.webPage ? (app.scene ? "Scenes" : "Web pages") + " can use a lot of power." : "Videos use more power than the dots.") + " They always pause behind windows that cover the desktop, and while the screen is locked."; Toggle { key: app.webPage ? "wp.WebPauseBattery" : "wp.VideoPauseBattery" } }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
@@ -1006,7 +1009,7 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting { visible: app.s.wallpaper === "dots"; name: "Pause on battery"; about: "It always pauses behind windows that cover the desktop."; Toggle { key: "wp.PauseBattery" } }
-                            Setting { visible: app.s.wallpaper === "dots" || app.webPage; name: "Move with the beat"; about: app.webPage ? "Lets pages made for it hear how loud the music is." : "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
+                            Setting { visible: app.s.wallpaper === "dots" || app.webPage; name: "Move with the beat"; about: app.webPage ? "Lets " + app.filmName + "s made for it hear how loud the music is." : "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
                             Setting { name: "Lyrics"; about: "The playing song's words, drawn on the wallpaper beside the boards. More options are in the wallpaper's own settings (right-click the desktop)."; Toggle { key: "wp.Lyrics" } }
                             Setting { visible: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
                             Hint { text: "These go to every screen. For different settings on each screen, right-click that screen's desktop and choose <b>Desktop and Wallpaper</b>." }

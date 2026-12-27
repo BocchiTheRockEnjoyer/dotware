@@ -57,7 +57,7 @@
             source.onerror = function () { source.close(); source = null; hear(silent) }
         } else if (!wanted && source) { source.close(); source = null; hear(silent) }
     }
-    window.dotware = { hear: function (on) { wanted = on; open() } };
+    window.dotware = { sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
 
     // the rest of what pages may ask for: there, but with nothing to say
     ["wallpaperRegisterMediaStatusListener", "wallpaperRegisterMediaPropertiesListener", "wallpaperRegisterMediaThumbnailListener",

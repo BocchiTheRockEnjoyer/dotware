@@ -47,9 +47,12 @@ Kirigami.FormLayout {
     property alias cfg_WebSound: webSound.checked; property bool cfg_WebSoundDefault
     property alias cfg_WebPauseBattery: webBattery.checked; property bool cfg_WebPauseBatteryDefault
     property alias cfg_WebFps: webFps.value; property int cfg_WebFpsDefault
-    readonly property bool film: showVideo.checked || showWeb.checked
+    readonly property bool film: showVideo.checked || paged
+    readonly property bool paged: showWeb.checked || showScene.checked
+    property alias cfg_ShowScene: showScene.checked; property bool cfg_ShowSceneDefault
+    property alias cfg_Scene: scene.text; property string cfg_SceneDefault
 
-    QQC2.CheckBox { id: showVideo; onToggled: if (checked) showWeb.checked = false; Kirigami.FormData.label: "My video:"; text: "Show a video instead of the moving dots" }
+    QQC2.CheckBox { id: showVideo; onToggled: if (checked) showWeb.checked = showScene.checked = false; Kirigami.FormData.label: "My video:"; text: "Show a video instead of the moving dots" }
     RowLayout {
         visible: showVideo.checked
         QQC2.TextField { id: video; placeholderText: "Choose a video"; Layout.preferredWidth: Kirigami.Units.gridUnit * 16 }
@@ -60,7 +63,7 @@ Kirigami.FormLayout {
             onAccepted: video.text = decodeURIComponent(String(selectedFile).replace(/^file:\/\//, ""))
         }
     }
-    QQC2.CheckBox { id: showWeb; onToggled: if (checked) showVideo.checked = false; Kirigami.FormData.label: "Web page:"; text: "Show a web page instead of the moving dots" }
+    QQC2.CheckBox { id: showWeb; onToggled: if (checked) showVideo.checked = showScene.checked = false; Kirigami.FormData.label: "Web page:"; text: "Show a web page instead of the moving dots" }
     RowLayout {
         visible: showWeb.checked
         QQC2.TextField { id: webPage; placeholderText: "Choose a page (.html)"; Layout.preferredWidth: Kirigami.Units.gridUnit * 16 }
@@ -71,10 +74,21 @@ Kirigami.FormLayout {
             onAccepted: webPage.text = decodeURIComponent(String(selectedFile).replace(/^file:\/\//, ""))
         }
     }
-    QQC2.SpinBox { id: webFps; visible: showWeb.checked; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
+    QQC2.CheckBox { id: showScene; onToggled: if (checked) showVideo.checked = showWeb.checked = false; Kirigami.FormData.label: "Scene:"; text: "Show a Wallpaper Engine scene instead of the moving dots" }
+    RowLayout {
+        visible: showScene.checked
+        QQC2.TextField { id: scene; placeholderText: "Choose a scene (scene.pkg)"; Layout.preferredWidth: Kirigami.Units.gridUnit * 16 }
+        QQC2.Button { icon.name: "document-open"; text: "Choose…"; onClicked: pickScene.open() }
+        FileDialog {
+            id: pickScene
+            nameFilters: ["Scenes (*.pkg scene.json)"]
+            onAccepted: scene.text = decodeURIComponent(String(selectedFile).replace(/^file:\/\//, ""))
+        }
+    }
+    QQC2.SpinBox { id: webFps; visible: page.paged; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
     QQC2.CheckBox { id: webOnline; visible: showWeb.checked; text: "Let it use the internet (only for pages you trust)" }
-    QQC2.CheckBox { id: webSound; visible: showWeb.checked; text: "Play its sound" }
-    QQC2.CheckBox { id: webBattery; visible: showWeb.checked; text: "Pause it on battery" }
+    QQC2.CheckBox { id: webSound; visible: page.paged; text: "Play its sound" }
+    QQC2.CheckBox { id: webBattery; visible: page.paged; text: "Pause it on battery" }
     QQC2.ComboBox {
         visible: page.film
         textRole: "text"; valueRole: "value"

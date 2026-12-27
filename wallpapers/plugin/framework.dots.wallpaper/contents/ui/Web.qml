@@ -2,11 +2,12 @@ import QtQuick
 import QtWebEngine
 import org.kde.plasma.plasma5support as P5Support
 
-// A web page as the wallpaper, Wallpaper Engine's included. ../code/web.py serves the page's own folder on 127.0.0.1 and
+// A web page as the wallpaper, Wallpaper Engine's included, or one of its scenes (../code/scene.html plays those). ../code/web.py serves the page's own folder on 127.0.0.1 and
 // (unless online is on) has the browser engine refuse everything else; ../code/page.js gives it what Wallpaper Engine would.
 Item {
     id: web
-    property string page: ""             // the path of its .html
+    property string page: ""             // the path of its .html, or a scene's scene.pkg
+    readonly property bool scene: /\.(pkg|json)$/i.test(page)
     property bool online: false
     property bool sound: false
     property int fps: 30
@@ -68,7 +69,7 @@ Item {
                 if (text === null || web.base !== "") return
                 dial.stop()
                 var r = JSON.parse(text)
-                view.code = "var DOTWARE = " + JSON.stringify({ online: web.online, fps: web.fps, settings: r.settings, music: at + ".dotware/music" }) + ";\n" + r.code
+                view.code = "var DOTWARE = " + JSON.stringify({ online: web.online && !web.scene, fps: web.fps, sound: web.sound, settings: r.settings, music: at + ".dotware/music" }) + ";\n" + r.code
                 view.first = at + r.page; web.base = at; look.used = -1; look.start()
             })
         }
@@ -129,9 +130,14 @@ Item {
                 url = view.first
             }
             readonly property bool hears: web.hearing && web.shouldPlay && loaded
+            readonly property bool sounds: web.sound
+            onSoundsChanged: if (web.scene) runJavaScript("window.dotware && dotware.sound(" + sounds + ")")
+            // a scene says when it's there, or can't be shown
+            onTitleChanged: if (web.scene) { if (title === "dotware-ready") settled.restart(); else if (title === "dotware-failed") { web.stop(); web.failed = true } }
+            onJavaScriptConsoleMessage: {}           // some never stop talking, and it would all go in the system log
             onHearsChanged: runJavaScript("window.dotware && dotware.hear(" + hears + ")")
             onLoadingChanged: i => {
-                if (i.status === WebEngineView.LoadSucceededStatus) settled.restart()
+                if (i.status === WebEngineView.LoadSucceededStatus) { if (!web.scene) settled.restart() }
                 else if (i.status === WebEngineView.LoadFailedStatus && !loaded) { web.stop(); web.failed = true }
             }
             // the page may not go anywhere else, or ask you things

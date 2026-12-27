@@ -15,9 +15,10 @@ WallpaperItem {
     Behavior on mode { NumberAnimation { duration: 450; easing.type: Easing.InOutSine } }
     function mix(a, b, t) { a = Qt.color(a); b = Qt.color(b); return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }
     accentColor: scheme.accent
-    // My video or a web page, in place of the dots. If it can't be shown (the file has gone, or Qt Multimedia or Qt
+    // My video, a web page or a scene, in place of the dots. If it can't be shown (the file has gone, or Qt Multimedia or Qt
     // WebEngine isn't there) the dots come back, and Dot Settings says so.
-    readonly property bool web: root.cfg.ShowWeb && root.cfg.Web !== ""
+    readonly property bool scene: root.cfg.ShowScene && root.cfg.Scene !== ""
+    readonly property bool web: scene || (root.cfg.ShowWeb && root.cfg.Web !== "")     // (a scene is played by a web page)
     readonly property bool wantVideo: web || (root.cfg.ShowVideo && root.cfg.Video !== "")
     readonly property bool noVideo: wantVideo && !video
     Timer { interval: 1500; running: root.noVideo !== (root.cfg.VideoError !== ""); onTriggered: root.note("VideoError", root.noVideo ? "failed" : "") }
@@ -124,8 +125,8 @@ WallpaperItem {
             item.file = Qt.binding(() => root.web ? "" : root.link(root.cfg.Video))
             item.playing = Qt.binding(() => root.video && root.awake && !(lock.item && lock.item.locked))
             item.web = Qt.binding(() => root.web)
-            item.page = Qt.binding(() => root.web ? root.cfg.Web : "")
-            item.online = Qt.binding(() => root.cfg.WebOnline)
+            item.page = Qt.binding(() => root.scene ? root.cfg.Scene : root.web ? root.cfg.Web : "")
+            item.online = Qt.binding(() => root.cfg.WebOnline && !root.scene)
             item.fps = Qt.binding(() => Math.max(10, Math.min(60, root.cfg.WebFps)))
             item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5))
             item.sound = Qt.binding(() => root.web ? root.cfg.WebSound : root.cfg.VideoSound)

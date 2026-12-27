@@ -14,7 +14,7 @@ from a terminal:
   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
-  framework-dots-settings videos | webpages    the video or web page wallpapers you have in Wallpaper Engine
+  framework-dots-settings videos | webpages | scenes    the video, web page or scene wallpapers you have in Wallpaper Engine
   framework-dots-settings charge-apply         puts your battery charge limit back (the battery widget runs it after login)
   framework-dots-settings charge-once on|off|tick|status   charge to full this time, then the limit comes back by itself
   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
@@ -22,10 +22,11 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper picture)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  fastfetch.logo (os: your system's own|framework|tuxedo|system76|thinkpad)  size (normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
-      wallpaper (dots|video|web|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
+      wallpaper (dots|video|web|scene|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)
       wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoSound wp.VideoPauseBattery (on|off)
       wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
+      wp.Scene (a Wallpaper Engine scene's scene.pkg: shows it, with wp.WebSound, wp.WebPauseBattery and wp.WebFps)
        dense (on|off: every board)
       boards (card|bare|paper|round: the style of every board)
       dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)  city (for both)
@@ -143,7 +144,9 @@ WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True,
                  "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoSound": False,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
-                 "WebFps": 30, "WebCost": -1}
+                 "WebFps": 30, "WebCost": -1, "Scene": ""}
+FILMS = {"video": "Video", "web": "Web", "scene": "Scene"}        # what can stand in for the dots, and the setting with its file
+MOVING = ("dots", *FILMS)
 
 def widget_set(types, key, value, missing=None):
     """one setting of every such widget"""
@@ -224,8 +227,8 @@ def plasma_get():
     var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", bell = "on", quiet = "none", fdim = "none", temps = "none", clock = "none", seen = {};
     function say(v, d) { if (v === undefined || v === null || v === "") v = d; return v === true || v === "true" ? "on" : off(v) ? "off" : v }
     desktops().forEach(function (d) {
-      if (d.wallpaperPlugin == wall) { if (["dots", "video", "web"].indexOf(wp) < 0) { d.currentConfigGroup = ["Wallpaper", wall, "General"];
-        wp = say(d.readConfig("ShowWeb"), false) == "on" && String(d.readConfig("Web") || "") ? "web" : say(d.readConfig("ShowVideo"), false) == "on" && String(d.readConfig("Video") || "") ? "video" : "dots";
+      if (d.wallpaperPlugin == wall) { if (["dots", "video", "web", "scene"].indexOf(wp) < 0) { d.currentConfigGroup = ["Wallpaper", wall, "General"];
+        wp = say(d.readConfig("ShowScene"), false) == "on" && String(d.readConfig("Scene") || "") ? "scene" : say(d.readConfig("ShowWeb"), false) == "on" && String(d.readConfig("Web") || "") ? "web" : say(d.readConfig("ShowVideo"), false) == "on" && String(d.readConfig("Video") || "") ? "video" : "dots";
         Object.keys(defaults).forEach(function (k) { o += "wp." + k + "=" + say(d.readConfig(k), defaults[k]) + "\\n" }) } }
       else if (wp == "other" && d.wallpaperPlugin == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
         if (String(d.readConfig("Image")).indexOf("dot-matrix-blackhole") >= 0) wp = "picture" }
@@ -506,10 +509,16 @@ def wallpaper_back():
 def wallpaper_ours():
     if "ok" not in plasma('desktops().forEach(function (d) { d.wallpaperPlugin = %s }); print("ok")' % js(WALL)): raise Fail("Plasma didn't answer.")
 
+SCENES = ("scene.pkg", "scene.json")
 VIDEOS = (".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".wmv")
 def qt_has(module, message):
     qml = [d for p in ("/usr/lib/qt6/qml", "/usr/lib64/qt6/qml", "/usr/lib/*/qt6/qml") for d in glob.glob(p)]
     if qml and not any(has(d + "/" + module) for d in qml): raise Fail(message)
+
+def show(what, path):
+    wallpaper_keep(); wallpaper_ours()
+    if plasma_get().get("wp." + what) == path: wall_set("Show" + what, False)       # the same one: open it afresh, it may have been away
+    wall_set(what, path, VideoError="", WebCost=-1, **{"Show" + k: k == what for k in FILMS.values()})
 
 def video(path):
     """My video: shows this file, on every screen"""
@@ -517,9 +526,7 @@ def video(path):
     if not path.isprintable() or not path.lower().endswith(VIDEOS): raise Fail("That isn't a video file (%s)." % " ".join(VIDEOS))
     if not os.path.isabs(path) or not os.path.isfile(path): raise Fail("That video isn't there any more.")
     qt_has("QtMultimedia", "Videos need Qt Multimedia (the qt6-multimedia package).")
-    wallpaper_keep(); wallpaper_ours()
-    if plasma_get().get("wp.Video") == path: wall_set("ShowVideo", False)       # the same one: open it afresh, it may have been away
-    wall_set("Video", path, ShowVideo=True, ShowWeb=False, VideoError="")
+    show("Video", path)
 
 def web_page(path):
     """a web page as the wallpaper, on every screen. It can use the files in its own folder, so that can't be one of yours"""
@@ -530,12 +537,19 @@ def web_page(path):
     if folder == "/" or (HOME + "/").startswith(folder + "/") or os.path.dirname(folder) == HOME:
         raise Fail("Put the page in a folder of its own first: a page can read everything in the folder it's in.")
     qt_has("QtWebEngine", "Web pages need Qt WebEngine (the qt6-webengine package, about 280 MB).")
-    wallpaper_keep(); wallpaper_ours()
-    if plasma_get().get("wp.Web") == path: wall_set("ShowWeb", False)
-    wall_set("Web", path, ShowWeb=True, ShowVideo=False, VideoError="", WebCost=-1)
+    show("Web", path)
+
+def scene(path):
+    """one of Wallpaper Engine's scenes as the wallpaper, on every screen"""
+    path = os.path.realpath(os.path.expanduser(path)); folder = os.path.dirname(path)
+    if not path.isprintable() or os.path.basename(path).lower() not in SCENES: raise Fail("That isn't a Wallpaper Engine scene (scene.pkg).")
+    if not os.path.isfile(path): raise Fail("That scene isn't there any more.")
+    if not has(folder + "/project.json"): raise Fail("That scene's project.json is missing. Choose it in its own Wallpaper Engine folder.")
+    qt_has("QtWebEngine", "Scenes need Qt WebEngine (the qt6-webengine package, about 280 MB).")
+    show("Scene", path)
 
 def engine_list(kind, endings):
-    """your Wallpaper Engine wallpapers of a kind (video or web), from every Steam library: [{title, file, preview}]"""
+    """your Wallpaper Engine wallpapers of a kind (video, web or scene), from every Steam library: [{title, file, preview}]"""
     libs, found = set(), []
     for steam in (S + "/Steam", HOME + "/.steam/steam", HOME + "/.var/app/com.valvesoftware.Steam/.local/share/Steam"):
         libs.update(os.path.realpath(p) for p in [steam] + re.findall(r'"path"\s+"([^"]+)"', read(steam + "/steamapps/libraryfolders.vdf")))
@@ -544,6 +558,7 @@ def engine_list(kind, endings):
         try:
             with open(project, encoding="utf-8-sig", errors="replace") as f: d = json.load(f)
             file, preview = os.path.join(folder, str(d["file"])), os.path.join(folder, str(d.get("preview") or ""))
+            if kind == "scene": file = next((p for p in (folder + "/" + n for n in SCENES) if os.path.isfile(p)), "")
             if str(d["type"]).lower() == kind and file.lower().endswith(endings) and os.path.isfile(file):
                 found.append({"title": str(d.get("title") or "Untitled"), "file": file, "preview": preview if os.path.isfile(preview) else ""})
         except (OSError, ValueError, LookupError, TypeError): pass
@@ -561,19 +576,15 @@ def film_title(path):
     return os.path.basename(path) if path.lower().endswith(VIDEOS) else "/".join(path.split("/")[-2:])
 
 def wallpaper(v):
-    if pick(v, "dots", "video", "web", "picture", "other") == "other": return wallpaper_back()
-    if v == "web":
-        now = plasma_get().get("wp.Web", "")
-        if not now: raise Fail("Choose a web page first.")
-        return web_page(now)
-    if v == "video":
-        now = plasma_get().get("wp.Video", "")
-        if not now: raise Fail("Choose a video first.")
-        return video(now)
+    if pick(v, *MOVING, "picture", "other") == "other": return wallpaper_back()
+    if v in FILMS:
+        now = plasma_get().get("wp." + FILMS[v], "")
+        if not now: raise Fail("Choose a %s first." % {"web": "web page"}.get(v, v))
+        return {"video": video, "web": web_page, "scene": scene}[v](now)
     wallpaper_keep()
     if v == "dots":
         wallpaper_ours()
-        return wall_set("ShowVideo", False, ShowWeb=False, VideoError="")
+        return wall_set("VideoError", "", **{"Show" + k: False for k in FILMS.values()})
     f = HOME + "/Pictures/Wallpapers/dot-matrix-blackhole%s.png" % ("-light" if is_light() else "")
     if not has(f): raise Fail("The black hole picture isn't in ~/Pictures/Wallpapers.")
     if quiet("plasma-apply-wallpaperimage", f): raise Fail("Plasma couldn't set the wallpaper.")
@@ -803,9 +814,10 @@ def get():
     fan = next((h + "/pwm1" for h in glob.glob("/sys/class/hwmon/hwmon*") if read(h + "/name") == "cros_ec" and has(h + "/pwm1")), None)
     colour = re.search("#[0-9a-fA-F]{6}", out(BIN + "framework-dots-accent", "show"))
     from_plasma = plasma_get()
-    if from_plasma.get("wp.VideoError") and not os.path.isfile(from_plasma.get("wp.Web" if from_plasma["wallpaper"] == "web" else "wp.Video", "")):
+    film = from_plasma.get("wp." + FILMS.get(from_plasma["wallpaper"], "Video"), "")
+    if from_plasma.get("wp.VideoError") and not os.path.isfile(film):
         from_plasma["wp.VideoError"] = "missing"
-    if from_plasma["wallpaper"] in ("video", "web"): from_plasma["wp.Title"] = film_title(from_plasma.get("wp.Web" if from_plasma["wallpaper"] == "web" else "wp.Video", ""))
+    if from_plasma["wallpaper"] in FILMS: from_plasma["wp.Title"] = film_title(film)
     return {
         "glow": enabled("glow"), "gaps": enabled("gaps"), "gap": kr(gaps, "Gap", "10"), "glow.fps": kr(glow, "Fps", "2"), "glow.beat": kr(glow, "Beat", "off"),
         "charge": charge_state(), "touchpad": touch_state(), "touchpad.click": conf_get(TOUCH, "click"), "touchpad.haptic": conf_get(TOUCH, "haptic"),
@@ -857,7 +869,7 @@ KEYS = {
     "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
     **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseBattery", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebOnline", "WebSound", "WebPauseBattery")},
-    "wp.Web": web_page, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
+    "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
     **{"fx." + x: lambda v, x=x: animation(x, is_on(v)) for x in KDE_FX},
@@ -912,7 +924,7 @@ def settable(key, v, own=False):
 def look_save(path, own=False):
     now = get()
     d = {k: now[k] for k in LOOK_KEYS if settable(k, now.get(k, ""), own)}
-    if d.get("wallpaper") not in ("dots", "video", "web"): d = {k: v for k, v in d.items() if not k.startswith("wp.")}
+    if d.get("wallpaper") not in MOVING: d = {k: v for k, v in d.items() if not k.startswith("wp.")}
     write(path, json.dumps({"look": d}, indent=1) + "\n")
 
 def look_use(d, undo=False):
@@ -923,7 +935,7 @@ def look_use(d, undo=False):
     # a pattern can only be set once the moving wallpaper is there, so the order is LOOK_KEYS'
     todo = [k for k in LOOK_KEYS if k in d and d[k].lower() != now.get(k, "").lower() and (now.get(k) != "none")
             and not (k.startswith("w.") and now.get(k, "mixed") == "mixed")]    # not there, or two with a layout each: left alone
-    if d.get("wallpaper", now["wallpaper"]) not in ("dots", "video", "web"): todo = [k for k in todo if not k.startswith("wp.")]
+    if d.get("wallpaper", now["wallpaper"]) not in MOVING: todo = [k for k in todo if not k.startswith("wp.")]
     for k in todo:
         try: change(k, d[k])
         except (Bad, Fail): failed.append(k)
@@ -1086,7 +1098,7 @@ def setup_line():
     elif s.get("mode") == "light": a += ["--mode", "light"]
     if s.get("accent.wallpaper") == "on": a += ["--accent", "wallpaper"]
     elif re.fullmatch("#[0-9a-fA-F]{6}", s.get("accent", "")): a += ["--accent", "'" + s["accent"].lower() + "'"]
-    if s.get("wallpaper") in ("dots", "video", "web"):       # (a video is a file of yours, so this can only say the dots)
+    if s.get("wallpaper") in MOVING:       # (a video is a file of yours, so this can only say the dots)
         add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life", "jet")
         if s.get("wp.Lyrics") == "off": a.append("--no-lyrics")
         if s.get("wp.HearMusic") == "off": a.append("--no-wallpaper-music")
@@ -1180,6 +1192,7 @@ def main(a):
         now, names = speakers(); print("speakers=" + now)
         if names is not None: print("speakers.list=" + "|".join(names))
     elif cmd == "videos": print(json.dumps(engine_list("video", VIDEOS)))
+    elif cmd == "scenes": print(json.dumps(engine_list("scene", SCENES)))
     elif cmd == "webpages": print(json.dumps(engine_list("web", (".html", ".htm"))))
     elif cmd == "doctor": os.execv(BIN + "framework-dots-doctor", ["framework-dots-doctor", *a[1:]])
     elif cmd == "look" and arg == "rules": rules_set(a[2]) if len(a) > 2 else rules_show()

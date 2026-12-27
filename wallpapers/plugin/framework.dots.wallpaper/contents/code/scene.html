@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- A Wallpaper Engine scene, played by WebWallGL. web.py serves this, and page.js runs before it. The scene's own small programs
+     (its clocks and so on) run in here too: this page can only get the scene's folder and Wallpaper Engine's shared files. -->
+<meta charset="utf-8"><title>loading</title>
+<style>html, body, #scene { margin: 0; width: 100%; height: 100%; overflow: hidden; background: black }</style>
+<div id="scene" style="position: relative"></div>
+<script src="webwallgl.js"></script>
+<script>
+var notes = { left: new Float32Array(64), right: new Float32Array(64) }
+wallpaperRegisterAudioListener(function (n) { notes.left.set(n.slice(0, 64)); notes.right.set(n.slice(64, 128)) })
+function failed(e) { console.error(e); document.title = "dotware-failed" }
+try {
+    WebWallGL.mount(document.getElementById("scene"), {
+        source: WebWallGL.httpSource("/" + location.pathname.split("/")[1]),
+        fps: 120,                        // page.js already keeps it to the number you chose
+        fit: "cover", scriptTrust: "trusted", localAssets: "lazy", autoQuality: false, media: null,
+        volume: dotware.sounds ? 1 : 0, audio: { snapshot: function () { return notes } }, onError: failed
+    }).then(function (player) {
+        dotware.sound = function (on) { player.setVolume(on ? 1 : 0) }
+        dotware.sound(dotware.sounds)
+        document.title = "dotware-ready"
+    }, failed)
+} catch (e) { failed(e) }
+</script>

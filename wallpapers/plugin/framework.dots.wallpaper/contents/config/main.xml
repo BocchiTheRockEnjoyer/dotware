@@ -28,6 +28,8 @@
     <entry name="VideoError" type="String"><default></default></entry>
     <entry name="ShowWeb" type="Bool"><default>false</default></entry>
     <entry name="Web" type="String"><default></default></entry>
+    <entry name="ShowScene" type="Bool"><default>false</default></entry>
+    <entry name="Scene" type="String"><default></default></entry>
     <entry name="WebOnline" type="Bool"><default>false</default></entry>
     <entry name="WebSound" type="Bool"><default>false</default></entry>
     <entry name="WebPauseBattery" type="Bool"><default>true</default></entry>
