@@ -5,7 +5,6 @@
 // Shortened for Dotware (December 2026): only the fade from one video to the next, without a StackView.
 // (which is itself based on Plasma's ImageStackView.qml)
 import QtQuick
-import QtMultimedia
 
 Item {
     id: root
@@ -29,9 +28,18 @@ Item {
     property var pending: null           // still loading
     property var current: null           // on top
     property var old: null               // under it, until the new one has faded in
-    Component { id: maker; VideoPlayer { anchors.fill: parent; sound: root.sound; volume: root.volume; level: root.level; hushed: root.hushed; rate: root.rate; shouldPlay: root.shouldPlay
-        fit: root.fit; keep: root.keep; bars: root.bars
-        onEnding: if (this === root.current) root.ending() } }
+    // A video (VideoPlayer.qml) or a moving picture (AnimPlayer.qml). Made by name, so that without Qt Multimedia only videos fail
+    function make() {
+        var c = Qt.createComponent(/\.(gif|webp)$/i.test(String(file)) ? "AnimPlayer.qml" : "VideoPlayer.qml")
+        var p = c.status === Component.Ready ? c.createObject(root, { file: file, from: from, to: to, visible: false }) : null
+        if (!p) { console.warn(c.errorString()); return null }
+        p.anchors.fill = root
+        p.sound = Qt.binding(() => root.sound); p.volume = Qt.binding(() => root.volume); p.level = Qt.binding(() => root.level); p.hushed = Qt.binding(() => root.hushed)
+        p.rate = Qt.binding(() => root.rate); p.shouldPlay = Qt.binding(() => root.shouldPlay)
+        p.fit = Qt.binding(() => root.fit); p.keep = Qt.binding(() => root.keep); p.bars = Qt.binding(() => root.bars)
+        p.ending.connect(() => { if (p === root.current) root.ending() })
+        return p
+    }
 
     // once all of a change is in, so that a video never gets the next one's part
     onFileChanged: Qt.callLater(load)
@@ -42,17 +50,18 @@ Item {
     function retry() { fade.stop(); dropOld(); if (current) { current.destroy(); current = null } load() }
     function dropOld() { if (old) old.destroy(); old = null }
     function load() {
-        if (pending) { pending.mediaStatusChanged.disconnect(whenLoaded); pending.destroy(); pending = null }
+        if (pending) { pending.loadingChanged.disconnect(whenLoaded); pending.destroy(); pending = null }
         broken = false
         if (String(file) === "" || (current && current.file === file)) return
-        pending = maker.createObject(root, { file: file, from: from, to: to, visible: false })
-        pending.mediaStatusChanged.connect(whenLoaded)
+        pending = make()
+        if (!pending) { broken = true; return }
+        pending.loadingChanged.connect(whenLoaded)
         whenLoaded()
     }
     function whenLoaded() {
-        if (!pending || pending.mediaStatus === MediaPlayer.LoadingMedia || pending.mediaStatus === MediaPlayer.NoMedia && !pending.failed) return
+        if (!pending || pending.loading) return
         var next = pending
-        next.mediaStatusChanged.disconnect(whenLoaded)
+        next.loadingChanged.disconnect(whenLoaded)
         pending = null
         if (next.failed) { broken = true; next.destroy(); return }
         fade.stop(); dropOld()

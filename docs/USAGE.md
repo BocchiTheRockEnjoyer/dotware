@@ -179,6 +179,11 @@ seconds after that stops; **Quiet while other sound plays** turns that off.
 it with bars around, or stretches. While a game is full screen, the wallpaper on every screen pauses, the moving dots too;
 **Pause while a game is full screen** turns that off.
 
+**Moving pictures:** an animated GIF or WebP is a video here too: the same list, fit, speed, looks, favourites, shuffle and pausing. It
+has no sound and plays all of itself. It doesn't need Qt Multimedia (WebP needs `qt6-imageformats` on Arch). It takes several times as much
+processor as the same clip as an mp4, so big ones are marked **Heavy**, and very big ones (beyond 4096 × 2304, or about 1440p at 30 frames a
+second) aren't taken. Still pictures can't be set here yet.
+
 **Web page:** the same, with one of your Wallpaper Engine web pages or any `.html` in a folder of its own. It's a stranger's code, so it's kept
 apart: it can only read its own folder, and the internet is off until you turn on **Use the internet**. (That stops ordinary requests; a page
 built to get round it could still send a few bytes out, through WebRTC or by only opening a connection, but the only thing of yours it has is the song playing, below.) Pages made for it follow the mouse, and clicks on empty desktop
@@ -190,8 +195,8 @@ pages are heavy: Dot Settings shows what yours costs after a minute, and it paus
 with the scenes downloaded, and Qt WebEngine. Scenes are kept apart like web pages, and never get the internet. Most work, but some have parts
 missing, and clicks don't reach them.
 
-**Drop a file in:** drag a video, a web page (.html), a Wallpaper Engine scene (scene.pkg) or a whole Wallpaper Engine folder from Dolphin
-onto Dot Settings and it becomes your wallpaper. Pictures can't be set this way. A dropped web page doesn't get the internet unless you've
+**Drop a file in:** drag a video, a moving GIF or WebP, a web page (.html), a Wallpaper Engine scene (scene.pkg) or a whole Wallpaper Engine folder from Dolphin
+onto Dot Settings and it becomes your wallpaper. Still pictures can't be set this way. A dropped web page doesn't get the internet unless you've
 allowed that page before. From a terminal: `framework-dots-settings drop FILE`.
 
 **Choosing one:** the list can be sorted by favourites first, newest (when it came to this computer) or name. Videos marked **Heavy** are 4K,

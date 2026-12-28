@@ -84,7 +84,7 @@ only the extras ask for your password.
 
 ## Live wallpapers
 
-Besides Dotware's own moving dots, your wallpaper can be a **video**, a **web page** or a **Wallpaper Engine scene**. Choose one in
+Besides Dotware's own moving dots, your wallpaper can be a **video** (or a moving GIF or WebP), a **web page** or a **Wallpaper Engine scene**. Choose one in
 **Dot Settings** → **Wallpaper**, or drop a file onto that window.
 
 <img src="preview/wallpapers.webp" width="100%" alt="Four desktops: a pixel city, red waves, a purple sunset, and the same sunset drawn in dots, each with the bar and boards in a matching colour">
@@ -102,7 +102,7 @@ From the Steam Workshop: <a href="https://steamcommunity.com/sharedfiles/filedet
   they can stop too, or draw fewer frames
 - **Kept apart:** a web page or scene can only read its own folder, and a page gets the internet only if you allow it
 
-Videos need Qt Multimedia. Web pages and scenes need Qt WebEngine (about 280 MB). The installer doesn't add them, but Dot Settings names
+Videos need Qt Multimedia, and moving WebP pictures Qt's image formats. Web pages and scenes need Qt WebEngine (about 280 MB). The installer doesn't add them, but Dot Settings names
 the package if one is missing. There's more in the [guide](docs/USAGE.md#wallpaper).
 
 ## Screenshots

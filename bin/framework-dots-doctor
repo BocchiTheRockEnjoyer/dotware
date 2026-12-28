@@ -39,6 +39,7 @@ wallpaper() {
       dots) playing="$playing, moving dots"; continue ;;
       *) playing="$playing, a picture or another wallpaper"; continue ;;
     esac
+    if [ "$kind" = video ] && grep -qiE '^wp\.Video=.*\.(gif|webp)$' <<< "$got"; then what="moving picture"; pack="."; fi      # (needs no Qt Multimedia)
     if qt . && ! qt "qml/$pack"; then
       if [ "$pack" = QtMultimedia ]; then err="Videos need Qt Multimedia, which isn't installed. The package is usually $(pkg multimedia)."
       else err="Web pages and scenes need Qt WebEngine, which isn't installed. The package is usually $(pkg webengine)."; fi

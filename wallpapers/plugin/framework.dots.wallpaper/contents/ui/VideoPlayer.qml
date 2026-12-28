@@ -28,7 +28,7 @@ Item {
     property string keep: "middle"
     property color bars: "black"
     property bool firstFrame: true
-    readonly property alias mediaStatus: player.mediaStatus
+    readonly property bool loading: player.mediaStatus === MediaPlayer.LoadingMedia || player.mediaStatus === MediaPlayer.NoMedia && !failed
     property int from: 0                 // ms: the part that plays (0: the very start, the very end)
     property int to: 0
     signal ending()                      // once a round, a moment before the end (for shuffle)

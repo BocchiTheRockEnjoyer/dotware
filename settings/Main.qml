@@ -312,7 +312,8 @@ QQC2.ApplicationWindow {
     readonly property bool scene: s.wallpaper === "scene"
     readonly property bool webPage: s.wallpaper === "web" || scene        // (a scene is played by a web page, and has the same settings)
     readonly property var filmKeys: ({ video: "wp.Video", web: "wp.Web", scene: "wp.Scene" })
-    readonly property string filmName: scene ? "scene" : webPage ? "page" : "video"
+    readonly property bool moving: s.wallpaper === "video" && /\.(gif|webp)$/i.test(s["wp.Video"] || "")      // a moving picture: no sound, no parts
+    readonly property string filmName: scene ? "scene" : webPage ? "page" : moving ? "picture" : "video"
     readonly property bool film: s.wallpaper === "video" || webPage
     property var films: []
     property bool filmsRead: false
@@ -474,7 +475,7 @@ QQC2.ApplicationWindow {
     FileDialog {
         id: filmFile
         title: ({ web: "Choose a web page", scene: "Choose a scene (scene.pkg)" })[app.kind] || "Choose a video"
-        nameFilters: app.kind === "scene" ? ["Scenes (*.pkg scene.json)"] : app.kind === "web" ? ["Web pages (*.html *.htm)"] : ["Videos (*.mp4 *.m4v *.webm *.mkv *.mov *.avi *.wmv *.MP4 *.MOV)", "All files (*)"]
+        nameFilters: app.kind === "scene" ? ["Scenes (*.pkg scene.json)"] : app.kind === "web" ? ["Web pages (*.html *.htm)"] : ["Videos and moving pictures (*.mp4 *.m4v *.webm *.mkv *.mov *.avi *.wmv *.gif *.webp *.MP4 *.MOV *.GIF *.WEBP)", "All files (*)"]
         onAccepted: app.setFilm(app.filmKeys[app.kind], decodeURIComponent(String(selectedFile).replace(/^file:\/\//, "")))
     }
     QQC2.Dialog {
@@ -1855,7 +1856,7 @@ QQC2.ApplicationWindow {
                             QQC2.Label {
                                 visible: app.film && (app.s["wp.VideoError"] || "") !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.bad
                                 text: app.s["wp.VideoError"] === "missing" ? "That file isn't there any more, so the dots are showing. It comes back by itself if the file does."
-                                    : app.webPage ? "This " + app.filmName + " can't be shown, so the dots are showing. Try another one."
+                                    : app.webPage || app.moving ? "This " + app.filmName + " can't be shown, so the dots are showing. Try another one."
                                     : app.xMissing.indexOf("mp4") >= 0 ? "This video can't be played, so the dots are showing. Fedora leaves out what MP4 videos need: Updates, Extras adds it."
                                     : "This video can't be played, so the dots are showing. The file may be damaged, or have only sound. Try another one."
                             }
@@ -2037,7 +2038,7 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                shown: app.s.wallpaper === "video" && app.s["wp.VideoFrom"] !== undefined; name: "Part to play"; also: "trim start end skip intro"
+                                shown: app.s.wallpaper === "video" && !app.moving && app.s["wp.VideoFrom"] !== undefined; name: "Part to play"; also: "trim start end skip intro"
                                 info: app.partText(Number(app.s["wp.VideoFrom"] || 0), Number(app.s["wp.VideoTo"] || 0))
                                 about: "Skips an intro or a logo: the video plays from the start you choose to the end you choose, over and over."
                                 DotButton { label: "Choose"; Accessible.name: "Choose the part to play"; enabled: app.busy === 0; onClicked: partBox.start() }
@@ -2095,9 +2096,9 @@ QQC2.ApplicationWindow {
                         Section {
                             title: "Sound and music"
                             shown: app.s.wallpaper === "dots" || app.film
-                            Setting { shown: app.film; name: "Sound"; about: "Plays the " + app.filmName + "'s own sound, if it has any."; Toggle { key: app.webPage ? "wp.WebSound" : "wp.VideoSound" } }
+                            Setting { shown: app.film && !app.moving; name: "Sound"; about: "Plays the " + app.filmName + "'s own sound, if it has any."; Toggle { key: app.webPage ? "wp.WebSound" : "wp.VideoSound" } }
                             Setting {
-                                shown: app.film && app.s[app.webPage ? "wp.WebSound" : "wp.VideoSound"] === "on"
+                                shown: app.film && !app.moving && app.s[app.webPage ? "wp.WebSound" : "wp.VideoSound"] === "on"
                                 name: "Volume"; info: Math.round(vol.value) + "%"; about: "How loud this " + app.filmName + " is, next to your other sounds."
                                 QQC2.Slider {
                                     id: vol; from: 0; to: 100; stepSize: 5; implicitWidth: 220
@@ -2106,13 +2107,13 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                shown: app.film && !app.webPage && app.s["wp.VideoSound"] === "on"
+                                shown: app.film && !app.webPage && !app.moving && app.s["wp.VideoSound"] === "on"
                                 name: "Same loudness"; about: "Turns quiet videos up and loud ones down, so they all play about equally loud. Volume still works on top."
                                 warn: app.s.ffmpeg === "no" ? "Needs ffmpeg, which isn't installed: videos play as they are." : ""
                                 Toggle { key: "wp.VideoLevel"; enabled: app.s.ffmpeg !== "no" && app.busy === 0 }
                             }
                             Setting {
-                                shown: app.film && app.s[app.webPage ? "wp.WebSound" : "wp.VideoSound"] === "on"
+                                shown: app.film && !app.moving && app.s[app.webPage ? "wp.WebSound" : "wp.VideoSound"] === "on"
                                 name: "Quiet while other sound plays"; about: "Music, videos, games and calls come first: the wallpaper fades back in a few seconds after they stop."
                                 Toggle { key: "wp.SoundYields" }
                             }

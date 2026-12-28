@@ -87,7 +87,7 @@ WallpaperItem {
         }
     }
     // Sound from one screen at a time: of those with sound on and playing, the leftmost (then the top) one
-    readonly property bool wantsSound: video && (root.web ? root.cfg.WebSound : root.cfg.VideoSound) && !!film.item && film.item.playing
+    readonly property bool wantsSound: video && (root.web ? root.cfg.WebSound : root.cfg.VideoSound && !/\.(gif|webp)$/i.test(now.Video)) && !!film.item && film.item.playing
     readonly property real soundRank: Screen.virtualX * 100000 + Screen.virtualY + (behind ? 1e12 : 0)
     // no sound from behind windows or a game, not even for the moment it plays while you swipe past
     readonly property bool behind: !!cover.item && ((root.cfg.PauseCovered && cover.item.shut) || cover.item.gameOn)

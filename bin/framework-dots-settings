@@ -81,7 +81,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       appmenu (dot|kde: which app menu is in the bar)
       w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
 Everything it changes is a setting the installer already makes, so the uninstaller still undoes it."""
-import contextlib, fcntl, glob, hashlib, json, os, random, re, shutil, signal, struct, subprocess, sys, tempfile, time, urllib.parse
+import contextlib, fcntl, glob, hashlib, json, mmap, os, random, re, shutil, signal, struct, subprocess, sys, tempfile, time, urllib.parse
 from subprocess import DEVNULL, PIPE
 
 HOME = os.path.expanduser("~")
@@ -674,7 +674,8 @@ def wallpaper_ours():
     if not any(l.startswith("n=") for l in r): raise Fail("Plasma didn't answer.")
 
 SCENES = ("scene.pkg", "gifscene.pkg", "scene.json", "gifscene.json")   # (gifscene: ones made from an animated picture)
-VIDEOS = (".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".wmv")
+MOVING = (".gif", ".webp")        # moving pictures: a kind of video to everything here, but with no sound (AnimPlayer.qml)
+VIDEOS = (".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".wmv", *MOVING)
 def qt_pkg(module):
     """the package that brings a Qt part, by this system's name for it"""
     ids = " ".join(re.findall(r'^ID(?:_LIKE)?="?([^"\n]*)', read("/etc/os-release") or "", re.M))
@@ -690,6 +691,70 @@ def qt_has(module, message):
         return
     qml = [d for p in ("/usr/lib/qt6/qml", "/usr/lib64/qt6/qml", "/usr/lib/*/qt6/qml") for d in glob.glob(p)]
     if qml and not any(has(d + "/" + module) for d in qml): raise Fail(message % qt_pkg(module))
+
+# ---- moving pictures ----
+# A stranger's file: its blocks are walked, nothing is decoded. Qt decodes each frame in Plasma's own thread and holds it
+# whole, so there's a limit on the size (memory) and on the pixels a second (above it the desktop would stutter).
+def gif_info(m):
+    """(width, height, frames counted, their seconds) of a GIF; no more than 200 frames are looked at"""
+    if m[:6] not in (b"GIF87a", b"GIF89a"): raise ValueError
+    w, h, flags = struct.unpack_from("<HHB", m, 6)
+    at, n, delay, took, whole = 13 + (3 << (flags & 7) + 1 if flags & 0x80 else 0), 0, 0, 0, False
+    def past(at):          # over a run of sub-blocks
+        while m[at]: at += m[at] + 1
+        return at + 1
+    try:
+        while n < 200 and not whole:
+            if m[at] == 0x3B: whole = True
+            elif m[at] == 0x21:
+                if m[at + 1] == 0xF9 and m[at + 2] == 4: delay = struct.unpack_from("<H", m, at + 4)[0]
+                at = past(at + 2)
+            elif m[at] == 0x2C:
+                x, y, fw, fh, flags = struct.unpack_from("<HHHHB", m, at + 1)
+                at = past(at + 11 + (3 << (flags & 7) + 1 if flags & 0x80 else 0))
+                w, h, n = max(w, x + fw), max(h, y + fh), n + 1
+                took += delay / 100 if delay > 1 else 0.1; delay = 0      # (Qt's rule for none, or nearly)
+            else: break
+    except (IndexError, struct.error): pass
+    if n < 2 and not whole: raise ValueError       # cut short, or not a GIF after all
+    return w, h, n, took
+
+def webp_info(m):
+    """the same for a WebP"""
+    end = struct.unpack_from("<I", m, 4)[0] + 8
+    if m[:4] != b"RIFF" or m[8:12] != b"WEBP" or end > len(m) or m[12:16] not in (b"VP8 ", b"VP8L", b"VP8X"): raise ValueError
+    if m[12:16] != b"VP8X" or not m[20] & 2: return 0, 0, 1, 0          # no animation
+    w, h = (int.from_bytes(m[at:at + 3], "little") + 1 for at in (24, 27))
+    at, n, took = 12, 0, 0
+    while n < 200 and at + 8 <= end:
+        size = struct.unpack_from("<I", m, at + 4)[0]
+        if at + 8 + size > end: raise ValueError
+        if m[at:at + 4] == b"ANMF" and size >= 16:
+            ms = int.from_bytes(m[at + 20:at + 23], "little")
+            n, took = n + 1, took + (ms if ms > 10 else 100) / 1000
+        at += 8 + size + (size & 1)
+    return w, h, n, took
+
+def moving_info(path):
+    """[width, height, frames a second] of a moving GIF or WebP, or Fail saying what's wrong with it"""
+    try:
+        with open(path, "rb") as f:
+            if os.fstat(f.fileno()).st_size > 256 << 20: raise Fail("That moving picture is too big (over 256 MB). A video (mp4) plays far more lightly.")
+            with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+                w, h, n, took = (gif_info if path.lower().endswith(".gif") else webp_info)(m)
+    except (OSError, ValueError, IndexError, struct.error): raise Fail("That picture can't be read. The file may be damaged.")
+    if n < 2: raise Fail("That picture doesn't move. Only moving GIF and WebP pictures work here; still ones come in a later version.")
+    fps = n / took
+    if w * h > 4096 * 2304 or w * h * fps > 125e6:
+        raise Fail("That moving picture is too much to play (%d \u00d7 %d, %d frames a second). As a video (mp4) it plays far more lightly." % (w, h, round(fps)))
+    return [w, h, round(fps, 3)]
+
+def webp_has():
+    found = [d for p in ("/usr/lib/qt6", "/usr/lib64/qt6", "/usr/lib/*/qt6") for d in glob.glob(p + "/plugins/imageformats")]
+    if found and not any(has(d + "/libqwebp.so") for d in found):
+        ids = " ".join(re.findall(r'^ID(?:_LIKE)?="?([^"\n]*)', read("/etc/os-release") or "", re.M))
+        pack = "qt6-image-formats-plugins" if "debian" in ids or "ubuntu" in ids else "qt6-qtimageformats" if "fedora" in ids or "rhel" in ids else "qt6-imageformats"
+        raise Fail("Moving WebP pictures need Qt's WebP support (the %s package)." % pack)
 
 # ---- each video, web page and scene keeps its own settings ----
 # The wallpaper has one of each setting, for whatever it shows. SETUPS remembers those in PER for each file (by its real path),
@@ -757,7 +822,10 @@ def video_check(path):
     path = os.path.expanduser(path)
     if not path.isprintable() or not path.lower().endswith(VIDEOS): raise Fail("That isn't a video file (%s)." % " ".join(VIDEOS))
     if not os.path.isabs(path) or not os.path.isfile(path): raise Fail("That video isn't there any more.")
-    qt_has("QtMultimedia", "Videos need Qt Multimedia (the %s package).")
+    if not path.lower().endswith(MOVING): qt_has("QtMultimedia", "Videos need Qt Multimedia (the %s package).")
+    else:
+        moving_info(path)
+        if path.lower().endswith(".webp"): webp_has()
     return path
 
 def video(path):
@@ -889,6 +957,7 @@ def added(files):
 # don't say what it costs to play, so those aren't guessed at. What ffprobe said is kept until the file changes.
 PROBED = STATE + "/video-sizes.json"
 HEAVY = 3840 * 2160 * 24 * 0.999     # pixels a second: 4K film, 1440p at 60, and up
+HEAVY_MOVING = 1920 * 1080 * 20 * 0.999      # a moving picture costs many times a video: about a third of a core from here
 
 def video_size(path):
     """[width, height, frames a second], or zeros"""
@@ -902,12 +971,13 @@ def video_size(path):
 
 def heavy():
     """{file: its size and frame rate} for your heavy videos: Wallpaper Engine's, the ones you added and favourites"""
-    if not shutil.which("ffprobe"): return print("{}")
+    probe = shutil.which("ffprobe")      # (moving pictures are read without it)
     try: kept = json.loads(read(PROBED) or "{}")
     except (ValueError, RecursionError): kept = {}
     if not isinstance(kept, dict): kept = {}
     stamps = {}
     for f in [v["file"] for v in engine_list("video", VIDEOS)] + [f for f in mine_read() if kind_of(f) == "video"] + [f["file"] for f in favs_read() if f["kind"] == "video"]:
+        if not probe and not f.lower().endswith(MOVING): continue
         try: s = os.stat(f); stamps[f] = [s.st_mtime_ns, s.st_size]
         except (OSError, ValueError): pass
     def known(f):
@@ -915,10 +985,14 @@ def heavy():
         return isinstance(k, list) and len(k) == 5 and k[:2] == stamps[f] and all(type(n) in (int, float) for n in k)
     new = [f for f in stamps if not known(f)]
     import concurrent.futures          # (here: it takes longer to load than most commands take to run)
-    with concurrent.futures.ThreadPoolExecutor(4) as pool: sizes = dict(zip(new, pool.map(video_size, new)))
+    def size_of(f):
+        if not f.lower().endswith(MOVING): return video_size(f)
+        try: return moving_info(f)
+        except Fail: return [0, 0, 0]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool: sizes = dict(zip(new, pool.map(size_of, new)))
     now = {f: stamps[f] + sizes[f] if f in sizes else kept[f] for f in stamps}
     if now != kept: os.makedirs(STATE, exist_ok=True); write(PROBED, json.dumps(now) + "\n")
-    print(json.dumps({f: "%d \u00d7 %d, %d frames a second" % (w, h, round(r)) for f, (_, _, w, h, r) in now.items() if w * h * r >= HEAVY}))
+    print(json.dumps({f: "%d \u00d7 %d, %d frames a second" % (w, h, round(r)) for f, (_, _, w, h, r) in now.items() if w * h * r >= (HEAVY_MOVING if f.lower().endswith(MOVING) else HEAVY)}))
 
 # ---- same loudness ----
 # Each video with sound is measured once (EBU R128) and kept until the file changes. TARGET is about where videos sit
@@ -954,7 +1028,7 @@ def loud_read():
 
 def loudness(path):
     """{"gain": dB towards TARGET, "peak": dBTP}, or {}"""
-    if not shutil.which("ffmpeg"): return {}
+    if path.lower().endswith(MOVING) or not shutil.which("ffmpeg"): return {}       # (no sound to measure)
     path = os.path.realpath(path)
     try: s = os.stat(path)
     except (OSError, ValueError): return {}
@@ -1099,7 +1173,8 @@ def favs_read():
 def favs_there(): return [f for f in favs_read() if os.path.isfile(f["file"])]
 
 def fav_preview(path):
-    """the maker's picture, or one out of the video"""
+    """the maker's picture, one out of the video, or a moving picture itself (it shows its first frame)"""
+    if path.lower().endswith(MOVING): return maker_preview(path) or (path if os.path.isfile(path) else "")
     return maker_preview(path) or (thumb(path) if kind_of(path) == "video" else "")
 
 def maker_preview(path):
@@ -1139,9 +1214,9 @@ def dropped(name):
             path = os.path.realpath(os.path.join(folder, file))
         except (OSError, ValueError, LookupError, TypeError, AttributeError, RecursionError): raise Fail("That folder isn't a Wallpaper Engine wallpaper.")
         if not path.startswith(folder + "/"): raise Fail("That folder's project.json names a file outside it.")
-    if path.lower().endswith(PICTURES): raise Fail("Pictures aren't supported here. Right-click the desktop to set one.")
+    if path.lower().endswith(PICTURES) and not path.lower().endswith(MOVING): raise Fail("Pictures aren't supported here. Right-click the desktop to set one.")
     kind = kind_of(path)
-    if not kind: raise Fail("That can't be a wallpaper. Use a video, a web page (.html) or a Wallpaper Engine scene.")
+    if not kind: raise Fail("That can't be a wallpaper. Use a video, a moving GIF or WebP, a web page (.html) or a Wallpaper Engine scene.")
     return kind, CHECKS[kind](path)
 
 def drop(names, check):
