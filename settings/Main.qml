@@ -374,6 +374,7 @@ QQC2.ApplicationWindow {
                 readonly property int across: Math.max(2, Math.floor(width / 170))
                 cellWidth: Math.floor(width / across); cellHeight: 146
                 QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                ScrollOnly { parent: filmGrid; anchors.fill: parent; z: 5; list: filmGrid }
                 model: app.films.filter(f => f.title.toLowerCase().indexOf(filmFind.text.trim().toLowerCase()) >= 0)
                 delegate: QQC2.ItemDelegate {
                     id: fd
@@ -679,12 +680,36 @@ QQC2.ApplicationWindow {
         id: so
         property Flickable list
         property real aim: 0
+        property real pace: 0            // a touchpad's scrolling, in pixels a millisecond
+        property real last: 0            // when it last moved
         acceptedButtons: Qt.NoButton
         function within(y) { return Math.max(list.originY, Math.min(y, list.originY + list.contentHeight - list.height)) }
         onWheel: w => {
-            if (w.pixelDelta.y) { glide.stop(); list.contentY = within(list.contentY - w.pixelDelta.y) }        // a touchpad
-            else { aim = within((glide.running ? aim : list.contentY) - w.angleDelta.y * 0.6); glide.restart() }
+            if (w.pixelDelta.y) follow(-w.pixelDelta.y, Date.now())        // a touchpad
+            else if (w.angleDelta.y) { coast.stop(); aim = within((glide.running ? aim : list.contentY) - w.angleDelta.y * 0.6); glide.restart() }
+            else if (!w.pixelDelta.x && !w.angleDelta.x) letGo(Date.now())        // the fingers left it
         }
+        // further than the fingers went, and more so the faster they go
+        function follow(by, now) {
+            glide.stop(); coast.stop()
+            var gap = now - last, fresh = gap > 80, speed = Math.abs(by) / Math.max(4, Math.min(gap, 30))
+            var step = by * (1.5 + Math.min(1.5, speed * 0.6))
+            pace = fresh || pace * step < 0 ? step / 16 : (pace + step / Math.max(4, gap)) / 2
+            last = now
+            list.contentY = within(list.contentY + step)
+            ended.restart()
+        }
+        // and it rolls on, slowing down, unless they had stopped first
+        function letGo(now) {
+            ended.stop()
+            var over = Math.min(7, Math.abs(pace) - 0.6)          // a slow scroll stops where it is
+            if (now - last > 80 || over <= 0) return
+            var from = list.contentY, to = within(from + (pace < 0 ? -over : over) * 220)
+            if (Math.abs(to - from) < 1) return
+            aim = to; coast.duration = Math.max(120, Math.min(1000, 3 * Math.abs(to - from) / Math.abs(pace))); coast.restart()
+        }
+        Timer { id: ended; interval: 45; onTriggered: so.letGo(Date.now()) }        // not every touchpad says when the fingers leave
+        NumberAnimation { id: coast; target: so.list; property: "contentY"; to: so.aim; easing.type: Easing.OutCubic }
         NumberAnimation { id: glide; target: so.list; property: "contentY"; to: so.aim; duration: 120; easing.type: Easing.OutCubic }
     }
     // ---- a page is sections; a section is a box of rows, one line each ----
@@ -1014,6 +1039,7 @@ QQC2.ApplicationWindow {
                     Layout.fillWidth: true; Layout.fillHeight: true; clip: true
                     contentHeight: list.implicitHeight; boundsBehavior: Flickable.StopAtBounds
                     QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                    ScrollOnly { parent: side; anchors.fill: parent; z: 5; list: side }
                     function show(item) {
                         var y = item.mapToItem(list, 0, 0).y
                         if (y < contentY) contentY = y
