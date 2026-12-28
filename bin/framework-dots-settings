@@ -155,15 +155,21 @@ def kwin(*args): quiet("busctl", "--user", "call", "org.kde.KWin", *args)
 def reconfigure(): kwin("/KWin", "org.kde.KWin", "reconfigure")
 def kwin_effect(verb, name): kwin("/Effects", "org.kde.kwin.Effects", verb, "s", name)
 def units(*args): return quiet("systemctl", "--user", *args)
-def running(name): return quiet("pgrep", "-u", str(os.getuid()), "-x", name) == 0
+def running(name):   # NixOS runs programs through a wrapper: there easyeffects is ".easyeffects-wrapped", cut to ".easyeffects-wr"
+    return quiet("pgrep", "-u", str(os.getuid()), "-x", r"\.?%s(-wr[a-z]*)?" % name) == 0
 
 def is_light():
     return kread("kdeglobals", "KDE", "LookAndFeelPackage") == kread("kdeglobals", "KDE", "DefaultLightLookAndFeel", "org.kde.breeze.desktop")
 
-def find_qml():
+def find_qml():   # the same places as find_qml in common.sh
+    bins = out("qtpaths6", "--query", "QT_INSTALL_BINS") if shutil.which("qtpaths6") else ""
     for q in ("qml6", "/usr/lib/qt6/bin/qml", "/usr/lib64/qt6/bin/qml", "/usr/libexec/qt6/qml",
-              "/usr/lib/x86_64-linux-gnu/qt6/bin/qml", "/usr/lib/aarch64-linux-gnu/qt6/bin/qml"):
+              "/usr/lib/x86_64-linux-gnu/qt6/bin/qml", "/usr/lib/aarch64-linux-gnu/qt6/bin/qml") + ((bins + "/qml",) if bins else ()):
         if shutil.which(q): return shutil.which(q)
+    q = shutil.which("qml")   # a plain "qml" (NixOS), if it's Qt 6's: an older Qt's can't open these windows
+    try:
+        if q and " 6." in subprocess.run([q, "--version"], capture_output=True, text=True, timeout=2).stdout: return q
+    except (OSError, subprocess.SubprocessError): pass
 
 
 # ---- one window ----
