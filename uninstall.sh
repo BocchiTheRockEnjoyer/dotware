@@ -177,6 +177,7 @@ if [ -z "${FD_TEST:-}" ]; then
   case "$(plasma 'print("FDN" + panels().length + ".")' || true)" in *FDN0.*) plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null; echo "Added KDE's standard panel, because there was no other one."; sleep 2 ;; esac
   systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service framework-dots-wallaccent.path framework-dots-wallaccent.service framework-dots-looks.timer framework-dots-shuffle.timer >/dev/null 2>&1
   busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-dictate dictate >/dev/null 2>&1 || true
+  if [ -e "$S/applications/framework-dots-next-wallpaper.desktop" ]; then busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-next-wallpaper.desktop _launch >/dev/null 2>&1 || true; fi
 
   # ---- colours and icons ----
   if ours_cs "$(now kdeglobals General ColorScheme || true)"; then
@@ -359,7 +360,7 @@ if [ -s "$state/terminal.sha256" ]; then
   if command -v bat >/dev/null; then bat cache --build >/dev/null 2>&1; fi
 fi
 for x in $TOOLS framework-dots-symbols; do rm -f "$HOME/.local/bin/$x"; done
-rm -f "$S/applications/framework-dots-accent.desktop" "$S/applications/framework-dots-settings.desktop" "$S/applications/framework.dots.qml.desktop" "$C/framework-dots/wallpaper-accent"; rmdir "$C/framework-dots" 2>/dev/null
+rm -f "$S/applications/framework-dots-next-wallpaper.desktop" "$S/applications/framework-dots-accent.desktop" "$S/applications/framework-dots-settings.desktop" "$S/applications/framework.dots.qml.desktop" "$C/framework-dots/wallpaper-accent"; rmdir "$C/framework-dots" 2>/dev/null
 for x in rates symbols bookmarks; do rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/$x.json"; done
 # Claude Code: the status line comes back out if the installer added it and it's still ours
 [ ! -f "$state/claude-statusline" ] || claude_line off

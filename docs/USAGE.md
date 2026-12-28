@@ -186,7 +186,8 @@ minutes, every hour (both count only while the computer is awake) or once a day.
 round again. Shuffle only works while a video, page or scene is your wallpaper (with the dots or a picture it waits), and rests while that's
 paused on battery. Screens with different wallpapers each move on by themselves. Each video, page and scene keeps its own look, brightness,
 speed, sound, frames per second, mouse following and **Use the internet**, so a page you haven't allowed starts offline. From a terminal: `framework-dots-settings fav add FILE`,
-`set shuffle hour`, `shuffle next`.
+`set shuffle hour`, `shuffle next`. For a key that does the same, turn on **Super+Shift+W for the next one** under Shuffle (it's off to begin
+with; `set wallpaper.key on`).
 
 **Playlists:** group favourites under names such as Calm or Anime, and let shuffle keep to one group. In **Dot Settings → Wallpaper**, open
 your favourites and choose **Playlists** to make, rename or delete one; each picture then has a list button to tick the playlists it's in.

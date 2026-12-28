@@ -43,6 +43,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       mouse following and use of the internet.
       shuffle.list (a playlist's name, or all)
       shuffle (off|30min|hour|day: goes through your favourites while a video, web page or scene is the wallpaper)
+      wallpaper.key (on|off: Super+Shift+W shows another favourite, like shuffle next)
       wallpaper.modes (on|off: light mode and dark mode each keep their own wallpaper)
       With two screens or more, --screen N before get or set wallpaper/wp.* means that screen only (0 is the first one).
       --screen N shuffle next moves that screen alone; set wallpaper same puts its wallpaper (without --screen, the first
@@ -994,6 +995,38 @@ def shuffle_next():
     with shuffle_lock():
         daynight_swap(); st = shuffled_read(); shuffle_go(st, True); shuffled_write(st)
 
+def shuffle_key():
+    """the shortcut: it says so when there's nothing to change to, and a held key doesn't pile up"""
+    with open(STATE + "/shuffle.key", "w") as one:
+        try: fcntl.flock(one, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError: return
+        try: shuffle_next()
+        except (Bad, Fail) as e: quiet("notify-send", "-a", "Dot Settings", "Next wallpaper", str(e))
+
+# A small hidden app that KDE's shortcuts start, so the key can be changed on KDE's Shortcuts page too. The file is there while it's on.
+KEY_APP = "framework-dots-next-wallpaper.desktop"
+KEY_FILE, KEY_CODE = os.path.expanduser("~/.local/share/applications/") + KEY_APP, 0x10000000 + 0x2000000 + ord("W")      # Super+Shift+W
+
+def wallpaper_key(v):
+    ga = lambda *a: out("busctl", "--user", "call", "org.kde.kglobalaccel", "/kglobalaccel", "org.kde.KGlobalAccel", *a)
+    me = ["4", KEY_APP, "_launch", "Next wallpaper", "Next wallpaper"]
+    if not is_on(v):
+        ga("unregister", "ss", KEY_APP, "_launch")
+        if has(KEY_FILE): os.remove(KEY_FILE)
+        return
+    if has(KEY_FILE): return
+    held = ga("actionList", "(ai)", "4", str(KEY_CODE), "0", "0", "0")
+    if not held: raise Fail("KDE's shortcuts aren't answering.")
+    if held != "as 0" and KEY_APP not in held:
+        what = re.findall(r'"([^"]*)"', held)[-1:]
+        raise Fail("Super+Shift+W is already used%s. Free it in KDE's Shortcuts first." % (" for " + what[0] if what and what[0] else ""))
+    os.makedirs(os.path.dirname(KEY_FILE), exist_ok=True)
+    write(KEY_FILE, "[Desktop Entry]\nType=Application\nName=Next wallpaper\nComment=Another of your favourites (Dot Settings, Wallpaper, Shuffle)\n"
+          "Icon=preferences-desktop-wallpaper\nExec=\"%s\" shuffle key\nNoDisplay=true\nStartupNotify=false\n" % (BIN + "framework-dots-settings"))
+    ga("doRegister", "as", *me)
+    ga("setForeignShortcutKeys", "asa(ai)", *me, "1", "4", str(KEY_CODE), "0", "0", "0")
+    ga("setShortcut", "asaiu", *me, "1", str(KEY_CODE), "2")         # listen now, not from the next login
+
 def shuffle_tick():
     """quiet whatever happens: a failed unit would show up in the Doctor, and the next tick tries again"""
     every = shuffle_now()
@@ -1610,7 +1643,7 @@ def get():
         **from_plasma, "paused": onoff(resting),
         **{"match." + a: onoff(matches(a)) for a in MATCH if themed(a)},
         "power": power_now(from_plasma), "power.auto": onoff(has(AUTO)), "hz60": onoff(has(HZ60)),
-        "shuffle": shuffle_now(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)),
+        "shuffle": shuffle_now(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)), "wallpaper.key": onoff(has(KEY_FILE)),
         "doctor.notify": onoff(not has(STATE + "/off.doctor-notify")), "battery": "yes" if battery_here() else "no",
         "backup.before": "yes" if has(UNDO) else "no",
     }
@@ -1630,7 +1663,7 @@ KEYS = {
     "touchpad.haptic": lambda v: touchpad("haptic", num("0" if v == "off" else v, 0, 100)),
     "search": lambda v: search(is_on(v)),
     "accent": accent, "accent.wallpaper": lambda v: accent_wallpaper(is_on(v)), "mode": mode, "mode.auto": mode_auto,
-    "wallpaper": wallpaper, "wallpaper.modes": lambda v: daynight_set(is_on(v)), "shuffle": shuffle_set, "shuffle.list": list_use, "bell": lambda v: bell(is_on(v)),
+    "wallpaper": wallpaper, "wallpaper.modes": lambda v: daynight_set(is_on(v)), "wallpaper.key": wallpaper_key, "shuffle": shuffle_set, "shuffle.list": list_use, "bell": lambda v: bell(is_on(v)),
     "boards": lambda v: widget_set(BOARDS, "boardStyle", pick(v, "card", "bare", "paper", "round"), "There are no Dot Boards on the desktop."),
     "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
     "dense.bar": lambda v: widget_set(DENSE_BAR, "dense", is_on(v)),
@@ -2459,6 +2492,7 @@ def main(a):
     elif cmd == "screens" and arg == "fill": screens_fill()
     elif cmd == "shuffle" and arg == "next": shuffle_next()
     elif cmd == "shuffle" and arg == "tick": shuffle_tick()
+    elif cmd == "shuffle" and arg == "key": shuffle_key()
     elif cmd == "shuffle": print("Use: shuffle next | tick", file=sys.stderr); return 2
     elif cmd == "options" and (arg, len(a)) in (("list", 3), ("reset", 3), ("set", 5)):
         try: options(arg, *a[2:])

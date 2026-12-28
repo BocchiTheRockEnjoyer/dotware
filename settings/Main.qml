@@ -1560,6 +1560,12 @@ QQC2.ApplicationWindow {
                                 DotButton { label: "Show"; glyph: app.glyphs.star; Accessible.name: "Favourites"; onClicked: app.pickFilm("fav") }
                             }
                             Setting {
+                                shown: app.loaded && app.s["wallpaper.key"] !== undefined
+                                name: "Super+Shift+W for the next one"; also: "shortcut key next wallpaper favourites"
+                                about: "Press it anywhere to show another favourite, from the playlist shuffle uses if you picked one. You can change the key in KDE's Shortcuts, under Next wallpaper."
+                                Toggle { key: "wallpaper.key" }
+                            }
+                            Setting {
                                 shown: app.loaded && app.s["wallpaper.modes"] !== undefined
                                 name: "Day and night"
                                 about: "Light mode and dark mode each keep their own wallpaper. What you choose while in one belongs to it."
