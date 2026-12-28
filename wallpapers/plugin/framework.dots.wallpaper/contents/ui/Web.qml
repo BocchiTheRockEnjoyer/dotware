@@ -18,6 +18,7 @@ Item {
     function rate() { if (shouldPlay && view.item && view.item.loaded) view.item.runJavaScript("window.dotware && dotware.fps(" + (slow ? Math.min(15, fps) : fps) + ")") }
     property bool shouldPlay: true       // otherwise it stops entirely, showing the last picture
     property bool hearing: false         // music is playing, and it may listen
+    property bool mayHear: true          // "move with the beat" is on
     property bool songs: false           // it may know which song is playing
     property int options: 0              // goes up when you change one of the page's settings in Dot Settings
     property point pointer: Qt.point(-1, -1)        // where it is over the desktop, or -1
@@ -67,7 +68,7 @@ Item {
         x.open("GET", what); x.send()
     }
 
-    function stop() { dial.stop(); look.stop(); web.base = ""; cost = -1; if (helper.running) helper.disconnectSource(helper.running); helper.running = "" }
+    function stop() { dial.stop(); look.stop(); later.stop(); web.base = ""; cost = -1; if (helper.running) helper.disconnectSource(helper.running); helper.running = "" }
     // hands the page its settings again, once it's there to hear it
     property bool stale: false
     property int asked: 0
@@ -106,7 +107,7 @@ Item {
         if (page === "") return
         port = 20000 + Math.floor(Math.random() * 12000); name = ""
         for (var i = 0; i < 4; i++) name += Math.floor((1 + Math.random()) * 0x100000000).toString(36)
-        helper.running = "export FD_NAME=" + name + "; exec python3 " + q(path(Qt.resolvedUrl("../code/web.py"))) + " " + port + " " + q(page) + " " + (online ? "online" : "offline")
+        helper.running = "export FD_NAME=" + name + " FD_DEAF=" + (mayHear ? "" : "1") + "; exec python3 " + q(path(Qt.resolvedUrl("../code/web.py"))) + " " + port + " " + q(page) + " " + (online ? "online" : "offline")
         helper.connectSource(helper.running)
         tries = 0; dial.start()
     }
@@ -116,6 +117,7 @@ Item {
     onPageChanged: again.restart()
     onOnlineChanged: again.restart()
     onFpsChanged: again.restart()
+    onMayHearChanged: again.restart()
     Timer { id: again; interval: 50; onTriggered: web.retry() }        // once, however many of these change together
     Component.onDestruction: stop()
 

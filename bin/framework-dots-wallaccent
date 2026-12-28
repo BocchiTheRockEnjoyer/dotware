@@ -148,7 +148,7 @@ def main():
                 if open(LAST).read().strip() == stamp: return 0
             except OSError: pass
         cols = colours(img)
-        if not cols: return 1
+        # (noted even with nothing read: a picture Qt can't open, or a video without ffmpeg, mustn't be tried at every change, as a failure)
         os.makedirs(os.path.dirname(LAST), exist_ok=True); open(LAST, "w").write(stamp + "\n")
         colour, arg = pick(cols), ""
         if not colour: continue

@@ -40,7 +40,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.PauseGame (on|off: every screen's wallpaper pauses while a game is full screen)
       wp.VideoFit (fill|fit|stretch)  wp.VideoKeep (middle|top|bottom|left|right: the part kept when filling)
       wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoDots (low|normal|high|highest)  wp.VideoSound wp.VideoPauseBattery (on|off)
-      wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
+      wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet; "on FILE" only if that page is still up)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
       wp.WebSlowBattery (on|off: at most 15 frames a second if it plays on battery)
       wp.WebSong (on|off: tells web pages and scenes which song is playing; never a page that may go online)
       wp.Scene (a Wallpaper Engine scene's scene.pkg: shows it, with wp.WebSound, wp.WebPauseBattery, wp.WebSlowBattery and wp.WebFps)
@@ -71,7 +71,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       appmenu (dot|kde: which app menu is in the bar)
       w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
 Everything it changes is a setting the installer already makes, so the uninstaller still undoes it."""
-import concurrent.futures, contextlib, fcntl, glob, hashlib, json, os, random, re, shutil, signal, struct, subprocess, sys, tempfile, time, urllib.parse
+import contextlib, fcntl, glob, hashlib, json, os, random, re, shutil, signal, struct, subprocess, sys, tempfile, time, urllib.parse
 from subprocess import DEVNULL, PIPE
 
 HOME = os.path.expanduser("~")
@@ -109,9 +109,22 @@ def read(path, default=""):
     except OSError: return default
 
 def write(path, text):
-    """in place, so a link stays a link and the file keeps its permissions"""
+    """whole or not at all, so a full disk or a reader halfway through never finds it empty; a link stays a link and the
+    file keeps its permissions"""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f: f.write(text)
+    real = os.path.realpath(path)
+    there = os.path.exists(real)
+    if there and not (os.path.isfile(real) and os.access(real, os.W_OK)):      # a device, or read-only: as open() has it
+        with open(real, "w", encoding="utf-8") as f: f.write(text)
+        return
+    part = "%s.%d.part" % (real, os.getpid())
+    try:
+        with open(part, "w", encoding="utf-8") as f:
+            if there: os.fchmod(f.fileno(), os.stat(real).st_mode & 0o7777)
+            f.write(text)
+        os.replace(part, real)
+    finally:
+        if os.path.lexists(part): os.remove(part)
 
 def mark(path, there):
     """a file that is a switch: there or not"""
@@ -277,10 +290,15 @@ def wall_set(key, value, then={}, only="true", **more):
                '%s n++ } }); print("n=" + n)' % (js(WALL), js(WALL), only, write))
     if not any(re.match("n=[1-9]", l) for l in r): raise Fail("No desktop uses the moving dot wallpaper.")
 
-def wall_online(on):
-    """lets the page use the internet, or stops it. With other pages on other screens, only the one get() names is let out."""
-    page = plasma_get().get("wp.Web", "") if on and SCREEN < 0 else ""
-    wall_set("WebOnline", on, only='String(d.readConfig("Web")) == %s' % js(page) if page else "true")
+def wall_online(v):
+    """lets the page use the internet, or stops it. With other pages on other screens, only the one get() names is let out.
+    Dot Settings names the page its switch was for: shuffle may have moved on meanwhile."""
+    named = v.startswith("on /"); on = named or is_on(v)
+    page = v[3:] if named else plasma_get().get("wp.Web", "") if on and SCREEN < 0 else ""
+    try: wall_set("WebOnline", on, only='String(d.readConfig("Web")) == %s' % js(page) if page else "true")
+    except Fail:
+        if named: raise Fail("The wallpaper has changed since, so nothing was allowed.")
+        raise
 
 # Widget options Dot Settings can change ("w.WIDGET.KEY"): the default, for numbers the lowest and highest too, and for choices
 # (in square brackets) the rest of them. They're the widget's own settings, so they go with it and the uninstaller needs to do nothing.
@@ -638,9 +656,17 @@ def wallpaper_ours():
 
 SCENES = ("scene.pkg", "gifscene.pkg", "scene.json", "gifscene.json")   # (gifscene: ones made from an animated picture)
 VIDEOS = (".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".wmv")
+def qt_pkg(module):
+    """the package that brings a Qt part, by this system's name for it"""
+    ids = " ".join(re.findall(r'^ID(?:_LIKE)?="?([^"\n]*)', read("/etc/os-release") or "", re.M))
+    part = module[2:].lower()
+    if "debian" in ids or "ubuntu" in ids: return "qml6-module-qt" + part
+    if "fedora" in ids or "rhel" in ids: return "qt6-qt" + part
+    return "qt6-" + part + ("-imports" if "suse" in ids else "")
+
 def qt_has(module, message):
     qml = [d for p in ("/usr/lib/qt6/qml", "/usr/lib64/qt6/qml", "/usr/lib/*/qt6/qml") for d in glob.glob(p)]
-    if qml and not any(has(d + "/" + module) for d in qml): raise Fail(message)
+    if qml and not any(has(d + "/" + module) for d in qml): raise Fail(message % qt_pkg(module))
 
 # ---- each video, web page and scene keeps its own settings ----
 # The wallpaper has one of each setting, for whatever it shows. SETUPS remembers those in PER for each file (by its real path),
@@ -707,7 +733,7 @@ def video_check(path):
     path = os.path.expanduser(path)
     if not path.isprintable() or not path.lower().endswith(VIDEOS): raise Fail("That isn't a video file (%s)." % " ".join(VIDEOS))
     if not os.path.isabs(path) or not os.path.isfile(path): raise Fail("That video isn't there any more.")
-    qt_has("QtMultimedia", "Videos need Qt Multimedia (the qt6-multimedia package).")
+    qt_has("QtMultimedia", "Videos need Qt Multimedia (the %s package).")
     return path
 
 def video(path):
@@ -727,7 +753,7 @@ def web_check(path):
     folder = os.path.dirname(path)
     if home_folder(folder):
         raise Fail("Put the page in a folder of its own first: a page can read everything in the folder it's in.")
-    qt_has("QtWebEngine", "Web pages need Qt WebEngine (the qt6-webengine package, about 280 MB).")
+    qt_has("QtWebEngine", "Web pages need Qt WebEngine (the %s package, about 280 MB).")
     return path
 
 def web_page(path):
@@ -740,7 +766,7 @@ def scene_check(path):
     if not os.path.isfile(path): raise Fail("That scene isn't there any more.")
     if home_folder(folder): raise Fail("Put the scene in a folder of its own first: it can read everything in the folder it's in.")
     if not has(folder + "/project.json"): raise Fail("That scene's project.json is missing. Choose it in its own Wallpaper Engine folder.")
-    qt_has("QtWebEngine", "Scenes need Qt WebEngine (the qt6-webengine package, about 280 MB).")
+    qt_has("QtWebEngine", "Scenes need Qt WebEngine (the %s package, about 280 MB).")
     return path
 
 def scene(path):
@@ -811,6 +837,7 @@ def heavy():
         k = kept.get(f)
         return isinstance(k, list) and len(k) == 5 and k[:2] == stamps[f] and all(type(n) in (int, float) for n in k)
     new = [f for f in stamps if not known(f)]
+    import concurrent.futures          # (here: it takes longer to load than most commands take to run)
     with concurrent.futures.ThreadPoolExecutor(4) as pool: sizes = dict(zip(new, pool.map(video_size, new)))
     now = {f: stamps[f] + sizes[f] if f in sizes else kept[f] for f in stamps}
     if now != kept: os.makedirs(STATE, exist_ok=True); write(PROBED, json.dumps(now) + "\n")
@@ -1786,7 +1813,7 @@ KEYS = {
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
     "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
-    "wp.WebOnline": lambda v: wall_online(is_on(v)),
+    "wp.WebOnline": wall_online,
     **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong", "Smooth")},
     "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
@@ -1871,7 +1898,11 @@ def same_films(a, b): return all(films(a)[s] == films(b)[s] for s in set(a) & se
 
 def wall_todo(part, cur):
     """the screens to change. The same on every screen when it was noted: it goes on every screen there is now"""
-    want = dict.fromkeys(cur, next(iter(part.values()))) if alike(part) else part
+    want = part
+    if alike(part):          # not on an unplugged screen with one of its own
+        away = spare() and next((json.loads(l[5:]) for l in plasma("""print("away=" + JSON.stringify(desktops().filter(function (d) { return %s.indexOf(d.id) >= 0 })
+          .map(function (d) { return String(d.screen) })))""" % json.dumps(spare())) if l.startswith("away=[")), [])
+        want = dict.fromkeys([s for s in cur if s not in away], next(iter(part.values())))
     bare = lambda n: {k: v for k, v in n.items() if k != "light"}
     return {s: n for s, n in want.items() if s in cur and bare(cur[s]) != bare(n)}
 
@@ -1914,6 +1945,10 @@ def looks():
             name, d = os.path.basename(path)[:-5], look_read(path)
             if d and name.lower() not in found: found[name.lower()] = (name, ready, d)
     return list(found.values())
+
+def no_tags(name):
+    """a name out of somebody's file: some of KDE's lists read markup, which can fetch pictures from the internet"""
+    return name.replace("<", "\u2039")
 
 def look_name(name):
     name = " ".join(name.split())
@@ -2000,7 +2035,7 @@ def look_missing(shop, tell=False):
         for a, b in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")): why = why.replace(a, b)      # a notification reads markup
         cmd = ("sh", "-c", 'a=$(notify-send -a "Dot Settings" -A open="Workshop page" Looks "$1"); [ "$a" != open ] || exec xdg-open "$2"',
                "sh", why, SHOP_PAGE + shop["id"])
-        if quiet("systemd-run", "--user", "--collect", "--quiet", *cmd): later(*cmd)      # (a timer's own children end with it)
+        if quiet("systemd-run", "--user", "--collect", "--quiet", "--expand-environment=no", *cmd): later(*cmd)      # (a timer's own children end with it)
 
 def look_save(path, own=False, now=None, shop=None):
     now = now or get()
@@ -2086,7 +2121,7 @@ def look(verb, name, named=True):
     elif verb == "import":
         d = look_read(name)
         if not d: raise Fail("That file isn't a Dotware look.")
-        n = base = look_name(os.path.basename(name).rsplit(".json", 1)[0])[:36]; i = 2
+        n = base = no_tags(look_name(os.path.basename(name).rsplit(".json", 1)[0]))[:36]; i = 2
         while same_look(n): n, i = "%s %d" % (base, i), i + 1
         look_wall(n, None)       # (left over from one deleted by hand)
         write(LOOKS + "/" + n + ".json", look_text(d, look_shop(name, d))); print(n)
@@ -2140,8 +2175,7 @@ def looks_tick():
         all_ = looks()
         named = {n.lower(): d for n, _, d in all_}
         rule = next((r for r in rules_read() if r["look"].lower() in named and rule_applies(r["when"])), None)
-        try: on = json.loads(read(ON) or "{}")
-        except ValueError: on = {}
+        on = json_read(ON)
         if (rule or {}) == on.get("rule", {}): return
         now = get()
         if "wallpaper" not in now: raise Fail("Plasma isn't ready yet.")     # the next tick tries again
@@ -2190,9 +2224,7 @@ def rules_set(text):
     looks_tick()
 
 def rules_show():
-    try: on = json.loads(read(ON) or "{}").get("rule")
-    except ValueError: on = None
-    print(json.dumps({"rules": rules_read(), "on": on}))
+    print(json.dumps({"rules": rules_read(), "on": json_read(ON).get("rule")}))
 
 
 # ---- back up and move: every choice in one file, to load on another computer or after a reinstall ----
@@ -2250,6 +2282,7 @@ def clean_wall(w):
     for screen, n in as_dict(w).items():
         if not re.fullmatch("[0-9]{1,2}", screen) or not isinstance(n, dict): continue
         kind = n.get("kind")
+        if not isinstance(kind, str): continue
         if kind in FILMS:
             if not (file := film_path(kind, n.get("file"))): continue
             new = {"kind": kind, "file": file}
@@ -2268,7 +2301,7 @@ def extra_ok(v):
 def clean_favs(favs):
     found = {}
     for f in as_list(favs)[:2000]:
-        if not isinstance(f, dict) or f.get("kind") not in FILMS or not (file := film_path(f["kind"], f.get("file"))): continue
+        if not isinstance(f, dict) or not isinstance(f.get("kind"), str) or f["kind"] not in FILMS or not (file := film_path(f["kind"], f.get("file"))): continue
         more = {k: v for k, v in f.items() if k not in ("kind", "file") and plain(k) and extra_ok(v)}
         found.setdefault(file, {"kind": f["kind"], "file": file, **dict(list(more.items())[:20])})
     return list(found.values())
@@ -2280,8 +2313,8 @@ def clean_playlists(d):
     for p in as_list(d.get("lists"))[:30]:
         if isinstance(p, dict) and playlist_name(p.get("name")):
             files = [any_film(f) for f in as_list(p.get("files"))[:2000]]
-            found.setdefault(p["name"].casefold(), {"name": p["name"], "files": list(dict.fromkeys(f for f in files if f))})
-    use = found.get(d["use"].casefold()) if isinstance(d.get("use"), str) else None
+            found.setdefault(no_tags(p["name"]).casefold(), {"name": no_tags(p["name"]), "files": list(dict.fromkeys(f for f in files if f))})
+    use = found.get(no_tags(d["use"]).casefold()) if isinstance(d.get("use"), str) else None
     return {"use": use["name"] if use else "", "lists": list(found.values())} if found else {}
 
 def clean_setups(d):
@@ -2299,7 +2332,7 @@ def clean_values(d, allowed):
 def clean_looks(d):
     found = {}
     for name, look_ in list(as_dict(d).items())[:200]:
-        try: name = look_name(name)
+        try: name = no_tags(look_name(name))
         except Fail: continue
         if values := clean_values(look_, lambda k: k in LOOK_KEYS): found.setdefault(name.lower(), (name, values))
     return dict(found.values())
@@ -2309,7 +2342,7 @@ def clean_rules(rules):
     for r in as_list(rules)[:50]:
         if not isinstance(r, dict) or not plain(r.get("look")) or not plain(r.get("when")): continue
         t = rule_times(r["when"])
-        if r["when"] in ("monitor", "battery") or t and t[0] != t[1]: found.append({"when": r["when"], "look": r["look"]})
+        if r["when"] in ("monitor", "battery") or t and t[0] != t[1]: found.append({"when": r["when"], "look": no_tags(r["look"])})
     return found
 
 def clean(d):
@@ -2318,8 +2351,8 @@ def clean(d):
             "favourites": clean_favs(d.get("favourites")), "playlists": clean_playlists(d.get("playlists")),
             "wallpaper_settings": clean_setups(d.get("wallpaper_settings")), "looks": clean_looks(d.get("looks")),
             "look_rules": clean_rules(d.get("look_rules")),
-            "look_wallpapers": {n.lower(): w for n, v in list(as_dict(d.get("look_wallpapers")).items())[:200] if plain(n) and (w := clean_wall(v))},
-            "look_shops": {n.lower(): w for n, v in list(as_dict(d.get("look_shops")).items())[:200] if plain(n) and (w := shop_ok(v))},
+            "look_wallpapers": {no_tags(n).lower(): w for n, v in list(as_dict(d.get("look_wallpapers")).items())[:200] if plain(n) and (w := clean_wall(v))},
+            "look_shops": {no_tags(n).lower(): w for n, v in list(as_dict(d.get("look_shops")).items())[:200] if plain(n) and (w := shop_ok(v))},
             "day_night": {m: w for m in ("light", "dark") if (w := clean_wall(as_dict(d.get("day_night")).get(m)))}}
 
 def with_paths(data, path):

@@ -14,6 +14,18 @@ qtp() { local q; for q in qtpaths6 /usr/lib/qt6/bin/qtpaths6 /usr/lib64/qt6/bin/
 kwin() { busctl --user call org.kde.KWin "$@" 2>/dev/null | awk '{print $2}'; }
 
 qt() { local d; for d in /usr/lib/qt6 /usr/lib64/qt6 /usr/lib/*/qt6; do if [ -e "$d/$1" ]; then return 0; fi; done; return 1; }
+# the package that brings a Qt part, by this system's name for it: multimedia, webengine or ffmpeg (Qt Multimedia's)
+pkg() {
+  local arch deb fed suse
+  case "$1" in
+    multimedia) arch=qt6-multimedia deb=qml6-module-qtmultimedia fed=qt6-qtmultimedia suse=qt6-multimedia-imports ;;
+    webengine) arch=qt6-webengine deb=qml6-module-qtwebengine fed=qt6-qtwebengine suse=qt6-webengine-imports ;;
+    ffmpeg) arch=qt6-multimedia-ffmpeg deb=libqt6multimedia6 fed=qt6-qtmultimedia suse=qt6-multimedia ;;
+  esac
+  case " $(. /etc/os-release 2>/dev/null; echo "${ID:-} ${ID_LIKE:-}") " in
+    *debian*|*ubuntu*) echo "$deb" ;; *fedora*|*rhel*) echo "$fed" ;; *suse*) echo "$suse" ;; *) echo "$arch" ;;
+  esac
+}
 wallpaper() {
   local tool="$HOME/.local/bin/framework-dots-settings" got n i kind err what where pack playing="" seen="" bad=0 cost=0 c
   got="$("$tool" get 2>/dev/null)" || return 0
@@ -27,11 +39,11 @@ wallpaper() {
       *) playing="$playing, a picture or another wallpaper"; continue ;;
     esac
     if qt . && ! qt "qml/$pack"; then
-      if [ "$pack" = QtMultimedia ]; then err="Videos need Qt Multimedia, which isn't installed. The package is usually qt6-multimedia."
-      else err="Web pages and scenes need Qt WebEngine, which isn't installed. The package is usually qt6-webengine."; fi
+      if [ "$pack" = QtMultimedia ]; then err="Videos need Qt Multimedia, which isn't installed. The package is usually $(pkg multimedia)."
+      else err="Web pages and scenes need Qt WebEngine, which isn't installed. The package is usually $(pkg webengine)."; fi
     elif [ "$err" = missing ]; then err="The $what's file isn't there any more. Choose another, or put it back (Steam may have removed it)."
     elif [ "$err" = failed ] && [ "$kind" = video ] && ! qt plugins/multimedia/libffmpegmediaplugin.so; then
-      err="The video can't be played. Qt's FFmpeg part isn't installed, which most videos need. The package is usually qt6-multimedia-ffmpeg."
+      err="The video can't be played. Qt's FFmpeg part isn't installed, which most videos need. The package is usually $(pkg ffmpeg)."
     elif [ "$err" = failed ]; then err="The $what can't be shown, so the dots are. Its file may be damaged: try another one."
     elif grep -qx 'wp.WebBlank=on' <<< "$got" && ! grep -qx 'paused=on' <<< "$got"; then
       say info "Wallpaper" "${where}The $what isn't showing anything yet. It may be waiting for music, need a part switched on in its settings, or need the internet."; bad=1; continue      # (often fine, so no warning)

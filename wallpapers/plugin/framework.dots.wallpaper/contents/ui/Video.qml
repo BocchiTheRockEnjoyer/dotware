@@ -14,6 +14,7 @@ Item {
     property bool slow: false
     property bool songs: false
     property bool hearing: false
+    property bool mayHear: true
     readonly property int cost: web && film.item ? film.item.cost : -1
     readonly property bool blank: web && !!film.item && film.item.blank
     readonly property bool seen: web && !!film.item && film.item.seen
@@ -53,7 +54,7 @@ Item {
                 item.online = Qt.binding(() => v.online)
                 item.fps = Qt.binding(() => v.fps)
                 item.slow = Qt.binding(() => v.slow); item.songs = Qt.binding(() => v.songs)
-                item.hearing = Qt.binding(() => v.hearing)
+                item.hearing = Qt.binding(() => v.hearing); item.mayHear = Qt.binding(() => v.mayHear)
                 item.held = Qt.binding(() => v.held); item.options = Qt.binding(() => v.options); item.pointer = Qt.binding(() => v.pointer); item.page = Qt.binding(() => v.page)
             } else {
                 item.rate = Qt.binding(() => v.rate)

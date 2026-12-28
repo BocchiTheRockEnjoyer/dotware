@@ -38,6 +38,8 @@ def load(file):
     try:
         if file.endswith("/project.json") and os.path.dirname(os.path.realpath(file)) != os.path.realpath(os.path.dirname(file)):
             return {}
+        if os.path.getsize(file) > 8 << 20:       # read whole, it would take twenty times that in memory
+            return {}
         with open(file, encoding="utf-8-sig", errors="replace") as f:
             found = json.load(f, parse_float=number, parse_constant=lambda _: 0)
         return found if isinstance(found, dict) else {}
@@ -325,7 +327,7 @@ class Names:
         text = re.sub(r"(?is)<(script|style)\b.*?</\1\s*>", " ", text[:5000])
         text = html.unescape(re.sub(r"(?s)<[^>]*>", " ", text)).replace("<", "‹")      # an escaped tag must not become a real one
         text = " ".join("".join(c if c.isprintable() else " " for c in text).split())
-        return text or (plainly(key) if key else "")
+        return text or (plainly(key).replace("<", "‹") if key else "")
 
 
 def plainly(key):

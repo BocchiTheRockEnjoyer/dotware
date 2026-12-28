@@ -467,6 +467,7 @@ QQC2.ApplicationWindow {
                 cellWidth: Math.floor(width / across); cellHeight: 146
                 QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
                 ScrollOnly { parent: filmGrid; anchors.fill: parent; z: 5; list: filmGrid }
+                QQC2.Label { parent: filmGrid; anchors.centerIn: parent; visible: app.filmsRead && app.films.length > 0 && filmGrid.count === 0; text: "Nothing by that name."; opacity: 0.6 }
                 model: app.films.filter(f => f.title.toLowerCase().indexOf(filmFind.text.trim().toLowerCase()) >= 0)
                 delegate: QQC2.ItemDelegate {
                     id: fd
@@ -548,7 +549,8 @@ QQC2.ApplicationWindow {
     QQC2.Popup {
         id: tickBox
         property string file
-        y: 30; padding: 8
+        y: 30; padding: 8; margins: 8      // margins: it stays inside the window
+        focus: true                        // Esc closes this, not the favourites, and Tab stays in it
         contentItem: ColumnLayout {
             spacing: 2
             Repeater {
@@ -579,6 +581,9 @@ QQC2.ApplicationWindow {
             ListView {
                 Layout.fillWidth: true; implicitHeight: Math.min(contentHeight, 240); clip: true; spacing: 6
                 model: app.playlists
+                QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                property int had: 0         // a new one goes at the end: go there, or Add seems to do nothing
+                onCountChanged: { if (had && count > had) Qt.callLater(positionViewAtEnd); had = count }
                 delegate: RowLayout {
                     id: pl
                     required property var modelData
@@ -782,7 +787,13 @@ QQC2.ApplicationWindow {
         property real aim: 0
         property real pace: 0            // a touchpad's scrolling, in pixels a millisecond
         property real last: 0            // when it last moved
-        acceptedButtons: Qt.NoButton
+        property real rolled: 0          // where the rolling on has got to
+        property real put: 0             // where it last left the list
+        // anything else that moves the list (another page, the scroll bar, a key, the search) ends the rolling
+        onRolledChanged: if (coast.running) { if (list.contentY !== put) coast.stop(); else { list.contentY = rolled; put = list.contentY } }
+        // a press stops the rolling, and then goes to what's under it
+        acceptedButtons: coast.running ? Qt.AllButtons : Qt.NoButton
+        onPressed: m => { coast.stop(); m.accepted = false }
         function within(y) { return Math.max(list.originY, Math.min(y, list.originY + list.contentHeight - list.height)) }
         onWheel: w => {
             if (w.pixelDelta.y) follow(-w.pixelDelta.y, Date.now())        // a touchpad
@@ -806,10 +817,10 @@ QQC2.ApplicationWindow {
             if (now - last > 80 || over <= 0) return
             var from = list.contentY, to = within(from + (pace < 0 ? -over : over) * 220)
             if (Math.abs(to - from) < 1) return
-            aim = to; coast.duration = Math.max(120, Math.min(1000, 3 * Math.abs(to - from) / Math.abs(pace))); coast.restart()
+            rolled = put = from; aim = to; coast.duration = Math.max(120, Math.min(1000, 3 * Math.abs(to - from) / Math.abs(pace))); coast.restart()
         }
         Timer { id: ended; interval: 45; onTriggered: so.letGo(Date.now()) }        // not every touchpad says when the fingers leave
-        NumberAnimation { id: coast; target: so.list; property: "contentY"; to: so.aim; easing.type: Easing.OutCubic }
+        NumberAnimation { id: coast; target: so; property: "rolled"; to: so.aim; easing.type: Easing.OutCubic }
         NumberAnimation { id: glide; target: so.list; property: "contentY"; to: so.aim; duration: 120; easing.type: Easing.OutCubic }
     }
     // ---- a page is sections; a section is a box of rows, one line each ----
@@ -974,9 +985,10 @@ QQC2.ApplicationWindow {
     }
     component Toggle: QQC2.Switch {
         property string key
+        property string to: "on"         // what turning it on sets
         checked: app.on(key)
         enabled: app.loaded && app.busy === 0
-        onToggled: app.set(key, checked ? "on" : "off")
+        onToggled: app.set(key, checked ? to : "off")
     }
     // Where to change something in Plasma, and a button that opens that page
     component PlasmaPage: Setting {
@@ -1834,7 +1846,7 @@ QQC2.ApplicationWindow {
                                 shown: !app.scene; name: "Use the internet"
                                 about: "Off, the page only gets its own files. Some need this to look right."
                                 warn: "Only turn this on for pages you trust: it's someone else's code, running on your computer."
-                                Toggle { key: "wp.WebOnline" }
+                                Toggle { key: "wp.WebOnline"; to: app.s["wp.Web"] ? "on " + app.s["wp.Web"] : "on" }
                             }
                         }
                     }

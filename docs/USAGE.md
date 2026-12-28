@@ -175,7 +175,7 @@ it with bars around, or stretches. While a game is full screen, the wallpaper on
 
 **Web page:** the same, with one of your Wallpaper Engine web pages or any `.html` in a folder of its own. It's a stranger's code, so it's kept
 apart: it can only read its own folder, and the internet is off until you turn on **Use the internet**. (That stops ordinary requests; a page
-built to get round it could still send a few bytes through WebRTC, but the only thing of yours it has is the song playing, below.) Pages made for it follow the mouse, and clicks on empty desktop
+built to get round it could still send a few bytes out, through WebRTC or by only opening a connection, but the only thing of yours it has is the song playing, below.) Pages made for it follow the mouse, and clicks on empty desktop
 reach them (**Follow the mouse** turns both off). Some
 pages are heavy: Dot Settings shows what yours costs after a minute, and it pauses on battery unless you say otherwise. It needs Qt WebEngine
 (`qt6-webengine` on Arch). If you let a page or scene play on battery, it draws at most 15 frames a second while unplugged (**Fewer frames on battery**).
@@ -230,7 +230,8 @@ it's open on. One file on two screens can have different settings; the last you 
 From a terminal: `framework-dots-settings --screen 1 shuffle next`, `--screen 1 set wallpaper same`.
 
 **Matching colours:** with **Match my wallpaper** on (Dot Settings → **Colours**), the accent takes the main colour of your picture, video, web
-page or scene. Pages and scenes go by their maker's preview picture, so a page without one keeps the colour you have.
+page or scene. Pages and scenes go by their maker's preview picture, or without one by what the wallpaper shows. With the moving dots, or a
+picture with no colour to take, the accent stays as it was.
 
 **Lyrics:** change their spot, size and lettering in the wallpaper's settings. To place them anywhere, or on another wallpaper, add the
 **Dot Board Lyrics** widget (click a line there to jump to it). The wallpaper's own lyrics step aside while it's there.

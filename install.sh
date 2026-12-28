@@ -1125,6 +1125,8 @@ $(cat "$here/taskbar.js")" || true)" in
   step 88 "Setting your style"
   st() { settings set "$1" "$2" > /dev/null; }
   oo() { if [ "$1" = y ]; then echo on; else echo off; fi; }
+  # (Plasma keeps the video, page or scene from before an uninstall; a new install shows what was picked)
+  [ -z "$fresh" ] || case "$wall" in still|none|video|web|scene) ;; *) st wallpaper dots ;; esac
   if [ "$look" != none ] && [ "$look$now" != Dotware ]; then settings look use "$look" >/dev/null
     was_speed="$(v wp.Speed)" was_bright="$(v wp.Brightness)"; if [ "$(v wp.HearMusic)" = off ]; then was_hear=n; fi
   else

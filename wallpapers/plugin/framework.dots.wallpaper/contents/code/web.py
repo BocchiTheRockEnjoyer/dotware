@@ -4,7 +4,7 @@
 # A page opened straight from the disk could read your other files. So the page is served from here instead, on 127.0.0.1
 # under a random name: it can only ask for what's in its own folder. Unless you allow it, every answer also tells the
 # browser engine to refuse anything from anywhere else (a Content-Security-Policy), so the page can't use the internet.
-# (One gap: that rule doesn't cover video calls, WebRTC. page.js takes those away, but a page made to get round it could still
+# (Two gaps. The rule doesn't cover opening a connection without asking for anything (preconnect), or video calls, WebRTC. page.js takes those away, but a page made to get round it could still
 # send a few bytes out. It has nothing of yours to send: only its own files, how loud the music is, and where the pointer is over the desktop.)
 # It also gives pages that move to music the loudness of 64 notes, low to high, 30 times a second (Wallpaper Engine's own
 # way), only while the wallpaper asks for it; no sound is kept or sent anywhere.
@@ -20,6 +20,7 @@ import array, cmath, hashlib, http.server, json, math, mimetypes, os, re, struct
 import options
 
 PORT, NAME, PAGE, ONLINE = int(sys.argv[1]), os.environ.pop("FD_NAME", ""), os.path.realpath(sys.argv[2]), sys.argv[3] == "online"
+DEAF = os.environ.pop("FD_DEAF", "") == "1"       # "move with the beat" is off: a page mustn't get the music by asking for it itself
 SCENE = PAGE.lower().endswith((".pkg", ".json"))
 ONLINE = ONLINE and not SCENE
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -140,11 +141,14 @@ class Page(http.server.BaseHTTPRequestHandler):
         self.send_header("X-DNS-Prefetch-Control", "off")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-cache")
-        if not ONLINE:
-            self.send_header("Content-Security-Policy", POLICY)
         for k, v in more.items():
             self.send_header(k.replace("_", "-"), v)
         self.end_headers()
+
+    def end_headers(self):             # (here, so the server's own error pages have it too: a page could frame one and go online from it)
+        if not ONLINE:
+            self.send_header("Content-Security-Policy", POLICY)
+        super().end_headers()
 
     def text(self, body, kind="text/plain; charset=utf-8"):
         body = body.encode()
@@ -177,7 +181,7 @@ class Page(http.server.BaseHTTPRequestHandler):
         if path == ".dotware/here":
             seen = time.monotonic()
             return self.text("%.2f" % engine_time())
-        if path == ".dotware/music":
+        if path == ".dotware/music" and not DEAF:
             return self.music()
         if SCENE and path.startswith(".dotware/"):
             return self.scene(path[len(".dotware/"):])
@@ -346,7 +350,7 @@ def main():
         server = Server(("127.0.0.1", PORT), Page)
     except OSError:
         sys.exit(3)                     # port taken: the wallpaper tries another
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(None,), daemon=True).start()      # (no checking twice a second for a stop that never comes)
     while os.getppid() == PARENT and time.monotonic() - seen < 100:
         time.sleep(5)
 

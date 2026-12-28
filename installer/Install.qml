@@ -73,6 +73,7 @@ Window {
     // What you asked for is remembered, for when there's room (install.sh does the same: settle_bar)
     property string barWant: "y"
     property string edgeWant: "top"
+    function ownWall(w) { return ["none", "video", "web", "scene"].indexOf(w) >= 0 }      // yours, so it has colours to match
     function settle(c) {
         var s = c.screen || "1", off = c.oldpanel === undefined ? [] : c.oldpanel.split(",").filter(e => panelAt(e, s)), other = edgeWant === "top" ? "bottom" : "top"
         var free = e => off.indexOf(e) >= 0 || !panelAt(e, s)
@@ -91,7 +92,7 @@ Window {
             var l = looks[v]; c.color = l.accent; c.wall = l["wp.Pattern"]; c.speed = l["wp.Speed"]; c.bright = l["wp.Brightness"]; c.hear = l["wp.HearMusic"] === "off" ? "n" : "y"; if (l.glow === "off") c.glow = "n"
         } else if (["color", "wall", "speed", "bright", "hear"].indexOf(key) >= 0) c.look = "none"
         if (key === "glow" && v === "y" && c.gap === "0") c.gap = "10"                  // so it has room
-        if (c.wall !== "none" && c.color === "wallpaper") c.color = "#f3531a"           // only a picture of your own has colours to match
+        if (!ownWall(c.wall) && c.color === "wallpaper") c.color = "#f3531a"           // only a picture of your own has colours to match
         val = c; shown = key
     }
     // taking it straight off again: the same window, working backwards
@@ -183,7 +184,7 @@ Window {
         day: { name: "Light from", time: true, about: "When the windows turn light. The desktop, bar and widgets stay dark.", hide: () => val.mode !== "times" },
         night: { name: "Dark from", time: true, about: "When the windows turn dark.", hide: () => val.mode !== "times" },
         color: { name: "Accent colour", about: val.color === "wallpaper" ? "Takes the main colour of your wallpaper, and follows when you change it." : "For the icons, widgets, windows, wallpaper and terminal.",
-                 options: [["#f3531a", "Orange"], ["#ff3b3b", "Red"], ["#ff4fa3", "Pink"], ["#a970ff", "Purple"], ["#4c8dff", "Blue"], ["#22d3ee", "Cyan"], ["#39d353", "Green"], ["#39ff14", "Lime"], ["#ffd60a", "Yellow"], ["#f2f2f2", "White"]].concat(val.wall === "none" ? [["wallpaper", "Match my wallpaper"]] : []) },
+                 options: [["#f3531a", "Orange"], ["#ff3b3b", "Red"], ["#ff4fa3", "Pink"], ["#a970ff", "Purple"], ["#4c8dff", "Blue"], ["#22d3ee", "Cyan"], ["#39d353", "Green"], ["#39ff14", "Lime"], ["#ffd60a", "Yellow"], ["#f2f2f2", "White"]].concat(ownWall(val.wall) ? [["wallpaper", "Match my wallpaper"]] : []) },
         wall: { name: "Wallpaper", about: ({ blackhole: "A black hole that slowly turns.", swirl: "A slow swirl of dots.", dunes: "Dunes that drift, faster with your music.", dive: "Dives into the black hole's disc while music plays.", life: "The Game of Life: dots that live, spread and die.",
                     still: "The black hole as a still picture, which uses no power.", none: "Your own wallpaper stays.", video: "Your own video stays.", web: "Your web page stays.", scene: "Your scene stays." })[val.wall] + (moves ? " Shows song lyrics, and pauses behind windows." : ""),
                 options: [["blackhole", "Black hole"], ["swirl", "Swirl"], ["dunes", "Dunes"], ["dive", "Dive"], ["life", "Life"], ["still", "Still"], ["none", "Keep mine"]], across: 4,

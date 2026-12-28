@@ -25,7 +25,10 @@
     var raf = window.requestAnimationFrame.bind(window), Later = window.Map, Gone = window.Set, queue = new Later(), id = 0, last = 0, waiting = false
     function draw(t) {
         var now = queue
-        queue = new Later(); waiting = false; last = performance.now()
+        queue = new Later(); waiting = false
+        // counted from when this one was due, so that a screen whose refresh doesn't divide evenly (90 or 144 Hz) isn't drawn on more
+        var at = performance.now(), step = 1000 / fps
+        last = at - last < 2 * step ? last + step : at
         now.forEach(function (f, i) { if (!gone.has(i)) try { f(t) } catch (e) { setTimeout(function () { throw e }) } })
         gone.clear()
         if (looking) look()

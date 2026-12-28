@@ -184,7 +184,9 @@ WallpaperItem {
         : edge.containsMouse ? Qt.point(edge.mouseX, edge.mouseY)
         : root.mapFromItem(listenerIn, listener.point.position.x, listener.point.position.y)
 
-    readonly property bool awake: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !root.gaming && !(root.pauses && root.onBattery)
+    readonly property bool awake: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !root.gaming && !(root.pauses && root.onBattery) && !root.away
+    // behind the lock screen (in Plasma itself: the lock screen can have this wallpaper too, and there it moves)
+    readonly property bool away: Qt.application.name === "plasmashell" && !!(lock.item && lock.item.locked)
 
     // a video on a drive that wasn't ready at login: look again for a few minutes
     Timer {
@@ -194,6 +196,8 @@ WallpaperItem {
         onTriggered: { tries++; film.item.retry() }
     }
     Timer { interval: 600000; running: root.video; onTriggered: again.tries = 0 }
+    readonly property string showing: thing(now)
+    onShowingChanged: again.tries = 0
     Loader { id: lock; source: "Lock.qml" }        // always: a video can start while the screen is locked
     Item {
     id: stage            // the wallpaper itself, without the lyrics: what a still is taken of
@@ -217,6 +221,7 @@ WallpaperItem {
             item.songs = Qt.binding(() => root.web && root.cfg.WebSong && (root.scene || !root.cfg.WebOnline))     // never a page that can go online
             item.slow = Qt.binding(() => root.web && root.cfg.WebSlowBattery && !root.cfg.WebPauseBattery && root.onBattery)
             item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5) && !root.gaming)
+            item.mayHear = Qt.binding(() => root.cfg.HearMusic)
             item.sound = Qt.binding(() => root.wantsSound && Shared.Screens.sounds === root && !(turn.item && !turn.item.taken))
             item.rate = Qt.binding(() => root.now.Speed / 100)
             item.gain = Qt.binding(() => root.now.Brightness / 100)

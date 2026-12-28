@@ -35,8 +35,8 @@ Item {
         filterByScreen: true
         screenGeometry: cv.screen
         filterMinimized: true
-        onDataChanged: later.restart()
-        onCountChanged: later.restart()
+        onDataChanged: later.start()
+        onCountChanged: later.start()
     }
     // A game full screen on any screen (this one or not): see lookForGame
     property bool games: false           // asked for
@@ -53,8 +53,8 @@ Item {
             filterByActivity: true
             activity: activityInfo.currentActivity
             filterMinimized: true
-            onDataChanged: later.restart()
-            onCountChanged: later.restart()
+            onDataChanged: later.start()
+            onCountChanged: later.start()
         }
         onLoaded: later.restart()
     }
@@ -92,7 +92,8 @@ Item {
         }
         _game = false
     }
-    // Windows move in many small steps: look again once they've settled
+    // Windows move in many small steps: look again a moment after the first. (The models start this and never restart it:
+    // a window that renames itself all the time, a terminal with a spinner say, would put it off for ever.)
     Timer { id: later; interval: 300; onTriggered: { cv.check(); cv.lookForGame() } }
     onScreenChanged: later.restart()
     Component.onCompleted: later.restart()

@@ -14,3 +14,9 @@ It includes Mediabunny (https://github.com/Vanilagy/mediabunny), Mozilla Public 
   lit particle materials are lit by the scene's point lights (colour, strength, distance; one value per particle).
 - Where there's no such light to use (flat scenes), a lit particle material's `overbright` doesn't dim below 1, or the
   particles would be all but black.
+- Particles that bend what's behind them (rain splashes) show in HDR scenes: they get a copy of the picture, not the one
+  being drawn on, which the graphics card refuses.
+- The graphics card isn't timed (`function zk` returns its do-nothing timer): nothing here reads the time, and asking
+  for it every frame held the processor up.
+- A video in a scene is copied to the graphics card when it has a new picture (`dwNewFrame`), not every time the scene
+  is drawn (a 24 a second video was copied 30 or more times a second).

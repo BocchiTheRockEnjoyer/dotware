@@ -46,7 +46,7 @@ Item {
         if (next.failed) { broken = true; next.destroy(); return }
         fade.stop(); dropOld()
         old = current; current = next
-        if (old) { old.z = 0; old.opacity = 1 }
+        if (old) { old.z = 0; old.opacity = 1; old.sound = false }
         next.z = 1; next.opacity = old ? 0 : 1; next.visible = true
         if (old) { fade.target = next; fade.start() }
     }
