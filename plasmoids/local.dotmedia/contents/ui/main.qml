@@ -121,7 +121,7 @@ PlasmoidItem {
         Timer { id: settle; interval: 150; onTriggered: view.p = view.live }
 
         // Cover sampled at 3x3 pixels per dot, hidden behind the board
-        Image { id: img; source: root.art; asynchronous: true; visible: false; sourceSize.width: 240 * root.k; onStatusChanged: if (status === Image.Ready) probe.fetch(); else if (root.art === "") { probe.px = []; probe.done = ""; cover.requestPaint() } }
+        Image { id: img; source: root.art; asynchronous: true; visible: false; sourceSize.width: 240 * root.k; onStatusChanged: if (status === Image.Ready) probe.fetch(); else if (root.art === "" || status === Image.Error) { probe.px = []; probe.done = ""; cover.requestPaint() } }
         CoverSampler {
             id: probe
             image: img; art: root.art; cols: root.coverDots; rows: root.coverDots; block: 3

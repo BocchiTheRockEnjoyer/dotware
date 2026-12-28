@@ -50,6 +50,7 @@ PlasmoidItem {
     onVisStyleChanged: paint()
     onPlayingChanged: paint()
     Plasmoid.status: track !== "" ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
+    toolTipTextFormat: Text.PlainText
     toolTipMainText: track
     toolTipSubText: artist + (length > 0 ? "\n" + fmt(pos) + " / " + fmt(length) : "")
     readonly property string source: player?.identity ?? ""

@@ -4,12 +4,13 @@
 #   ./uninstall.sh          asks first, in a window (or in the terminal, if it can't open one)
 #   ./uninstall.sh --text   asks in the terminal
 #   ./uninstall.sh --yes    no questions (leaves the rules that need your password; add --rules to take them out too)
+#   ./uninstall.sh --anyway also when Plasma isn't running (its bar, dock and widgets then stay in Plasma's settings, as empty places)
 # Settings you have changed yourself since installing are left alone.
 set -uo pipefail
 
-yes=0 text="" askrules=""
+yes=0 text="" askrules="" anyway=""
 while [ $# -gt 0 ]; do
-  case "$1" in -y|--yes) yes=1 ;; --text) text=y ;; --rules) askrules=y ;; -h|--help) sed -n '2,7s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;; *) echo "Unknown option: $1"; exit 2 ;; esac
+  case "$1" in -y|--yes) yes=1 ;; --text) text=y ;; --rules) askrules=y ;; --anyway) anyway=y ;; -h|--help) sed -n '2,8s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;; *) echo "Unknown option: $1"; exit 2 ;; esac
   shift
 done
 [ "$(id -u)" -ne 0 ] || { echo "Run this as yourself, not with sudo."; exit 1; }
@@ -19,6 +20,10 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -f "$here/common.sh" ] || { echo "common.sh is missing: it belongs next to this file. Nothing was changed."; exit 1; }
 . "$here/common.sh"      # what this shares with install.sh
 if [ ! -d "$state" ] && [ ! -d "$S/icons/nothing-dots" ]; then echo "Dotware doesn't seem to be installed. Nothing was changed."; exit 0; fi
+# Only Plasma itself can take off the bar, dock and widgets
+if [ -z "${FD_TEST:-}" ] && [ -z "$anyway" ]; then
+  case "$(plasma 'print("FDOK")' || true)" in *FDOK*) ;; *) shell_ready || { echo "Plasma isn't answering, so the bar, dock and widgets can't be taken off. Nothing was changed. Log in to Plasma and run this again, or add --anyway to remove the rest without it."; exit 1; } ;; esac
+fi
 qml=""; [ "$yes" = 1 ] || [ -n "$text" ] || [ ! -f "$here/installer/Install.qml" ] || qml="$(qml_program)"
 if [ "$yes" = 0 ] && [ -z "$qml" ] && [ ! -t 0 ] && [ -z "${FD_ANSWERS:-}" ]; then echo "Run it in a terminal, or add --yes."; exit 1; fi
 
@@ -149,7 +154,7 @@ if [ -z "${FD_TEST:-}" ]; then
   plasma "var ids = [$ids];"' var mine = ['"$(printf '"%s",' $WIDGETS)"'].map(function(x) { return "local." + x });
     function clear(c) { mine.forEach(function(t) { c.widgets(t).forEach(function(w) { w.remove() }) }) }
     panels().forEach(function(p) {
-      var bar = p.widgets("local.dotdesktops").length > 0 && p.widgets("local.dotclock").length > 0, dock = ids.indexOf(p.id) >= 0 || (["bottom", "left", "right"].indexOf(p.location) >= 0 && p.widgets("local.dotlauncher").length > 0 && p.widgets().length == 3);
+      var bar = p.widgets("local.dotdesktops").length > 0 && p.widgets("local.dotclock").length > 0 && (ids.indexOf(p.id) >= 0 || p.widgets().every(function(w) { return /^local\.|\.(systemtray|panelspacer|marginsseparator)$/.test(w.type) })), dock = ids.indexOf(p.id) >= 0 || (["bottom", "left", "right"].indexOf(p.location) >= 0 && p.widgets("local.dotlauncher").length > 0 && p.widgets().length == 3);
       var types = ["org.kde.plasma.icontasks", "org.kde.plasma.marginsseparator", "org.kde.plasma.kickerdash"];
       // Added by the first installer, which kept no record: match only a dock with exactly our three widgets
       if (!ids.length && p.location == "bottom" && p.widgets().length == 3 && types.every(function(t) { return p.widgets(t).length == 1 }))
@@ -268,9 +273,8 @@ if [ -e "$state/kitty.conf.ours" ]; then
     rm -f "$C/kitty/kitty.conf"; if [ -e "$orig/kitty/kitty.conf" ] && ! cmp -s "$orig/kitty/kitty.conf" "$state/kitty.conf.ours"; then cp -a "$orig/kitty/kitty.conf" "$C/kitty/kitty.conf"; fi
   else echo "Left kitty.conf alone, because you've edited it."; fi
 else
-  # The first installer always replaced kitty.conf and kept no record; these are its unedited versions
   case "$(sha256sum "$C/kitty/kitty.conf" 2>/dev/null | cut -d' ' -f1)" in
-    a687bc540153b51bceec08a7db95a2af2a0d7278e399cebcbac0e692db7b52d4)
+    "$OLD_KITTY")
       rm -f "$C/kitty/kitty.conf"; if [ -e "$orig/kitty/kitty.conf" ]; then cp -a "$orig/kitty/kitty.conf" "$C/kitty/kitty.conf"; fi ;;
   esac
 fi

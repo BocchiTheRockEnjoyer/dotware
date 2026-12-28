@@ -127,6 +127,10 @@ v="${KDE_SESSION_VERSION:-}"
 if [ -z "${FD_TEST:-}" ] && [ "$v" != 6 ]; then
   echo "This needs KDE Plasma 6${v:+, and this looks like Plasma $v}. Nothing was changed."; exit 1
 fi
+xcfg="${XDG_CONFIG_HOME:-$C}" xdat="${XDG_DATA_HOME:-$S}"
+if [ "$(realpath -m "$xcfg")" != "$(realpath -m "$C")" ] || [ "$(realpath -m "$xdat")" != "$(realpath -m "$S")" ]; then
+  echo "Your settings aren't in ~/.config and ~/.local/share (XDG_CONFIG_HOME or XDG_DATA_HOME says otherwise), and Dotware can't back them up from anywhere else yet. Nothing was changed."; exit 1
+fi
 for c in kwriteconfig6 plasma-apply-colorscheme awk; do
   command -v "$c" >/dev/null || { echo "Missing '$c', which comes with Plasma 6. Nothing was changed."; exit 1; }
 done
@@ -579,7 +583,7 @@ fi
 trap 'echo; echo "Something failed, so the install stopped partway. To go back, run:  bash $state/uninstall.sh"' ERR
 step 12 "Saving your current settings"
 conf="kdeglobals kwinrc breezerc dolphinrc ksplashrc plasmarc kcminputrc kitty/kitty.conf plasmashellrc plasma-org.kde.plasma.desktop-appletsrc kdedefaults"
-save() { local f; for f in $conf; do if [ -e "$C/$f" ]; then mkdir -p "$1/$(dirname "$f")"; cp -a "$C/$f" "$1/$f"; fi; done; }
+save() { local f; for f in $conf; do if [ -e "$C/$f" ]; then mkdir -p "$1/$(dirname "$f")"; cp -aL "$C/$f" "$1/$f" 2>/dev/null || cp -a "$C/$f" "$1/$f"; fi; done; }      # -L: what a link leads to, as our changes go through it
 bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$bak" "$state"; save "$bak"
 cp "$here/uninstall.sh" "$here/common.sh" "$here/installer/pins.js" "$state/"
 # and its window: the installer's own, with the pictures it needs. The fonts and the wallpaper it shows are the installed ones.
@@ -714,7 +718,10 @@ for u in mode.path mode.service wallaccent.path dictate.service beat.socket; do 
   if [ -z "$fresh" ] && [ -e "$C/systemd/user/$u" ] && [ "$(systemctl --user is-enabled "$u" 2>/dev/null)" = disabled ]; then units_off="$units_off $u "; fi; done
 unit() { case "$units_off" in *" $1 "*) return 1 ;; esac; }
 mkdir -p "$C/systemd/user"; cp "$here"/systemd/* "$C/systemd/user/"
-if [ "$kitty" = y ]; then mkdir -p "$C/kitty"; rm -f "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$state/kitty.conf.ours"
+if [ "$kitty" = y ]; then mkdir -p "$C/kitty"
+  # picked on a later run: the one you have by now is the one to give back
+  if [ -z "$fresh" ] && [ -f "$C/kitty/kitty.conf" ] && [ ! -e "$state/kitty.conf.ours" ] && [ "$(sha256sum < "$C/kitty/kitty.conf" | cut -d" " -f1)" != "$OLD_KITTY" ]; then mkdir -p "$state/original/kitty"; rm -f "$state/original/kitty/kitty.conf"; cp -L "$C/kitty/kitty.conf" "$state/original/kitty/kitty.conf"; fi
+  rm -f "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$C/kitty/kitty.conf"; cp "$here/kitty/kitty.conf" "$state/kitty.conf.ours"
   # kitty switches between these by itself
   for f in "$here"/kitty/*-theme.auto.conf; do
     t="$C/kitty/$(basename "$f")"; if [ ! -e "$t" ] || cmp -s "$t" "$state/$(basename "$f")"; then cp "$f" "$t"; cp "$f" "$state/"; else echo "Kept your own: $t"; fi

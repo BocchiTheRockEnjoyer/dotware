@@ -150,6 +150,9 @@ QQC2.ApplicationWindow {
         var at = onScreen
         run(tool + at + " get", (code, out) => {
             if (at !== onScreen) return          // you've picked another screen since
+            var silent = "Plasma isn't answering. This window tries again by itself."
+            if (code !== 0) { message = silent; return }
+            if (message === silent) message = ""
             var o = {}
             out.split("\n").forEach(l => { var i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1) })
             s = o; loaded = true
@@ -1444,7 +1447,7 @@ QQC2.ApplicationWindow {
                                     about: "In percent."
                                     enabled: app.s["dict.fanaccess"] === "yes" && app.s["dict.fan"] !== "no"
                                     QQC2.SpinBox {
-                                        from: 10; to: 100; stepSize: 10; editable: true
+                                        from: 20; to: 100; stepSize: 10; editable: true
                                         value: app.s["dict.fan"] === "no" ? 40 : Number(app.s["dict.fan"] || 40)
                                         enabled: app.busy === 0 && parent.parent.enabled
                                         onValueModified: fanApply.restart()

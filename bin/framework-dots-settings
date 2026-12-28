@@ -267,10 +267,14 @@ LIMIT, ONCE = CONF + "/charge", CONF + "/charge-once"
 
 def battery_here(): return bool(glob.glob("/sys/class/power_supply/BAT*"))
 
-def charge_files():
-    """the battery's folder, and its end and start threshold files (None when it has no limit)"""
-    d = os.environ.get("FD_BAT_DIR") or next((b for b in sorted(glob.glob("/sys/class/power_supply/*"))
-                                              if read(b + "/type") == "Battery" and has(b + "/charge_control_end_threshold")), None)
+def batteries():
+    """the folders of the batteries that take a limit (some ThinkPads have two)"""
+    if os.environ.get("FD_BAT_DIR"): return os.environ["FD_BAT_DIR"].split(":")
+    return [b for b in sorted(glob.glob("/sys/class/power_supply/*")) if read(b + "/type") == "Battery" and has(b + "/charge_control_end_threshold")]
+
+def charge_files(d=None):
+    """the (first) battery's folder, and its end and start threshold files (None when it has no limit)"""
+    d = d or next(iter(batteries()), None)
     return (d, d + "/charge_control_end_threshold", d + "/charge_control_start_threshold") if d else (None, None, None)
 
 def framework_battery(): return not os.environ.get("FD_BAT_DIR") and read("/sys/class/dmi/id/sys_vendor") == "Framework"
@@ -285,8 +289,12 @@ def charge_state():
     return has(ONCE) and read(LIMIT) or read(end)
 
 def charge_write(percent):
-    """100 = no limit. Charging starts again 5 below it. Order matters: start may not pass end."""
-    d, end, start = charge_files()
+    """100 = no limit, on every battery. Charging starts again 5 below it. Order matters: start may not pass end."""
+    done = [charge_write_to(d, percent) for d in batteries()]
+    return bool(done) and all(done)
+
+def charge_write_to(d, percent):
+    d, end, start = charge_files(d)
     if not d or not os.access(end, os.W_OK): return False
     todo = [(end, percent)]
     if os.access(start, os.W_OK):
@@ -303,7 +311,7 @@ def charge_apply():
     want = read(LIMIT); _, end, _ = charge_files()
     if framework_battery() or not want.isdigit() or not end or not os.access(end, os.W_OK): return
     once_tick()
-    if not has(ONCE) and read(end) != want and not charge_write(int(want)): raise Fail("Couldn't set the charge limit.")
+    if not has(ONCE) and any(read(d + "/charge_control_end_threshold") != want for d in batteries()) and not charge_write(int(want)): raise Fail("Couldn't set the charge limit.")
 
 # Charge to full this time: the limit is lifted until the battery is full (or a day has passed), then put back.
 # The battery widget runs "charge-once tick" as the charge changes.
@@ -319,8 +327,9 @@ def once_off():
 
 def once_tick():
     if not has(ONCE): return
-    d, since = charge_files()[0] or "", read(ONCE)
-    if int(read(d + "/capacity") or 0) >= 100 or read(d + "/status") == "Full" or time.time() - int(since or 0) > 86400: once_off()
+    since, all_ = read(ONCE), batteries()
+    full = bool(all_) and all(int(read(d + "/capacity") or 0) >= 100 or read(d + "/status") == "Full" for d in all_)
+    if full or time.time() - int(since or 0) > 86400: once_off()
 
 def charge(v):
     v = num("100" if v == "off" else v, 50, 100)
@@ -544,13 +553,18 @@ def video(path):
     qt_has("QtMultimedia", "Videos need Qt Multimedia (the qt6-multimedia package).")
     show("Video", path)
 
+def home_folder(folder):
+    """your home folder, one it's in, or one of its own (Documents, say): more than a page or scene should get (web.py refuses these too)"""
+    home = os.path.realpath(HOME)
+    return (home + "/").startswith(folder.rstrip("/") + "/") or os.path.dirname(folder) == home
+
 def web_page(path):
     """a web page as the wallpaper, on every screen. It can use the files in its own folder, so that can't be one of yours"""
     path = os.path.realpath(os.path.expanduser(path))
     if not path.isprintable() or not path.lower().endswith((".html", ".htm")): raise Fail("That isn't a web page (.html).")
     if not os.path.isfile(path): raise Fail("That page isn't there any more.")
     folder = os.path.dirname(path)
-    if folder == "/" or (os.path.realpath(HOME) + "/").startswith(folder + "/") or os.path.dirname(folder) == os.path.realpath(HOME):
+    if home_folder(folder):
         raise Fail("Put the page in a folder of its own first: a page can read everything in the folder it's in.")
     qt_has("QtWebEngine", "Web pages need Qt WebEngine (the qt6-webengine package, about 280 MB).")
     show("Web", path)
@@ -560,6 +574,7 @@ def scene(path):
     path = os.path.realpath(os.path.expanduser(path)); folder = os.path.dirname(path)
     if not path.isprintable() or os.path.basename(path).lower() not in SCENES: raise Fail("That isn't a Wallpaper Engine scene (scene.pkg).")
     if not os.path.isfile(path): raise Fail("That scene isn't there any more.")
+    if home_folder(folder): raise Fail("Put the scene in a folder of its own first: it can read everything in the folder it's in.")
     if not has(folder + "/project.json"): raise Fail("That scene's project.json is missing. Choose it in its own Wallpaper Engine folder.")
     qt_has("QtWebEngine", "Scenes need Qt WebEngine (the qt6-webengine package, about 280 MB).")
     show("Scene", path)
@@ -791,10 +806,13 @@ def size(v):
     at = {n: new[n][2] for n in now} if v == "normal" and set(was) == set(now) else beside(now, to_all)
     if any(abs(to_all[n] - o["scale"]) >= 0.02 for n, o in now.items()):
         quiet("kscreen-doctor", *["output.%s.scale.%s" % (n, to_all[n]) for n in now], *(["output.%s.position.%d,%d" % (n, *at[n]) for n in now] if len(now) > 1 else []))
-    if v == "normal":
-        if has(SIZE): os.remove(SIZE)
-    else: write(SIZE, json.dumps({"size": v, "screens": new}))
-    if v != "normal" and all(a == b for a, b, _ in new.values()): os.remove(SIZE); raise Fail("This screen is too small for that.")
+    # a screen that isn't connected now keeps its record: KDE brings it back at the size we gave it
+    gone = {n: r for n, r in kept.items() if n not in now}
+    small = all(a == b for a, b, _ in new.values())
+    if v != "normal" and not small: write(SIZE, json.dumps({"size": v, "screens": {**gone, **new}}))
+    elif gone: write(SIZE, json.dumps({"size": json.loads(read(SIZE))["size"], "screens": gone}))
+    elif has(SIZE): os.remove(SIZE)
+    if v != "normal" and small: raise Fail("This screen is too small for that.")
 
 
 # ---- fastfetch ----
@@ -850,6 +868,7 @@ def get():
     fan = next((h + "/pwm1" for h in glob.glob("/sys/class/hwmon/hwmon*") if read(h + "/name") == "cros_ec" and has(h + "/pwm1")), None)
     colour = re.search("#[0-9a-fA-F]{6}", out(BIN + "framework-dots-accent", "show"))
     from_plasma = plasma_get()
+    if "wallpaper" not in from_plasma: raise Fail("Plasma isn't answering.")
     film = from_plasma.get("wp." + FILMS.get(from_plasma["wallpaper"], "Video"), "")
     if from_plasma.get("wp.VideoError") and not os.path.isfile(film):
         from_plasma["wp.VideoError"] = "missing"
@@ -958,8 +977,8 @@ def settable(key, v, own=False):
     """"none", "mixed" and "other" say that something isn't there to set, or is your own (which only an undo can put back)"""
     return v not in ("", "none", "mixed", "other") or (own and key == "wallpaper" and v == "other")
 
-def look_save(path, own=False):
-    now = get()
+def look_save(path, own=False, now=None):
+    now = now or get()
     d = {k: now[k] for k in LOOK_KEYS if settable(k, now.get(k, ""), own)}
     if d.get("wallpaper") not in MOVING: d = {k: v for k, v in d.items() if not k.startswith("wp.")}
     write(path, json.dumps({"look": d}, indent=1) + "\n")
@@ -967,12 +986,12 @@ def look_save(path, own=False):
 def look_use(d, undo=False):
     """sets what differs from now; what can't be set here (a widget you don't have, say) is named, and the rest goes on"""
     now, failed = get(), []
-    if not undo: look_save(BEFORE, True)
     if now["mode.auto"] not in ("off", "none"): d = {k: v for k, v in d.items() if k != "mode"}     # the time of day decides
     # a pattern can only be set once the moving wallpaper is there, so the order is LOOK_KEYS'
     todo = [k for k in LOOK_KEYS if k in d and d[k].lower() != now.get(k, "").lower() and (now.get(k) != "none")
             and not (k.startswith("w.") and now.get(k, "mixed") == "mixed")]    # not there, or two with a layout each: left alone
     if d.get("wallpaper", now["wallpaper"]) not in MOVING: todo = [k for k in todo if not k.startswith("wp.")]
+    if todo and not undo: look_save(BEFORE, True, now)         # not when nothing changes: that would lose the way back
     for k in todo:
         try: change(k, d[k])
         except (Bad, Fail): failed.append(k)

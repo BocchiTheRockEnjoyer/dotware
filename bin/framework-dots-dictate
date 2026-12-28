@@ -63,6 +63,8 @@ def save_setting(key, value):
     except OSError:
         pass
     if not done:
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
         lines.append(f"{key}={value}\n")
     os.makedirs(os.path.dirname(CONF), exist_ok=True)
     with open(CONF, "w") as f:

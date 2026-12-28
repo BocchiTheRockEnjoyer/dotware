@@ -122,6 +122,7 @@ PlasmoidItem {
 
     Plasmoid.icon: iconName
     Plasmoid.status: PlasmaCore.Types.ActiveStatus
+    toolTipTextFormat: Text.PlainText          // a network can be called anything
     toolTipMainText: net.wired ? net.wired.name : net.wifi ? net.wifi.name : !radios.wirelessEnabled ? "Wi-Fi is off" : "Not connected"
     toolTipSubText: [net.wifi ? "Signal " + net.wifi.signal + "%" : "", net.vpn ? "VPN: " + net.vpn : "", limited ? "No internet" : ""].filter(x => x).join("\n")
     onExpandedChanged: if (root.expanded && radios.wirelessEnabled) handler.requestScan()
@@ -241,7 +242,7 @@ PlasmoidItem {
                     echoMode: TextInput.Password
                     placeholderText: "Password"
                     Component.onCompleted: forceActiveFocus()
-                    onAccepted: join.clicked()
+                    onAccepted: if (join.enabled) join.clicked()
                 }
                 PC.Button {
                     id: join

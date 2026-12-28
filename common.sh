@@ -5,6 +5,8 @@
 S="$HOME/.local/share"; C="$HOME/.config"; state="$S/framework-dots"
 D=framework.dots.desktop L=framework.dots.light.desktop      # the Global Themes, dark and light
 
+OLD_KITTY=a687bc540153b51bceec08a7db95a2af2a0d7278e399cebcbac0e692db7b52d4      # the first installer replaced kitty.conf and kept no record: its unedited version
+
 # ---- lists ----
 # our programs in ~/.local/bin
 TOOLS="claude-usage framework-dots-mode framework-dots-accent framework-dots-search framework-dots-bookmarks framework-dots-recent

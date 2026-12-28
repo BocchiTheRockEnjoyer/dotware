@@ -480,6 +480,8 @@ Kicker.DashboardWindow {
         if (sym) t = t.slice(0, sym.index)
         var m = /-?\d[\d.,\u00a0\u202f]*/.exec(t); if (!m) return row             // the number: first ("3.1 miles") or after the name ("Mach 0.13")
         var n = Number.fromLocaleString(Qt.locale(), m[0].replace(/[\u00a0\u202f]/g, Qt.locale().groupSeparator || ",")); if (isNaN(n)) return row
+        var ex = /^e[+-]?\d+/i.exec(t.slice(m.index + m[0].length))          // very big or small: "1e+12 bytes"
+        if (ex) { n = Number(n + ex[0]); row.copyText = Math.abs(n) >= 1 && Math.abs(n) < 1e15 ? nice(n) : String(n); row.title = t.slice(0, m.index) + row.copyText + t.slice(m.index + m[0].length + ex[0].length); row.sub = sym ? sym[1] : ""; row.say = " = " + row.title; return row }
         row.copyText = nice(n); row.title = t.slice(0, m.index) + nice(n) + t.slice(m.index + m[0].length); row.sub = sym ? sym[1] : ""
         row.say = " = " + row.title                                       // the sentence keeps to the answer
         return row
@@ -579,7 +581,6 @@ Kicker.DashboardWindow {
         var t = Qt.formatTime(d, hm), now = new Date()
         return d.toDateString() === now.toDateString() ? t : d.getTime() - now.getTime() < 2 * 86400000 ? "tomorrow " + t : Qt.formatDate(d, "ddd") + " " + t
     }
-    readonly property bool quietNow: { var t = nm.notificationsInhibitedUntil; return !!t && !isNaN(t.getTime()) && t.getTime() > Date.now() }
     function findQuiet(q) {
         var m = /^\s*(quiet|dnd|do not disturb)\b\s*(.*)$/i.exec(q); if (!m) return []
         var rest = m[2].trim().toLowerCase(), now = new Date(), out = []
@@ -607,6 +608,7 @@ Kicker.DashboardWindow {
                 out.push(row(t, "Do Not Disturb until " + timeText(t)))
             }
         }
+        var until = nm.notificationsInhibitedUntil, quietNow = !!until && until.getTime() > Date.now()          // asked each time: it runs out by itself
         if (quietNow || /^(off|stop|end|no)$/.test(rest)) out.push(row(0, "Do Not Disturb off" + (quietNow ? " (on until " + timeText(nm.notificationsInhibitedUntil) + ")" : "")))
         return out
     }
@@ -856,7 +858,7 @@ Kicker.DashboardWindow {
     onKeyEscapePressed: big ? lookSmall() : held ? letGo() : input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
     onMostRecentChanged: Qt.callLater(rebuild)
-    onVisibleChanged: if (visible) { reelAt = -1; reel = []; hurry = false; note = ""; pinList.connectSource(pinList.cmd()); held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
+    onVisibleChanged: if (visible) { looks = null; reelAt = -1; reel = []; hurry = false; note = ""; pinList.connectSource(pinList.cmd()); held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
 
     mainItem: MouseArea {
         id: page
@@ -921,7 +923,9 @@ Kicker.DashboardWindow {
             }
             onNewData: function (c, data) {
                 disconnectSource(c); if (c !== now) return
-                now = ""; spot.finding = false
+                now = ""; var w = spot.want()
+                if (JSON.stringify(w) !== key) { spot.finding = !!w; return }          // you've typed on since: the next search is about to start
+                spot.finding = false
                 try { spot.found = { key: key, rows: JSON.parse(data["stdout"] || "[]") } } catch (e) { spot.found = { key: key, rows: [] } }
                 if (spot.hurry) { spot.hurry = false; spot.rebuild(); spot.run(0) } else Qt.callLater(spot.rebuild)
             }
