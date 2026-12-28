@@ -24,6 +24,7 @@ Item {
     property bool playing: false
     property bool sound: false
     property real volume: 0.5            // 0..1, as on the slider
+    property bool level: false           // same loudness (videos)
     property bool hushed: false          // playing, but not to be heard
     property real rate: 1
     readonly property bool failed: film.status === Loader.Error || !!(film.item && film.item.failed)
@@ -62,6 +63,7 @@ Item {
                 item.held = Qt.binding(() => v.held); item.options = Qt.binding(() => v.options); item.pointer = Qt.binding(() => v.pointer); item.page = Qt.binding(() => v.page)
             } else {
                 item.rate = Qt.binding(() => v.rate)
+                item.level = Qt.binding(() => v.level)
                 item.file = Qt.binding(() => v.file)
                 item.fit = Qt.binding(() => v.fit); item.keep = Qt.binding(() => v.keep)
                 // bars: the background's colour; for dots, whatever draws as unlit ones

@@ -21,6 +21,7 @@ from a terminal:
   framework-dots-settings fav list | fav add|remove FILE      your favourite videos, web pages and scenes
   framework-dots-settings drop [--check] FILE...   the first FILE that can be a wallpaper becomes it: a video, web page, scene
                                                or Wallpaper Engine folder (--check only says which)
+  framework-dots-settings loudness FILE        how much "Same loudness" turns a video up or down (needs ffmpeg)
   framework-dots-settings heavy                the videos that are heavy to play (needs ffprobe, from ffmpeg)
   framework-dots-settings set picker.sort fav|new|name         how Dot Settings lists wallpapers to choose from
   framework-dots-settings shuffle next         another favourite now (set shuffle 30min|hour|day does it by itself)
@@ -41,6 +42,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.PauseGame (on|off: every screen's wallpaper pauses while a game is full screen)
       wp.Volume (0-100: how loud a video, web page or scene is, when its sound is on)
       wp.SoundYields (on|off: a wallpaper with sound goes quiet while another program plays sound)
+      wp.VideoLevel (on|off: videos with sound all play about equally loud; needs ffmpeg)
       wp.VideoFit (fill|fit|stretch)  wp.VideoKeep (middle|top|bottom|left|right: the part kept when filling)
       wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoDots (low|normal|high|highest)  wp.VideoSound wp.VideoPauseBattery (on|off)
       wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet; "on FILE" only if that page is still up)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
@@ -244,7 +246,7 @@ DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "lo
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
-                 "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoSound": False, "Volume": 50,
+                 "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoSound": False, "VideoLevel": True, "Volume": 50,
                  "VideoFit": "fill", "VideoKeep": "middle", "PauseGame": True, "SoundYields": True,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
                  "WebFps": 30, "WebSlowBattery": True, "WebSong": True, "WebCost": -1, "WebBlank": False, "Scene": "", "Smooth": True}
@@ -851,6 +853,59 @@ def heavy():
     now = {f: stamps[f] + sizes[f] if f in sizes else kept[f] for f in stamps}
     if now != kept: os.makedirs(STATE, exist_ok=True); write(PROBED, json.dumps(now) + "\n")
     print(json.dumps({f: "%d \u00d7 %d, %d frames a second" % (w, h, round(r)) for f, (_, _, w, h, r) in now.items() if w * h * r >= HEAVY}))
+
+# ---- same loudness ----
+# Each video with sound is measured once (EBU R128) and kept until the file changes. TARGET is about where videos sit
+# (and where YouTube puts them), so a usual one plays as loud as before.
+LOUD = STATE + "/video-loudness.json"
+TARGET, LOUD_KEPT = -14.0, 500
+
+def measure(path):
+    """[integrated loudness in LUFS, true peak in dBTP]; [] when there's no sound to go by; None when it took too long"""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-show_entries", "format=duration", "-of", "csv=p=0",
+                            "file:" + path], capture_output=True, timeout=10)
+        long = float(r.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError): long = 0
+    # a long file: three stretches of it, measured as one
+    parts = [["-ss", "%.1f" % (long * at), "-t", "20"] for at in (0.1, 0.45, 0.8)] if 90 < long < 1e7 else [["-t", "90"]]
+    cmd = ["nice", "-n", "19", "ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-threads", "1"]
+    for p in parts: cmd += [*p, "-protocol_whitelist", "file", "-vn", "-sn", "-dn", "-i", "file:" + path]
+    graph = "".join("[%d:a:0]" % i for i in range(len(parts))) + "concat=n=%d:v=0:a=1,ebur128=peak=true:framelog=verbose" % len(parts)
+    try: r = subprocess.run(cmd + ["-filter_complex", graph, "-f", "null", "-"], capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired: return None
+    except OSError: return []
+    if r.returncode < 0: return None       # stopped from outside: ask again another time
+    said = r.stderr.decode("utf-8", "replace").rpartition("Summary:")[2]
+    i, peak = re.search(r"I:\s+(-?[0-9.]+) LUFS", said), re.search(r"Peak:\s+(-?[0-9.]+) dBFS", said)
+    # silence reads as -70: nothing to turn up
+    return [float(i[1]), float(peak[1])] if r.returncode == 0 and i and peak and float(i[1]) > -60 else []
+
+def loud_read():
+    try: d = json.loads(read(LOUD) or "{}")
+    except (ValueError, RecursionError): d = {}
+    return d if isinstance(d, dict) else {}
+
+def loudness(path):
+    """{"gain": dB towards TARGET, "peak": dBTP}, or {}"""
+    if not shutil.which("ffmpeg"): return {}
+    path = os.path.realpath(path)
+    try: s = os.stat(path)
+    except (OSError, ValueError): return {}
+    if not os.path.isfile(path): return {}
+    stamp = [s.st_mtime_ns, s.st_size]
+    k = loud_read().get(path)
+    if isinstance(k, list) and k[:2] == stamp and len(k) in (2, 4) and all(type(n) in (int, float) for n in k): found = k[2:]
+    else:
+        found = measure(path)
+        if found is None: return {}
+        os.makedirs(STATE, exist_ok=True)
+        with open(LOUD + ".lock", "w") as one:       # two screens, or two videos in a row, can finish together
+            fcntl.flock(one, fcntl.LOCK_EX)
+            kept = loud_read(); kept.pop(path, None); kept[path] = stamp + found
+            for old in list(kept)[:-LOUD_KEPT]: del kept[old]
+            write(LOUD, json.dumps(kept) + "\n")
+    return {"gain": round(max(-20.0, min(20.0, TARGET - found[0])), 2), "peak": found[1]} if found else {}
 
 def options(verb, page, key="", value=""):
     """the settings a page's or scene's maker gave it (the wallpaper's options.py): prints them, after changing one or putting them all back"""
@@ -1776,6 +1831,7 @@ def get():
         **from_plasma, "paused": onoff(resting),
         **{"match." + a: onoff(matches(a)) for a in MATCH if themed(a)},
         "power": power_now(from_plasma), "power.auto": onoff(has(AUTO)), "hz60": onoff(has(HZ60)),
+        "ffmpeg": "yes" if shutil.which("ffmpeg") else "no",
         "shuffle": shuffle_now(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)), "wallpaper.key": onoff(has(KEY_FILE)),
         "picker.sort": sort_now(),
         "doctor.notify": onoff(not has(STATE + "/off.doctor-notify")), "battery": "yes" if battery_here() else "no",
@@ -1824,7 +1880,7 @@ KEYS = {
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
     "wp.Volume": lambda v: wall_set("Volume", num(v, 0, 100)),
     "wp.WebOnline": wall_online,
-    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "SoundYields", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong", "Smooth")},
+    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "SoundYields", "VideoLevel", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong", "Smooth")},
     "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
@@ -2730,6 +2786,7 @@ def main(a):
     elif cmd == "drop" and len(a) > (2 if arg == "--check" else 1): drop(a[2 if arg == "--check" else 1:], arg == "--check")
     elif cmd == "drop": print("Use: drop [--check] FILE...", file=sys.stderr); return 2
     elif cmd == "heavy": heavy()
+    elif cmd == "loudness" and len(a) == 2: print(json.dumps(loudness(arg)))
     elif cmd == "fav": print("Use: fav list | fav add FILE | fav remove FILE", file=sys.stderr); return 2
     elif cmd == "backup" and arg == "save" and len(a) == 3 + (a[2:3] == ["--replace"]): backup_save(a[-1], len(a) == 4)
     elif cmd == "backup" and (arg, len(a)) == ("load", 3): backup_load(a[2])

@@ -11,6 +11,14 @@ Item {
     property url file
     property bool sound: false
     property real volume: 1
+    property bool level: false           // same loudness (Loudness.qml)
+    // times the slider's volume, never past what keeps the video's loudest peak under full scale
+    property real boost: {
+        var g = level && loud.item ? loud.item.got : null
+        return g && g.gain !== undefined && volume > 0 ? Math.min(Math.pow(10, g.gain / 20), 1 / volume, Math.pow(10, -(g.peak || 0) / 20) / volume) : 1
+    }
+    Behavior on boost { NumberAnimation { duration: 1200; easing.type: Easing.InOutSine } }
+    Loader { id: loud; source: "Loudness.qml"; onLoaded: { item.file = Qt.binding(() => String(root.file)); item.wanted = Qt.binding(() => root.sound && root.level) } }
     property bool hushed: false
     property real open: hushed ? 0 : 1
     Behavior on open { NumberAnimation { duration: 300 } }
@@ -49,7 +57,7 @@ Item {
         x: (root.width - width) * (root.keep === "left" ? 0 : root.keep === "right" ? 1 : 0.5)
         y: (root.height - height) * (root.keep === "top" ? 0 : root.keep === "bottom" ? 1 : 0.5)
     }
-    AudioOutput { id: audioOutput; volume: root.opacity * root.fade * root.volume * root.open }
+    AudioOutput { id: audioOutput; volume: Math.min(1, root.opacity * root.fade * root.volume * root.boost * root.open) }
     MediaPlayer {
         id: player
         videoOutput: videoOutput

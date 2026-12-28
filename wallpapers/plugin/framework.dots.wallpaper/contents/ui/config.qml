@@ -43,6 +43,7 @@ Kirigami.FormLayout {
     property alias cfg_Volume: volume.value; property int cfg_VolumeDefault
     property alias cfg_SoundYields: yields.checked; property bool cfg_SoundYieldsDefault
     property alias cfg_VideoSound: videoSound.checked; property bool cfg_VideoSoundDefault
+    property bool cfg_VideoLevel; property bool cfg_VideoLevelDefault
     property alias cfg_VideoPauseBattery: videoBattery.checked; property bool cfg_VideoPauseBatteryDefault
 
     property string cfg_VideoError; property string cfg_VideoErrorDefault

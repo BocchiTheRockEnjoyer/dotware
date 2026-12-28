@@ -166,7 +166,9 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Weather** (beta, off by default): rain and snow where you are
 
 **My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video**. Pick one of your Wallpaper Engine videos or any other video
-file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own, with four steps of dot density. Its sound is off until you turn it on, and then has its own **Volume**. It
+file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own, with four steps of dot density. Its sound is off until you turn it on, and then has its own **Volume**.
+**Same loudness** (on unless you turn it off) measures each video once and turns quiet ones up and loud ones down, so they all play about equally loud,
+with Volume on top; it needs ffmpeg. It
 pauses behind windows that cover the desktop and while the screen is locked; **Pause on battery** is a switch. It needs Qt Multimedia
 (`qt6-multimedia` and `qt6-multimedia-ffmpeg` on Arch); without it, the dots stay.
 If you turn its sound on (this goes for web pages and scenes too), it keeps quiet while any other program plays sound and comes back a few

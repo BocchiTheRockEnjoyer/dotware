@@ -1887,6 +1887,12 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
+                                shown: app.film && !app.webPage && app.s["wp.VideoSound"] === "on"
+                                name: "Same loudness"; about: "Turns quiet videos up and loud ones down, so they all play about equally loud. Volume still works on top."
+                                warn: app.s.ffmpeg === "no" ? "Needs ffmpeg, which isn't installed: videos play as they are." : ""
+                                Toggle { key: "wp.VideoLevel"; enabled: app.s.ffmpeg !== "no" && app.busy === 0 }
+                            }
+                            Setting {
                                 shown: app.film && app.s[app.webPage ? "wp.WebSound" : "wp.VideoSound"] === "on"
                                 name: "Quiet while other sound plays"; about: "Music, videos, games and calls come first: the wallpaper fades back in a few seconds after they stop."
                                 Toggle { key: "wp.SoundYields" }

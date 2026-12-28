@@ -12,6 +12,7 @@ Item {
     property url file
     property bool sound: false
     property real volume: 1
+    property bool level: false
     property bool hushed: false
     property real rate: 1
     property bool shouldPlay: true
@@ -25,7 +26,7 @@ Item {
     property var pending: null           // still loading
     property var current: null           // on top
     property var old: null               // under it, until the new one has faded in
-    Component { id: maker; VideoPlayer { anchors.fill: parent; sound: root.sound; volume: root.volume; hushed: root.hushed; rate: root.rate; shouldPlay: root.shouldPlay
+    Component { id: maker; VideoPlayer { anchors.fill: parent; sound: root.sound; volume: root.volume; level: root.level; hushed: root.hushed; rate: root.rate; shouldPlay: root.shouldPlay
         fit: root.fit; keep: root.keep; bars: root.bars } }
 
     onFileChanged: load()

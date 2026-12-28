@@ -230,6 +230,7 @@ WallpaperItem {
             item.sound = Qt.binding(() => root.wantsSound && Shared.Screens.sounds === root && !(turn.item && !turn.item.taken))
             item.volume = Qt.binding(() => Math.max(0, Math.min(100, root.now.Volume)) / 100)
             item.hushed = Qt.binding(() => root.hushed)
+            item.level = Qt.binding(() => root.cfg.VideoLevel)
             item.rate = Qt.binding(() => root.now.Speed / 100)
             item.gain = Qt.binding(() => root.now.Brightness / 100)
             item.dotted = Qt.binding(() => root.dottedVideo)
