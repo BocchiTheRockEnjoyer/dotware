@@ -27,7 +27,7 @@ from a terminal:
   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
 Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper of your own)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
-      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|minimal)  fastfetch.logo (os: your system's own|framework|tuxedo|system76|thinkpad)  size (normal|large|larger)  mode (dark|light)
+      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|minimal)  fastfetch.logo (os: your system's own|framework|tuxedo|system76|thinkpad)  size (smaller|normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
       wallpaper (dots|video|web|scene|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)
@@ -1307,9 +1307,9 @@ def sun_tick():
 
 
 # ---- the size of everything ----
-# KDE's own display scaling, a step or two up from where you had it, so the bar, widgets, pop-ups and apps all grow and stay
-# sharp. SIZE notes what each screen had and what we set. A screen you've changed since in KDE's settings is yours again.
-SIZES, SIZE = {"normal": 1, "large": 1.2, "larger": 1.4}, STATE + "/size.json"
+# KDE's own display scaling, a step down or a step or two up from where you had it, so the bar, widgets, pop-ups and apps all
+# change together and stay sharp. SIZE notes what each screen had and what we set. A screen you've changed since in KDE's settings is yours again.
+SIZES, SIZE = {"smaller": 0.8, "normal": 1, "large": 1.2, "larger": 1.4}, STATE + "/size.json"
 
 def screens():
     try: return {o["name"]: o for o in json.loads(out("kscreen-doctor", "-j"))["outputs"] if o.get("enabled") and o.get("scale")}
@@ -1353,7 +1353,8 @@ def size(v):
         old = was.get(n, o["scale"])
         # a small screen only goes as far as leaves room for windows (640 points high)
         room = int(min(o["size"]["width"], o["size"]["height"]) / 640 * 20) / 20
-        to = old if v == "normal" else max(old, min(round(old * SIZES[v] * 20) / 20, room))
+        to = round(old * SIZES[v] * 20) / 20
+        to = old if v == "normal" else min(old, max(to, 1)) if v == "smaller" else max(old, min(to, room))      # (under 1 nothing is sharp)
         to_all[n] = to
         new[n] = [old, to, kept[n][2] if n in was and len(kept[n]) > 2 else [o["pos"]["x"], o["pos"]["y"]]]
     # all of it in one go; back to normal is exactly as it was, if these are the same screens
@@ -1366,7 +1367,7 @@ def size(v):
     if v != "normal" and not small: write(SIZE, json.dumps({"size": v, "screens": {**gone, **new}}))
     elif gone: write(SIZE, json.dumps({"size": json.loads(read(SIZE))["size"], "screens": gone}))
     elif has(SIZE): os.remove(SIZE)
-    if v != "normal" and small: raise Fail("This screen is too small for that.")
+    if v != "normal" and small: raise Fail("Everything is as small as it can be sharp here already." if v == "smaller" else "This screen is too small for that.")
 
 
 # ---- fastfetch ----
@@ -2350,7 +2351,7 @@ def setup_line():
     if found.get("boards"): add("--board-style", "boards", "card", "bare", "paper", "round")
     add("--temps", "temps", "c", "f", "both"); add("--clock", "clock", "12", "24")
     if s.get("glow") == "on": a.append("--glow")
-    if s.get("size") in ("large", "larger"): a += ["--size", s["size"]]
+    if s.get("size") in ("smaller", "large", "larger"): a += ["--size", s["size"]]
     fx = [x for x in KDE_FX if s.get("fx." + x) == "on"]
     if len(fx) < len(KDE_FX): a.append("--animations=" + (",".join(fx) or "none"))
     own = [x for x in ("icons", "fonts", "pointer") if has(STATE + "/off." + x)]

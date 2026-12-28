@@ -151,7 +151,7 @@ Window {
     readonly property string fullUp: "You have panels at the top and the bottom already. Take one off below to make room for it."
     readonly property string noRoom: edgeTaken("top") ? "top" : edgeTaken("bottom") ? "bottom" : ""
     readonly property string dockSide: val.dock === undefined ? info.dockat || "bottom" : ["bottom", "left", "right"].filter(e => !edgeTaken(e) && !(e === "bottom" && barLow && has("bar")))[0] || "left"
-    readonly property real big: ({ large: 1.2, larger: 1.4 })[val.size] || 1
+    readonly property real big: ({ smaller: 0.8, large: 1.2, larger: 1.4 })[val.size] || 1
     readonly property bool moves: ["still", "none"].indexOf(val.wall) < 0
     readonly property var known: ({
         bar: { name: "Bar", about: "The app menu, workspaces, music, clock, battery and Wi-Fi. Your own panels stay" + (info.others === "1" ? ", unless you say otherwise below." : "."),
@@ -159,7 +159,7 @@ Window {
         barat: { name: "Where the bar goes", about: noRoom ? "Your old panel is at the " + noRoom + ". To put the bar there, take it off below." : val.barat === "bottom" ? "Along the bottom, like Windows and KDE's own. The dock goes on the " + dockSide + "." : "Along the top, like a Mac.", off: v => edgeTaken(v), options: [["top", "Top"], ["bottom", "Bottom"]], needs: () => val.bar === "y", needsWhat: edgeTaken("top") && edgeTaken("bottom") ? fullUp : "This is for the bar." },
         screen: { name: "Screen", about: "Where the new bar, dock and widgets go. The wallpaper is on all of them.", options: screens.map((n, i) => [String(i + 1), n]), needs: () => val.bar === "y" || val.dock === "y" || (val.boards || "none") !== "none", needsWhat: "This is for the bar, dock and widgets." },
         own: { name: "Keep my own", many: true, about: own[0] === "none" ? "Tick any you'd rather keep. Otherwise you get dotted icons, a dotted pointer and the Space Mono font." : "Stays as you have it, now and when you update.", options: [["icons", "Icons"], ["fonts", "Fonts"], ["pointer", "Pointer"]] },
-        size: { name: "Size", about: ({ normal: "Everything as big as it is now.", large: "Everything on screen a fifth bigger: the bar, widgets, pop-ups and your apps.", larger: "Everything on screen two fifths bigger: the bar, widgets, pop-ups and your apps." })[val.size] || "", options: [["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]] },
+        size: { name: "Size", about: ({ smaller: "Everything on screen a fifth smaller, so more fits: the bar, widgets, pop-ups and your apps.", normal: "Everything as big as it is now.", large: "Everything on screen a fifth bigger: the bar, widgets, pop-ups and your apps.", larger: "Everything on screen two fifths bigger: the bar, widgets, pop-ups and your apps." })[val.size] || "", options: [["smaller", "Smaller"], ["normal", "Normal"], ["large", "Large"], ["larger", "Larger"]] },
         speed: { name: "Speed", about: "How fast it moves.", options: [["50", "Slow"], ["100", "Normal"], ["150", "Fast"]], needs: () => moves, needsWhat: "This is for the wallpapers that move." },
         bright: { name: "Brightness", about: "Dimmer is easier on the eyes at night, and makes the widgets stand out.", options: [["70", "Dim"], ["100", "Normal"], ["140", "Bright"]], needs: () => moves, needsWhat: "This is for the wallpapers that move." },
         lyrics: { name: "Song lyrics", about: "The words of the song that's playing, in dots, in time with it. They come from lrclib.net.", needs: () => moves, needsWhat: "This is for the wallpapers that move." },

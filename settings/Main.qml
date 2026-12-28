@@ -1715,11 +1715,11 @@ QQC2.ApplicationWindow {
                             title: "Size"
                             Setting {
                                 name: "Everything on screen"
-                                about: "Raises KDE's display scaling a step or two: the bar, widgets, pop-ups and your apps."
+                                about: "Changes KDE's display scaling: the bar, widgets, pop-ups and your apps. Smaller fits more on the screen."
                                 Choice {
-                                    names: ["Normal", "Large", "Larger"]; current: Math.max(0, ["normal", "large", "larger"].indexOf(app.s.size || "normal"))
+                                    names: ["Smaller", "Normal", "Large", "Larger"]; current: Math.max(0, ["smaller", "normal", "large", "larger"].indexOf(app.s.size || "normal"))
                                     enabled: app.loaded && app.busy === 0
-                                    onPicked: i => app.set("size", ["normal", "large", "larger"][i])
+                                    onPicked: i => app.set("size", ["smaller", "normal", "large", "larger"][i])
                                 }
                             }
                         }

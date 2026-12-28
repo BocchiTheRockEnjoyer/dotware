@@ -18,7 +18,7 @@
 #   --accent COLOUR              #rrggbb, or orange red pink purple blue cyan green lime yellow white, or wallpaper (match yours)
 #   --menu rail|search|index|lists|small|kde   the app menu in the bar
 #   --keep=icons,fonts,pointer   leaves these as you have them
-#   --size normal|large|larger   the size of everything on screen (KDE's display scaling, a step or two up)
+#   --size smaller|normal|large|larger   the size of everything on screen (KDE's display scaling)
 #   --animations=LIST            only these: dissolve minimize maximize desktops, or none
 #   --wallpaper-speed 25-200, --wallpaper-brightness 40-250   in percent, for the moving ones
 #   --no-lyrics, --no-wallpaper-music   no song lyrics on the wallpaper; it doesn't move to music
@@ -51,7 +51,7 @@ options() { case "$1" in
   look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun times" ;; wall) echo "blackhole swirl dunes dive life still none" ;; ff) echo "dots minimal" ;; logo) echo "os framework tuxedo system76 thinkpad" ;;
   menu) echo "rail search index lists small kde" ;; bstyle) echo "card bare paper round" ;; temps) echo "c f both" ;; clock) echo "12 24" ;; oldpanel) echo "top bottom left right" ;; gap) echo "0 6 10 16" ;; power) echo "laptop pc auto" ;;
   color) echo "#f3531a #ff3b3b #ff4fa3 #a970ff #4c8dff #22d3ee #39d353 #39ff14 #ffd60a #f2f2f2 wallpaper" ;;
-  barat) echo "top bottom" ;; screen) seq -s ' ' "$nscreens" ;; size) echo "normal large larger" ;; speed) echo "50 100 150" ;; bright) echo "70 100 140" ;;
+  barat) echo "top bottom" ;; screen) seq -s ' ' "$nscreens" ;; size) echo "smaller normal large larger" ;; speed) echo "50 100 150" ;; bright) echo "70 100 140" ;;
   own) echo "icons fonts pointer" ;; anims) echo "dissolve minimize maximize desktops" ;;
   boards) echo "clock music weather calendar notes system countdown phone" ;; inbar) echo "shortcuts meters music timer claude battery" ;; *) echo "y n" ;; esac; }
 dmi() { cat "${FD_DMI:-/sys/class/dmi/id}/$1" 2>/dev/null || true; }
