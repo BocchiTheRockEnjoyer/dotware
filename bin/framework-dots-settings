@@ -1928,6 +1928,7 @@ def get():
         **from_plasma, "paused": onoff(resting),
         **{"match." + a: onoff(matches(a)) for a in MATCH if themed(a)},
         "power": power_now(from_plasma), "power.auto": onoff(has(AUTO)), "hz60": onoff(has(HZ60)),
+        "nixos": "yes" if nixos() else "no",
         "ffmpeg": "yes" if shutil.which("ffmpeg") else "no",
         "shuffle": shuffle_now(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)), "wallpaper.key": onoff(has(KEY_FILE)),
         "shuffle": shuffle_now(), "shuffle.min": shuffle_min(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)), "wallpaper.key": onoff(has(KEY_FILE)),
@@ -2814,6 +2815,33 @@ def glass():
         write(theme, "[General]\ntheme=FrameworkDots\n"); mark(STATE + "/kvantum", True)
     units("daemon-reload")
 
+NIXED = STATE + "/extras/nixos"        # the extras you've had a file written for, and which of them are still to be switched on
+
+def nixos(): return has(os.environ.get("FD_NIXOS") or "/etc/NIXOS")
+
+def nixed():
+    lines = (read(NIXED) + "\n").split("\n")
+    return [[x for x in l.split() if x in EXTRAS] for l in lines[:2]]
+
+def extras_nix(items):
+    """NixOS: the file for your configuration, with the ones you picked before too, because it replaces the last one"""
+    if any(x not in EXTRAS for x in items): raise Bad
+    had, waiting = nixed()
+    every = [x for x in EXTRAS if x in had + items]
+    text = out("bash", HELPER, "--nix", *every)
+    if not text: raise Fail("Update Dotware first: this copy doesn't have the extras helper.")
+    write(NIXED, " ".join(every) + "\n" + " ".join(x for x in EXTRAS if x in waiting + items) + "\n")
+    print(text)
+
+def extras_check():
+    missing = out("bash", HELPER, "--check") if has(HELPER) else ""
+    had, waiting = nixed()
+    ready = [x for x in waiting if x not in missing.split()]
+    if ready and nixos():        # your rebuild has put them in
+        write(NIXED, " ".join(had) + "\n" + " ".join(x for x in waiting if x not in ready) + "\n")
+        with contextlib.redirect_stdout(sys.stderr): extras_on(ready)
+    print("extras.missing=" + missing)
+
 def extras_install(items):
     """the ticked extras, behind KDE's password prompt; then what they unlock is switched on"""
     for x in items:
@@ -2830,6 +2858,10 @@ def extras_install(items):
         with open(STATE + "/extras-installed", "a") as f: f.write("\n".join(packages) + "\n")
     for l in log:
         if not l.startswith("FDX"): print(l)
+    extras_on(items)
+    return 0
+
+def extras_on(items):
     for x in items:
         if x == "glass": glass()
         elif x == "titlebars" and not has(STATE + "/off.titlebars"):
@@ -2837,7 +2869,6 @@ def extras_install(items):
             except Fail as e: print(e, file=sys.stderr)
         elif x == "dictation": units("restart", "framework-dots-dictate.service")
         elif x == "touchpad": touchpad_apply()
-    return 0
 
 
 def screen_at(x, y):
@@ -2917,9 +2948,10 @@ def main(a):
     elif cmd == "update": print("Use: update check | update now", file=sys.stderr); return 2
     elif cmd == "setup": print(setup_line())
     elif cmd == "remove": remove()
-    elif cmd == "extras" and arg == "check": print("extras.missing=" + (out("bash", HELPER, "--check") if has(HELPER) else ""))
+    elif cmd == "extras" and arg == "check": extras_check()
+    elif cmd == "extras" and arg == "nix" and len(a) > 2: extras_nix(a[2:])
     elif cmd == "extras" and arg == "install": return extras_install(a[2:])
-    elif cmd == "extras": print("Use: extras check | extras install ITEM...", file=sys.stderr); return 2
+    elif cmd == "extras": print("Use: extras check | extras install ITEM... | extras nix ITEM... (NixOS: the file for your configuration)", file=sys.stderr); return 2
     # for the installer, which sets these two up the same way
     elif cmd == "gtk4-buttons" and arg in ("on", "off"): gtk4_buttons(arg == "on")
     elif cmd == "glass": glass()

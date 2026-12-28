@@ -245,6 +245,7 @@ here_now="$(for x in $programs; do if command -v "$x" >/dev/null || { [ "$x" = b
 # the apps in the menu, for the new dock
 apps=""; [ "$has_dock$dock" != 0n ] && [ "$has_dock" = 0 ] && apps="$(python3 -I "$here/installer/apps.py" ${pins//,/ } 2>/dev/null || true)"
 missing="$(bash "$here/system-extras.sh" --check 2>/dev/null || true)"
+nixos=""; if [ -e "${FD_NIXOS:-/etc/NIXOS}" ]; then nixos="$missing" missing="" extras=n; fi      # Dot Settings writes a file for your configuration instead
 # Framework Laptop 13 Pro: a tuned EasyEffects preset for its side-firing speakers (audio/README.md)
 fwpro=0
 case "${FD_PRODUCT-$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | tr '\n' ' ')}" in Framework*"Laptop 13 Pro"*) fwpro=1 ;; esac
@@ -594,6 +595,7 @@ cp "$here/uninstall.sh" "$here/common.sh" "$here/installer/pins.js" "$state/"
 rm -rf "$state/installer"; mkdir -p "$state/installer/pictures" "$state/wallpapers"
 cp "$here"/installer/{Install.qml,place.js,tint.frag.qsb,dots.frag.qsb} "$here/icons/hicolor/dotware.svg" "$state/installer/"; cp "$here"/installer/pictures/{w-*,bar,bar24,dock,dock-left}.png "$here"/installer/pictures/{pat-*,bare-still}.jpg "$state/installer/pictures/"
 ln -sfn "$S/fonts" "$state/fonts"; ln -sfn "$S/plasma/wallpapers" "$state/wallpapers/plugin"
+[ -z "$nixos" ] || echo "Skipping the extras for now ($(echo $nixos | sed 's/ /, /g')): on NixOS they go in your configuration. Dot Settings → Updates → Extras writes the file."
 # for Dot Settings: the password extras, and what the glass Dolphin needs once Kvantum is there
 cp "$here/system-extras.sh" "$state/system-extras.sh"; mkdir -p "$state/extras"; cp "$here/kvantum/dolphin" "$here/kvantum/plasma-dolphin-kvantum.conf" "$state/extras/"
 fresh=""
