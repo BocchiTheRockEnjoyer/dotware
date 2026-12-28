@@ -95,10 +95,13 @@ brightness, the glow, gaps, animations, title bars, the board style, dense dots,
 **Looks** has four to start with (Dotware, Tide, Phosphor and Quiet).
 
 - **Save yours:** set things up how you like, type a name and press **Save**. The same name again replaces it. A look
-  remembers which video, web page or scene you had, and its settings, on this computer only; a shared look leaves that out.
+  remembers which video, web page or scene you had, and its settings, on this computer only.
 - **Switch:** click one, or type `look` and its name in Dot Search. **Undo** goes back to how things were before.
 - **Share:** each look is a small file in `~/.config/framework-dots/looks`. Send one to somebody, or press **Add…** for one
   you were given. A look can only change the settings above, so a file from somebody else can't do anything more.
+  If the wallpaper is from Wallpaper Engine's Workshop, the file says its name and Workshop number, nothing else about it
+  (switch **Name its wallpaper** off before saving, or `look save --no-name NAME`). Whoever has that item gets it too;
+  otherwise the rest of the look applies and Dot Settings offers its Workshop page. Nothing is downloaded.
 - What a look leaves alone: power settings, Dot Search, dictation, wallpaper pictures of your own, and which widgets you have. Two of
   the same board with different layouts keep them too.
 - From a terminal: `framework-dots-settings look save Work`, `look use Work`, `look undo`, `look list`.
@@ -180,6 +183,17 @@ pages are heavy: Dot Settings shows what yours costs after a minute, and it paus
 **Scene:** your Wallpaper Engine scenes, playing live: clocks keep time and visualisers follow the music. You need Wallpaper Engine from Steam
 with the scenes downloaded, and Qt WebEngine. Scenes are kept apart like web pages, and never get the internet. Most work, but some have parts
 missing, and clicks don't reach them.
+
+**Drop a file in:** drag a video, a web page (.html), a Wallpaper Engine scene (scene.pkg) or a whole Wallpaper Engine folder from Dolphin
+onto Dot Settings and it becomes your wallpaper. Pictures can't be set this way. A dropped web page doesn't get the internet unless you've
+allowed that page before. From a terminal: `framework-dots-settings drop FILE`.
+
+**Choosing one:** the list can be sorted by favourites first, newest (when it came to this computer) or name. Videos marked **Heavy** are 4K,
+or as much work as that (1440p at 60 frames a second); this needs ffprobe, from ffmpeg. Scenes and web pages aren't marked, as their files
+don't say what they cost to play.
+**Smooth changes:** going from one video, web page or scene to another (or to and from the dots), the old picture stays until the new one is
+ready, then breaks into dots that let it through. Sound stops at once, and only one of the two ever runs. A wallpaper that's slow to start keeps
+the old picture for six seconds at most. Turn it off with **Smooth changes** (`set wp.Smooth off`); it's also off with KDE's animations set to instant.
 
 **Favourites and shuffle:** keep the videos, web pages and scenes you like best as favourites, and let shuffle go through them: every 30
 minutes, every hour (both count only while the computer is awake) or once a day. They come in random order, each once before any comes

@@ -18,6 +18,7 @@ Item {
     property color bars: "black"
     readonly property bool failed: broken || !!(current && current.failed)
     property bool broken: false          // the new video couldn't be opened
+    readonly property bool ready: !!current && !current.firstFrame
     // A video is heavy, so there are never more than these three, however fast they're changed
     property var pending: null           // still loading
     property var current: null           // on top

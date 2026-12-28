@@ -3,10 +3,12 @@
 from a terminal:
   framework-dots-settings open [Looks|Colours|Wallpaper|Windows|Bar|Widgets|"Dot Search"|Power|Touchpad|Shortcuts|Terminal|Dictation|Updates|Doctor]
   framework-dots-settings tour                 a short look round, as after installing
+  framework-dots-settings news                 what's new in Dotware 3.0, as after updating to it
   framework-dots-settings get                  every setting, one key=value per line
   framework-dots-settings set KEY VALUE        change one, e.g.  set glow off   set gap 14   set fx.desktops on
   framework-dots-settings look list            your looks and the ready-made ones: a look is a whole setup under one name
   framework-dots-settings look save|use|delete NAME    look undo (back to before the last one)    look import FILE.json
+  framework-dots-settings look save --no-name NAME    (a saved look names your Workshop wallpaper, for sharing; this doesn't)
   framework-dots-settings look rules [JSON]    the looks that switch by themselves (Dot Settings → Looks → By itself)
   framework-dots-settings update check|now     look for a newer version on GitHub, or install it
   framework-dots-settings setup                print the command that installs this same setup on another computer
@@ -16,6 +18,10 @@ from a terminal:
   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
   framework-dots-settings videos | webpages | scenes    the video, web page or scene wallpapers you have in Wallpaper Engine
   framework-dots-settings fav list | fav add|remove FILE      your favourite videos, web pages and scenes
+  framework-dots-settings drop [--check] FILE...   the first FILE that can be a wallpaper becomes it: a video, web page, scene
+                                               or Wallpaper Engine folder (--check only says which)
+  framework-dots-settings heavy                the videos that are heavy to play (needs ffprobe, from ffmpeg)
+  framework-dots-settings set picker.sort fav|new|name         how Dot Settings lists wallpapers to choose from
   framework-dots-settings shuffle next         another favourite now (set shuffle 30min|hour|day does it by itself)
   framework-dots-settings backup save|load FILE    your settings, looks and favourites in one file, for another computer or
                                               a reinstall (save --replace writes over a file)    backup undo (before the last load)
@@ -39,6 +45,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.WebSong (on|off: tells web pages and scenes which song is playing; never a page that may go online)
       wp.Scene (a Wallpaper Engine scene's scene.pkg: shows it, with wp.WebSound, wp.WebPauseBattery, wp.WebSlowBattery and wp.WebFps)
       wp.ReactPointer (on|off: web pages and scenes follow the mouse)
+      wp.Smooth (on|off: from one wallpaper to the next, the old one breaks into dots; off with instant animations)
       Each video, web page and scene keeps its own look, dot colours, fit, brightness, speed, sound, frames per second,
       mouse following and use of the internet.
       shuffle.list (a playlist's name, or all)
@@ -64,7 +71,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       appmenu (dot|kde: which app menu is in the bar)
       w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
 Everything it changes is a setting the installer already makes, so the uninstaller still undoes it."""
-import contextlib, fcntl, glob, hashlib, json, os, random, re, shutil, signal, struct, subprocess, sys, tempfile, time, urllib.parse
+import concurrent.futures, contextlib, fcntl, glob, hashlib, json, os, random, re, shutil, signal, struct, subprocess, sys, tempfile, time, urllib.parse
 from subprocess import DEVNULL, PIPE
 
 HOME = os.path.expanduser("~")
@@ -218,7 +225,7 @@ WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 
                  "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoSound": False,
                  "VideoFit": "fill", "VideoKeep": "middle", "PauseGame": True,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
-                 "WebFps": 30, "WebSlowBattery": True, "WebSong": True, "WebCost": -1, "WebBlank": False, "Scene": ""}
+                 "WebFps": 30, "WebSlowBattery": True, "WebSong": True, "WebCost": -1, "WebBlank": False, "Scene": "", "Smooth": True}
 FILMS = {"video": "Video", "web": "Web", "scene": "Scene"}        # what can stand in for the dots, and the setting with its file
 MOVING = ("dots", *FILMS)
 SCREEN = -1        # the screen whose wallpaper is meant (--screen), or -1: all of them
@@ -758,7 +765,56 @@ def engine_list(kind, endings):
             if str(d["type"]).lower() == kind and file.lower().endswith(endings) and os.path.isfile(file):
                 found.append({"title": str(d.get("title") or "Untitled"), "file": file, "preview": preview if os.path.isfile(preview) else ""})
         except (OSError, ValueError, LookupError, TypeError, RecursionError): pass
+    when = added([v["file"] for v in found])
+    for v in found: v["added"] = when.get(v["file"], 0)
     return sorted(found, key=lambda v: v["title"].lower())
+
+def added(files):
+    """{file: when it came to this computer}: when its Wallpaper Engine folder was made (without one, the file), or
+    where the disk doesn't keep that, when it last changed. All in one call to stat, so the list opens as fast as before"""
+    of = {f: os.path.dirname(f) if has(os.path.dirname(f) + "/project.json") else f for f in files}
+    there = sorted({p for p in of.values() if os.path.exists(p)})
+    if not there: return {}
+    when = {}
+    for line in out("stat", "--printf", "%W %Y %n\\0", "--", *there).split("\0"):
+        part = line.split(" ", 2)
+        if len(part) == 3 and part[0].isdigit() and part[1].isdigit(): when[part[2]] = int(part[0]) or int(part[1])
+    return {f: when.get(p, 0) for f, p in of.items()}
+
+# ---- which videos are heavy ----
+# Only videos are marked: their size and frame rate say how much there is to decode and draw. A scene's or page's files
+# don't say what it costs to play, so those aren't guessed at. What ffprobe said is kept until the file changes.
+PROBED = STATE + "/video-sizes.json"
+HEAVY = 3840 * 2160 * 24 * 0.999     # pixels a second: 4K film, 1440p at 60, and up
+
+def video_size(path):
+    """[width, height, frames a second], or zeros"""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-select_streams", "v:0",
+                            "-show_entries", "stream=width,height,avg_frame_rate", "-of", "json", "file:" + path], capture_output=True, timeout=10)
+        s = json.loads(r.stdout)["streams"][0]
+        a, b = s["avg_frame_rate"].split("/")
+        return [int(s["width"]), int(s["height"]), round(int(a) / int(b), 3)]
+    except (OSError, subprocess.SubprocessError, ValueError, LookupError, TypeError, AttributeError, ArithmeticError, RecursionError): return [0, 0, 0]
+
+def heavy():
+    """{file: its size and frame rate} for your heavy videos, Wallpaper Engine's and favourites"""
+    if not shutil.which("ffprobe"): return print("{}")
+    try: kept = json.loads(read(PROBED) or "{}")
+    except (ValueError, RecursionError): kept = {}
+    if not isinstance(kept, dict): kept = {}
+    stamps = {}
+    for f in [v["file"] for v in engine_list("video", VIDEOS)] + [f["file"] for f in favs_read() if f["kind"] == "video"]:
+        try: s = os.stat(f); stamps[f] = [s.st_mtime_ns, s.st_size]
+        except (OSError, ValueError): pass
+    def known(f):
+        k = kept.get(f)
+        return isinstance(k, list) and len(k) == 5 and k[:2] == stamps[f] and all(type(n) in (int, float) for n in k)
+    new = [f for f in stamps if not known(f)]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool: sizes = dict(zip(new, pool.map(video_size, new)))
+    now = {f: stamps[f] + sizes[f] if f in sizes else kept[f] for f in stamps}
+    if now != kept: os.makedirs(STATE, exist_ok=True); write(PROBED, json.dumps(now) + "\n")
+    print(json.dumps({f: "%d \u00d7 %d, %d frames a second" % (w, h, round(r)) for f, (_, _, w, h, r) in now.items() if w * h * r >= HEAVY}))
 
 def options(verb, page, key="", value=""):
     """the settings a page's or scene's maker gave it (the wallpaper's options.py): prints them, after changing one or putting them all back"""
@@ -895,15 +951,56 @@ def fav_preview(path):
         except (OSError, ValueError, AttributeError, RecursionError): pass
     return ""
 
+def kind_of(path):
+    """video, web or scene, by its name; "" for anything else"""
+    low = path.lower()
+    return "video" if low.endswith(VIDEOS) else "web" if low.endswith((".html", ".htm")) else "scene" if os.path.basename(low) in SCENES else ""
+
+# ---- a file dropped on Dot Settings ----
+PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".avif", ".jxl", ".heic")
+
+def dropped(name):
+    """(kind, file) for one dropped thing (a file: address or a path), or Fail saying why it can't be a wallpaper"""
+    if name.startswith("file:"):
+        url = urllib.parse.urlsplit(name)
+        if url.netloc not in ("", "localhost") or not url.path.startswith("/"): raise Fail("Only files on this computer can be used.")
+        path = urllib.parse.unquote(url.path)
+    elif "://" in name: raise Fail("Only files on this computer can be used.")
+    else: path = os.path.abspath(os.path.expanduser(name))
+    if os.path.isdir(path):          # a Wallpaper Engine folder: the file its project.json names, if that's inside it
+        folder = os.path.realpath(path)
+        try:
+            with open(folder + "/project.json", encoding="utf-8-sig", errors="replace") as f: d = json.load(f)
+            file = str(d["file"])
+            if str(d.get("type")).lower() == "scene": file = next((n for n in SCENES if os.path.isfile(folder + "/" + n)), file)
+            path = os.path.realpath(os.path.join(folder, file))
+        except (OSError, ValueError, LookupError, TypeError, AttributeError, RecursionError): raise Fail("That folder isn't a Wallpaper Engine wallpaper.")
+        if not path.startswith(folder + "/"): raise Fail("That folder's project.json names a file outside it.")
+    if path.lower().endswith(PICTURES): raise Fail("Pictures aren't supported here. Right-click the desktop to set one.")
+    kind = kind_of(path)
+    if not kind: raise Fail("That can't be a wallpaper. Use a video, a web page (.html) or a Wallpaper Engine scene.")
+    return kind, CHECKS[kind](path)
+
+def drop(names, check):
+    why = ""
+    for name in names:
+        try: kind, path = dropped(name); break
+        except Fail as e: why = why or str(e)
+    else: raise Fail(why)
+    if check: return print(json.dumps({"kind": kind, "file": path}))
+    change("wp." + FILMS[kind], path)          # as if chosen in the list (a web page goes online only if you've allowed that one)
+    print("Your wallpaper is now %s." % film_title(path) + (" Of the files you dropped, the first that works was used." if len(names) > 1 else ""))
+
 def fav(verb, path):
     if verb == "list":
+        favs = favs_read(); when = added([f["file"] for f in favs])
         return print(json.dumps([{"kind": f["kind"], "title": film_title(f["file"])[:200], "file": f["file"], "preview": fav_preview(f["file"]),
-                                  "there": os.path.isfile(f["file"])} for f in favs_read()]))
-    path = os.path.expanduser(path); low = path.lower()
+                                  "there": os.path.isfile(f["file"]), "added": when.get(f["file"], 0)} for f in favs]))
+    path = os.path.expanduser(path)
     with shuffle_lock():
         favs = favs_read(); others = [f for f in favs if os.path.realpath(f["file"]) != os.path.realpath(path)]
         if verb == "add":
-            kind = "video" if low.endswith(VIDEOS) else "web" if low.endswith((".html", ".htm")) else "scene" if os.path.basename(low) in SCENES else ""
+            kind = kind_of(path)
             if not kind: raise Fail("A favourite is a video, a web page or a Wallpaper Engine scene.")
             path = CHECKS[kind](path)
             if len(others) < len(favs): return
@@ -1644,9 +1741,16 @@ def get():
         **{"match." + a: onoff(matches(a)) for a in MATCH if themed(a)},
         "power": power_now(from_plasma), "power.auto": onoff(has(AUTO)), "hz60": onoff(has(HZ60)),
         "shuffle": shuffle_now(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)), "wallpaper.key": onoff(has(KEY_FILE)),
+        "picker.sort": sort_now(),
         "doctor.notify": onoff(not has(STATE + "/off.doctor-notify")), "battery": "yes" if battery_here() else "no",
         "backup.before": "yes" if has(UNDO) else "no",
     }
+
+# how the list of wallpapers to choose from is sorted
+SORT, SORTS = CONF + "/picker-sort", ("fav", "new", "name")
+def sort_now():
+    v = read(SORT)
+    return v if v in SORTS else "fav"
 
 TIMER_GONE = "The Focus Timer isn't on a bar or the desktop."
 KEYS = {
@@ -1676,13 +1780,14 @@ KEYS = {
     "dict.fan": lambda v: conf_set(DICT, "fan", v if v == "no" else num(v, 10, 100)),
     "dict.cool": lambda v: conf_set(DICT, "cool", pick(v, "yes", "no")),
     "fastfetch": fastfetch, "fastfetch.logo": logo, "size": size,
+    "picker.sort": lambda v: write(SORT, pick(v, *SORTS) + "\n"),
     "doctor.notify": lambda v: mark(STATE + "/off.doctor-notify", not is_on(v)),
     "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet", "life")),
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
     "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
     "wp.WebOnline": lambda v: wall_online(is_on(v)),
-    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong")},
+    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong", "Smooth")},
     "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
@@ -1823,11 +1928,90 @@ def settable(key, v, own=False):
     """"none", "mixed" and "other" say that something isn't there to set, or is your own (which only an undo can put back)"""
     return v not in ("", "none", "mixed", "other") or (own and key == "wallpaper" and v == "other")
 
-def look_save(path, own=False, now=None):
+# A look you share may name its wallpaper, when that's one from Wallpaper Engine's Workshop: {"id", "kind", "title"} beside
+# "look", and nothing else of it. An older Dotware reads only "look". The file is a stranger's: all three are checked.
+SHOP_TITLE = 100
+SHOP_PAGE = "https://steamcommunity.com/sharedfiles/filedetails/?id="
+
+def shop_ok(w):
+    if not isinstance(w, dict): return None
+    i, kind, title = w.get("id"), w.get("kind"), w.get("title")
+    if not (isinstance(i, str) and re.fullmatch("[0-9]{1,20}", i) and isinstance(kind, str) and kind in FILMS
+            and isinstance(title, str) and 0 < len(title) <= SHOP_TITLE and title.isprintable()): return None
+    return {"id": i, "kind": kind, "title": title}
+
+def look_shop(path, d):
+    """the Workshop wallpaper a look file names, if it's one the look's own "wallpaper" goes with"""
+    try:
+        if os.path.getsize(path) > 65536: return None
+        with open(path, encoding="utf-8") as f: shop = shop_ok(json.load(f).get("wallpaper"))
+    except (OSError, ValueError, AttributeError, RecursionError): return None
+    return shop if shop and shop["kind"] == d.get("wallpaper") else None
+
+def shop_id(file):
+    """the Workshop number of a file in one of Steam's libraries, or None"""
+    real = os.path.realpath(file)
+    for lib in steam_libs():
+        root = os.path.realpath(lib + "/steamapps/workshop/content/431960") + "/"
+        if real.startswith(root):
+            first = real[len(root):].split("/")[0]
+            return first if re.fullmatch("[0-9]{1,20}", first) else None
+
+def shop_note(part):
+    """what a shared file may say about these screens' wallpaper (wall_note's); None unless it's one Workshop item"""
+    films_ = {(n["kind"], n["file"]) for n in part.values() if n["kind"] in FILMS and n.get("file")}
+    if len(films_) != 1: return None
+    kind, file = films_.pop()
+    number = shop_id(file)
+    if not number: return None
+    title, folder = "", os.path.dirname(os.path.realpath(file))
+    while os.path.basename(folder) != number and len(folder) > 1: folder = os.path.dirname(folder)
+    try:
+        with open(folder + "/project.json", encoding="utf-8-sig", errors="replace") as f: title = json.load(f)["title"]
+    except (OSError, ValueError, LookupError, TypeError, RecursionError): pass
+    title = "".join(c for c in " ".join(title.split()) if c.isprintable())[:SHOP_TITLE].strip() if isinstance(title, str) else ""
+    return {"id": number, "kind": kind, "title": title or "Untitled"}
+
+def shop_find(shop):
+    """that item's file on this computer, or None"""
+    endings = {"video": VIDEOS, "web": (".html", ".htm"), "scene": SCENES}[shop["kind"]]
+    return next((w["file"] for w in engine_list(shop["kind"], endings) if shop_id(w["file"]) == shop["id"]), None)
+
+def look_wanted(name, d):
+    """for a look of yours: its settings, the very wallpaper to put up (or None), and the Workshop one it names that isn't here"""
+    part = own_wall(name, d)
+    if part and all(os.path.isfile(n["file"]) for n in part.values() if "file" in n): return d, part, None
+    shop = look_shop(LOOKS + "/" + name + ".json", d)
+    if not shop: return d, part, None
+    file = shop_find(shop)
+    if not file:     # the rest of the look still applies; what belongs to that wallpaper doesn't
+        return {k: v for k, v in d.items() if k not in PER_KEYS | {"wallpaper", "wp.Pattern"}}, None, shop
+    cur = wall_note()
+    if cur and all(n["kind"] == shop["kind"] and os.path.realpath(n.get("file", "")) == os.path.realpath(file) for n in cur.values()):
+        return d, {"0": next(iter(cur.values()))}, None      # it's up already
+    return d, {"0": {"kind": shop["kind"], "file": file, "set": {}}}, None
+
+def look_missing(shop, tell=False):
+    """says which wallpaper isn't here; its page opens only when asked to"""
+    why = "The wallpaper \u201c%s\u201d isn't on this computer, so yours stays. Everything else in the look is set." % shop["title"]
+    print("missing.wallpaper=" + json.dumps(shop))
+    print(why, file=sys.stderr)
+    if tell or os.fstat(2).st_rdev == os.stat(os.devnull).st_rdev:
+        for a, b in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")): why = why.replace(a, b)      # a notification reads markup
+        cmd = ("sh", "-c", 'a=$(notify-send -a "Dot Settings" -A open="Workshop page" Looks "$1"); [ "$a" != open ] || exec xdg-open "$2"',
+               "sh", why, SHOP_PAGE + shop["id"])
+        if quiet("systemd-run", "--user", "--collect", "--quiet", *cmd): later(*cmd)      # (a timer's own children end with it)
+
+def look_save(path, own=False, now=None, shop=None):
     now = now or get()
     d = {k: now[k] for k in LOOK_KEYS if settable(k, now.get(k, ""), own)}
     if d.get("wallpaper") not in MOVING: d = {k: v for k, v in d.items() if not k.startswith("wp.")}
-    write(path, json.dumps({"look": d}, indent=1) + "\n")
+    write(path, look_text(d, shop))
+
+def look_text(d, shop=None):
+    """a look's file; the Workshop wallpaper only beside a look of its kind"""
+    named = {"wallpaper": shop} if shop and shop["kind"] == d.get("wallpaper") else {}
+    return json.dumps({"look": d, **named}, indent=1) + "\n"
 
 def look_use(d, undo=False, part=None, tell=False):
     """sets what differs from now; what can't be set here (a widget you don't have, say) is named, and the rest goes on. part: the very
@@ -1878,11 +2062,15 @@ def own_wall(name, d):
     part = wall_ok(json_read(WALLS).get(name.lower()))
     return part if d.get("wallpaper") in [n["kind"] for n in part.values()] else None
 
-def look(verb, name):
+def look(verb, name, named=True):
     if verb == "list":
         for n, ready, d in looks(): print("%s%s" % (n, "  (ready-made)" if ready else ""))
     elif verb == "json":      # for Dot Settings and Dot Search, here only; "files": so two looks with different videos don't both count as on
-        print(json.dumps([{"name": n, "ready": r, "set": d, "files": [] if r else [w["file"] for w in (own_wall(n, d) or {}).values() if "file" in w]} for n, r, d in looks()]))
+        def files(n, d):
+            mine = [w["file"] for w in (own_wall(n, d) or {}).values() if "file" in w]
+            shop = None if mine else look_shop(LOOKS + "/" + n + ".json", d)
+            return mine or [f for f in [shop and shop_find(shop)] if f]
+        print(json.dumps([{"name": n, "ready": r, "set": d, "files": [] if r else files(n, d)} for n, r, d in looks()]))
     elif verb == "undo":
         d = look_read(BEFORE)
         if not d: raise Fail("There's nothing to go back to.")
@@ -1890,8 +2078,8 @@ def look(verb, name):
         daynight_back(daynight_read(BEFORE_MODES))
     elif verb == "save":
         name = look_name(name); old = same_look(name)
-        look_save(LOOKS + "/" + name + ".json")
         part = wall_note()
+        look_save(LOOKS + "/" + name + ".json", shop=shop_note(part) if named else None)
         look_wall(name, part if any(n["kind"] in FILMS for n in part.values()) else None)
         for path in old:
             if os.path.basename(path) != name + ".json": os.remove(path)
@@ -1901,11 +2089,14 @@ def look(verb, name):
         n = base = look_name(os.path.basename(name).rsplit(".json", 1)[0])[:36]; i = 2
         while same_look(n): n, i = "%s %d" % (base, i), i + 1
         look_wall(n, None)       # (left over from one deleted by hand)
-        write(LOOKS + "/" + n + ".json", json.dumps({"look": d}, indent=1) + "\n"); print(n)
+        write(LOOKS + "/" + n + ".json", look_text(d, look_shop(name, d))); print(n)
     else:
         n, ready, d = next((l for l in looks() if l[0].lower() == name.strip().lower()), (None, None, None))
         if not n: raise Fail('There\'s no look called "%s".' % name)
-        if verb == "use": look_use(d, part=None if ready else own_wall(n, d))
+        if verb == "use":
+            d, part, missing = (d, None, None) if ready else look_wanted(n, d)
+            look_use(d, part=part)
+            if missing: look_missing(missing)
         elif ready: raise Fail("That one came with Dotware, so it stays.")
         else: os.remove(LOOKS + "/" + n + ".json"); look_wall(n, None)
 
@@ -1961,11 +2152,11 @@ def looks_tick():
         left = bool(noted) and same_films(cur, noted)
         if noted and not left:        # you've chosen another wallpaper since: it and its settings stay
             want = {k: v for k, v in want.items() if k != "wallpaper" and k not in PER_KEYS | {"wp.Pattern"}}
-        new, part = {}, None
+        new, part, missing = {}, None, None
         if rule:
             new = named[rule["look"].lower()]
             name, ready = next((n, r) for n, r, _ in all_ if n.lower() == rule["look"].lower())
-            part = None if ready else own_wall(name, new)
+            if not ready: new, part, missing = look_wanted(name, new)
         # the one from before comes back, if the last rule changed it and the next doesn't ask for another kind
         if not part and left and wallbase and not same_films(noted, wallbase) and new.get("wallpaper") in [None, *(n["kind"] for n in wallbase.values())]:
             part = wallbase
@@ -1976,6 +2167,7 @@ def looks_tick():
             kept = {"rule": rule, "set": want, "base": base, "modes": on.get("modes") or daynight_read(), "wall": cur, "wallbase": wallbase if left else cur}
             write(ON, json.dumps(kept) + "\n")
         look_use(want, True, part, tell=True)
+        if missing: look_missing(missing, True)
         if rule: write(ON, json.dumps({**kept, "wall": wall_note()}) + "\n")
         if not rule and has(ON): daynight_back(on.get("modes")); os.remove(ON)
 
@@ -2127,6 +2319,7 @@ def clean(d):
             "wallpaper_settings": clean_setups(d.get("wallpaper_settings")), "looks": clean_looks(d.get("looks")),
             "look_rules": clean_rules(d.get("look_rules")),
             "look_wallpapers": {n.lower(): w for n, v in list(as_dict(d.get("look_wallpapers")).items())[:200] if plain(n) and (w := clean_wall(v))},
+            "look_shops": {n.lower(): w for n, v in list(as_dict(d.get("look_shops")).items())[:200] if plain(n) and (w := shop_ok(v))},
             "day_night": {m: w for m in ("light", "dark") if (w := clean_wall(as_dict(d.get("day_night")).get(m)))}}
 
 def with_paths(data, path):
@@ -2166,7 +2359,8 @@ def backup_save(path, replace):
     if dn.get("now"): dn[dn["now"]] = on_screens()
     raw = {"settings": settings_now(now), "wallpaper": wall_note(),
            "favourites": as_list(any_json(FAVS)), "playlists": json_read(PLAYLISTS), "wallpaper_settings": setups_read(),
-           "looks": mine, "look_rules": rules_read(), "look_wallpapers": json_read(WALLS), "day_night": dn}
+           "looks": mine, "look_rules": rules_read(), "look_wallpapers": json_read(WALLS), "day_night": dn,
+           "look_shops": {n.lower(): w for n, d in mine.items() if (w := look_shop(LOOKS + "/" + n + ".json", d))}}
     data = {"dotware": "backup", "version": BACKUP_VERSION, "saved": time.strftime("%Y-%m-%d"), **with_paths(clean(raw), to_tilde)}
     text = json.dumps(data, indent=1, ensure_ascii=False) + "\n"
     if len(text.encode()) > BACKUP_MAX: raise Fail("There's too much to fit in a backup.")
@@ -2275,7 +2469,7 @@ def backup_load(path):
             write(PLAYLISTS, json.dumps({"use": data["playlists"]["use"] or old.get("use", ""), "lists": list(lists.values())[-30:]}, indent=1) + "\n")
         for name, values in data["looks"].items():
             for old_ in same_look(name): os.remove(old_)
-            write(LOOKS + "/" + name + ".json", json.dumps({"look": values}, indent=1) + "\n")
+            write(LOOKS + "/" + name + ".json", look_text(values, data["look_shops"].get(name.lower())))
             look_wall(name, data["look_wallpapers"].get(name.lower()))
         if data["look_rules"]:
             try: rules_set(json.dumps(data["look_rules"]))
@@ -2458,9 +2652,9 @@ def main(a):
     global SCREEN
     if a[:1] == ["--screen"]:
         at = re.fullmatch("at:(-?[0-9]{1,6}),(-?[0-9]{1,6})", a[1] if len(a) > 1 else "")
-        if len(a) < 3 or not (at or re.fullmatch("[0-9]{1,2}", a[1])) or not (a[2] == "get" or a[2:] == ["shuffle", "next"] or (a[2:4], len(a)) == (["playlist", "play"], 5)
+        if len(a) < 3 or not (at or re.fullmatch("[0-9]{1,2}", a[1])) or not (a[2] == "get" or a[2:] == ["shuffle", "next"] or (a[2:4], len(a)) == (["playlist", "play"], 5) or a[2] == "drop"
                 or a[2] == "set" and (a[3:4] == ["wallpaper"] or a[3:4] and a[3].startswith("wp."))):
-            print("Use: --screen N get | --screen N set wallpaper VALUE | --screen N set wp.NAME VALUE | --screen N shuffle next | --screen N playlist play NAME", file=sys.stderr); return 2
+            print("Use: --screen N get | --screen N set wallpaper VALUE | --screen N set wp.NAME VALUE | --screen N shuffle next | --screen N playlist play NAME | --screen N drop FILE...", file=sys.stderr); return 2
         SCREEN, a = screen_at(*at.groups()) if at else int(a[1]), a[2:]
     cmd, arg = a[0] if a else "open", a[1] if len(a) > 1 else ""
     if cmd == "get": print("\n".join("%s=%s" % kv for kv in get().items()))
@@ -2481,6 +2675,9 @@ def main(a):
     elif cmd == "scenes": print(json.dumps(engine_list("scene", SCENES)))
     elif cmd == "webpages": print(json.dumps(engine_list("web", (".html", ".htm"))))
     elif cmd == "fav" and (arg, len(a)) in (("list", 2), ("add", 3), ("remove", 3)): fav(arg, a[2] if len(a) > 2 else "")
+    elif cmd == "drop" and len(a) > (2 if arg == "--check" else 1): drop(a[2 if arg == "--check" else 1:], arg == "--check")
+    elif cmd == "drop": print("Use: drop [--check] FILE...", file=sys.stderr); return 2
+    elif cmd == "heavy": heavy()
     elif cmd == "fav": print("Use: fav list | fav add FILE | fav remove FILE", file=sys.stderr); return 2
     elif cmd == "backup" and arg == "save" and len(a) == 3 + (a[2:3] == ["--replace"]): backup_save(a[-1], len(a) == 4)
     elif cmd == "backup" and (arg, len(a)) == ("load", 3): backup_load(a[2])
@@ -2501,6 +2698,7 @@ def main(a):
     elif cmd == "doctor": os.execv(BIN + "framework-dots-doctor", ["framework-dots-doctor", *a[1:]])
     elif cmd == "look" and arg == "rules": rules_set(a[2]) if len(a) > 2 else rules_show()
     elif cmd == "look" and arg == "tick": looks_tick()
+    elif cmd == "look" and arg == "save" and a[2:3] == ["--no-name"]: look(arg, " ".join(a[3:]), named=False)
     elif cmd == "look" and arg in ("list", "json", "undo", "save", "use", "delete", "import"): look(arg, " ".join(a[2:]))
     elif cmd == "look": print("Use: look list | save NAME | use NAME | delete NAME | undo | import FILE | rules [JSON]", file=sys.stderr); return 2
     elif cmd == "update" and arg == "check": update_check()
@@ -2515,7 +2713,7 @@ def main(a):
     elif cmd == "gtk4-buttons" and arg in ("on", "off"): gtk4_buttons(arg == "on")
     elif cmd == "glass": glass()
     elif cmd == "match-clean": match_clean()
-    elif cmd in ("", "open", "tour"):
+    elif cmd in ("", "open", "tour", "news"):
         q = find_qml()
         if not q:
             quiet("notify-send", "-a", "Dot Settings", "Dot Settings can't open", "It needs Qt's qml program (qt6-declarative).")
@@ -2523,10 +2721,11 @@ def main(a):
         # qml gives its windows Qt's logo; without that Wayland protocol KWin uses the menu entry's icon
         off = ",".join(filter(None, [os.environ.get("QT_WAYLAND_DISABLED_INTERFACES"), "xdg_toplevel_icon_manager_v1"]))
         rest, more = [x for x in a[1:] if x != "--replace"], {}
-        if cmd != "tour":
+        if cmd not in ("tour", "news"):
             more = one_window(rest[0] if rest else "", "--replace" in a)
             if more is None: return 0
-        os.execve(q, [q, STATE + "/settings/" + ("Tour" if cmd == "tour" else "Main") + ".qml", "--", *rest],
+        if cmd == "news": rest = ["news"]
+        os.execve(q, [q, STATE + "/settings/" + ("Tour" if cmd in ("tour", "news") else "Main") + ".qml", "--", *rest],
                   {**os.environ, **more, "QT_QUICK_CONTROLS_STYLE": "org.kde.desktop", "QT_WAYLAND_DISABLED_INTERFACES": off})
     elif cmd in ("-h", "--help", "help"): print(__doc__)
     else: print("Unknown: %s (try --help)" % cmd, file=sys.stderr); return 2

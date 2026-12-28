@@ -18,14 +18,34 @@ WallpaperItem {
     accentColor: scheme.accent
     // My video, a web page or a scene, in place of the dots. If it can't be shown (the file has gone, or Qt Multimedia or Qt
     // WebEngine isn't there) the dots come back, and Dot Settings says so.
-    readonly property bool scene: root.cfg.ShowScene && root.cfg.Scene !== ""
-    readonly property bool web: scene || (root.cfg.ShowWeb && root.cfg.Web !== "")     // (a scene is played by a web page)
-    readonly property bool wantVideo: web || (root.cfg.ShowVideo && root.cfg.Video !== "")
+    // What's showing ("now") follows the settings ("want"). For another video, page or scene it waits a frame, so that a still
+    // of the old one can be taken first (Turn.qml).
+    readonly property var want: ({ scene: root.cfg.ShowScene && root.cfg.Scene !== "", web: root.cfg.ShowWeb && root.cfg.Web !== "", video: root.cfg.ShowVideo && root.cfg.Video !== "",
+        Scene: root.cfg.Scene, Web: root.cfg.Web, Video: root.cfg.Video, VideoLook: root.cfg.VideoLook, VideoColour: root.cfg.VideoColour, VideoDots: root.cfg.VideoDots,
+        VideoFit: root.cfg.VideoFit, VideoKeep: root.cfg.VideoKeep, Brightness: root.cfg.Brightness, Speed: root.cfg.Speed })
+    property var now: want
+    property bool gap: false             // for a moment nothing is loaded, so the old one is gone before the new one starts
+    function thing(w) { return w.scene ? "s" + w.Scene : w.web ? "w" + w.Web : w.video ? "v" + w.Video : "" }
+    readonly property bool scene: now.scene
+    readonly property bool web: scene || now.web     // (a scene is played by a web page)
+    readonly property bool wantVideo: web || now.video
+    onWantChanged: Qt.callLater(root.follow)      // once, when all of a change has been written
+    function follow() {
+        var still = turn.item
+        if (still && !still.taken) return         // it takes the latest once it has its picture
+        if (thing(want) === thing(now)) { now = want; return }
+        // not when there's nothing to see, or with animations set to instant
+        if (!root.cfg.Smooth || Kirigami.Units.longDuration <= 1 || !root.visible || root.width <= 0 || root.gaming || (cover.item && cover.item.covered)) { turn.active = false; now = want; return }
+        if (still && still.revealing) turn.active = false        // half way: on from the one that was coming in
+        if (turn.item) { swap(); turn.item.wait() } else turn.active = true
+    }
+    function swap() { gap = true; now = want; gap = false }
+    readonly property bool arrived: !gap && (!video || !!(film.item && film.item.ready))
     readonly property bool noVideo: wantVideo && !video
     // Looked at again and again, and stamped with the time: Plasma only saves a value that differs from the last one it saved, and
     // Dot Settings empties this behind its back, so a second broken file in a row would go unsaid
     Timer {
-        interval: 2000; repeat: true; running: root.wantVideo || root.cfg.VideoError !== ""
+        interval: 2000; repeat: true; running: (root.wantVideo || root.cfg.VideoError !== "") && !turn.active
         onTriggered: if (root.noVideo !== (root.cfg.VideoError !== "")) root.note("VideoError", root.noVideo ? "failed " + Date.now() : "")
     }
     // for Dot Settings, which reads it from the settings file
@@ -40,12 +60,12 @@ WallpaperItem {
     Loader {
         id: there
         active: root.wantVideo; source: "FileThere.qml"
-        onLoaded: item.file = Qt.binding(() => root.scene ? root.cfg.Scene : root.web ? root.cfg.Web : root.cfg.Video)
+        onLoaded: item.file = Qt.binding(() => root.scene ? root.now.Scene : root.web ? root.now.Web : root.now.Video)
     }
     readonly property bool gone: !!(there.item && there.item.gone)
     Connections { target: there.item; function onBack() { again.tries = 0; if (film.item) film.item.retry() } }
     readonly property bool video: wantVideo && !gone && film.status !== Loader.Error && !(film.item && film.item.failed)
-    readonly property bool dottedVideo: root.cfg.VideoLook === "dots"
+    readonly property bool dottedVideo: root.now.VideoLook === "dots"
     // a path as a link: a # or % in a file's name would otherwise cut it short
     function link(p) { return p.indexOf("file:") === 0 ? p : "file://" + p.split("/").map(encodeURIComponent).join("/") }
     // For desktop widgets that follow the dive (the lyrics board): how much of the disc shows, 0..1, or -1 when this
@@ -151,7 +171,7 @@ WallpaperItem {
         if (!catcher) { var spot = catcherSpot(); if (spot) catcher = listenerComp.createObject(spot) }
     }
     onDesktopRootChanged: relisten()
-    Component.onCompleted: { relisten(); Shared.Screens.add(root); if (Shared.Screens.all[0] === root) fill.start() }
+    Component.onCompleted: { now = want; relisten(); Shared.Screens.add(root); if (Shared.Screens.all[0] === root) fill.start() }
     Component.onDestruction: { drop(); Shared.Screens.remove(root) }
     // the layers can turn up after the wallpaper, or be rebuilt (taking the catcher with them): look again
     Timer { interval: 3000; repeat: true; running: !!root.desktopRoot && !root.catcher; onTriggered: root.relisten() }
@@ -175,37 +195,40 @@ WallpaperItem {
     }
     Timer { interval: 600000; running: root.video; onTriggered: again.tries = 0 }
     Loader { id: lock; source: "Lock.qml" }        // always: a video can start while the screen is locked
+    Item {
+    id: stage            // the wallpaper itself, without the lyrics: what a still is taken of
+    anchors.fill: parent
     Loader {
         id: film
         anchors.fill: parent
-        active: root.wantVideo; opacity: root.video ? 1 : 0        // not visible: false, or a scene being tried again never gets to draw
+        active: root.wantVideo && !root.gap; opacity: root.video ? 1 : 0        // not visible: false, or a scene being tried again never gets to draw
         source: "Video.qml"
         onLoaded: {
             item.coloured.connect(list => root.note("Seen", list + "|" + item.page))      // for framework-dots-wallaccent
-            item.file = Qt.binding(() => root.web ? "" : root.link(root.cfg.Video))
+            item.file = Qt.binding(() => root.web ? "" : root.link(root.now.Video))
             item.playing = Qt.binding(() => root.video && root.awake && !(lock.item && lock.item.locked))
             item.web = Qt.binding(() => root.web)
-            item.page = Qt.binding(() => root.scene ? root.cfg.Scene : root.web ? root.cfg.Web : "")
+            item.page = Qt.binding(() => root.scene ? root.now.Scene : root.web ? root.now.Web : "")
             item.options = Qt.binding(() => root.cfg.WebOptions)
             item.pointer = Qt.binding(() => root.web && root.cfg.ReactPointer && root.hovering ? root.pointer : Qt.point(-1, -1))
             item.held = Qt.binding(() => root.web && root.held)
-            item.online = Qt.binding(() => root.cfg.WebOnline && !root.scene)
+            item.online = Qt.binding(() => root.cfg.WebOnline && !root.scene && root.thing(root.want) === root.thing(root.now))      // never the page on its way out
             item.fps = Qt.binding(() => Math.max(10, Math.min(60, root.cfg.WebFps)))
             item.songs = Qt.binding(() => root.web && root.cfg.WebSong && (root.scene || !root.cfg.WebOnline))     // never a page that can go online
             item.slow = Qt.binding(() => root.web && root.cfg.WebSlowBattery && !root.cfg.WebPauseBattery && root.onBattery)
             item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5) && !root.gaming)
-            item.sound = Qt.binding(() => root.wantsSound && Shared.Screens.sounds === root)
-            item.rate = Qt.binding(() => root.cfg.Speed / 100)
-            item.gain = Qt.binding(() => root.cfg.Brightness / 100)
+            item.sound = Qt.binding(() => root.wantsSound && Shared.Screens.sounds === root && !(turn.item && !turn.item.taken))
+            item.rate = Qt.binding(() => root.now.Speed / 100)
+            item.gain = Qt.binding(() => root.now.Brightness / 100)
             item.dotted = Qt.binding(() => root.dottedVideo)
-            item.own = Qt.binding(() => root.cfg.VideoColour === "own")
+            item.own = Qt.binding(() => root.now.VideoColour === "own")
             item.accent = Qt.binding(() => scheme.accent)
-            item.fit = Qt.binding(() => root.cfg.VideoFit)
-            item.keep = Qt.binding(() => root.cfg.VideoKeep)
+            item.fit = Qt.binding(() => root.now.VideoFit)
+            item.keep = Qt.binding(() => root.now.VideoKeep)
             item.hotColor = Qt.binding(() => dots.hotColor)
             item.background = Qt.binding(() => dots.background)
             item.lightness = Qt.binding(() => root.mode)
-            item.across = Qt.binding(() => ({ low: 140, high: 340, highest: 480 })[root.cfg.VideoDots] || 224)
+            item.across = Qt.binding(() => ({ low: 140, high: 340, highest: 480 })[root.now.VideoDots] || 224)
             item.quiet = Qt.binding(() => !!(words.item && words.item.showing))
         }
     }
@@ -216,8 +239,8 @@ WallpaperItem {
         visible: !root.video
         running: root.awake && !root.video
         fps: Math.max(10, Math.min(60, root.cfg.Fps))
-        speed: root.cfg.Speed / 100
-        gain: 2.6 * root.cfg.Brightness / 100
+        speed: root.now.Speed / 100
+        gain: 2.6 * root.now.Brightness / 100
         accent: scheme.accent
         hotColor: root.mix(root.mix(scheme.accent, "white", 0.38), root.mix(scheme.accent, "black", 0.3), root.mode)
         background: root.mix("#090909", "#ededed", root.mode)
@@ -231,6 +254,20 @@ WallpaperItem {
         weather: sky.item ? sky.item.kind : 0
         wet: sky.item ? sky.item.wet : 0
         storm: !!(sky.item && sky.item.storm)
+    }
+    }
+    // Only during a change of wallpaper
+    Loader {
+        id: turn
+        anchors.fill: parent
+        active: false; source: "Turn.qml"
+        onLoaded: {
+            item.of = stage
+            item.duration = Math.min(900, 4 * Kirigami.Units.longDuration)
+            item.ready = Qt.binding(() => root.arrived)
+            item.took.connect(root.swap)
+            item.done.connect(() => { var taken = turn.item.taken; turn.active = false; if (!taken) root.now = root.want })
+        }
     }
     // Where the icon layer doesn't reach (strips beside panels that hide), the wallpaper does get the pointer. This takes it there, so
     // a web page doesn't hear it from the browser engine in those strips only.

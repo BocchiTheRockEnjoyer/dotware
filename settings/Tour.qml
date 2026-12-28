@@ -1,5 +1,6 @@
 // A short look round Dotware, one thing a page. The installer opens it after the first install, and Dot Settings has a
 // button for it (or: framework-dots-settings tour). It changes nothing by itself; only picking a look does.
+// With "news" (framework-dots-settings news) it's what's new in 3.0 instead: the installer opens that once after updating.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -8,7 +9,8 @@ import org.kde.plasma.plasma5support as P5Support
 
 QQC2.ApplicationWindow {
     id: app
-    title: "Welcome to Dotware"
+    readonly property bool news: Qt.application.arguments.indexOf("news") >= 0
+    title: news ? "What's new in Dotware" : "Welcome to Dotware"
     width: 820; height: 580
     minimumWidth: 720; minimumHeight: 540
     visible: false                    // shown once named, below
@@ -41,7 +43,23 @@ QQC2.ApplicationWindow {
     }
 
     // each page: its picture, its title, what it says, and rows of [what to press, what it does]
-    readonly property var pages: [
+    readonly property var pages: news ? fresh : tour
+    // what's new: rows of [title, what it is, the Dot Settings page it's on]
+    readonly property var fresh: [
+        { art: "news", title: "New in 3.0: wallpapers", text: "Your desktop can show much more than dots.", rows: [], items: [
+            ["Videos, web pages and scenes", "Drop a video or web page on Dot Settings, or pick from your list. Scenes are Wallpaper Engine's, from your own Steam copy.", "Wallpaper"],
+            ["Playlists and shuffle", "Favourites in groups that take turns, each breaking into dots as the next appears. Super+Shift+W can show the next one; turn it on under Shuffle.", "Wallpaper"],
+            ["One for each screen", "With two screens or more, each can have its own wallpaper and settings.", "Wallpaper"],
+            ["Day and night", "Light and dark mode can each keep their own wallpaper.", "Wallpaper"]] },
+        { art: "news", title: "Looks and looking after it", text: "Keeping your setup, and finding out what's wrong.", rows: [], items: [
+            ["Looks remember the wallpaper", "A saved look brings back the very video, page or scene, with its settings. A shared one names a Workshop wallpaper.", "Looks"],
+            ["Back up and move", "Settings, looks and favourites in one file, for another computer or a reinstall.", "Updates"],
+            ["Doctor", "Says why a wallpaper won't play, and how hard the wallpaper and widgets work the graphics chip.", "Doctor"]] },
+        { art: "news", title: "Dot Settings", text: "Easier to find your way round, and room for more.", rows: [], items: [
+            ["A new layout", "Pages down the left in four groups, with a search box over them.", "Looks"],
+            ["Smaller size", "Fits more on the screen: bar, widgets and apps. It's under Windows, Size.", "Windows"]] }
+    ]
+    readonly property var tour: [
         { art: "hole", title: "Welcome to Dotware", text: "Your desktop is made of dots now. This takes about a minute and shows you what isn't obvious at first sight.",
           rows: [["Next", "or the → key goes on, ← goes back"], ["Esc", "leaves; the tour stays in Dot Settings, under Updates"]] },
         { art: "search", title: "Dot Search", text: altSpace ? "Press Alt+Space anywhere and type. Tab finishes the word, Enter opens it. It does more than find apps:"
@@ -68,6 +86,7 @@ QQC2.ApplicationWindow {
         done:   ["............#", "...........##", "..........##.", ".........##..", "#.......##...", "##.....##....", ".##...##.....", "..##.##......", "...###.......", "....#........"]
     })
     function go(n) { if (page + n >= 0 && page + n < pages.length) page += n; else if (n > 0) Qt.quit() }
+    function show_(where) { run("setsid " + tool + " open " + where + " >/dev/null 2>&1 &") }
     Shortcut { sequences: ["Right", "PgDown"]; onActivated: if (app.page < app.pages.length - 1) app.go(1) }
     Shortcut { sequences: ["Left", "PgUp"]; onActivated: app.go(-1) }
     Shortcut { sequence: "Escape"; onActivated: Qt.quit() }
@@ -87,7 +106,7 @@ QQC2.ApplicationWindow {
                 anchors.fill: parent; spacing: 36
                 Rectangle {
                     Layout.preferredWidth: 230; Layout.fillHeight: true; Layout.bottomMargin: 24
-                    visible: body.now.art !== "looks"
+                    visible: body.now.art !== "looks" && !app.news
                     radius: 8; color: "#0c0c0c"; border.width: 1; border.color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.14)
                     LookPicture { anchors { fill: parent; margins: 1 } visible: body.now.art === "hole"; set: ({ mode: "dark", "wp.Pattern": "dive", wallpaper: "dots" }) }
                     DotGlyph { anchors.centerIn: parent; visible: rows.length > 0; rows: app.art[body.now.art] || []; dot: 9; color: app.accent }
@@ -107,6 +126,31 @@ QQC2.ApplicationWindow {
                                 text: modelData; textFormat: Text.PlainText; wrapMode: Text.Wrap
                                 Layout.fillWidth: index % 2 === 1; Layout.alignment: Qt.AlignTop
                                 font.bold: index % 2 === 0; color: index % 2 === 0 ? app.accentText : app.ink; opacity: index % 2 === 0 ? 1 : 0.8
+                            }
+                        }
+                    }
+                    QQC2.ScrollView {      // what's new; it scrolls if the letters are too big for the window
+                        id: list
+                        visible: app.news
+                        Layout.fillWidth: true; Layout.fillHeight: true; contentWidth: availableWidth; clip: true
+                        ColumnLayout {
+                            width: list.availableWidth; spacing: 16
+                            Repeater {
+                                model: body.now.items || []
+                                RowLayout {
+                                    required property var modelData
+                                    Layout.fillWidth: true; spacing: 18
+                                    ColumnLayout {
+                                        Layout.fillWidth: true; spacing: 3
+                                        QQC2.Label { text: modelData[0]; font.bold: true; color: app.accentText; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                        QQC2.Label { text: modelData[1]; opacity: 0.8; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                    }
+                                    QQC2.Button {
+                                        text: "Show me"; Accessible.name: "Show " + modelData[0]
+                                        onClicked: app.show_(modelData[2])
+                                        Keys.onReturnPressed: clicked(); Keys.onEnterPressed: clicked()
+                                    }
+                                }
                             }
                         }
                     }
@@ -138,7 +182,7 @@ QQC2.ApplicationWindow {
                         QQC2.Button { text: "Run the Doctor"; onClicked: app.run("setsid " + app.tool + " open Doctor >/dev/null 2>&1 &", () => leave.start()) }
                         Timer { id: leave; interval: 1200; onTriggered: Qt.quit() }
                     }
-                    Item { Layout.fillHeight: true }
+                    Item { Layout.fillHeight: true; visible: !app.news }
                 }
             }
         }

@@ -476,7 +476,8 @@ finish() {      # however this ends, the window hears about it; then wait until 
     sleep 0.3
   done
   wait "$gpid" 2>/dev/null || true
-  if grep -qs '^tour' "$gdir/answer"; then setsid "$HOME/.local/bin/framework-dots-settings" tour >/dev/null 2>&1 < /dev/null & fi
+  if grep -qs '^tour' "$gdir/answer"; then setsid "$HOME/.local/bin/framework-dots-settings" tour >/dev/null 2>&1 < /dev/null &
+  elif [ "$code" = 0 ] && [ -n "${news3:-}" ] && [ -d "$state/original" ]; then news_open; fi      # (not after "undo")
   window_gone; exit "$code"
 }
 window() {      # shows the choices and reads the answer into them; fails if the window can't open
@@ -596,8 +597,11 @@ ln -sfn "$S/fonts" "$state/fonts"; ln -sfn "$S/plasma/wallpapers" "$state/wallpa
 # for Dot Settings: the password extras, and what the glass Dolphin needs once Kvantum is there
 cp "$here/system-extras.sh" "$state/system-extras.sh"; mkdir -p "$state/extras"; cp "$here/kvantum/dolphin" "$here/kvantum/plasma-dolphin-kvantum.conf" "$state/extras/"
 fresh=""
+# "What's new in 3.0" opens once, after updating to it. news-3: this computer has had its turn (a first install gets the tour instead)
+news3=""; [ ! -d "$state/original" ] || [ -e "$state/news-3" ] || news3=y
 if [ ! -d "$state/original" ]; then
   fresh=y
+  : > "$state/news-3"
   # Installed earlier with the old installer? Then its oldest backup has the real originals.
   old=""; if [ -d "$S/icons/nothing-dots" ]; then old="$(find "$S" -maxdepth 1 -type d -name 'framework-dots-backup-*' ! -path "$bak" | sort | head -1)"; fi
   rm -rf "$state/original.new"; mkdir -p "$state/original.new"; cp -a "${old:-$bak}/." "$state/original.new/"
@@ -1181,6 +1185,14 @@ fi
 # the tray moved: the bar shows the new order once it restarts
 if [ -n "${trayrestart:-}" ]; then again=1; shell_do restart || true; fi
 if [ -n "${again:-}" ] && shell_ready; then sleep 2; fi      # the command below asks Plasma what's there
+# The one time after updating to 3.0: what's new. Its turn is used up whether it opens or not (the Updates page has it too)
+if [ -n "$news3" ]; then
+  : > "$state/news-3"
+  if [ "$ready" != 1 ] || [ "${FD_TOUR:-}" = no ] || [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then news3=""; fi
+fi
+# (a few seconds on, so it's in front of Dot Settings when that reopens after its own update)
+news_open() { setsid sh -c 'sleep 4; exec "$0" news' "$HOME/.local/bin/framework-dots-settings" >/dev/null 2>&1 < /dev/null & }
+[ -n "$gdir" ] || [ -z "$news3" ] || news_open        # from the installer's window: once that's closed
 # the first time, a short look round (Dot Settings → Updates has it too)
 if [ -z "$gdir" ] && [ -n "$fresh" ] && [ "$ready" = 1 ] && [ "${FD_TOUR:-}" != no ]; then setsid "$HOME/.local/bin/framework-dots-settings" tour >/dev/null 2>&1 < /dev/null & fi
 echo

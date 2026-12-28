@@ -50,6 +50,7 @@ QQC2.ApplicationWindow {
     }
     onPageChanged: {
         scroll.contentItem.contentY = 0      // each page opens at its top
+        missingWall = null
         if (pages[page] === "Updates" && !upd.latest && updState === "") checkUpdates()
         if (pages[page] === "Doctor") checkHealth()
         if (pages[page] === "Looks") loadLooks()
@@ -73,10 +74,14 @@ QQC2.ApplicationWindow {
         return loaded && (!l.files || !l.files.length || l.files.indexOf(file) >= 0) && Object.keys(l.set).every(k => s[k] === undefined || s[k] === "none" || (k === "mode" && s["mode.auto"] !== "off" && s["mode.auto"] !== "none")
                                                        || s[k].toLowerCase() === l.set[k].toLowerCase())
     }
+    // the Workshop wallpaper the last look named that isn't here: { id, title }
+    property var missingWall: null
     function look(verb, name, done) {
-        busy++; message = ""
+        busy++; message = ""; if (verb !== "rules") missingWall = null
         run(tool + " look " + verb + (name ? " " + quote(name) : ""), (code, out, err) => {
             busy--
+            var gone = out.split("\n").find(l => l.startsWith("missing.wallpaper="))
+            if (gone) try { missingWall = JSON.parse(gone.slice(18)); err = err.split("\n").filter(l => !l.startsWith("The wallpaper \u201c")).join("\n") } catch (e) {}
             message = err.trim() || (code !== 0 ? "That didn't work." : "")
             refresh(); loadLooks(); if (done && code === 0) done(out.trim())
         })
@@ -328,18 +333,32 @@ QQC2.ApplicationWindow {
             refresh(); filmLook.restart()
         })
     }
+    // how it's sorted: "fav" (favourites first), "new" or "name". Your choice shows at once
+    property string sortPicked: ""
+    readonly property string sortBy: sortPicked || s["picker.sort"] || "fav"
+    property var filmsFound: []          // the list as it came
+    property var heavy: ({})             // { file: size and frame rate }, only videos that are heavy to play
+    function sorted(list) {
+        if (sortBy === "name") return list.slice().sort((a, b) => a.title.localeCompare(b.title))
+        if (sortBy === "new") return list.slice().sort((a, b) => (b.added || 0) - (a.added || 0))
+        return kind === "fav" ? list : list.filter(f => isFav(f.file)).concat(list.filter(f => !isFav(f.file)))
+    }
+    function sortFilms(by) { sortPicked = by; films = sorted(filmsFound); run(tool + " set picker.sort " + by) }
+    // asked once the list is up: the first time it takes a few seconds
+    function loadHeavy() { run(tool + " heavy", (code, out) => { if (code === 0) try { heavy = JSON.parse(out) } catch (e) {} }) }
     // the list: "video", "web" or "scene" from Wallpaper Engine, or "fav". It keeps its order while it's open.
     function pickFilm(what) {
         if (what !== kind) filmFind.text = ""
         kind = what; films = []; filmsRead = false; filmBox.open()
         loadFavs(() => {
             if (kind !== what) return
-            if (what === "fav") { films = favs.slice(); filmsRead = true; return }
+            if (what === "fav") { filmsFound = favs.slice(); films = sorted(filmsFound); filmsRead = true; loadHeavy(); return }
             run(tool + ({ web: " webpages", scene: " scenes" }[what] || " videos"), (code, out) => {
                 if (kind !== what) return
                 var all = []; try { all = JSON.parse(out) } catch (e) {}
-                films = all.filter(f => isFav(f.file)).concat(all.filter(f => !isFav(f.file)))
+                filmsFound = all; films = sorted(all)
                 filmsRead = true
+                if (what === "video") loadHeavy()
                 if (!films.length && filmBox.visible) { filmBox.close(); filmFile.open() }
             })
         })
@@ -348,6 +367,68 @@ QQC2.ApplicationWindow {
     function setFilm(key, value) { set(key, value, code => { if (code === 0) filmLook.restart() }) }
     Timer { id: filmLook; interval: 3500; onTriggered: app.refresh() }
     Timer { interval: 20000; repeat: true; running: app.visible && app.film && app.pages[app.page] === "Wallpaper"; onTriggered: if (app.busy === 0) app.refresh() }
+    // ---- a file dragged onto the window becomes the wallpaper ----
+    // The command decides what can be used (`drop --check`), so there is one set of rules.
+    property bool dragOk: false
+    property string dragSays: ""        // the file's name, or why it can't be used; "" while looking
+    property int dragNumber: 0
+    function fileUrls(d) {
+        var found = []
+        if (d.hasUrls) for (var i = 0; i < d.urls.length && found.length < 20; i++) { var u = String(d.urls[i]); if (u.indexOf("file:") === 0) found.push(u) }
+        return found
+    }
+    function dragCheck(files) {
+        var n = ++dragNumber
+        dragOk = false; dragSays = files.length ? "" : "Only files on this computer can be used."
+        if (files.length) run(tool + " drop --check " + files.map(quote).join(" "), (code, out, err) => {
+            if (n !== dragNumber) return
+            var o = null; try { o = JSON.parse(out) } catch (e) {}
+            dragOk = code === 0 && o !== null
+            dragSays = dragOk ? o.file.split("/").slice(o.kind === "video" ? -1 : -2).join("/") : err.trim() || "That can't be used."
+        })
+    }
+    function dropFiles(files) {
+        filmBox.close(); optBox.close(); listBox.close(); tickBox.close()
+        goTo("Wallpaper")
+        if (!files.length) { message = "Only files on this computer can be used."; return }
+        busy++; message = ""
+        run(tool + onScreen + " drop " + files.map(quote).join(" "), (code, out, err) => {
+            busy--
+            message = code === 0 ? out.trim() : err.trim() || "That didn't work."
+            refresh(); if (code === 0) filmLook.restart()
+        })
+    }
+    DropArea {
+        id: dropIn
+        property var files: []
+        // above the pages; with a dialog open, in the dialogs' layer, or nothing would reach it
+        readonly property Item over: app.QQC2.Overlay.overlay
+        parent: over && over.visible ? over : app.contentItem.parent
+        anchors.fill: parent; z: 2000000
+        onEntered: drag => {
+            var found = app.fileUrls(drag)
+            // dragged text, a link included, is left for the text fields
+            if (!drag.hasUrls || (!found.length && drag.hasText)) { drag.accepted = false; return }
+            files = found; drag.accept(Qt.CopyAction)       // copy: the file stays where it is
+            app.dragCheck(found)
+        }
+        onPositionChanged: drag => drag.accept(Qt.CopyAction)
+        onDropped: drop => { drop.accept(Qt.CopyAction); app.dropFiles(files) }
+        Rectangle {
+            anchors.fill: parent; visible: dropIn.containsDrag
+            color: Qt.rgba(app.color.r, app.color.g, app.color.b, 0.94)
+            Rectangle { anchors.fill: parent; anchors.margins: 14; radius: 12; color: "transparent"; border.width: 2; border.color: app.dragOk ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.3) }
+            ColumnLayout {
+                anchors.centerIn: parent; width: parent.width - 100; spacing: 14
+                DotGlyph { Layout.alignment: Qt.AlignHCenter; rows: app.glyphs.down; dot: 6; color: app.dragOk ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.35) }
+                QQC2.Label {
+                    Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; font.pixelSize: 20; font.bold: true
+                    text: app.dragOk ? "Drop it to make it your wallpaper" : app.dragSays === "" ? "Looking…" : "This can't be your wallpaper"
+                }
+                QQC2.Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; textFormat: Text.PlainText; opacity: 0.65; text: app.dragSays }
+            }
+        }
+    }
     FileDialog {
         id: filmFile
         title: ({ web: "Choose a web page", scene: "Choose a scene (scene.pkg)" })[app.kind] || "Choose a video"
@@ -364,6 +445,17 @@ QQC2.ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 QQC2.TextField { id: filmFind; placeholderText: "Find by name"; Layout.fillWidth: true }
+                QQC2.ComboBox {
+                    id: sortBox
+                    readonly property var values: ["fav", "new", "name"]
+                    model: [app.kind === "fav" ? "Order added" : "Favourites first", "Newest", "Name"]; implicitWidth: 170
+                    Accessible.name: "Sort"
+                    // set as the list opens: choosing, and the words changing, both undo a plain binding
+                    function show() { currentIndex = Qt.binding(() => values.indexOf(app.sortBy)) }
+                    Component.onCompleted: show()
+                    Connections { target: filmBox; function onAboutToShow() { sortBox.show() } }
+                    onActivated: i => app.sortFilms(values[i])
+                }
                 DotButton { visible: app.kind !== "fav"; label: "Another file"; glyph: app.glyphs.folder; onClicked: { filmBox.close(); filmFile.open() } }
                 DotButton { visible: app.kind === "fav" && app.s.playlists !== undefined; label: "Playlists"; onClicked: { app.message = ""; listBox.open() } }
                 DotButton { visible: app.kind === "fav"; label: "Done"; onClicked: filmBox.close() }
@@ -384,7 +476,8 @@ QQC2.ApplicationWindow {
                     readonly property bool gone: modelData.there === false
                     readonly property bool lit: app.isFav(modelData.file)
                     width: filmGrid.cellWidth - 8; height: filmGrid.cellHeight - 8; padding: 5
-                    Accessible.name: modelData.title + (gone ? ", file is gone" : "")
+                    readonly property string weight: app.heavy[modelData.file] || ""
+                    Accessible.name: modelData.title + (gone ? ", file is gone" : weight ? ", heavy" : "")
                     focusPolicy: Qt.StrongFocus
                     Keys.onReturnPressed: clicked()
                     highlighted: !gone && app.s[app.filmKeys[what]] === modelData.file && (app.kind !== "fav" || app.s.wallpaper === what)
@@ -405,6 +498,13 @@ QQC2.ApplicationWindow {
                             spacing: 6; opacity: fd.gone ? 0.5 : 1
                             QQC2.Label { text: fd.modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 12; Layout.fillWidth: true }
                             QQC2.Label { visible: app.kind === "fav"; text: fd.what === "web" ? "page" : fd.what; textFormat: Text.PlainText; font.pixelSize: 10; opacity: 0.6 }
+                            QQC2.Label {
+                                visible: fd.weight !== "" && !fd.gone; text: "Heavy"; font.pixelSize: 10; opacity: 0.6
+                                leftPadding: 4; rightPadding: 4
+                                background: Rectangle { color: "transparent"; radius: 3; border.width: 1; border.color: app.ink }
+                                HoverHandler { id: weighs }
+                                QQC2.ToolTip.visible: weighs.hovered; QQC2.ToolTip.text: fd.weight
+                            }
                         }
                     }
                     onClicked: if (!gone) { filmBox.close(); app.setFilm(app.filmKeys[what], modelData.file) }
@@ -1096,7 +1196,26 @@ QQC2.ApplicationWindow {
                 visible: app.message !== ""
                 Layout.fillWidth: true; implicitHeight: msg.implicitHeight + 16
                 color: Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.15)
-                QQC2.Label { id: msg; anchors { fill: parent; margins: 8; leftMargin: 16 } text: app.message; wrapMode: Text.Wrap; verticalAlignment: Text.AlignVCenter }
+                QQC2.Label { id: msg; anchors { fill: parent; margins: 8; leftMargin: 16 } text: app.message; textFormat: Text.PlainText; wrapMode: Text.Wrap; verticalAlignment: Text.AlignVCenter }
+            }
+            Rectangle {      // a look's wallpaper that isn't here: its name, and its page only when asked for
+                visible: !!app.missingWall
+                Layout.fillWidth: true; implicitHeight: goneRow.implicitHeight + 16
+                color: Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.15)
+                RowLayout {
+                    id: goneRow
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 16; rightMargin: 8 }
+                    spacing: 8
+                    QQC2.Label {
+                        Layout.fillWidth: true; Layout.preferredWidth: 1; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                        text: app.missingWall ? "The wallpaper \u201c" + app.missingWall.title + "\u201d isn't on this computer, so yours stays. Everything else in the look is set." : ""
+                    }
+                    QQC2.Button {
+                        text: "Workshop page"
+                        onClicked: if (/^[0-9]{1,20}$/.test(app.missingWall.id)) app.run("xdg-open 'https://steamcommunity.com/sharedfiles/filedetails/?id=" + app.missingWall.id + "' >/dev/null 2>&1 &")
+                    }
+                    QQC2.Button { text: "Close"; onClicked: app.missingWall = null }
+                }
             }
             QQC2.ScrollView {
                 id: scroll
@@ -1179,9 +1298,14 @@ QQC2.ApplicationWindow {
                                         readonly property bool again: app.looks.some(l => !l.ready && l.name.toLowerCase() === lookName.text.trim().toLowerCase())
                                         text: again ? "Replace" : "Save"
                                         enabled: app.loaded && app.busy === 0 && lookName.text.trim() !== ""
-                                        onClicked: app.look("save", lookName.text, () => lookName.text = "")
+                                        onClicked: app.look(nameWall.checked ? "save" : "save --no-name", lookName.text, () => lookName.text = "")
                                     }
                                 }
+                            }
+                            Setting {
+                                shown: ["video", "web", "scene"].indexOf(app.s.wallpaper) >= 0
+                                name: "Name its wallpaper"; about: "If it's from Wallpaper Engine's Workshop, the look's file says its name and Workshop number, so someone you send it to can get it. Nothing else about your files goes in. Save again after changing this."
+                                QQC2.Switch { id: nameWall; checked: true; Accessible.name: "Name its wallpaper" }
                             }
                         }
                         Section {
@@ -1251,7 +1375,7 @@ QQC2.ApplicationWindow {
                             title: "Share"
                             Setting {
                                 name: "Your looks are small files"
-                                about: "Send one to somebody, or add one you were given. A look can only change the settings above, nothing else on your computer. It remembers your wallpaper on this computer; a shared look leaves it out."
+                                about: "Send one to somebody, or add one you were given. A look can only change the settings above, nothing else on your computer. A wallpaper from Wallpaper Engine's Workshop goes along by name and number, unless you switched that off when saving; your own files never do."
                                 RowLayout {
                                     DotButton {
                                         label: "Add…"; glyph: app.glyphs.down; enabled: app.busy === 0
@@ -1646,6 +1770,7 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting { shown: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
+                            Setting { name: "Smooth changes"; about: "A new video, web page or scene shows through the old one as it breaks into dots. Never with KDE's animation speed set to instant."; Toggle { key: "wp.Smooth" } }
                         }
                         Section {
                             title: "Sound and music"
@@ -2276,8 +2401,13 @@ QQC2.ApplicationWindow {
                         title: "Updates"
                         Section {
                             Setting {
-                                name: "New here?"; about: "A minute's look round: Dot Search, looks, the bar, dictation and the desktop."
-                                QQC2.Button { text: "Take the tour"; onClicked: app.run("setsid " + app.tool + " tour >/dev/null 2>&1 &") }
+                                name: "New here?"; about: "A minute's look round: Dot Search, looks, the bar, dictation and the desktop. <b>What's new</b> shows what came with 3.0."
+                                also: "what's new 3.0"
+                                Row {
+                                    spacing: 8
+                                    QQC2.Button { text: "What's new"; onClicked: app.run("setsid " + app.tool + " news >/dev/null 2>&1 &") }
+                                    QQC2.Button { text: "Take the tour"; onClicked: app.run("setsid " + app.tool + " tour >/dev/null 2>&1 &") }
+                                }
                             }
                             Setting {
                                 name: app.updState === "checking" ? "Looking for a newer version…"

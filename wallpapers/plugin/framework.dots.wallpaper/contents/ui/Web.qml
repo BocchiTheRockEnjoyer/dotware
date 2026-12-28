@@ -36,6 +36,7 @@ Item {
         onTriggered: view.item.runJavaScript("window.dotware ? dotware.blank() : null", r => { if (r === true) web.blank = true; else if (r === false) { web.blank = false; web.seen = true } })
     }
     property bool seen: false
+    readonly property bool ready: !!view.item && view.item.loaded
 
     // The page's main colours, once, a few seconds after it's there (for an accent that matches the wallpaper). Taken from a
     // small picture of the page itself, kept under it: never drawn in dots, and safe if the page is taken away meanwhile.
