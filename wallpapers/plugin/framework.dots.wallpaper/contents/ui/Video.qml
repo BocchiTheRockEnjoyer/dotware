@@ -34,7 +34,8 @@ Item {
     property color background: "#090909"
     property real lightness: 0
     property real gain: 1                // brightness, 1 as it is
-    property real pitch: 8               // pixels per dot
+    property int across: 224             // dots across the screen
+    readonly property real pitch: Math.max(3, Math.round(width * dpr / across))      // pixels per dot
     property bool quiet: false           // lyrics are showing: a little darker, so they read clearly
     readonly property real dpr: Screen.devicePixelRatio || 1
 

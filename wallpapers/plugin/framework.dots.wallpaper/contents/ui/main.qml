@@ -197,7 +197,7 @@ WallpaperItem {
             item.hotColor = Qt.binding(() => dots.hotColor)
             item.background = Qt.binding(() => dots.background)
             item.lightness = Qt.binding(() => root.mode)
-            item.pitch = Qt.binding(() => dots.pitch)
+            item.across = Qt.binding(() => ({ low: 140, high: 340, highest: 480 })[root.cfg.VideoDots] || 224)
             item.quiet = Qt.binding(() => !!(words.item && words.item.showing))
         }
     }

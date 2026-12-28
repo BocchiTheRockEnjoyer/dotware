@@ -1428,6 +1428,15 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
+                                shown: app.film && app.s["wp.VideoLook"] === "dots"; name: "Dot density"; about: "More dots are smaller and show more detail."
+                                Choice {
+                                    readonly property var values: ["low", "normal", "high", "highest"]
+                                    names: ["Low", "Normal", "High", "Highest"]; current: values.indexOf(app.s["wp.VideoDots"] || "normal")
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.VideoDots", values[i])
+                                }
+                            }
+                            Setting {
                                 shown: app.film && !app.webPage; name: "Fit"; about: "For a video that isn't your screen's shape: fill the screen, show all of it, or stretch."
                                 Choice {
                                     names: ["Fill", "Show all", "Stretch"]; current: Math.max(0, ["fill", "fit", "stretch"].indexOf(app.s["wp.VideoFit"]))

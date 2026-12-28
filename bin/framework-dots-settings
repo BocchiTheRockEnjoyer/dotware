@@ -29,7 +29,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)
       wp.PauseGame (on|off: every screen's wallpaper pauses while a game is full screen)
       wp.VideoFit (fill|fit|stretch)  wp.VideoKeep (middle|top|bottom|left|right: the part kept when filling)
-      wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoSound wp.VideoPauseBattery (on|off)
+      wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoDots (low|normal|high|highest)  wp.VideoSound wp.VideoPauseBattery (on|off)
       wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
       wp.WebSlowBattery (on|off: at most 15 frames a second if it plays on battery)
       wp.WebSong (on|off: tells web pages and scenes which song is playing; never a page that may go online)
@@ -205,7 +205,7 @@ DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "lo
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
-                 "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoSound": False,
+                 "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoSound": False,
                  "VideoFit": "fill", "VideoKeep": "middle", "PauseGame": True,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
                  "WebFps": 30, "WebSlowBattery": True, "WebSong": True, "WebCost": -1, "WebBlank": False, "Scene": ""}
@@ -607,7 +607,7 @@ def qt_has(module, message):
 # and Brightness and Speed for the dots: kept when you change one and when a wallpaper is left, put back when it's shown.
 # It's in the config folder, with the favourites: these are choices of yours. The most recent SETUPS_MAX stay.
 SETUPS, SETUPS_MAX = CONF + "/wallpaper-settings.json", 200
-PER = ("VideoLook", "VideoColour", "VideoFit", "VideoKeep", "Brightness", "Speed", "VideoSound", "WebSound", "WebFps", "WebOnline", "ReactPointer")
+PER = ("VideoLook", "VideoColour", "VideoDots", "VideoFit", "VideoKeep", "Brightness", "Speed", "VideoSound", "WebSound", "WebFps", "WebOnline", "ReactPointer")
 PER_DOTS = ("Brightness", "Speed")
 
 def setups_read():
@@ -1466,6 +1466,7 @@ KEYS = {
     "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
+    "wp.VideoDots": lambda v: wall_set("VideoDots", pick(v, "low", "normal", "high", "highest")),
     "wp.VideoFit": lambda v: wall_set("VideoFit", pick(v, "fill", "fit", "stretch")),
     "wp.VideoKeep": lambda v: wall_set("VideoKeep", pick(v, "middle", "top", "bottom", "left", "right")),
     **{"fx." + x: lambda v, x=x: animation(x, is_on(v)) for x in KDE_FX},
@@ -1493,7 +1494,7 @@ def change(key, v):
 LOOKS, READY, BEFORE = CONF + "/looks", STATE + "/looks", STATE + "/look-before.json"
 BEFORE_MODES = STATE + "/look-before-modes.json"      # day and night wallpapers as they were then
 LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.Lyrics",
-             "wp.VideoLook", "wp.VideoColour", "wp.VideoFit", "wp.VideoKeep", "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
+             "wp.VideoLook", "wp.VideoColour", "wp.VideoDots", "wp.VideoFit", "wp.VideoKeep", "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
           + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile")) or k == "layout"]
 
 def look_read(path):

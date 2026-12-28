@@ -36,6 +36,7 @@ Kirigami.FormLayout {
     property alias cfg_Video: video.text; property string cfg_VideoDefault
     property string cfg_VideoLook; property string cfg_VideoLookDefault
     property string cfg_VideoColour; property string cfg_VideoColourDefault
+    property string cfg_VideoDots; property string cfg_VideoDotsDefault
     property string cfg_VideoFit; property string cfg_VideoFitDefault
     property string cfg_VideoKeep; property string cfg_VideoKeepDefault
     property alias cfg_PauseGame: pauseGame.checked; property bool cfg_PauseGameDefault
@@ -112,6 +113,13 @@ Kirigami.FormLayout {
         model: [{ text: "Dots in your accent colour", value: "accent" }, { text: "Dots in the video's own colours", value: "own" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoColour))
         onActivated: page.cfg_VideoColour = currentValue
+    }
+    QQC2.ComboBox {
+        visible: page.film && page.cfg_VideoLook === "dots"; Kirigami.FormData.label: "Dot density:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "Low", value: "low" }, { text: "Normal", value: "normal" }, { text: "High", value: "high" }, { text: "Highest", value: "highest" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoDots))
+        onActivated: page.cfg_VideoDots = currentValue
     }
     QQC2.ComboBox {
         visible: showVideo.checked; Kirigami.FormData.label: "Fit:"
