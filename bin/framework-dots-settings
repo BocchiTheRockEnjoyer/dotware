@@ -15,6 +15,7 @@ from a terminal:
   framework-dots-settings remove               open the uninstaller, which shows what it does first
   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
+  framework-dots-settings problem              what a bug report gets filled in with, private details removed (JSON)
   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
   framework-dots-settings videos | webpages | scenes    the video, web page or scene wallpapers you have in Wallpaper Engine
   framework-dots-settings fav list | fav add|remove FILE      your favourite videos, web pages and scenes
@@ -2690,6 +2691,15 @@ def screen_at(x, y):
     if now.get("screens.differ") != "on": return -1
     return next((int(n) for n, sx, sy, *_ in (s.split() for s in now.get("screens", "").split("|") if s) if (sx, sy) == (x, y)), -1)
 
+def problem():
+    """the fields of .github/ISSUE_TEMPLATE/bug.yml, from the Doctor's cleaned report"""
+    report = out(BIN + "framework-dots-doctor", "--report")
+    system = re.search(r"^ +System: (.*), Plasma (.*?), Qt .*, (.*)$", report, re.M)
+    distro, plasma, session = system.groups() if system else ("", "", "")
+    gpu = re.search(r"^ +Graphics: (.*?)(?:; OpenGL .*)?$", report, re.M)
+    return {"distro": "" if distro == "unknown" else distro, "plasma": "" if plasma == "unknown" else plasma,
+            "session": {"wayland": "Wayland", "x11": "X11"}.get(session, "Not sure"), "gpu": gpu[1] if gpu else "", "doctor": report}
+
 def main(a):
     global SCREEN
     if a[:1] == ["--screen"]:
@@ -2737,6 +2747,7 @@ def main(a):
         try: options(arg, *a[2:])
         except Bad: print("That setting can't be changed to that.", file=sys.stderr); return 2
     elif cmd == "options": print("Use: options list PAGE | options set PAGE KEY VALUE | options reset PAGE", file=sys.stderr); return 2
+    elif cmd == "problem": print(json.dumps(problem()))
     elif cmd == "doctor": os.execv(BIN + "framework-dots-doctor", ["framework-dots-doctor", *a[1:]])
     elif cmd == "look" and arg == "rules": rules_set(a[2]) if len(a) > 2 else rules_show()
     elif cmd == "look" and arg == "tick": looks_tick()

@@ -109,6 +109,30 @@ QQC2.ApplicationWindow {
             checking = false
         })
     }
+    // Report a problem: GitHub's bug form, filled in. Nothing is sent from here: the browser opens the address, and
+    // nothing is posted until you press the button on GitHub
+    property var problem: null          // { distro, plasma, session, gpu, doctor }, once it's read
+    function reportUrl(what, info, report) {
+        // GitHub refuses addresses over about 8 KB, so the report, then your words, are shortened to fit.
+        // (cut between characters before encoding, so never inside a %XX)
+        function chars(t) { return (String(t).match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]/g) || []).filter(c => !/^[\uD800-\uDFFF]$/.test(c)) }
+        function field(k, v) { return v ? "&" + k + "=" + encodeURIComponent(v) : "" }
+        var url = "https://github.com/BocchiTheRockEnjoyer/dotware/issues/new?template=bug.yml"
+        var w = chars(what), r = chars(report)
+        for (var k of ["distro", "plasma", "session", "gpu"]) url += field(k, chars(info[k] || "").slice(0, 100).join(""))
+        function build(nw, nr) {
+            return url + field("what", w.slice(0, nw).join("") + (nw < w.length ? "\n(cut to fit)" : ""))
+                       + field("doctor", r.slice(0, nr).join("") + (nr < r.length ? "\n(cut to fit)" : ""))
+        }
+        function most(n, fits) {          // the longest length up to n that fits
+            var low = 0
+            while (low < n) { var mid = Math.ceil((low + n) / 2); if (fits(mid)) low = mid; else n = mid - 1 }
+            return low
+        }
+        var max = 6499, nr = most(r.length, n => build(w.length, n).length <= max)
+        if (build(w.length, nr).length <= max) return build(w.length, nr)
+        return build(most(w.length - 1, n => build(n, nr).length <= max), nr)      // your words alone are too long
+    }
     function healthFix(fix) {
         if (fix === "reinstall") { page = pages.indexOf("Updates"); updateNow() }
         else if (fix === "plasma") run("systemctl --user restart plasma-plasmashell", () => checkHealth())
@@ -388,7 +412,7 @@ QQC2.ApplicationWindow {
         })
     }
     function dropFiles(files) {
-        filmBox.close(); optBox.close(); listBox.close(); tickBox.close()
+        filmBox.close(); optBox.close(); listBox.close(); tickBox.close(); reportBox.close()
         goTo("Wallpaper")
         if (!files.length) { message = "Only files on this computer can be used."; return }
         busy++; message = ""
@@ -744,6 +768,71 @@ QQC2.ApplicationWindow {
                         QQC2.TextField { implicitWidth: 260; maximumLength: 2000; Accessible.name: od.modelData.name; text: String(od.value); onEditingFinished: if (text !== String(od.value)) app.setOption(od.modelData.key, text) }
                     }
                 }
+            }
+        }
+    }
+    QQC2.Dialog {
+        id: reportBox
+        anchors.centerIn: parent; width: Math.min(app.width - 60, 700); height: Math.min(app.height - 40, 640)
+        modal: true; padding: 14
+        title: "Report a problem"
+        function start() {
+            app.problem = null; reportText.text = ""; open()
+            app.run(app.tool + " problem", (code, out) => {
+                try { app.problem = JSON.parse(out) } catch (e) { app.problem = { doctor: "" } }
+                reportText.text = app.problem.doctor
+            })
+        }
+        onOpened: whatText.forceActiveFocus()
+        // the graphics card goes along only while the report still names it
+        function filled() { var p = app.problem; return { distro: p.distro, plasma: p.plasma, session: p.session, gpu: reportText.text.indexOf(p.gpu) >= 0 ? p.gpu : "" } }
+        contentItem: ColumnLayout {
+            spacing: 8
+            QQC2.Label { text: "What happened?"; font.bold: true }
+            QQC2.ScrollView {
+                Layout.fillWidth: true; Layout.preferredHeight: 100
+                QQC2.TextArea {
+                    id: whatText
+                    wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; Accessible.name: "What happened?"
+                    placeholderText: "What you did, what you expected, and what happened instead"
+                    KeyNavigation.priority: KeyNavigation.BeforeItem; KeyNavigation.tab: reportText; KeyNavigation.backtab: cancelReport
+                }
+            }
+            QQC2.Label { text: "The report. Read it, and delete anything you like."; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            QQC2.ScrollView {
+                Layout.fillWidth: true; Layout.fillHeight: true
+                QQC2.TextArea {
+                    id: reportText
+                    readOnly: app.problem === null
+                    wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; Accessible.name: "The report"
+                    font.family: "monospace"; font.pixelSize: 11
+                    placeholderText: app.problem === null ? "Looking…" : ""
+                    KeyNavigation.priority: KeyNavigation.BeforeItem; KeyNavigation.tab: openReport.enabled ? openReport : cancelReport; KeyNavigation.backtab: whatText
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; opacity: 0.65; font.pixelSize: 12
+                visible: app.problem !== null && text !== ""
+                text: { if (app.problem === null) return ""; var p = reportBox.filled(), all = [p.distro, p.plasma ? "Plasma " + p.plasma : "", p.session, p.gpu].filter(x => x)
+                        return all.length ? "Also filled in: " + all.join(", ") : "" }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12
+                text: "<b>Open GitHub</b> sends this text to GitHub's form in your browser. Nobody else sees it until you post it there; after that it's public. You need a GitHub account."
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 8
+                Item { Layout.fillWidth: true }
+                DotButton {
+                    id: openReport
+                    label: "Open GitHub"; glyph: app.glyphs.open; enabled: app.problem !== null
+                    onClicked: { Qt.openUrlExternally(app.reportUrl(whatText.text, reportBox.filled(), reportText.text)); reportBox.close(); app.message = "Opened GitHub in your browser. Nothing is posted until you press the button there." }
+                }
+                DotButton {
+                    label: "Copy"; glyph: app.glyphs.copy; enabled: app.problem !== null
+                    onClicked: { clip.text = (whatText.text.trim() ? whatText.text.trim() + "\n\n" : "") + reportText.text; clip.selectAll(); clip.copy(); app.message = "Copied."; reportBox.close() }
+                }
+                DotButton { id: cancelReport; label: "Cancel"; onClicked: reportBox.close(); KeyNavigation.tab: whatText }
             }
         }
     }
@@ -1129,7 +1218,7 @@ QQC2.ApplicationWindow {
     // what's typed in the search box: every page then shows the options with those words
     property string query: ""
     Shortcut { sequences: [StandardKey.Find]; onActivated: { find.forceActiveFocus(); find.selectAll() } }
-    Shortcut { sequences: [StandardKey.Cancel]; enabled: app.query !== "" && !optBox.visible && !filmBox.visible; onActivated: find.text = "" }
+    Shortcut { sequences: [StandardKey.Cancel]; enabled: app.query !== "" && !optBox.visible && !filmBox.visible && !reportBox.visible; onActivated: find.text = "" }
 
     RowLayout {
         anchors.fill: parent; spacing: 0
@@ -2347,7 +2436,7 @@ QQC2.ApplicationWindow {
                             Note {
                                 shown: app.loaded && app.s.dict === "yes" && app.s["dict.whisper"] !== "yes"
                                 color: app.accentText
-                                text: "It needs the <b>whisper-cpp</b> package (and <b>ydotool</b>). On Arch and CachyOS: sudo pacman -S whisper-cpp"
+                                text: "It needs <b>whisper.cpp</b> and <b>ydotool</b>. <b>Updates</b> can install them, under Extras."
                             }
                             Note { shown: app.loaded && app.s.dict !== "yes"; text: "Dictation isn't installed. Run the installer again to add it." }
                             Setting {
@@ -2540,7 +2629,7 @@ QQC2.ApplicationWindow {
                         about: "Checks that every part of Dotware is installed and running. It only looks; nothing changes unless you press a fix."
                         Section {
                             Block {
-                                words: "doctor check again copy report"
+                                words: "doctor check again copy report a problem bug issue github help feedback"
                                 RowLayout {
                                     spacing: 8
                                     QQC2.Button { text: app.checking ? "Checking…" : "Check again"; enabled: !app.checking; onClicked: app.checkHealth() }
@@ -2549,6 +2638,7 @@ QQC2.ApplicationWindow {
                                         enabled: !app.checking
                                         onClicked: app.run(app.tool + " doctor --report", (code, out) => { clip.text = out; clip.selectAll(); clip.copy(); app.message = "Copied the report. Paste it into a bug report on GitHub." })
                                     }
+                                    DotButton { label: "Report a problem"; glyph: app.glyphs.open; onClicked: reportBox.start() }
                                     QQC2.BusyIndicator { running: app.checking; visible: app.checking; implicitWidth: 28; implicitHeight: 28 }
                                 }
                             }
@@ -2583,7 +2673,7 @@ QQC2.ApplicationWindow {
                             }
                             Note {
                                 shown: !app.checking && app.health.length > 0
-                                text: app.health.some(h => h[0] === "bad" || h[0] === "warn") ? "Stuck? Press <b>Copy report</b> and paste it into an issue on the project's GitHub page."
+                                text: app.health.some(h => h[0] === "bad" || h[0] === "warn") ? "Stuck? Press <b>Report a problem</b> to fill in a bug report on GitHub, or <b>Copy report</b> to paste it somewhere else."
                                     : "Everything looks right."
                             }
                         }

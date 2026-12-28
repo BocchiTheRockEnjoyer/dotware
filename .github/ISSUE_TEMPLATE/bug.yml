@@ -40,7 +40,7 @@ body:
     id: doctor
     attributes:
       label: Doctor report
-      description: Open **Dot Settings** → **Doctor**, press **Copy report** and paste it here.
+      description: "**Dot Settings** → **Doctor** → **Report a problem** fills this in. Or press **Copy report** there and paste it here."
       render: text
   - type: textarea
     id: error

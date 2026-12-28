@@ -4,7 +4,7 @@
 #   ok|warn|bad|info   what was checked   what was found   a fix Dot Settings can run: "" | reinstall | plasma | unit:NAME
 #                      | fx:NAME,NAME (load window effects) | script:NAME | krunner | fonts | charge | extras
 #   framework-dots-doctor            the checks
-#   framework-dots-doctor --report   the same as plain text, to paste into a bug report
+#   framework-dots-doctor --report   the same as plain text with private details removed, to paste into a bug report
 #   framework-dots-doctor --notify   a notification, only if something needs a look (Dot Settings runs it after updating)
 S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}"; state="$HOME/.local/share/framework-dots"
 
@@ -64,6 +64,14 @@ wallpaper() {
   if [ "$cost" -ge 50 ]; then say info "" "It's heavy: about $cost% of one processor core. Keep it if you like it; fewer frames per second (Dot Settings, Wallpaper) make it lighter."; fi
 }
 
+# the graphics chip and its driver, as KWin sees them (nothing else of what it can tell)
+gpu() {
+  local info r v
+  info="$(timeout 5 busctl --user call org.kde.KWin /KWin org.kde.KWin supportInformation 2>/dev/null | sed 's/\\n/\n/g')"
+  r="$(sed -n 's/^OpenGL renderer string: *//p' <<< "$info" | head -1)"; v="$(sed -n 's/^OpenGL version string: *//p' <<< "$info" | head -1)"
+  if [ -n "$r" ]; then say info "Graphics" "$r${v:+; OpenGL ${v#OpenGL }}"; fi
+}
+
 # how busy the desktop keeps the graphics chip, over two seconds. Linux counts it for each program (fdinfo), so this is
 # Plasma alone: the wallpaper and widgets, not your games or browser
 graphics() {
@@ -111,6 +119,7 @@ checks() {
   os="$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")"
   plasma="$(plasmashell --version 2>/dev/null | awk '{print $2}')"
   say info "System" "$os, Plasma ${plasma:-unknown}, Qt $(qtp --qt-version || echo unknown), ${XDG_SESSION_TYPE:-unknown session}"
+  gpu
 
   # ---- Plasma and KWin running ----
   if pgrep -u "$(id -u)" -x "$shell_re" >/dev/null; then say ok "Plasma desktop" "Running"
@@ -242,7 +251,7 @@ PY
   if [ "$count" -eq 0 ]; then say ok "Errors" "None from Dotware since Plasma started"
   else
     say warn "Errors" "$count from Dotware since Plasma started; the most frequent:"
-    head -3 <<< "$errs" | while read -r c line; do say info "" "${c}x ${line:0:200}"; done
+    head -3 <<< "$errs" | while read -r c line; do say info "" "${c}x ${line:0:${FD_CUT:-200}}"; done
   fi
 
   # ---- extras that need a password ----
@@ -251,13 +260,112 @@ PY
   if [ -n "$m" ]; then say info "Extras not installed" "$m (optional)" extras; fi
 }
 
+# The report gets pasted into public bug reports, so private details come out of it: paths to your own files, user,
+# real and host names, e-mail, IP and MAC addresses, and what web addresses carry after the "?".
+cleaner() { cat <<'PY'
+import ipaddress, os, pwd, re, socket, sys, unicodedata, urllib.parse
+
+# words Dotware and Linux use all the time: blanked only where they are plainly your name (user=X, X@, @X)
+COMMON = set("""user plasma kde kwin qt dot dots dotware framework linux arch cachyos fedora ubuntu kubuntu debian nixos
+ bazzite manjaro opensuse endeavouros localhost local desktop laptop pc computer home root system admin
+ a an am as at be by do go he hi if in is it me my no of on or so to up us we""".split())
+OWN = r"\.local/share/(?:plasma/(?:plasmoids|wallpapers)/(?:local\.|framework)|kwin/(?:effects|scripts)/framework|framework-dots(?=/))[\w.+@-]*(?:/[\w.+@-]+)*"
+
+def nfc(t): return unicodedata.normalize("NFC", t)
+
+def me():
+    """(your names, the host's names, your home folder and where it really is)"""
+    home = os.environ.get("HOME", "")
+    names, hosts, homes = [os.environ.get("USER"), os.environ.get("LOGNAME"), os.path.basename(home)], [socket.gethostname()], [home]
+    try:
+        p = pwd.getpwuid(os.getuid()); real = p.pw_gecos.split(",")[0]
+        names += [p.pw_name, real] + real.split(); homes.append(p.pw_dir)
+    except KeyError: pass
+    try:
+        with open("/etc/hostname") as f: hosts.append(f.read().strip())
+    except OSError: pass
+    homes += [os.path.realpath(h) for h in homes if h]
+    return names, hosts + [h.split(".")[0] for h in hosts], homes
+
+def paths(line, homes):
+    homes = sorted({nfc(h).rstrip("/") for h in homes if h and h.rstrip("/")}, key=len, reverse=True)
+    start = "|".join([re.escape(h) + r"(?![\w-])" for h in homes]
+                     + [r"(?<![\w.-])(?:/var)?/home/[^/\s:'\"]+", r"(?<![\w.-])(?:/var)?(?:/run)?/(?:media|mnt)(?![\w.-])",
+                        r"(?<![\w.-])/root(?![\w.-])", r"\$HOME(?!\w)", r"~[\w-]*(?=/)",
+                        # network places, and any folder that isn't the system's
+                        r"(?:smb|s?ftps?|fish|nfs|mtp|davs?|webdavs?|kdeconnect)://[^/\s]*",
+                        r"(?<![\w.~:/\])…-])/(?!(?:usr|etc|proc|sys|dev|lib\w*|s?bin|opt|nix|run|var|boot)/)[^\s/:'\"]+(?=/)"])
+    start = re.compile(r"(?:file:/*(?=/|~|\$))?(?:%s)" % start)
+    out, at = "", 0
+    while True:
+        m = start.search(line, at)
+        if not m: return out + line[at:]
+        out += line[at:m.start()] + "~"; at = m.end()
+        # Dotware's own files stay readable
+        own = re.compile("/" + OWN).match(line, at)
+        if own and ".." not in own[0] and (re.match(r"$|[:'\")\],;]", line[own.end():]) or ("." in own[0].rsplit("/", 1)[1] and line[own.end():][:1] == " ")):
+            out += own[0]; at = own.end(); continue
+        if not line.startswith("/", at): continue          # the folder itself
+        # a name may hold spaces, quotes or anything, so the rest of the line goes, all but a script error after it
+        err = re.compile(r"(?::\d+){0,2}: (?:Type|Reference|Syntax|Range)?Error: ").search(line, at)
+        out += "/…"
+        if not err: return out
+        at = err.start()
+
+def address(m):
+    try: ipaddress.ip_address(m[0].split("%")[0])
+    except ValueError: return m[0]
+    return "[address]" if m[0].count(":") > 1 and re.search(r"[0-9a-fA-F]", m[0]) else m[0]
+
+def names_out(line, names, label):
+    for n in sorted({nfc(x).strip() for x in names if x and x.strip()}, key=len, reverse=True):
+        e = re.escape(n)
+        if n.lower() in COMMON or len(n) < 2:
+            line = re.sub(r"(?i)(\b(?:user(?:name)?|host(?:name)?|logname)\s*[=:]\s*[\"']?|(?<=\w)@)%s(?![\w.-])" % e, r"\g<1>" + label, line)
+            line = re.sub(r"(?i)(?<![\w.-])%s(?=@\w|@\[)" % e, label, line)
+        elif any(ord(c) >= 0x2E80 for c in n): line = line.replace(n, label)       # written without spaces between words
+        else: line = re.sub(r"(?i)(?<![^\W_])%s(?![^\W_])" % e, label, line)
+    return line
+
+def clean(line, names, hosts, homes):
+    # these lines are Dotware's own words and version numbers
+    if re.match(r" {5}(Dotware|System|Graphics): ", line): return line
+    line = re.sub(r"\b((?!file:)[a-zA-Z][\w+.-]*://)[^/\s\"'@]*@", r"\1", line)          # name:password@
+    line = re.sub(r"\b((?!file:)[a-zA-Z][\w+.-]*://[^\s?#\"']*)[?#][^\s\"']*", r"\1?…", line)
+    for _ in range(3): line = urllib.parse.unquote(line).replace("\\/", "/")
+    line = nfc(re.sub(r"[\x00-\x1f\x7f]", " ", line))
+    line = paths(line, homes)
+    line = re.sub(r"[^\s<>\"'/\\()\[\]{}:;,=|]+@(?:[\w-]+\.)+(?!service\b|socket\b)[^\W\d_]{2,}", "[e-mail]", line)
+    line = re.sub(r"(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}([:_-]))(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])", "[address]", line)
+    line = re.sub(r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\d|\.\d)", "[address]", line)
+    line = re.sub(r"(?<![\w:.])[0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){2,7}(?:%\w+)?(?![\w:])", address, line)
+    line = names_out(line, hosts, "[host]")
+    line = names_out(line, names, "[name]")
+    return line[:240]                                       # only now, or a cut name would slip through
+
+if __name__ == "__main__":
+    text = sys.stdin.buffer.read().decode("utf-8", "replace")
+    who = me()
+    sys.stdout.buffer.write("".join(clean(l, *who) + "\n" for l in text.split("\n")[:-1]).encode("utf-8"))
+PY
+}
+
+report() {
+  echo "Dotware Doctor, $(date '+%Y-%m-%d %H:%M')"
+  FD_CUT=4000 checks | while IFS=$'\t' read -r s what found _; do
+    case "$s" in ok) s="OK  " ;; warn) s="WARN" ;; bad) s="BAD " ;; *) s="    " ;; esac
+    if [ -n "$what" ]; then echo "$s $what: $found"; else echo "$s   $found"; fi
+  done
+}
+
 case "${1:-}" in
   --report)
-    echo "Dotware Doctor, $(date '+%Y-%m-%d %H:%M')"
-    checks | while IFS=$'\t' read -r s what found _; do
-      case "$s" in ok) s="OK  " ;; warn) s="WARN" ;; bad) s="BAD " ;; *) s="    " ;; esac
-      if [ -n "$what" ]; then echo "$s $what: $found"; else echo "$s   $found"; fi
-    done ;;
+    text="$(report)"
+    if command -v python3 >/dev/null && clean="$(python3 -I -c "$(cleaner)" <<< "$text")"; then echo "$clean"
+    else   # nothing to clean it with: only the lines that can't hold anything private
+      grep -E '^(Dotware Doctor, |(OK  |WARN|BAD |    ) (Dotware|System|Graphics|Plasma desktop|Python|Widgets|Window effects|Window scripts|Volume pop-up|Services|Fonts|Charge limit): )' <<< "$text"
+      echo "       (The rest is left out: python3 is needed to take private details out of it.)"
+    fi ;;
   --notify)
     bad="$(checks | awk -F'\t' '($1 == "warn" || $1 == "bad") && $2 != "" {print $2}')"
     [ -n "$bad" ] || exit 0

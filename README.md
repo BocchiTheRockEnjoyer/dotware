@@ -159,7 +159,7 @@ since installing stay, and so do packages the extras installed (it lists them fo
 | Moving wallpaper is frozen | It pauses behind windows; move or minimise them. Check **Pause on battery** too |
 | A video, web page or scene doesn't show | **Dot Settings** → **Wallpaper** says why. Often Qt Multimedia or Qt WebEngine is missing |
 
-Still stuck? In **Dot Settings** → **Doctor**, press **Copy report**, then [open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose).
+Still stuck? In **Dot Settings** → **Doctor**, press **Report a problem**: it fills in a bug report for you to read before anything is posted. Or press **Copy report**, then [open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose).
 
 ## FAQ
 

@@ -21,6 +21,8 @@ code() {
   files -name '*.py' >> "$list"
   python3 -I - "$list" <<'P' || fail "a file above"
 import ast, json, os, sys, xml.etree.ElementTree as xml
+try: import yaml        # GitHub's own forms and checks
+except ImportError: yaml = None; print("(PyYAML isn't here, so the .yml files weren't read)")
 bad = 0
 def check(read, f):
     global bad
@@ -33,6 +35,7 @@ for top, dirs, names in os.walk("."):
         f = os.path.join(top, n)
         if n.endswith(".json"): check(json.loads, f)
         elif n.endswith((".xml", ".svg")) and not os.path.islink(f): check(xml.fromstring, f)
+        elif n.endswith((".yml", ".yaml")) and yaml: check(yaml.safe_load, f)
 sys.exit(bad)
 P
   rm -f "$list"

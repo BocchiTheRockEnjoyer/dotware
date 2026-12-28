@@ -21,7 +21,7 @@ jobs:
           - name: Arch
             image: archlinux:latest
             what: code
-            get: pacman -Syu --noconfirm --needed plasma-workspace kconfig qt6-declarative qt6-tools python python-gobject shellcheck fontconfig diffutils
+            get: pacman -Syu --noconfirm --needed plasma-workspace kconfig qt6-declarative qt6-tools python python-gobject python-yaml shellcheck fontconfig diffutils
           - name: Fedora
             image: fedora:latest
             what: install
