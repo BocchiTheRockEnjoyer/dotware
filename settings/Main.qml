@@ -159,6 +159,7 @@ QQC2.ApplicationWindow {
         titlebars: ["Dotted title bars", "Installs KDE's Aurorae engine, and switches the dotted title bars on."],
         charge: ["Battery charge limit", "A udev rule, so the battery pop-up can stop charging at 80%. On a Framework laptop, also a kernel option that turns on the kernel's standard charge limit."],
         speakers: ["EasyEffects", "Installs EasyEffects, for speaker presets."],
+        web: ["Web page and scene wallpapers", "Adds Qt WebEngine, which plays them, and ffmpeg, for pictures of your videos."],
         fastfetch: ["fastfetch", "Installs the program that shows your computer's details in the terminal."],
         touchpad: ["Haptic touchpad", "A udev rule, so Dot Settings can set the touchpad's click force and haptic strength."]
     })

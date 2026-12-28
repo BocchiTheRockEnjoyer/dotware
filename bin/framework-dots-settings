@@ -173,6 +173,8 @@ def find_qml():   # the same places as find_qml in common.sh
     try:
         if q and " 6." in subprocess.run([q, "--version"], capture_output=True, text=True, timeout=2).stdout: return q
     except (OSError, subprocess.SubprocessError): pass
+    q = BIN + "framework-dots-qml"
+    if has(q) and quiet(q, "--there") == 0: return q
 
 
 # ---- one window ----
@@ -674,6 +676,10 @@ def qt_pkg(module):
     return "qt6-" + part + ("-imports" if "suse" in ids else "")
 
 def qt_has(module, message):
+    if nixos():       # (Plasma there brings Qt Multimedia itself)
+        if module == "QtWebEngine" and "web" in out("bash", HELPER, "--check").split():
+            raise Fail("Web pages and scenes need Qt WebEngine. Dot Settings, Updates, Extras adds it.")
+        return
     qml = [d for p in ("/usr/lib/qt6/qml", "/usr/lib64/qt6/qml", "/usr/lib/*/qt6/qml") for d in glob.glob(p)]
     if qml and not any(has(d + "/" + module) for d in qml): raise Fail(message % qt_pkg(module))
 
@@ -2646,7 +2652,7 @@ def remove():
 
 
 # ---- the extras that need your password (system-extras.sh) ----
-EXTRAS, HELPER = ("dictation", "typing", "fan", "glass", "titlebars", "charge", "speakers", "touchpad", "fastfetch"), STATE + "/system-extras.sh"
+EXTRAS, HELPER = ("dictation", "typing", "fan", "glass", "titlebars", "charge", "speakers", "touchpad", "fastfetch", "web"), STATE + "/system-extras.sh"
 
 def glass():
     """the glass Dolphin, once Kvantum is installed: Dolphin's own wrapper, and our Kvantum style if you haven't picked one"""

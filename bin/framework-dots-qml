@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Dotware: Qt 6's qml program on NixOS, which has one with Plasma but not among your programs. Plasma's own start-up program
+# names the one it was built with and every folder its parts are in, so both are read from there.
+#   framework-dots-qml --there     says whether there is one      framework-dots-qml ARGUMENTS     runs it
+shell="$(readlink -f "$(command -v plasmashell)")"
+case "$shell" in /nix/store/*) ;; *) exit 127 ;; esac
+parts() { grep -aoE "/nix/store/[a-z0-9]{32}-[^/:'\" ]+/lib/qt-6/$1" "$shell" | awk '!had[$0]++' | paste -sd: -; }
+qml="$(grep -aoE "/nix/store/[a-z0-9]{32}-qtdeclarative-6[^/:'\" ]*" "$shell" | head -1)/bin/qml"
+[ -x "$qml" ] || exit 127
+[ "${1:-}" != --there ] || exit 0
+NIXPKGS_QT6_QML_IMPORT_PATH="$(parts qml)${NIXPKGS_QT6_QML_IMPORT_PATH:+:$NIXPKGS_QT6_QML_IMPORT_PATH}"
+QT_PLUGIN_PATH="$(parts plugins)${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+export NIXPKGS_QT6_QML_IMPORT_PATH QT_PLUGIN_PATH
+exec "$qml" "$@"

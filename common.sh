@@ -12,7 +12,7 @@ OLD_KITTY=a687bc540153b51bceec08a7db95a2af2a0d7278e399cebcbac0e692db7b52d4      
 TOOLS="claude-usage framework-dots-mode framework-dots-accent framework-dots-search framework-dots-bookmarks framework-dots-recent
   framework-dots-picks framework-dots-peek framework-dots-find framework-dots-apps framework-dots-clipboard framework-dots-rates framework-dots-answer framework-dots-battery-report
   framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings
-  framework-dots-doctor framework-dots-beat framework-dots-touchpad framework-dots-wallaccent"
+  framework-dots-doctor framework-dots-beat framework-dots-touchpad framework-dots-wallaccent framework-dots-qml"
 # our Plasma widgets, without the "local." in front (dotdense: an old one, now a setting of dotboard)
 WIDGETS="dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotmenu dotweather
   dotcalendar dotcountdown dotnotes dotphone dotsystem dotvisual dotlyrics dotdense dotnetwork dotdictate claudeusage"
@@ -212,8 +212,9 @@ find_qml() {         # Qt 6's qml program: its usual names and places, then Qt's
       "$(qtpaths6 --query QT_INSTALL_BINS 2>/dev/null || echo /nonexistent)/qml"; do
     if command -v "$q" >/dev/null; then echo "$q"; return 0; fi
   done
-  q="$(command -v qml)" || return 0
-  case "$(timeout 2 "$q" --version 2>&1)" in *" 6."*) echo "$q" ;; esac   # an older Qt's qml can't open these windows
+  # an older Qt's qml can't open these windows
+  if q="$(command -v qml)"; then case "$(timeout 2 "$q" --version 2>&1)" in *" 6."*) echo "$q"; return 0 ;; esac; fi
+  for q in "$here/bin/framework-dots-qml" "$HOME/.local/bin/framework-dots-qml"; do if [ -x "$q" ] && "$q" --there; then echo "$q"; return 0; fi; done
 }
 qml_program() {      # Qt's qml program, if there's a desktop to open a window on. Not over SSH.
   [ -z "${FD_ANSWERS:-}${FD_TEST:-}${SSH_CONNECTION:-}" ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || return 0
@@ -222,7 +223,8 @@ qml_program() {      # Qt's qml program, if there's a desktop to open a window o
 window_icon() {      # $1: the qml program. KWin gives a window the icon of the menu entry with its name, so it has one while it's open
   local f
   for f in "$here/icons/hicolor/dotware.svg" "$here/installer/dotware.svg"; do [ ! -f "$f" ] || { cp "$f" "$gdir/dotware.svg"; break; }; done
-  gicon="$S/applications/framework.dots.install.$(basename "$(readlink -f "$(command -v "$1")")").desktop"; mkdir -p "$S/applications"
+  f="$(basename "$(readlink -f "$(command -v "$1")")")"; [ "$f" != framework-dots-qml ] || f=qml
+  gicon="$S/applications/framework.dots.install.$f.desktop"; mkdir -p "$S/applications"
   printf '[Desktop Entry]\nType=Application\nName=Dotware\nExec=true\nIcon=%s\nNoDisplay=true\n' "$gdir/dotware.svg" > "$gicon" || true
 }
 window_gone() { rm -rf "$gdir"; [ -z "$gicon" ] || rm -f "$gicon"; }

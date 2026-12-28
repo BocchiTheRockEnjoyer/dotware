@@ -15,6 +15,8 @@
 #                   desktop session's user may use the touchpad's raw device, like a game controller's)
 #       speakers    installs EasyEffects and the LSP plugins it uses, for the Framework Laptop 13 Pro speaker preset
 #       fastfetch   installs fastfetch, which shows your computer's details in the terminal
+#       web         (NixOS only; elsewhere they're ordinary packages) adds Qt WebEngine for web page and scene wallpapers, and
+#                   ffmpeg for pictures of your videos
 #   system-extras.sh --remove-rules          (as root) takes the udev rules (and an older version's kernel option) out again. Packages stay: other apps may use them.
 # FD_EXTRAS_DRY=1 prints what it would do instead of doing it; FD_EXTRAS_MISSING="a b" pretends those are missing (tests).
 set -u
@@ -58,6 +60,7 @@ if [ "${1:-}" = --check ]; then
     qt_plugin styles/libkvantum.so || m="$m glass"
     qt_plugin '*/org.kde.kwin.aurorae.so' || m="$m titlebars"
     command -v fastfetch >/dev/null || m="$m fastfetch"
+    [ "$pm" != nix ] || { command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null && qt_plugin ../qml/QtWebEngine; } || m="$m web"
   fi
   echo "${m# }"; exit 0
 fi
@@ -70,6 +73,7 @@ if [ "${1:-}" = --nix ]; then
   for x in "$@"; do case "$x" in
     dictation) p="$p whisper-cpp ydotool wl-clipboard" ;; glass) p="$p kdePackages.qtstyleplugin-kvantum" ;; titlebars) p="$p kdePackages.aurorae" ;;
     speakers) p="$p easyeffects" ;; fastfetch) p="$p fastfetch" ;;
+    web) p="$p kdePackages.qtwebengine ffmpeg" ;;
     typing) r="$r
       KERNEL==\"uinput\", SUBSYSTEM==\"misc\", TAG+=\"uaccess\", OPTIONS+=\"static_node=uinput\"" ;;
     touchpad) r="$r
