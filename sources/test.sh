@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Dotware: the checks GitHub runs on every change (.github/workflows/check.yml). They run here too, and leave your own setup alone.
+#   sources/test.sh code      every script, widget and settings file can be read, and the shared copies match
+#   sources/test.sh install   installs, updates and uninstalls in a throwaway home folder, without a desktop
+#   sources/test.sh           both
+# What it can't check: how things look, and anything that needs Plasma running.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+bad=0
+fail() { echo "FAILED: $*"; bad=1; }
+files() { find . -path ./.git -prune -o -type f "$@" -print; }
+
+code() {
+  local f q lint="" list; list="$(mktemp)"
+  while read -r f; do
+    q="$(head -c 60 "$f" | head -1 | tr -d '\0')"
+    if [[ "$f" = *.sh || "$q" = '#!'*bash* ]]; then
+      { bash -n "$f" || fail "$f"; shellcheck -s bash -S warning -e SC2034,SC2154 "$f" || fail "$f (shellcheck)"; } >&2
+    elif [[ "$q" = '#!'*python3* ]]; then echo "$f"; fi
+  done < <(files -not -name '*.svg' -not -name '*.qml') > "$list"
+  files -name '*.py' >> "$list"
+  python3 -I - "$list" <<'P' || fail "a file above"
+import ast, json, os, sys, xml.etree.ElementTree as xml
+bad = 0
+def check(read, f):
+    global bad
+    try: read(open(f, encoding="utf-8").read())
+    except Exception as e: bad = 1; print("%s: %s" % (f, e))
+for f in sorted(set(open(sys.argv[1]).read().split("\n")) - {""}): check(ast.parse, f)
+for top, dirs, names in os.walk("."):
+    dirs[:] = [d for d in dirs if d != ".git"]
+    for n in names:
+        f = os.path.join(top, n)
+        if n.endswith(".json"): check(json.loads, f)
+        elif n.endswith((".xml", ".svg")) and not os.path.islink(f): check(xml.fromstring, f)
+sys.exit(bad)
+P
+  rm -f "$list"
+  for q in qmllint6 qmllint-qt6 /usr/lib/qt6/bin/qmllint /usr/lib64/qt6/bin/qmllint; do if command -v "$q" >/dev/null; then lint="$q"; break; fi; done
+  if [ -n "$lint" ]; then
+    # only whether it can be read: the rest needs Plasma's own parts
+    while read -r f; do grep -E '\[syntax' <<< "$("$lint" "$f" 2>&1)" && fail "$f"; done < <(files -name '*.qml')
+  else echo "(qmllint isn't here, so the .qml files weren't read)"; fi
+  bash sources/check-copies.sh || fail "shared copies"
+}
+
+install() {
+  local t f h
+  t="$(mktemp -d)"; h="$t/home"; mkdir -p "$h/.config/kitty" "$t/run"; chmod 700 "$t/run"
+  # things of yours that have to come back the same
+  echo 'font_size 12' > "$h/.config/kitty/kitty.conf"; printf '[General]\nColorScheme=BreezeDark\n' > "$h/.config/kdeglobals"
+  printf '[Plugins]\nblurEnabled=false\n' > "$h/.config/kwinrc"; echo 'mine' > "$h/notes.txt"
+  cp -a "$h" "$t/before"
+  # its own home, and no way to the desktop you may be running this on
+  away() { env -i HOME="$h" USER="$(id -un)" PATH=/usr/bin:/bin LANG=C.UTF-8 FD_TEST=1 FD_TOUR=no FD_SUDO='echo ASKED' FD_PKEXEC='echo ASKED' FD_EXTRAS_MISSING='' \
+    XDG_RUNTIME_DIR="$t/run" DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent QT_QPA_PLATFORM=offscreen "$@" < /dev/null > "$t/log" 2>&1; }
+  there() {
+    for f in bin/*; do [ -x "$h/.local/bin/${f#bin/}" ] || fail "$1: ${f#bin/} isn't there"; done
+    for f in plasmoids/*/; do f="$(basename "$f")"; [ -f "$h/.local/share/plasma/plasmoids/$f/metadata.json" ] || fail "$1: $f isn't there"; done
+  }
+  if away bash install.sh --yes; then there "install"; else tail -30 "$t/log"; fail "install"; fi
+  if away bash install.sh --yes; then there "update"; else tail -30 "$t/log"; fail "update"; fi
+  if away bash "$h/.local/share/framework-dots/uninstall.sh" --yes; then
+    while read -r f; do cmp -s "$t/before/$f" "$h/$f" || fail "uninstall changed or lost $f"; done < <(cd "$t/before" && find . -type f)
+    # empty settings files are KDE's doing; the backup is on purpose
+    while read -r f; do [ -e "$t/before/$f" ] || fail "uninstall left $f"; done \
+      < <(cd "$h" && find . \( -path ./.cache -o -path './.local/share/framework-dots-backup-*' \) -prune -o \( -type l -o -type f -size +0 \) -print)
+  else tail -30 "$t/log"; fail "uninstall"; fi
+  rm -rf "$t"
+}
+
+case "${1:-}" in code) code ;; install) install ;; "") code; install ;; *) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 2 ;; esac
+[ "$bad" = 0 ] && echo "All good."
+exit "$bad"

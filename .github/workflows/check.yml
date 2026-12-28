@@ -1,0 +1,43 @@
+# Runs sources/test.sh on every change and pull request. It can read the code and nothing else: no passwords, no writing.
+name: Checks
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Arch
+            image: archlinux:latest
+            what: code
+            get: pacman -Syu --noconfirm --needed plasma-workspace kconfig qt6-declarative qt6-tools python python-gobject shellcheck fontconfig diffutils
+          - name: Fedora
+            image: fedora:latest
+            what: install
+            get: dnf -y --setopt=install_weak_deps=False install plasma-workspace kf6-kconfig qt6-qtdeclarative-devel qt6-qttools python3 python3-gobject fontconfig diffutils findutils
+    container: ${{ matrix.image }}
+    steps:
+      - name: Get Plasma's tools
+        run: ${{ matrix.get }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the code
+        if: matrix.what == 'code'
+        run: sources/test.sh code
+      - name: Install, update and uninstall
+        run: |
+          useradd -m tester
+          chmod -R a+rX .
+          su tester -c 'bash sources/test.sh install'
