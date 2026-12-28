@@ -256,6 +256,7 @@ QQC2.ApplicationWindow {
         bin:    ["..###..", "#######", ".#...#.", ".#.#.#.", ".#.#.#.", ".#...#.", ".#####."],
         key:    ["..###..", "..#.#..", "..###..", "...#...", "...##..", "...#...", "...##.."],
         star:   ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "#.....#"],
+        film:   ["##.....", "####...", "######.", "#######", "######.", "####...", "##....."],
         list:   ["#.#####", ".......", "#.#####", ".......", "#.#####"]
     })
     // a button with a dotted icon
@@ -367,6 +368,11 @@ QQC2.ApplicationWindow {
         if (sortBy === "new") return list.slice().sort((a, b) => (b.added || 0) - (a.added || 0))
         return kind === "fav" ? list : list.filter(f => isFav(f.file)).concat(list.filter(f => !isFav(f.file)))
     }
+    // one you added yourself, off the list; its file stays
+    function forget(file) {
+        filmsFound = filmsFound.filter(f => f.file !== file); films = films.filter(f => f.file !== file)
+        run(tool + " forget " + quote(file), (code, out, err) => { if (code !== 0) message = err.trim() || "That didn't work." })
+    }
     function sortFilms(by) { sortPicked = by; films = sorted(filmsFound); run(tool + " set picker.sort " + by) }
     // asked once the list is up: the first time it takes a few seconds
     function loadHeavy() { run(tool + " heavy", (code, out) => { if (code === 0) try { heavy = JSON.parse(out) } catch (e) {} }) }
@@ -463,7 +469,7 @@ QQC2.ApplicationWindow {
         id: filmBox
         anchors.centerIn: parent; width: Math.min(app.width - 60, 780); height: app.height - 70
         modal: true; padding: 14
-        title: !app.filmsRead ? "Looking…" : app.kind === "fav" ? "Your favourites (" + app.favs.length + ")" : "Your Wallpaper Engine " + ({ web: "web pages (", scene: "scenes (" }[app.kind] || "videos (") + app.films.length + ")"
+        title: !app.filmsRead ? "Looking…" : app.kind === "fav" ? "Your favourites (" + app.favs.length + ")" : "Your " + ({ web: "web pages (", scene: "scenes (" }[app.kind] || "videos (") + app.films.length + ")"
         contentItem: ColumnLayout {
             spacing: 10
             RowLayout {
@@ -517,6 +523,7 @@ QQC2.ApplicationWindow {
                                 source: app.link(fd.modelData.preview); fillMode: Image.PreserveAspectCrop; clip: true
                                 asynchronous: true; sourceSize.width: 320
                             }
+                            DotGlyph { anchors.centerIn: parent; visible: !fd.modelData.preview && !fd.gone; rows: app.glyphs.film; dot: 5; color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.3) }
                             QQC2.Label { anchors.centerIn: parent; visible: fd.gone; text: "File is gone"; font.pixelSize: 12; font.bold: true }
                         }
                         RowLayout {
@@ -533,6 +540,19 @@ QQC2.ApplicationWindow {
                         }
                     }
                     onClicked: if (!gone) { filmBox.close(); app.setFilm(app.filmKeys[what], modelData.file) }
+                    QQC2.AbstractButton {
+                        id: off
+                        z: 2; x: 8; y: 8; width: 26; height: 26
+                        visible: app.kind !== "fav" && fd.modelData.own === true
+                        focusPolicy: Qt.StrongFocus; hoverEnabled: true
+                        Accessible.name: "Take off this list: " + fd.modelData.title
+                        QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Take off this list (the file stays)"
+                        onClicked: app.forget(fd.modelData.file)
+                        Keys.onReturnPressed: clicked()
+                        onActiveFocusChanged: if (activeFocus) filmGrid.positionViewAtIndex(fd.index, GridView.Contain)
+                        background: Rectangle { radius: width / 2; color: "#000000"; opacity: off.hovered || off.visualFocus ? 0.85 : 0.45; border.width: off.visualFocus ? 2 : 0; border.color: app.accent }
+                        contentItem: Item { DotGlyph { anchors.centerIn: parent; rows: app.glyphs.bin; dot: 2.4; color: "#ffffff"; opacity: off.hovered || off.visualFocus ? 1 : 0.6 } }
+                    }
                     // which playlists this favourite is in (only once there is one)
                     QQC2.AbstractButton {
                         id: inLists

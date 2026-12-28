@@ -167,6 +167,8 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 
 **My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video**. Pick one of your Wallpaper Engine videos or any other video
 file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own, with four steps of dot density. Its sound is off until you turn it on, and then has its own **Volume**.
+Videos, pages and scenes you choose
+or drop yourself join that list, with a picture taken from the video (needs ffmpeg); the bin on one takes it off the list and leaves the file alone.
 **Same loudness** (on unless you turn it off) measures each video once and turns quiet ones up and loud ones down, so they all play about equally loud,
 with Volume on top; it needs ffmpeg. It
 pauses behind windows that cover the desktop and while the screen is locked; **Pause on battery** is a switch. It needs Qt Multimedia

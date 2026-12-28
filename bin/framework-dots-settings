@@ -17,7 +17,8 @@ from a terminal:
   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
   framework-dots-settings problem              what a bug report gets filled in with, private details removed (JSON)
   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
-  framework-dots-settings videos | webpages | scenes    the video, web page or scene wallpapers you have in Wallpaper Engine
+  framework-dots-settings videos | webpages | scenes    the ones you've added yourself, and the ones you have in Wallpaper Engine
+  framework-dots-settings forget FILE          takes one you added off that list (the file stays)
   framework-dots-settings fav list | fav add|remove FILE      your favourite videos, web pages and scenes
   framework-dots-settings drop [--check] FILE...   the first FILE that can be a wallpaper becomes it: a video, web page, scene
                                                or Wallpaper Engine folder (--check only says which)
@@ -753,7 +754,7 @@ def video_check(path):
 
 def video(path):
     """My video: shows this file, on every screen"""
-    show("Video", video_check(path))
+    path = video_check(path); show("Video", path); mine_add(path)
 
 def home_folder(folder):
     """your home folder, one it's in, or one of its own (Documents, say): more than a page or scene should get (web.py refuses these too)"""
@@ -773,7 +774,7 @@ def web_check(path):
 
 def web_page(path):
     """a web page as the wallpaper, on every screen"""
-    show("Web", web_check(path))
+    path = web_check(path); show("Web", path); mine_add(path)
 
 def scene_check(path):
     path = os.path.realpath(os.path.expanduser(path)); folder = os.path.dirname(path)
@@ -786,7 +787,7 @@ def scene_check(path):
 
 def scene(path):
     """one of Wallpaper Engine's scenes as the wallpaper, on every screen"""
-    show("Scene", scene_check(path))
+    path = scene_check(path); show("Scene", path); mine_add(path)
 
 def steam_libs():
     libs = set()
@@ -809,6 +810,59 @@ def engine_list(kind, endings):
     when = added([v["file"] for v in found])
     for v in found: v["added"] = when.get(v["file"], 0)
     return sorted(found, key=lambda v: v["title"].lower())
+
+# ---- files of your own ----
+# What you choose or drop that isn't Wallpaper Engine's is remembered, so it's in the list the next time. The latest come last.
+MINE, MINE_MAX = CONF + "/wallpaper-files.json", 200
+
+def engines(path): return "/steamapps/workshop/content/431960/" in os.path.realpath(path)
+
+def mine_read():
+    """[file]; before there's a list: the ones whose settings are remembered"""
+    try: d = json.loads(read(MINE)) if has(MINE) else list(setups_read())
+    except (ValueError, RecursionError): d = []
+    return [f for f in d if isinstance(f, str) and f.isprintable() and os.path.isabs(f) and kind_of(f) and not engines(f)] if isinstance(d, list) else []
+
+def mine_add(path):
+    if engines(path): return
+    old = mine_read(); real = os.path.realpath(path)
+    new = [f for f in old if os.path.realpath(f) != real] + [path]
+    if new != old or not has(MINE): write(MINE, json.dumps(new[-MINE_MAX:], indent=1) + "\n")
+
+def mine_remove(path):
+    """out of the list; the file itself stays"""
+    with shuffle_lock():
+        write(MINE, json.dumps([f for f in mine_read() if os.path.realpath(f) != os.path.realpath(os.path.expanduser(path))], indent=1) + "\n")
+
+def mine_list(kind):
+    """yours of a kind, as engine_list has them, the latest first"""
+    files = [f for f in reversed(mine_read()) if kind_of(f) == kind and os.path.isfile(f)]
+    when = added(files)
+    import concurrent.futures          # (here: it takes longer to load than most commands take to run)
+    with concurrent.futures.ThreadPoolExecutor(4) as pool: pictures = list(pool.map(fav_preview, files))
+    return [{"title": film_title(f)[:200], "file": f, "preview": p, "added": when.get(f, 0), "own": True} for f, p in zip(files, pictures)]
+
+THUMBS, THUMBS_MAX = STATE + "/thumbs", 300
+def thumb(path):
+    """a picture out of a video (needs ffmpeg), made once until the file changes; an empty one means it couldn't be"""
+    try: s = os.stat(path)
+    except (OSError, ValueError): return ""
+    p = THUMBS + "/" + hashlib.sha1(("%s\0%d\0%d" % (os.path.realpath(path), s.st_mtime_ns, s.st_size)).encode("utf-8", "replace")).hexdigest() + ".jpg"
+    if has(p): return p if os.path.getsize(p) else ""
+    if not shutil.which("ffmpeg") or not os.path.isfile(path): return ""
+    os.makedirs(THUMBS, exist_ok=True); tmp = "%s.%d.tmp" % (p, os.getpid())
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-show_entries", "format=duration", "-of", "csv=p=0",
+                            "file:" + path], capture_output=True, timeout=5)
+        try: at = max(0, min(float(r.stdout) / 5, 60))        # a little way in: the start is often black, or a logo
+        except ValueError: at = 0
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file", "-ss", "%.2f" % at, "-i", "file:" + path, "-map", "0:v:0", "-an",
+                        "-vf", "thumbnail=24,scale=640:-2", "-frames:v", "1", "-f", "mjpeg", "-y", "file:" + tmp], capture_output=True, timeout=8)
+    except (OSError, subprocess.SubprocessError): pass
+    if not has(tmp): open(tmp, "w").close()
+    os.replace(tmp, p)
+    for old in sorted(glob.glob(glob.escape(THUMBS) + "/*.jpg"), key=os.path.getmtime)[:-THUMBS_MAX]: os.remove(old)
+    return p if os.path.getsize(p) else ""
 
 def added(files):
     """{file: when it came to this computer}: when its Wallpaper Engine folder was made (without one, the file), or
@@ -839,13 +893,13 @@ def video_size(path):
     except (OSError, subprocess.SubprocessError, ValueError, LookupError, TypeError, AttributeError, ArithmeticError, RecursionError): return [0, 0, 0]
 
 def heavy():
-    """{file: its size and frame rate} for your heavy videos, Wallpaper Engine's and favourites"""
+    """{file: its size and frame rate} for your heavy videos: Wallpaper Engine's, the ones you added and favourites"""
     if not shutil.which("ffprobe"): return print("{}")
     try: kept = json.loads(read(PROBED) or "{}")
     except (ValueError, RecursionError): kept = {}
     if not isinstance(kept, dict): kept = {}
     stamps = {}
-    for f in [v["file"] for v in engine_list("video", VIDEOS)] + [f["file"] for f in favs_read() if f["kind"] == "video"]:
+    for f in [v["file"] for v in engine_list("video", VIDEOS)] + [f for f in mine_read() if kind_of(f) == "video"] + [f["file"] for f in favs_read() if f["kind"] == "video"]:
         try: s = os.stat(f); stamps[f] = [s.st_mtime_ns, s.st_size]
         except (OSError, ValueError): pass
     def known(f):
@@ -1037,7 +1091,11 @@ def favs_read():
 def favs_there(): return [f for f in favs_read() if os.path.isfile(f["file"])]
 
 def fav_preview(path):
-    """the maker's picture, named in Wallpaper Engine's project.json: only one in that wallpaper's own folder"""
+    """the maker's picture, or one out of the video"""
+    return maker_preview(path) or (thumb(path) if kind_of(path) == "video" else "")
+
+def maker_preview(path):
+    """named in Wallpaper Engine's project.json: only one in that wallpaper's own folder"""
     folder = os.path.dirname(path)
     for up in (folder, os.path.dirname(folder), os.path.dirname(os.path.dirname(folder))):
         try:
@@ -2820,9 +2878,10 @@ def main(a):
     elif cmd == "speakers":
         now, names = speakers(); print("speakers=" + now)
         if names is not None: print("speakers.list=" + "|".join(names))
-    elif cmd == "videos": print(json.dumps(engine_list("video", VIDEOS)))
-    elif cmd == "scenes": print(json.dumps(engine_list("scene", SCENES)))
-    elif cmd == "webpages": print(json.dumps(engine_list("web", (".html", ".htm"))))
+    elif cmd == "videos": print(json.dumps(mine_list("video") + engine_list("video", VIDEOS)))
+    elif cmd == "scenes": print(json.dumps(mine_list("scene") + engine_list("scene", SCENES)))
+    elif cmd == "webpages": print(json.dumps(mine_list("web") + engine_list("web", (".html", ".htm"))))
+    elif cmd == "forget" and len(a) == 2: mine_remove(arg)
     elif cmd == "fav" and (arg, len(a)) in (("list", 2), ("add", 3), ("remove", 3)): fav(arg, a[2] if len(a) > 2 else "")
     elif cmd == "drop" and len(a) > (2 if arg == "--check" else 1): drop(a[2 if arg == "--check" else 1:], arg == "--check")
     elif cmd == "drop": print("Use: drop [--check] FILE...", file=sys.stderr); return 2
