@@ -709,7 +709,7 @@ rm -f "$HOME/.local/bin/framework-dots-symbols" "${XDG_CACHE_HOME:-$HOME/.cache}
 settings() { XDG_DATA_HOME="$S" XDG_CONFIG_HOME="$C" "$HOME/.local/bin/framework-dots-settings" "$@" || true; }
 # Glass Dolphin: our Kvantum style, used by Dolphin only (needs the kvantum package; other apps keep their look)
 put "$here/kvantum/FrameworkDots" "$C/Kvantum"; put "$here/kvantum/FrameworkDotsLight" "$C/Kvantum"
-kvp=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && kvp=1; done
+kvp=""; if qt_plugin styles/libkvantum.so; then kvp=1; fi
 # (not if you've taken its part out since)
 [ -z "$kvp" ] || { [ -z "$fresh" ] && [ -e "$state/kvantum" ] && [ ! -e "$HOME/.local/bin/dolphin" ]; } || settings glass
 
@@ -848,7 +848,7 @@ put "$here/tabbox/framework_dots" "$S/kwin/tabbox"
 mkdir -p "$S/org.kde.syntax-highlighting/themes"; cp "$here"/kate/*.theme "$S/org.kde.syntax-highlighting/themes/"
 # Title bars: need KDE's Aurorae engine, which some systems don't install
 for x in "" -light; do put "$here/aurorae/framework-dots$x" "$S/aurorae/themes"; done
-deco=y; if [ -z "$(find /usr/lib /usr/lib64 -name 'org.kde.kwin.aurorae.so' 2>/dev/null | head -1)" ]; then
+deco=y; if ! qt_plugin '*/org.kde.kwin.aurorae.so'; then
   deco=n; echo "Skipping the dotted title bars: KDE's Aurorae engine isn't installed."
   for x in "" light.; do sed -i 's/^library=org.kde.kwin.aurorae$/library=org.kde.breeze/; s/^theme=__aurorae__svg__framework-dots.*$/theme=Breeze/' "$S/plasma/look-and-feel/framework.dots.${x}desktop/contents/defaults"; done
 fi

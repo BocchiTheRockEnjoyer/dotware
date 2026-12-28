@@ -44,6 +44,18 @@ each_setting() {
   "$1" kdeglobals KDE DefaultLightLookAndFeel $L $D
 }
 
+# Is this Qt 6 plugin installed? "$1" is its place in the plugins folder, and may have a * in it. NixOS has that folder in a
+# profile, and names the profiles' ones in QT_PLUGIN_PATH.
+qt_plugin() {
+  local d f more; IFS=: read -ra more <<< "${QT_PLUGIN_PATH:-}"
+  for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins "${more[@]}" \
+           /run/current-system/sw/lib/qt-6/plugins "/etc/profiles/per-user/${USER:-}/lib/qt-6/plugins" "$HOME/.nix-profile/lib/qt-6/plugins"; do
+    # shellcheck disable=SC2086  # the * is meant
+    for f in "$d"/$1; do [ -z "$d" ] || [ ! -e "$f" ] || return 0; done
+  done
+  return 1
+}
+
 # Reads a key from one file only, ignoring system defaults. Fails if it isn't set there.
 ini() {
   [ -f "$1" ] || return 1
