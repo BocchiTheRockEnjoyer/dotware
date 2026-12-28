@@ -111,12 +111,13 @@
     // Music: 64 notes, for the left and the right
     window.wallpaperRegisterAudioListener = function (f) { if (typeof f === "function") ears.push(f); else ears = []; open() }
     function hear(notes) { ears.forEach(function (f) { try { f(notes.slice()) } catch (e) { console.error(e) } }) }
-    var wanted = false
+    var wanted = false, misses = 0
     function open() {
         if (wanted && ears.length && !source) {
             source = new EventSource(DOTWARE.music)
-            source.onmessage = function (m) { var n = m.data.split(",").map(function (v) { return v / 100 }); hear(n.concat(n)) }
-            source.onerror = function () { source.close(); source = null; hear(silent) }
+            source.onmessage = function (m) { misses = 0; var n = m.data.split(",").map(function (v) { return v / 100 }); hear(n.concat(n)) }
+            // the sound tap can stop (the sound server started again, say): asks for another a few times
+            source.onerror = function () { source.close(); source = null; hear(silent); if (++misses < 5) setTimeout(open, 3000) }
         } else if (!wanted && source) { source.close(); source = null; hear(silent) }
     }
     // you changed some in Dot Settings: the page hears about those only, as in Wallpaper Engine
@@ -215,7 +216,7 @@
         if (what === "input") Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, a + Math.max(0, Math.min(1, (x - r.left) / r.width)) * (b - a))
         el.dispatchEvent(new Event(what, { bubbles: true }))
     }
-    window.dotware = { change: change, fps: rate, point: point, press: press, blank: blank, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
+    window.dotware = { change: change, fps: rate, point: point, press: press, blank: blank, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; misses = 0; open() } };
 
     // The song playing (Song.qml sends it): its name, cover, the cover's colours, whether it's paused and how far along it is
     var hearers = {}, said = {}, song = { state: 0 }, Picture = window.Image, picture = 0

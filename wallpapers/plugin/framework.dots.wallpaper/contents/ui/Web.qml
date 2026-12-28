@@ -68,7 +68,7 @@ Item {
         x.open("GET", what); x.send()
     }
 
-    function stop() { dial.stop(); look.stop(); later.stop(); web.base = ""; cost = -1; if (helper.running) helper.disconnectSource(helper.running); helper.running = "" }
+    function stop() { dial.stop(); look.stop(); later.stop(); port = 0; web.base = ""; cost = -1; if (helper.running) helper.disconnectSource(helper.running); helper.running = "" }
     // hands the page its settings again, once it's there to hear it
     property bool stale: false
     property int asked: 0
@@ -114,11 +114,12 @@ Item {
     // after a failure, the dots stay until the page is really there
     function retry() { crashes = 0; start() }
     readonly property bool trying: helper.running !== "" || later.running
-    onPageChanged: again.restart()
-    onOnlineChanged: again.restart()
+    onPageChanged: { again.interval = 50; again.restart() }
+    // (losing the internet can be the first step of a change to another wallpaper: not a new start just before that one's here)
+    onOnlineChanged: { again.interval = online ? 50 : 700; again.restart() }
     onFpsChanged: again.restart()
     onMayHearChanged: again.restart()
-    Timer { id: again; interval: 50; onTriggered: web.retry() }        // once, however many of these change together
+    Timer { id: again; interval: 50; onTriggered: { interval = 50; web.retry() } }        // once, however many of these change together
     Component.onDestruction: stop()
 
     P5Support.DataSource {

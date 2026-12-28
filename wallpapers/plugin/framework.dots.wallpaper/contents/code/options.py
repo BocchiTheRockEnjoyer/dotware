@@ -28,11 +28,6 @@ def private(folder):
     return (home + "/").startswith(folder.rstrip("/") + "/") or os.path.dirname(folder) == home
 
 
-def number(text):
-    n = float(text)
-    return n if abs(n) < 1e300 else 0.0
-
-
 def load(file):
     """a JSON file with a {} in it, or {}. (Not one that leads out of its folder, and no NaN or endless numbers: browsers can't read those)"""
     try:

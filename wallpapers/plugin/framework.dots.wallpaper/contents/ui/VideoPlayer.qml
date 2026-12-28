@@ -22,6 +22,7 @@ Item {
     // the sound comes in and goes out gently, at both ends of the video and with the fade between two videos
     readonly property int edge: Math.min(3000, player.duration / 3)
     readonly property real fade: {
+        if (!sound) return 1             // (not worked out for every frame when nobody hears it)
         var near = Math.min(player.position, player.duration - player.position)
         if (edge <= 0 || near >= edge) return 1
         var t = Math.max(0, near / edge)

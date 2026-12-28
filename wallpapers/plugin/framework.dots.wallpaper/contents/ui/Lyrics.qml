@@ -15,6 +15,8 @@ Item {
     property int backOpacity: 60             // how much the soft backing quiets what's behind, 0..100
     property int offset: 0                   // ms; more shows lines later
     property bool dark: true
+    property bool rest: false                // nobody can see it: stays at its line until they can
+    onRestChanged: if (rest) ticker.stop(); else { baseAt = 0; sync() }
     property real backFade: 0                // 0..1: fades the backing on its own (while the words gather or scatter)
     readonly property real px: Math.max(13, Math.min(44, height / 12.5))      // text size follows the board's size
     // Warm paper and ink rather than pure white and black
@@ -53,7 +55,7 @@ Item {
     onPlayerChanged: { baseAt = 0; sync() }
     // asked at an uneven interval, so the answers of a player that only ticks once a second land at different moments of
     // its tick, and the clock above settles on the freshest of them
-    Timer { interval: 1130; repeat: true; running: core.playing && core.times.length > 0; onTriggered: core.sync() }
+    Timer { interval: 1130; repeat: true; running: core.playing && !core.rest && core.times.length > 0; onTriggered: core.sync() }
 
     // The lyrics
     property var lines: []          // texts
@@ -132,7 +134,7 @@ Item {
 
     // Moves to the line being sung, then sleeps until the next one is due
     function place() {
-        if (times.length === 0) { ticker.stop(); return }
+        if (times.length === 0 || rest || (playing && baseAt === 0)) { ticker.stop(); return }       // (0: the player hasn't said yet where it is)
         var t = nowMs(), lo = 0, hi = times.length - 1, i = -1
         while (lo <= hi) { var mid = (lo + hi) >> 1; if (times[mid] <= t) { i = mid; lo = mid + 1 } else hi = mid - 1 }
         current = i

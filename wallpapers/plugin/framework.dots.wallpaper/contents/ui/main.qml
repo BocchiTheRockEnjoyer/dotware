@@ -35,7 +35,7 @@ WallpaperItem {
         if (still && !still.taken) return         // it takes the latest once it has its picture
         if (thing(want) === thing(now)) { now = want; return }
         // not when there's nothing to see, or with animations set to instant
-        if (!root.cfg.Smooth || Kirigami.Units.longDuration <= 1 || !root.visible || root.width <= 0 || root.gaming || (cover.item && cover.item.covered)) { turn.active = false; now = want; return }
+        if (!root.cfg.Smooth || Kirigami.Units.longDuration <= 1 || !root.visible || root.width <= 0 || root.gaming || root.away || (cover.item && cover.item.covered)) { turn.active = false; now = want; return }
         if (still && still.revealing) turn.active = false        // half way: on from the one that was coming in
         if (turn.item) { swap(); turn.item.wait() } else turn.active = true
     }
@@ -107,7 +107,7 @@ WallpaperItem {
     // Hearing the music (dunes, and the disc once the dive is wanted): only while it plays and at least half of the desktop can be seen, so the sound
     // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
     readonly property bool hearing: root.cfg.HearMusic && (root.pattern === "dunes" || root.pattern === "jet" || root.pattern === "life" || (root.pattern === "dive" && dots.diveWant)) && root.visible && !!(musicWatch.item && musicWatch.item.playing)
-        && (!cover.item || cover.item.seen >= 0.5) && !root.gaming && !(root.pauses && root.onBattery)
+        && (!cover.item || cover.item.seen >= 0.5) && !root.gaming && !(root.pauses && root.onBattery) && !root.away
     Loader { id: ears; active: !root.video && root.cfg.HearMusic && ["dunes", "dive", "jet", "life"].indexOf(root.pattern) >= 0; source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
     Connections { target: ears.item; function onHit(strength) { dots.burst(strength) } }
     // The pointer. On Plasma's desktop the icon and widget layers sit above the wallpaper and take mouse presses, and Qt
@@ -284,6 +284,7 @@ WallpaperItem {
         active: root.cfg.Lyrics && root.fdLyricsBoards <= 0
         source: "WallLyrics.qml"
         onLoaded: {
+            item.rest = Qt.binding(() => root.away || !root.visible || (root.cfg.PauseCovered && !!cover.item && cover.item.covered))
             item.place = Qt.binding(() => root.cfg.LyricsPlace)
             item.size = Qt.binding(() => root.cfg.LyricsSize)
             item.style = Qt.binding(() => root.cfg.LyricsStyle)
