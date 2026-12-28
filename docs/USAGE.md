@@ -200,6 +200,11 @@ don't say what they cost to play.
 **Part to play:** to skip an intro or a logo, choose where a video starts and ends (**Part to play**, under Picture). It's kept for each
 video; from a terminal, `set wp.VideoFrom 12000` and `set wp.VideoTo 90000` (milliseconds; 0 is the very start or end).
 
+**Colour:** contrast, saturation, warmth and a gentle blur are under **Colour** on the Wallpaper page, kept for each video, web page and
+scene, with **Reset** to go back. In dots of your accent, only contrast and blur show. A plain video can also be brighter than 100%. From a
+terminal: `set wp.Contrast 120` (50-150), `wp.Saturation` (0-200), `wp.Warmth` (-100 cooler to 100 warmer), `wp.Blur` (0-100). Changing
+any of them, or going above 100%, uses a little more of the graphics chip.
+
 **Smooth changes:** going from one video, web page or scene to another (or to and from the dots), the old picture stays until the new one is
 ready, then breaks into dots that let it through. Sound stops at once, and only one of the two ever runs. A wallpaper that's slow to start keeps
 the old picture for six seconds at most. Turn it off with **Smooth changes** (`set wp.Smooth off`); it's also off with KDE's animations set to instant.

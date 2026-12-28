@@ -14,12 +14,35 @@ layout(std140, binding = 0) uniform buf {
     vec4 col;
     vec4 hot;
     vec4 bg;
+    float contrast;
+    float saturation;
+    float warmth;
+    float soft;      // the blur's sigma, of the height
 };
 layout(binding = 1) uniform sampler2D film;
+const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+// contrast (round mid grey), saturation, and warmth that leaves white's lightness as it is
+vec3 adjust(vec3 c) {
+    c = clamp((c * 1.0 - 0.5) * contrast + 0.5, 0.0, 1.0);
+    c = mix(vec3(dot(c, luma)), c, saturation);
+    vec3 m = vec3(1.0 + 0.2 * warmth, 1.0, 1.0 - 0.2 * warmth);
+    return clamp(c * m / dot(m, luma), 0.0, 1.0);
+}
+// the dot's own piece, averaged; blurred, from the pieces round it too
+vec3 piece(vec2 at) {
+    if (soft <= 0.0) return textureLod(film, at, 2.0).rgb;
+    float apart = soft * res.y * 1.4, lod = max(2.0, log2(apart * 4.0 / pitch));
+    vec3 sum = vec3(0.0);
+    for (float x = -1.0; x <= 1.0; x += 1.0)
+        for (float y = -1.0; y <= 1.0; y += 1.0)
+            sum += textureLod(film, at + vec2(x, y) * apart / res, lod).rgb * (2.0 - abs(x)) * (2.0 - abs(y));
+    return sum / 16.0;
+}
 void main() {
     vec2 px = qt_TexCoord0 * res;
-    vec3 s = textureLod(film, min((floor(px / pitch) + 0.5) * pitch / res, vec2(1.0)), 2.0).rgb;    // the dot's own piece, averaged
-    float l = dot(s, vec3(0.2126, 0.7152, 0.0722));
+    vec3 s = piece(min((floor(px / pitch) + 0.5) * pitch / res, vec2(1.0)));
+    if (contrast != 1.0 || saturation != 1.0 || warmth != 0.0) s = adjust(s);
+    float l = dot(s, luma);
     // steep, so a bright video keeps its shapes instead of lighting every dot
     float v = 1.0 - exp(-pow(mix(l, 1.0 - l, lightness), 2.2) * gain);
     float dd = length(abs(fract(px / pitch) - 0.5) * 2.0);

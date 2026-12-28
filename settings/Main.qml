@@ -2053,13 +2053,44 @@ QQC2.ApplicationWindow {
                             Setting {
                                 name: "Brightness"; info: Math.round(br.value) + "%"
                                 QQC2.Slider {
-                                    id: br; from: 40; to: app.film && app.s["wp.VideoLook"] !== "dots" ? 100 : 250; stepSize: 5; implicitWidth: 220
+                                    id: br; from: 40; to: 250; stepSize: 5; implicitWidth: 220
                                     value: Number(app.s["wp.Brightness"] || 100); enabled: app.busy === 0
                                     onPressedChanged: if (!pressed) app.set("wp.Brightness", Math.round(value))
                                 }
                             }
                             Setting { shown: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
                             Setting { name: "Smooth changes"; about: "A new video, web page or scene shows through the old one as it breaks into dots. Never with KDE's animation speed set to instant."; Toggle { key: "wp.Smooth" } }
+                        }
+                        Section {
+                            id: tints
+                            title: "Colour"; fold: true
+                            shown: app.film && app.s["wp.Contrast"] !== undefined
+                            // saturation and warmth don't show in dots of your accent
+                            readonly property bool hues: app.s["wp.VideoLook"] !== "dots" || app.s["wp.VideoColour"] === "own"
+                            readonly property var knobs: [["Contrast", "wp.Contrast", 50, 150, 100, "%", true], ["Saturation", "wp.Saturation", 0, 200, 100, "%", hues],
+                                                         ["Warmth", "wp.Warmth", -100, 100, 0, "", hues], ["Blur", "wp.Blur", 0, 100, 0, "%", true]]
+                            readonly property var changed: knobs.filter(r => app.s[r[1]] !== undefined && Number(app.s[r[1]]) !== r[4])
+                            now: changed.filter(r => r[6]).map(r => r[0] + " " + Number(app.s[r[1]]) + r[5]).join(", ") || "As it is"
+                            function reset(keys) { if (keys.length) app.set(keys[0], tints.knobs.find(r => r[1] === keys[0])[4], () => reset(keys.slice(1))) }
+                            Repeater {
+                                model: 4
+                                Setting {
+                                    id: tint
+                                    required property int index
+                                    readonly property var row: tints.knobs[index]
+                                    shown: row[6]; name: row[0]; info: Math.round(ts.value) + row[5]
+                                    about: index === 2 ? "Left is cooler, right is warmer." : ""
+                                    QQC2.Slider {
+                                        id: ts; from: tint.row[2]; to: tint.row[3]; stepSize: 5; implicitWidth: 220
+                                        value: Number(app.s[tint.row[1]] === undefined ? tint.row[4] : app.s[tint.row[1]]); enabled: app.busy === 0
+                                        onPressedChanged: if (!pressed) app.set(tint.row[1], Math.round(value))
+                                    }
+                                }
+                            }
+                            Setting {
+                                shown: tints.changed.length > 0; name: "Back to normal"
+                                DotButton { label: "Reset"; Accessible.name: "Reset the colour"; enabled: app.busy === 0; onClicked: tints.reset(tints.changed.map(r => r[1])) }
+                            }
                         }
                         Section {
                             title: "Sound and music"

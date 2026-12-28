@@ -22,7 +22,8 @@ WallpaperItem {
     // of the old one can be taken first (Turn.qml).
     readonly property var want: ({ scene: root.cfg.ShowScene && root.cfg.Scene !== "", web: root.cfg.ShowWeb && root.cfg.Web !== "", video: root.cfg.ShowVideo && root.cfg.Video !== "",
         Scene: root.cfg.Scene, Web: root.cfg.Web, Video: root.cfg.Video, VideoLook: root.cfg.VideoLook, VideoColour: root.cfg.VideoColour, VideoDots: root.cfg.VideoDots,
-        VideoFit: root.cfg.VideoFit, VideoKeep: root.cfg.VideoKeep, Brightness: root.cfg.Brightness, Speed: root.cfg.Speed, Volume: root.cfg.Volume, VideoFrom: root.cfg.VideoFrom, VideoTo: root.cfg.VideoTo })
+        VideoFit: root.cfg.VideoFit, VideoKeep: root.cfg.VideoKeep, Brightness: root.cfg.Brightness, Speed: root.cfg.Speed, Volume: root.cfg.Volume, VideoFrom: root.cfg.VideoFrom, VideoTo: root.cfg.VideoTo,
+        Contrast: root.cfg.Contrast, Saturation: root.cfg.Saturation, Warmth: root.cfg.Warmth, Blur: root.cfg.Blur })
     property var now: want
     property bool gap: false             // for a moment nothing is loaded, so the old one is gone before the new one starts
     function thing(w) { return w.scene ? "s" + w.Scene : w.web ? "w" + w.Web : w.video ? "v" + w.Video : "" }
@@ -248,6 +249,10 @@ WallpaperItem {
             item.level = Qt.binding(() => root.cfg.VideoLevel)
             item.rate = Qt.binding(() => root.now.Speed / 100)
             item.gain = Qt.binding(() => root.now.Brightness / 100)
+            item.contrast = Qt.binding(() => root.now.Contrast / 100)
+            item.saturation = Qt.binding(() => root.now.Saturation / 100)
+            item.warmth = Qt.binding(() => root.now.Warmth / 100)
+            item.blur = Qt.binding(() => root.now.Blur / 100)
             item.dotted = Qt.binding(() => root.dottedVideo)
             item.own = Qt.binding(() => root.now.VideoColour === "own")
             item.accent = Qt.binding(() => scheme.accent)

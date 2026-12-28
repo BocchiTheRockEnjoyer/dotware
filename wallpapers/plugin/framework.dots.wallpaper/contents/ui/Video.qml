@@ -42,6 +42,15 @@ Item {
     property color background: "#090909"
     property real lightness: 0
     property real gain: 1                // brightness, 1 as it is
+    property real contrast: 1
+    property real saturation: 1
+    property real warmth: 0              // -1 .. 1
+    property real blur: 0                // 0 .. 1
+    Behavior on contrast { NumberAnimation { duration: 250 } }
+    Behavior on saturation { NumberAnimation { duration: 250 } }
+    Behavior on warmth { NumberAnimation { duration: 250 } }
+    Behavior on blur { NumberAnimation { duration: 250 } }
+    readonly property real soft: 0.02 * blur      // the blur's sigma, of the screen's height
     property int across: 224             // dots across the screen
     readonly property real pitch: Math.max(3, Math.round(width * dpr / across))      // pixels per dot
     property bool quiet: false           // lyrics are showing: a little darker, so they read clearly
@@ -76,6 +85,17 @@ Item {
             }
         }
     }
+    Loader {
+        anchors.fill: parent
+        active: !v.dotted && (v.contrast !== 1 || v.saturation !== 1 || v.warmth !== 0 || v.blur > 0 || v.gain > 1)
+        source: "Colour.qml"
+        onLoaded: {
+            item.dpr = Qt.binding(() => v.dpr); item.gain = Qt.binding(() => Math.max(1, v.gain))
+            item.contrast = Qt.binding(() => v.contrast); item.saturation = Qt.binding(() => v.saturation)
+            item.warmth = Qt.binding(() => v.warmth); item.soft = Qt.binding(() => v.soft)
+            item.film = film
+        }
+    }
     // four by four samples a dot, averaged on the graphics card (the third mipmap)
     ShaderEffectSource {
         id: small
@@ -95,6 +115,10 @@ Item {
         property color col: v.accent
         property color hot: v.hotColor
         property color bg: v.background
+        property real contrast: v.contrast
+        property real saturation: v.saturation
+        property real warmth: v.warmth
+        property real soft: v.soft
         fragmentShader: Qt.resolvedUrl("../shaders/film.frag.qsb")
     }
     Rectangle {

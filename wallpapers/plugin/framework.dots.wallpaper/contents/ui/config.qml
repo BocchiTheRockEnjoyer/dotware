@@ -50,6 +50,10 @@ Kirigami.FormLayout {
     property int cfg_ShuffleEnd; property int cfg_ShuffleEndDefault         // shuffle's, not a choice here
     property int cfg_VideoFrom; property int cfg_VideoFromDefault          // the part that plays: set in Dot Settings
     property int cfg_VideoTo; property int cfg_VideoToDefault
+    property int cfg_Contrast; property int cfg_ContrastDefault           // colour: set in Dot Settings
+    property int cfg_Saturation; property int cfg_SaturationDefault
+    property int cfg_Warmth; property int cfg_WarmthDefault
+    property int cfg_Blur; property int cfg_BlurDefault
     property int cfg_WebCost; property int cfg_WebCostDefault
     property bool cfg_WebBlank; property bool cfg_WebBlankDefault
     property int cfg_WebOptions; property int cfg_WebOptionsDefault

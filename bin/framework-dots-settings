@@ -45,6 +45,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.SoundYields (on|off: a wallpaper with sound goes quiet while another program plays sound)
       wp.VideoLevel (on|off: videos with sound all play about equally loud; needs ffmpeg)
       wp.VideoFrom wp.VideoTo (milliseconds: the part of a video that plays; 0: from the very start, to the very end)
+      wp.Contrast (50-150)  wp.Saturation (0-200)  wp.Warmth (-100 to 100: cooler to warmer)  wp.Blur (0-100): videos, pages and scenes
       wp.VideoFit (fill|fit|stretch)  wp.VideoKeep (middle|top|bottom|left|right: the part kept when filling)
       wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoDots (low|normal|high|highest)  wp.VideoSound wp.VideoPauseBattery (on|off)
       wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet; "on FILE" only if that page is still up)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
@@ -151,7 +152,7 @@ def pick(v, *allowed):
 def is_on(v): return pick(v, "on", "off") == "on"
 
 def num(v, low, high):
-    if not re.fullmatch("[0-9]+", v) or not low <= int(v) <= high: raise Bad
+    if not re.fullmatch("-?[0-9]+", v) or not low <= int(v) <= high: raise Bad
     return int(v)
 
 def kread(file, group, key, default=""):
@@ -253,6 +254,7 @@ TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
                  "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoSound": False, "VideoLevel": True, "Volume": 50, "VideoFrom": 0, "VideoTo": 0, "ShuffleEnd": 0,
+                 "Contrast": 100, "Saturation": 100, "Warmth": 0, "Blur": 0,
                  "VideoFit": "fill", "VideoKeep": "middle", "PauseGame": True, "SoundYields": True,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
                  "WebFps": 30, "WebSlowBattery": True, "WebSong": True, "WebCost": -1, "WebBlank": False, "Scene": "", "Smooth": True}
@@ -694,7 +696,7 @@ def qt_has(module, message):
 # and Brightness and Speed for the dots: kept when you change one and when a wallpaper is left, put back when it's shown.
 # It's in the config folder, with the favourites: these are choices of yours. The most recent SETUPS_MAX stay.
 SETUPS, SETUPS_MAX = CONF + "/wallpaper-settings.json", 200
-PER = ("VideoLook", "VideoColour", "VideoDots", "VideoFit", "VideoKeep", "Brightness", "Speed", "Volume", "VideoFrom", "VideoTo", "VideoSound", "WebSound", "WebFps", "WebOnline", "ReactPointer")
+PER = ("VideoLook", "VideoColour", "VideoDots", "VideoFit", "VideoKeep", "Brightness", "Speed", "Volume", "VideoFrom", "VideoTo", "Contrast", "Saturation", "Warmth", "Blur", "VideoSound", "WebSound", "WebFps", "WebOnline", "ReactPointer")
 PER_DOTS = ("Brightness", "Speed")
 
 def setups_read():
@@ -1983,6 +1985,8 @@ KEYS = {
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
     "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
+    **{"wp." + k: lambda v, k=k, low=low, high=high: wall_set(k, num(v, low, high)) for k, low, high in
+       (("Contrast", 50, 150), ("Saturation", 0, 200), ("Warmth", -100, 100), ("Blur", 0, 100))},
     "wp.Volume": lambda v: wall_set("Volume", num(v, 0, 100)),
     "wp.VideoFrom": lambda v: wall_set("VideoFrom", num(v, 0, 10**8 - 1)), "wp.VideoTo": lambda v: wall_set("VideoTo", num(v, 0, 10**8 - 1)),
     "wp.WebOnline": wall_online,
@@ -2412,6 +2416,7 @@ LAST = ("wallpaper", "wallpaper.modes", "shuffle")       # loaded in their own w
 PER_OK = {"VideoLook": ("plain", "dots"), "VideoColour": ("accent", "own"), "VideoDots": ("low", "normal", "high", "highest"),
           "VideoFit": ("fill", "fit", "stretch"), "VideoKeep": ("middle", "top", "bottom", "left", "right"),
           "Brightness": range(40, 251), "Speed": range(25, 201), "Volume": range(0, 101), "VideoFrom": range(10**8), "VideoTo": range(10**8), "WebFps": range(10, 61),
+          "Contrast": range(50, 151), "Saturation": range(0, 201), "Warmth": range(-100, 101), "Blur": range(0, 101),
           "VideoSound": (True, False), "WebSound": (True, False), "ReactPointer": (True, False)}
 
 def moved(key):
