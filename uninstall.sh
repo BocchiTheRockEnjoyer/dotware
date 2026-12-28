@@ -300,7 +300,7 @@ if [ -s "$state/pictures.sha256" ]; then
 fi
 rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service" "$C/systemd/user/framework-dots-wallaccent.path" "$C/systemd/user/framework-dots-wallaccent.service" "$C/systemd/user/framework-dots-looks.service" "$C/systemd/user/framework-dots-looks.timer"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
-for x in glow gaps; do
+for x in glow gaps swipe; do
   [ -e "$S/kwin/scripts/framework_dots_$x" ] || continue
   kwriteconfig6 --file "$C/kwinrc" --group Plugins --key framework_dots_${x}Enabled --delete 2>/dev/null || true
   [ -n "${FD_TEST:-}" ] || busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s framework_dots_$x >/dev/null 2>&1 || true

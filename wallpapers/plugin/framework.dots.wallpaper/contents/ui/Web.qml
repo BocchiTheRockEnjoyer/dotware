@@ -72,18 +72,19 @@ Item {
     onHeldChanged: if (shouldPlay && view.item && view.item.loaded) view.item.runJavaScript("window.dotware && dotware.press(" + at() + "," + held + ")")
     // tells the page which song is playing; the cover only when it's another one, as it's big
     property string coverTold: "-"
+    property bool openNow: false         // the page showing may go online: it isn't told, not even while it's on its way out
     onSongsChanged: tellSong()
     function tellSong() {
         if (!shouldPlay || !view.item || !view.item.loaded) return
-        var s = songs ? song.item : null, c = s ? s.cover : ""
+        var s = songs && !openNow ? song.item : null, c = s ? s.cover : ""
         view.item.runJavaScript("window.dotware && dotware.song(" + JSON.stringify(s ? s.now : null) + ")")
         if (c !== coverTold) { coverTold = c; view.item.runJavaScript("window.dotware && dotware.cover(" + JSON.stringify(c) + ")") }
     }
-    Loader { id: song; active: web.songs; source: "Song.qml"; onLoaded: web.tellSong() }
+    Loader { id: song; active: web.songs; source: "Song.qml"; onLoaded: { item.shown = Qt.binding(() => web.shouldPlay); web.tellSong() } }
     Connections { target: song.item; function onChanged() { web.tellSong() } }
     Timer { id: moves; interval: 15; onTriggered: web.point() }
     function start() {
-        told = Qt.point(-1, -1); stop(); stale = false; blank = false; seen = false
+        told = Qt.point(-1, -1); stop(); openNow = online && !scene; stale = false; blank = false; seen = false
         if (page === "") return
         port = 20000 + Math.floor(Math.random() * 12000); name = ""
         for (var i = 0; i < 4; i++) name += Math.floor((1 + Math.random()) * 0x100000000).toString(36)
@@ -143,7 +144,9 @@ Item {
         })
         property bool steady: false
     }
-    onShouldPlayChanged: { look.steady = false; if (view.item) shouldPlay ? view.wake() : view.rest() }
+    onShouldPlayChanged: {
+        if (!shouldPlay && held && view.item && view.item.loaded) view.item.runJavaScript("window.dotware && dotware.press(-1,-1,false)")      // let go, or it would stay pressed
+        look.steady = false; if (view.item) shouldPlay ? view.wake() : view.rest() }
 
     Loader {
         id: view
@@ -160,9 +163,19 @@ Item {
             picture.visible = true; picture.scheduleUpdate()
         }
         function freeze() { giveUp.stop(); if (item && !web.shouldPlay) { item.visible = false; item.lifecycleState = WebEngineView.LifecycleState.Frozen } }
-        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; awake.restart(); web.rate(); web.tellSong(); web.tell(); web.point() }
+        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; item.runJavaScript("window.dotware && dotware.wake()"); awake.asked = 0; awake.restart(); web.rate(); web.tellSong(); web.tell(); web.point() }
         Timer { id: giveUp; interval: 1500; onTriggered: view.freeze() }       // behind a window there may be no picture to take
-        Timer { id: awake; interval: 400; onTriggered: if (web.shouldPlay) picture.visible = false }
+        // the picture goes once the page is drawing again, or after 0.4 s
+        Timer {
+            id: awake
+            property int asked: 0
+            interval: 25; repeat: true
+            onTriggered: {
+                if (!web.shouldPlay || !view.item) { stop(); return }
+                if (++asked >= 16) { stop(); picture.visible = false; return }
+                view.item.runJavaScript("!!window.dotware && dotware.drawn()", r => { if (r === true && awake.running && web.shouldPlay) { awake.stop(); picture.visible = false } })
+            }
+        }
         Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; web.failed = false; if (!web.shouldPlay) view.rest(); web.rate(); web.coverTold = "-"; web.tellSong(); web.tell(); web.point() } }
         onActiveChanged: { picture.visible = false; settled.stop(); giveUp.stop(); awake.stop() }
         sourceComponent: WebEngineView {

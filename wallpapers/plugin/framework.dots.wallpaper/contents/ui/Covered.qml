@@ -1,19 +1,29 @@
 import QtQuick
 import org.kde.taskmanager as TaskManager
 import org.kde.kwindowsystem
+import org.kde.plasma.workspace.dbus as DBus
 
 // Whether this screen's desktop is hidden: by a maximised or full-screen window, or by windows side by side
 Item {
     id: cv
     property rect screen
-    readonly property bool covered: _covered && !KWindowSystem.showingDesktop
+    readonly property bool covered: _covered && !KWindowSystem.showingDesktop && !passing
     property bool _covered: false
     // how much of the desktop shows through the windows, 0..1
     readonly property real seen: KWindowSystem.showingDesktop ? 1 : _seen
     property real _seen: 1
 
     TaskManager.ActivityInfo { id: activityInfo }
-    TaskManager.VirtualDesktopInfo { id: desktopInfo }
+    TaskManager.VirtualDesktopInfo { id: desktopInfo; onCurrentDesktopChanged: { cv.pass(); later.restart() } }
+    // On the way to another desktop it plays at once, rather than when the swipe is over and the windows there have been
+    // looked at. The Dot Swipe KWin script says when a swipe begins, through a shortcut's signal.
+    property bool passing: false
+    function pass() { passing = true; passed.restart() }
+    Timer { id: passed; interval: 1500; onTriggered: cv.passing = false }
+    DBus.SignalWatcher {
+        busType: DBus.BusType.Session; service: "org.kde.kglobalaccel"; path: "/component/kwin"; iface: "org.kde.kglobalaccel.Component"
+        function dbusglobalShortcutPressed(component, shortcut) { if (String(shortcut) === "framework_dots_swipe") cv.pass() }
+    }
     TaskManager.TasksModel {
         id: tasks
         groupMode: TaskManager.TasksModel.GroupDisabled

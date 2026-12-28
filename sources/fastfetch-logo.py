@@ -1,4 +1,4 @@
-"""Draws the dotted fastfetch logos: a picture for kitty and Ghostty, and braille text in two sizes for other terminals.
+"""Draws the dotted fastfetch logos: a picture for kitty and Ghostty, and braille text for other terminals.
 Run it in this folder. It reads logo/NAME.svg, where orange is the part that takes the accent colour and the rest is white.
 framework-dots-accent then swaps the orange, for the accent or for the brand's own colour."""
 import struct,subprocess,zlib
@@ -45,8 +45,8 @@ def text(name,cols,rows,file,least=.5):
             s+=chr(0x2800+sum(B[y][x] for y,x in on))
         L.append(s.rstrip() or ' ')
     open(file,'w').write('\n'.join(L)+'\n')
-#            dots across, small text size, the light-mode colour of what isn't orange
-LOGOS=dict(framework=(45,(16,7),(31,31,31)),tuxedo=(45,(16,7),(31,31,31)),system76=(45,(16,7),(88,80,72)),thinkpad=(75,(30,7),(31,31,31)))
-for n,(grid,small,dark) in LOGOS.items():
+#            dots across, the light-mode colour of what isn't orange
+LOGOS=dict(framework=(45,(31,31,31)),tuxedo=(45,(31,31,31)),system76=(45,(88,80,72)),thinkpad=(75,(31,31,31)))
+for n,(grid,dark) in LOGOS.items():
     d=f'../fastfetch-logos/{n}'
-    picture(n,grid,((d+'.png',WHITE),(d+'-light.png',dark))); text(n,32,13,d+'.txt'); text(n,*small,d+'-small.txt')
+    picture(n,grid,((d+'.png',WHITE),(d+'-light.png',dark))); text(n,32,13,d+'.txt')

@@ -90,6 +90,15 @@ SOFT = [0.5 - 0.5 * math.cos(2 * math.pi * i / SIZE) for i in range(SIZE)]
 EDGES = [40 * (7600 / 40) ** (i / NOTES) * SIZE / RATE for i in range(NOTES + 1)]
 
 
+HALF = [cmath.exp(-2j * math.pi * k / SIZE) for k in range(SIZE // 2)]
+
+
+def spectrum(x):
+    """how strong each pitch is: the sound is plain numbers, so two samples share each complex one, for half the work"""
+    z = fft([complex(a, b) for a, b in zip(x[::2], x[1::2])])
+    return [abs(a + z[-k].conjugate() - 1j * HALF[k] * (a - z[-k].conjugate())) / 2 for k, a in enumerate(z)]
+
+
 def notes(tap):
     """the loudness of each note, 0 to 1, for every thirtieth of a second of sound"""
     hop, last, peak = RATE // 30, array.array("h", bytes(SIZE * 2)), 200.0
@@ -101,7 +110,7 @@ def notes(tap):
         if not any(raw):
             yield [0.0] * NOTES
             continue
-        f = [abs(v) for v in fft([a * b for a, b in zip(last, SOFT)])[:SIZE // 2]]
+        f = spectrum([a * b for a, b in zip(last, SOFT)])
         out = []
         for i in range(NOTES):
             a, b = EDGES[i], EDGES[i + 1]

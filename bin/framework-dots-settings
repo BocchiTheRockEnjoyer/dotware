@@ -21,7 +21,7 @@ from a terminal:
   framework-dots-settings touchpad-apply       puts your touchpad's click force and haptic strength back (after login and waking)
 Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.desktops (on|off)  search (on|off)
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper of your own)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
-      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|compact|minimal)  fastfetch.logo (os: your system's own|framework|tuxedo|system76|thinkpad)  size (normal|large|larger)  mode (dark|light)
+      dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|minimal)  fastfetch.logo (os: your system's own|framework|tuxedo|system76|thinkpad)  size (normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
       wallpaper (dots|video|web|scene|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)
@@ -830,12 +830,12 @@ def fastfetch_now():
     """the design in place: one of ours, "edited" (your own changes; left alone) or "none" """
     if not has(FF): return "none"
     # an accent colour or another brand's logo recolours the file in place, so then the colours don't count
-    plain = (lambda t: re.sub(r'#[0-9a-fA-F]{6}|38;2;\d+;\d+;\d+|(?<="1": ")39', "", re.sub(r'("type": "(?:builtin|small)", )"color": {[^}]*}, ', r"\1", t))) if has(CONF + "/accent") or has(FF_LOGO) else (lambda t: t)
+    plain = (lambda t: re.sub(r'#[0-9a-fA-F]{6}|38;2;\d+;\d+;\d+|(?<="1": ")39', "", re.sub(r'("type": "builtin", )"color": {[^}]*}, ', r"\1", t))) if has(CONF + "/accent") or has(FF_LOGO) else (lambda t: t)
     mine = plain(read(FF))
-    return next((s for s in ("dots", "compact", "minimal") if has(ff_style(s, logo_now())) and plain(read(ff_style(s, logo_now()))) == mine), "edited")
+    return next((s for s in ("dots", "minimal") if has(ff_style(s, logo_now())) and plain(read(ff_style(s, logo_now()))) == mine), "edited")
 
 def fastfetch(v):
-    src = ff_style(pick(v, "dots", "compact", "minimal"), logo_now())
+    src = ff_style(pick(v, "dots", "minimal"), logo_now())
     if not has(src): raise Fail("The fastfetch designs aren't installed. Run the installer again.")
     if fastfetch_now() == "edited": raise Fail("Your fastfetch config has your own changes, so it was left alone.")
     ff_put(src, "config.jsonc")
@@ -858,7 +858,7 @@ def logo(v):
         if style == "edited": raise Fail("Your fastfetch config has your own changes, so it was left alone.")
         if style != "none": ff_put(ff_style(style, v), "config.jsonc")
     if v != "os":
-        for end in (".png", "-light.png", ".txt", "-small.txt"): ff_put(FF_LOGOS + v + end, "framework-dots" + end)
+        for end in (".png", "-light.png", ".txt"): ff_put(FF_LOGOS + v + end, "framework-dots" + end)
     if v != "framework": write(FF_LOGO, v + "\n")
     elif has(FF_LOGO): os.remove(FF_LOGO)
     quiet(BIN + "framework-dots-accent", "reapply", "--files-only", "--quiet")
@@ -1330,7 +1330,7 @@ def setup_line():
     if s.get("power.auto") == "on": a += ["--power", "auto"]
     else: add("--power", "power", "laptop", "pc")
     if re.search(r"  (?!\.config/ghostty/)", read(STATE + "/terminal.sha256")):
-        a.append("--terminal"); add("--fastfetch", "fastfetch", "dots", "compact", "minimal"); add("--logo", "fastfetch.logo", *LOGOS)
+        a.append("--terminal"); add("--fastfetch", "fastfetch", "dots", "minimal"); add("--logo", "fastfetch.logo", *LOGOS)
         if not has(STATE + "/ghostty"): a.append("--no-ghostty")
     elif has(STATE + "/ghostty"): a.append("--ghostty")
     if s.get("search") == "on" and found.get("dock"): a.append("--desktop-search")

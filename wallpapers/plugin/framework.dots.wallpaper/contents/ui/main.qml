@@ -32,7 +32,8 @@ WallpaperItem {
     readonly property int webCost: film.item ? film.item.cost : -1
     onWebCostChanged: if (webCost >= 0 && (root.cfg.WebCost < 0 || Math.abs(webCost - root.cfg.WebCost) >= 5)) note("WebCost", webCost)
     readonly property bool webBlank: !!film.item && film.item.blank
-    onWebBlankChanged: if (webBlank !== root.cfg.WebBlank) note("WebBlank", webBlank)
+    // (the other value first: Dot Settings empties this too, and a second empty page in a row would go unsaid, as above)
+    onWebBlankChanged: if (webBlank !== root.cfg.WebBlank) { note("WebBlank", !webBlank); note("WebBlank", webBlank) }
     readonly property bool webSeen: !!film.item && film.item.seen          // there is something: also when it said otherwise last time
     onWebSeenChanged: if (webSeen && root.cfg.WebBlank) note("WebBlank", false)
     Loader {
@@ -80,14 +81,13 @@ WallpaperItem {
     // then sends hover to nothing underneath them, so the wallpaper never hears the pointer by itself. Two small helpers
     // fix that:
     // - a catcher in the icon layer (inside its topmost full-size item, the scroll-wheel catcher), or at the bottom of the
-    //   widget layer when there is no icon layer, which takes hover where no widget wants it, and
+    //   widget layer when there is no icon layer, which hears the pointer where no widget wants it and lets it through to
+    //   the icons, so they still light up, and
     // - a listener on the window's root, which hears the pointer over widgets.
-    // Widgets still get their hover first, the icon layer still hears the pointer (it sits around the catcher), and
-    // neither helper takes clicks. They don't live inside the
-    // wallpaper, so they're made here and removed again with it.
-    Component { id: catcherComp; MouseArea { anchors.fill: parent; z: -1e6; hoverEnabled: true; acceptedButtons: Qt.NoButton } }
+    // Widgets still get their hover first, and neither helper takes clicks. They don't live inside the wallpaper, so
+    // they're made here and removed again with it.
     Component { id: listenerComp; HoverHandler { blocking: false } }
-    property Item catcher: null
+    property var catcher: null
     property var listener: null
     property Item listenerIn: null
     // Clicks for web pages: a handler on top that only watches (the desktop still gets them for its menu, icons and widgets)
@@ -118,7 +118,7 @@ WallpaperItem {
     }
     function catcherSpot() {
         var icons = findItem(root.parent, "FolderViewLayerLoader", 0)
-        return (icons && findItem(icons, "WheelInterceptor", 0)) || (!icons && findItem(root.parent, "AppletsLayout", 0)) || null
+        return (icons && findItem(icons, "MouseEventListener", 0)) || (!icons && findItem(root.parent, "AppletsLayout", 0)) || null
     }
     // not on an icon or a widget, nor while you're arranging widgets
     function bare(at) {
@@ -135,7 +135,7 @@ WallpaperItem {
             if (listener) listener.destroy(); if (presser) presser.destroy()
             listener = listenerComp.createObject(desktopRoot); presser = presserComp.createObject(desktopRoot); listenerIn = desktopRoot
         }
-        if (!catcher) { var spot = catcherSpot(); if (spot) catcher = catcherComp.createObject(spot) }
+        if (!catcher) { var spot = catcherSpot(); if (spot) catcher = listenerComp.createObject(spot) }
     }
     onDesktopRootChanged: relisten()
     Component.onCompleted: relisten()
@@ -143,11 +143,11 @@ WallpaperItem {
     // the layers can turn up after the wallpaper, or be rebuilt (taking the catcher with them): look again
     Timer { interval: 3000; repeat: true; running: !!root.desktopRoot && !root.catcher; onTriggered: root.relisten() }
     // over bare desktop the catcher knows where the pointer is; over a widget, the listener does
-    readonly property bool onBare: !!catcher && catcher.containsMouse
+    readonly property bool onBare: !!catcher && catcher.hovered
     readonly property bool onWidget: !!listener && listener.hovered
     readonly property bool hovering: (onBare || onWidget || edge.containsMouse) && root.visible
     readonly property point pointer: !hovering ? Qt.point(-1e5, -1e5)
-        : onBare ? root.mapFromItem(catcher, catcher.mouseX, catcher.mouseY)
+        : onBare ? root.mapFromItem(catcher.parent, catcher.point.position.x, catcher.point.position.y)
         : edge.containsMouse ? Qt.point(edge.mouseX, edge.mouseY)
         : root.mapFromItem(listenerIn, listener.point.position.x, listener.point.position.y)
 

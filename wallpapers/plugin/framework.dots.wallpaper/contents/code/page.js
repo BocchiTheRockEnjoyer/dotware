@@ -239,6 +239,7 @@
         return { primaryColor: hex(found[0]), secondaryColor: hex(found[1]), tertiaryColor: hex(found[2]), textColor: hex(text), highContrastColor: hex(bw) }
     }
     function cover(from) {
+        if (!from && !said.Thumbnail) return              // (nothing to take away: no need to call its colours black)
         var mine = ++picture, none = { thumbnail: "data:image/png;base64,", primaryColor: "#000000", secondaryColor: "#000000", tertiaryColor: "#000000", textColor: "#000000", highContrastColor: "#000000" }
         if (!from) { news("Thumbnail", none); return }
         var img = new Picture()
@@ -260,5 +261,9 @@
         news("Playback", { state: song.state })
         news("Timeline", { position: song.position || 0, duration: song.duration || 0 })
     }
+    // after a pause: true once it has drawn again (asked until then, see Web.qml)
+    var woke = false
+    window.dotware.wake = function () { woke = false; raf(function () { raf(function () { raf(function () { woke = true }) }) }) }
+    window.dotware.drawn = function () { return woke }
     window.dotware.song = playing; window.dotware.cover = cover
 })()

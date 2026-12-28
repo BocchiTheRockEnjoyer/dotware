@@ -30,7 +30,7 @@
 #   --kitty / --no-kitty         use (or don't use) the kitty terminal colours
 #   --ghostty / --no-ghostty     the same for Ghostty (otherwise it goes with --terminal)
 #   --terminal / --no-terminal   add (or don't add) the looks for fastfetch, fish, btop, cava, bat, delta, lazygit, fzf, eza, micro and nvim
-#   --fastfetch dots|compact|minimal   the fastfetch design (dots: big dotted logo and the full list)
+#   --fastfetch dots|minimal   the fastfetch design (dots: big dotted logo and the full list)
 #   --logo os|framework|tuxedo|system76|thinkpad   the logo fastfetch shows (without it: os, your system's own)
 #   --desktop-search / --no-desktop-search   typing on the desktop opens Dot Search instead of KRunner
 #   --glow / --no-glow           a dotted glow around the window you're using
@@ -48,7 +48,7 @@ usage() { sed -n '2,43s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 # ---- the choices with more than two answers: what each can be ----
 usual="clock,music,weather"      # the widgets --layout and --widgets add; without them, a new desktop starts empty
 options() { case "$1" in
-  look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun times" ;; wall) echo "blackhole swirl dunes dive life still none" ;; ff) echo "dots compact minimal" ;; logo) echo "os framework tuxedo system76 thinkpad" ;;
+  look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun times" ;; wall) echo "blackhole swirl dunes dive life still none" ;; ff) echo "dots minimal" ;; logo) echo "os framework tuxedo system76 thinkpad" ;;
   menu) echo "rail search index lists small kde" ;; bstyle) echo "card bare paper round" ;; temps) echo "c f both" ;; clock) echo "12 24" ;; oldpanel) echo "top bottom left right" ;; gap) echo "0 6 10 16" ;; power) echo "laptop pc auto" ;;
   color) echo "#f3531a #ff3b3b #ff4fa3 #a970ff #4c8dff #22d3ee #39d353 #39ff14 #ffd60a #f2f2f2 wallpaper" ;;
   barat) echo "top bottom" ;; screen) seq -s ' ' "$nscreens" ;; size) echo "normal large larger" ;; speed) echo "50 100 150" ;; bright) echo "70 100 140" ;;
@@ -90,7 +90,7 @@ while [ $# -gt 0 ]; do
     --lyrics) lyrics=y ;; --no-lyrics) lyrics=n ;; --wallpaper-music) hear=y ;; --no-wallpaper-music) hear=n ;;
     --ghostty) ghostty=y ;; --no-ghostty) ghostty=n ;;
     --terminal) term=y ;; --no-terminal) term=n ;;
-    --fastfetch) ff="${2:-}"; case "$ff" in dots|compact|minimal) shift ;; *) echo "--fastfetch needs dots, compact or minimal."; exit 2 ;; esac ;;
+    --fastfetch) ff="${2:-}"; case "$ff" in dots|minimal) shift ;; *) echo "--fastfetch needs dots or minimal."; exit 2 ;; esac ;;
     --logo) logo="${2:-}"; case "$logo" in os|framework|tuxedo|system76|thinkpad) shift ;; *) echo "--logo needs os (your system's own), framework, tuxedo, system76 or thinkpad."; exit 2 ;; esac ;;
     --kitty) kitty=y ;; --no-kitty) kitty=n ;;
     --desktop-search) dsearch=y ;; --no-desktop-search) dsearch=n ;;
@@ -201,7 +201,7 @@ now=""; [ ! -d "$state/original" ] || now="$("$HOME/.local/bin/framework-dots-se
 cur() { sed -n "s/^$1=//p" <<< "$now" | head -1; }
 was_clock=auto was_day=07:00 was_night=19:00 was_mode=dark was_color="#f3531a" was_wall=none was_menu=rail was_bstyle=card was_temps=f was_gap=0 was_power=none was_size=normal was_speed=100 was_bright=100 was_lyrics=y was_hear=y was_anims="dissolve,minimize,maximize,desktops"
 if [ -n "$now" ]; then
-  case "$(cur fastfetch)" in dots|compact|minimal) [ -n "$ff" ] || ff="$(cur fastfetch)" ;; esac
+  case "$(cur fastfetch)" in dots|minimal) [ -n "$ff" ] || ff="$(cur fastfetch)" ;; esac
   case "$(cur fastfetch)" in none|"") ;; *) [ -n "$logo" ] || logo="$(cur fastfetch.logo)" ;; esac
   was_mode="$(cur mode)"; case "$(cur mode.auto)" in sun) was_mode=sun ;; off|none|"") ;; *) was_mode="times" was_day="$(cur mode.auto)"; was_night="${was_day#*-}" was_day="${was_day%-*}" ;; esac
   was_color="$(cur accent)"; was_color="${was_color,,}"; [ "$(cur accent.wallpaper)" != on ] || was_color=wallpaper
@@ -713,6 +713,7 @@ rm -f "$S/applications/framework-dots-accent.desktop"     # the accent colour is
 # Dot Settings (the window that framework-dots-settings opens), and the fastfetch designs it can switch between
 put "$here/applications/framework-dots-settings.desktop" "$S/applications"; put "$here/applications/framework.dots.qml.desktop" "$S/applications"; put "$here/settings" "$state"; put "$here/looks" "$state"
 mkdir -p "$state/fastfetch-styles" "$state/fastfetch-logos"; cp "$here"/terminal/fastfetch/styles/*.jsonc "$state/fastfetch-styles/"; cp "$here"/fastfetch-logos/* "$state/fastfetch-logos/"
+rm -f "$state/fastfetch-styles/compact.jsonc" "$state/fastfetch-styles/os/compact.jsonc" "$state"/fastfetch-logos/*-small.txt   # the Compact design, since taken out
 # The title is the maker and the model. Some makers put their own name in the model already, and Lenovo keeps the model somewhere else.
 case "$(dmi sys_vendor)" in
   LENOVO*) sed -i 's/{vendor}\\u001b\[0;1m {name}/{version}/' "$state/fastfetch-styles/dots.jsonc" ;;
@@ -720,9 +721,7 @@ case "$(dmi sys_vendor)" in
 esac
 # the same designs with your system's own logo, which fastfetch brings
 mkdir -p "$state/fastfetch-styles/os"
-for x in dots:builtin compact:small; do
-  sed -E 's/"logo": \{ "type": "file", "source": "[^"]*", "color": \{[^}]*\}, /"logo": { "type": "'"${x#*:}"'", /; /^ *\/\/ In kitty/d; s/ In kitty, .*//; s/small dotted logo/small logo/' "$state/fastfetch-styles/${x%:*}.jsonc" > "$state/fastfetch-styles/os/${x%:*}.jsonc"
-done
+sed -E 's/"logo": \{ "type": "file", "source": "[^"]*", "color": \{[^}]*\}, /"logo": { "type": "builtin", /; /^ *\/\/ In kitty/d; s/ In kitty, .*//' "$state/fastfetch-styles/dots.jsonc" > "$state/fastfetch-styles/os/dots.jsonc"
 units_off=""      # background parts you've switched off yourself
 for u in mode.path mode.service wallaccent.path dictate.service beat.socket; do u="framework-dots-$u"
   if [ -z "$fresh" ] && [ -e "$C/systemd/user/$u" ] && [ "$(systemctl --user is-enabled "$u" 2>/dev/null)" = disabled ]; then units_off="$units_off $u "; fi; done
@@ -761,7 +760,13 @@ if [ "$term" = y ] || [ "$ghostty" = y ]; then
     if [ ! -e "$HOME/$t" ] || [ -n "$own" ] || grep -qsF "  $t" "$state/terminal.sha256"; then
       mkdir -p "$(dirname "$HOME/$t")"; cp "$src" "$HOME/$t"; (cd "$HOME" && sha256sum "$t") >> "$new"
     fi
-  done < <(cd "$here/terminal" && { find . -type f ! -path '*/__pycache__/*' | sed 's#^\./##'; printf 'fastfetch/framework-dots%s\n' .png -light.png .txt -small.txt; } | sort)
+  done < <(cd "$here/terminal" && { find . -type f ! -path '*/__pycache__/*' | sed 's#^\./##'; printf 'fastfetch/framework-dots%s\n' .png -light.png .txt; } | sort)
+  # Compact's own files go if unedited; its small logo stays while a config of your own still shows it
+  for s in .config/fastfetch/styles/compact.jsonc .config/fastfetch/framework-dots-small.txt; do
+    grep -qsF "  $s" "$state/terminal.sha256" || continue
+    if grep -qsF "${s##*/}" "$HOME/.config/fastfetch/config.jsonc"; then grep -F "  $s" "$state/terminal.sha256" >> "$new"
+    elif grep -qsF "$(put_sum "$HOME/$s")  $s" "$state/terminal.sha256"; then rm -f "$HOME/$s"; fi
+  done
   mv "$new" "$state/terminal.sha256"
   [ -z "$skipped" ] || echo "Kept your own:$skipped"
 fi
@@ -834,7 +839,7 @@ if [ "$ghostty" = y ]; then
   fi
 fi
 for x in $ANIMATIONS focusdim; do put "$here/effects/framework_dots_$x" "$S/kwin/effects"; done
-for x in glow gaps; do put "$here/kwin-scripts/framework_dots_$x" "$S/kwin/scripts"; done
+for x in glow gaps swipe; do put "$here/kwin-scripts/framework_dots_$x" "$S/kwin/scripts"; done
 put "$here/tabbox/framework_dots" "$S/kwin/tabbox"
 mkdir -p "$S/org.kde.syntax-highlighting/themes"; cp "$here"/kate/*.theme "$S/org.kde.syntax-highlighting/themes/"
 # Title bars: need KDE's Aurorae engine, which some systems don't install
@@ -1019,7 +1024,7 @@ done
 # the size of everything: before the widgets are placed, as it changes how much room there is
 [ "$size" = "$was_size" ] || settings set size "$size" >/dev/null
 fx unloadEffect framework_dots_focusdim; fx loadEffect framework_dots_focusdim
-for x in glow gaps; do busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s framework_dots_$x >/dev/null 2>&1 || true; done
+for x in glow gaps swipe; do busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s framework_dots_$x >/dev/null 2>&1 || true; done
 busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting start >/dev/null 2>&1 || true
 rm -f "$HOME"/.cache/plasma_theme_breeze-rounded-dock* "$HOME/.cache/ksvg-elements"
 systemctl --user daemon-reload 2>/dev/null || true

@@ -1497,7 +1497,6 @@ QQC2.ApplicationWindow {
                             visible: app.s.fastfetch !== "edited" && app.s.fastfetch !== "none" && app.s["fastfetch.styles"] === "yes"
                             Repeater {
                                 model: [["dots", "Dots", "Big logo and the full list."],
-                                        ["compact", "Compact", "Small logo and the essentials."],
                                         ["minimal", "Minimal", "No logo, a short dotted list."]]
                                 QQC2.RadioButton {
                                     required property var modelData
@@ -1519,7 +1518,7 @@ QQC2.ApplicationWindow {
                                     required property var modelData
                                     text: modelData[1]
                                     checked: app.s["fastfetch.logo"] === modelData[0]
-                                    enabled: app.busy === 0 && ["dots", "compact"].indexOf(app.s.fastfetch) >= 0
+                                    enabled: app.busy === 0 && app.s.fastfetch === "dots"
                                     onClicked: app.set("fastfetch.logo", modelData[0])
                                 }
                             }

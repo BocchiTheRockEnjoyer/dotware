@@ -5,7 +5,7 @@ function fastfetch --description 'fastfetch, with the dot-matrix picture when th
     if test (count $argv) -gt 0; or not isatty stdout
         command fastfetch $argv
     else if not grep -qs 'framework-dots.txt' $conf
-        # Your system's own logo is big; the compact and minimal designs are small enough as they are
+        # Your system's own logo is big; the minimal design is small enough as it is
         set -l room 52
         grep -qs '"type": "builtin"' $conf; and set room 92
         if test "$COLUMNS" -lt $room

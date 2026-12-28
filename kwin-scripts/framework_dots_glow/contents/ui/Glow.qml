@@ -354,27 +354,14 @@ Item {
         deskAt = Date.now()
         if (swiping) { if (win && !win.deleted && !onDesk(win)) letGo.restart() }      // the bees wait for the new window
         else if (win && !win.deleted && !onDesk(win)) { letGo.stop(); win = null }
-        // KWin often picks the new desktop's window just before it says the desktop changed: turn that flight round
-        else if (win && shown && beesOut && deskAt - launchedAt < 250) screenSwarm()
     }
-    readonly property real screenFlight: 1.35
-    // bees burst from all round the edge of the screen, swirl as one big ring, then close in on the window's outline
+    readonly property real screenFlight: 1.1
+    // nothing had the glow before: bees come in from all round the edge of the screen, straight to the window's outline
     function screenSwarm() {
         resetSpread()
-        var b = rectB, W = area.width, H = area.height, n = maxBees, list = []
-        var edge = Qt.vector4d(6, 6, W - 12, H - 12), ring = Math.min(W, H) * 0.34
-        cloud = Qt.point(W / 2, H / 2)
+        var b = rectB
         rectA = Qt.vector4d(b.x + b.z / 2, b.y + b.w / 2, 0, 0); flyLen = screenFlight * 0.5; flyStart = time + screenFlight * 0.4   // the band builds up as they land
-        for (var i = 0; i < n; i++) {
-            var s = (i + Math.random()) / n, k = Math.random()
-            list.push({ p0: edgePoint(edge, s, -Math.random() * 30), p3: edgePoint(b, (s + (Math.random() - 0.5) * 0.04 + 1) % 1, 2 + Math.random() * 5),
-                        r: ring * (0.55 + 0.6 * k), w: (Math.random() < 0.8 ? 1 : -1) * (1.4 + 1.6 * Math.random()), ph: 6.2832 * s,
-                        delay: Math.random() * 0.18, len: 0.66 + Math.random() * 0.14,
-                        buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 2 })
-        }
-        beeStart = time; beeFlight = screenFlight; bees = list; beesOut = true
-        for (var j = 0; j < swarm.count; j++) { var it = swarm.itemAt(j); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
-        moveBees()
+        fly(Qt.vector4d(6, 6, area.width - 12, area.height - 12), b, maxBees, screenFlight)
     }
     function justSwitched() { return Date.now() - deskAt < 1500 }
 
@@ -390,7 +377,7 @@ Item {
             }
             else {
                 rectA = rectB; rectB = v(rel)
-                if (justSwitched()) screenSwarm(); else { flyLen = flight; flyStart = time; launch() }
+                flyLen = flight; flyStart = time; launch()
             }
         }
         else { rectB = v(rel); if (!flying) rectA = rectB }
@@ -418,13 +405,15 @@ Item {
     Component.onCompleted: { pick(); if (win) { rectB = v(rel); rectA = rectB } lastWin = win; Workspace.stackingOrder.forEach(watchCover); Workspace.stackingOrder.forEach(watchAttention); recover(); place() }
 
     // ---- the swarm ----
-    // Each bee lifts off from its own spot on the old outline, a little after its neighbours, and is pulled into one
-    // tight swirling ball between the two windows (each bee circling its middle at its own radius, speed and direction,
-    // buzzing), which then spreads out again, every bee landing on its own spot on the new outline.
+    // Each bee lifts off from its own spot on the old outline, a little after its neighbours, and streams to a spot on the new
+    // one. On the way the outline itself moves and changes shape from one window to the other, and every bee keeps near it,
+    // circling and running along it a little: so they never bunch up in the middle of a window.
     readonly property int maxBees: 720
     property var bees: []
     property bool beesOut: false
-    property point cloud: Qt.point(0, 0)
+    property point cloud: Qt.point(0, 0)                  // where a small stream (a notification) swirls on its way
+    property vector4d beeA: Qt.vector4d(0, 0, 0, 0)       // the outlines they fly between
+    property vector4d beeB: Qt.vector4d(0, 0, 0, 0)
     function edgePoint(r, s, out) {                // a point s (0..1, clockwise from top-left) along r's edge, `out` px outside
         var w = r.z, h = r.w, d = s * 2 * (w + h)
         if (d < w) return Qt.point(r.x + d, r.y - out)
@@ -433,24 +422,23 @@ Item {
         d -= w; return Qt.point(r.x - out, r.y + h - d)
     }
     function nearest(r, p) { return Qt.point(Math.min(Math.max(p.x, r.x), r.x + r.z), Math.min(Math.max(p.y, r.y), r.y + r.w)) }
-    property double launchedAt: 0
-    function launch() {
-        launchedAt = Date.now()
-        resetSpread()
-        var a = rectA, b = rectB, n = Math.min(maxBees, Math.round((a.z + a.w + b.z + b.w) / 8)), list = []
-        var ca = Qt.point(a.x + a.z / 2, a.y + a.w / 2), cb = Qt.point(b.x + b.z / 2, b.y + b.w / 2)
-        var ex = nearest(a, cb), en = nearest(b, ca)                 // the sides facing each other
-        cloud = Qt.point((ex.x + en.x) / 2, (ex.y + en.y) / 2)
+    // from: loose bees that carry on from where they are, instead of new ones lifting off
+    function fly(a, b, n, secs, from) {
+        var list = []
         for (var i = 0; i < n; i++) {
-            var s = (i + Math.random()) / n, k = Math.random()
-            list.push({ p0: edgePoint(a, s, 2 + Math.random() * 5), p3: edgePoint(b, (s + (Math.random() - 0.5) * 0.03 + 1) % 1, 2 + Math.random() * 5),
-                        r: 6 + 52 * k * k, w: (Math.random() < 0.5 ? -1 : 1) * (5 + 7 * Math.random()), ph: Math.random() * 6.3,
-                        delay: Math.random() * 0.25, len: 0.6 + Math.random() * 0.12,
+            var o = from ? from[i] : null, s = o ? o.s : (i + Math.random()) / n, k = Math.random(), out = 2 + Math.random() * 5, p = edgePoint(a, s, out)
+            list.push({ s: s, run: (Math.random() - 0.5) * 0.16, out: out, dx: o ? o.x - p.x : 0, dy: o ? o.y - p.y : 0, wait: !!o,
+                        r: 5 + 42 * k * k, w: (Math.random() < 0.5 ? -1 : 1) * (3 + 5 * Math.random()), ph: Math.random() * 6.3,
+                        delay: Math.random() * (o ? 0.12 : 0.25), len: 0.62 + Math.random() * 0.12,
                         buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 2 })
         }
-        beeStart = time; beeFlight = flight; bees = list; beesOut = true
-        for (var k = 0; k < swarm.count; k++) { var it = swarm.itemAt(k); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
+        beeA = a; beeB = b; beeStart = time; beeFlight = secs; bees = list; beesOut = true
+        for (var j = 0; j < swarm.count; j++) { var it = swarm.itemAt(j); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
         moveBees()
+    }
+    function launch() {
+        resetSpread()
+        fly(rectA, rectB, Math.min(maxBees, Math.round((rectA.z + rectA.w + rectB.z + rectB.w) / 8)), flight)
     }
     // drag: `spread` runs 0 (the band) .. 1 (all its dots gone). Grabbing a window sends it up, letting go sends it back
     // down, and every dot's place comes from it, so a quick grab-and-release just turns the swarm round mid-way.
@@ -479,18 +467,10 @@ Item {
     }
     // the loose bees fly to the window from where they are, and the band builds up as they land
     function flyOn() {
-        var b = rectB, from = spreadBees, sx = 0, sy = 0, list = []
-        for (var i = 0; i < from.length; i++) {
-            var o = from[i], k = Math.random(); sx += o.x; sy += o.y
-            list.push({ p0: Qt.point(o.x, o.y), p3: edgePoint(b, o.s, o.out), r: 6 + 52 * k * k, w: o.w * 2, ph: o.ph,
-                        delay: Math.random() * 0.12, wait: true, len: 0.66 + Math.random() * 0.2, buzzF: o.buzzF, buzzP: o.buzzP, buzzA: o.buzzA })
-        }
+        var b = rectB, from = spreadBees
         resetSpread()
-        cloud = Qt.point((sx / from.length + b.x + b.z / 2) / 2, (sy / from.length + b.y + b.w / 2) / 2)
         rectA = Qt.vector4d(b.x + b.z / 2, b.y + b.w / 2, 0, 0); flyLen = flight * 0.5; flyStart = time + flight * 0.45
-        launchedAt = 0; beeStart = time; beeFlight = flight; bees = list; beesOut = true
-        for (var j = 0; j < swarm.count; j++) { var it = swarm.itemAt(j); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
-        moveBees()
+        fly(swipeFrom, b, from.length, flight, from)
     }
     function resetSpread() {
         spread = 0; spreadTarget = 0; dissolve = 0; cheerK = 1
@@ -532,12 +512,15 @@ Item {
             var u = Math.min(1, Math.max(0, (t - b.delay) / b.len))
             if (u <= 0 && !b.wait || u >= 1) { it.visible = false; if (u <= 0) any = true; continue }
             any = true
-            var e = u * u * (3 - 2 * u), q = 1 - e
-            // the bee's spot in the ball: circling the middle
-            var a = time * b.w + b.ph, cx = cloud.x + Math.cos(a) * b.r, cy = cloud.y + Math.sin(a) * b.r * 0.8
-            var mid = 3 * q * e                                    // how much of it is in the ball (most of it, halfway)
-            var x = q*q*q*b.p0.x + mid*cx + e*e*e*b.p3.x
-            var y = q*q*q*b.p0.y + mid*cy + e*e*e*b.p3.y
+            var e = u * u * (3 - 2 * u), q = 1 - e, a = time * b.w + b.ph, loose = Math.sin(Math.PI * u) * b.r
+            var x, y
+            if (b.p0) {              // a small stream
+                var mid = 3 * q * e
+                x = q*q*q*b.p0.x + mid * (cloud.x + Math.cos(a) * b.r) + e*e*e*b.p3.x; y = q*q*q*b.p0.y + mid * (cloud.y + Math.sin(a) * b.r * 0.8) + e*e*e*b.p3.y
+            } else {
+                var p = edgePoint(Qt.vector4d(beeA.x * q + beeB.x * e, beeA.y * q + beeB.y * e, beeA.z * q + beeB.z * e, beeA.w * q + beeB.w * e), (b.s + b.run * e + 1) % 1, b.out)
+                x = p.x + b.dx * q + Math.cos(a) * loose; y = p.y + b.dy * q + Math.sin(a) * loose
+            }
             var buzz = Math.sin(Math.PI * u) * b.buzzA          // calm at take-off and landing
             x += Math.sin(time * b.buzzF + b.buzzP) * buzz; y += Math.cos(time * b.buzzF * 1.3 + b.buzzP) * buzz
             b.x = x; b.y = y

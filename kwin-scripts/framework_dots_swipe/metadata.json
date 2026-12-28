@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{ "Name": "Dotware" }],
+        "Description": "Tells the wallpaper when a swipe to another desktop begins, so a paused video, web page or scene is moving again by the time you see it",
+        "EnabledByDefault": true,
+        "Id": "framework_dots_swipe",
+        "License": "GPL-3.0-or-later",
+        "Name": "Dot Swipe",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}
