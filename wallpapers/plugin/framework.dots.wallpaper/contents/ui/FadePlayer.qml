@@ -18,6 +18,7 @@ Item {
     property int from: 0                 // the part that plays, in ms (VideoPlayer.qml)
     property int to: 0
     property bool shouldPlay: true
+    signal ending()                      // the video on top is about to end
     property string fit: "fill"
     property string keep: "middle"
     property color bars: "black"
@@ -30,6 +31,9 @@ Item {
     property var old: null               // under it, until the new one has faded in
     Component { id: maker; VideoPlayer { anchors.fill: parent; sound: root.sound; volume: root.volume; level: root.level; hushed: root.hushed; rate: root.rate; shouldPlay: root.shouldPlay
         fit: root.fit; keep: root.keep; bars: root.bars } }
+    Component { id: maker; VideoPlayer { anchors.fill: parent; sound: root.sound; volume: root.volume; hushed: root.hushed; rate: root.rate; shouldPlay: root.shouldPlay
+        fit: root.fit; keep: root.keep; bars: root.bars
+        onEnding: if (this === root.current) root.ending() } }
 
     // once all of a change is in, so that a video never gets the next one's part
     onFileChanged: Qt.callLater(load)

@@ -602,7 +602,8 @@ QQC2.ApplicationWindow {
             handles()
         }
         function handles() { if (length > 0) range.setValues(Math.min(a, length), b ? Math.min(b, length) : length) }
-        onLengthChanged: { handles(); if (view && a > 0 && a < length) view.seek(a) }
+        // (a moment later: the slider has to know the length first)
+        onLengthChanged: Qt.callLater(() => { handles(); if (view && a > 0 && a < length) view.seek(a) })
         // a handle was moved: the two stay a second apart, and the picture shows that spot
         function moved(end) {
             var gap = Math.min(1000, length), x = Math.round(end ? range.second.value : range.first.value)
@@ -1866,15 +1867,28 @@ QQC2.ApplicationWindow {
                                 shown: app.s.shuffle !== undefined && (app.film || app.favs.length > 0 || app.s.shuffle !== "off")
                                 name: "Change by itself"; also: "shuffle favourites"
                                 about: "Goes through your favourites in random order, each once before one repeats." + (app.screensNow.length > 1 ? " On every screen." : "")
+                                       + " When the video ends: a short one repeats until it has played for the time you pick; web pages and scenes, which have no end, stay at least 30 minutes."
                                 info: (enough ? "" : app.pool ? "That playlist needs at least two wallpapers. Add more under Favourites, or shuffle from all." : app.favCount === 1 ? "You have one favourite. Star one more to shuffle between them." : "Star at least two wallpapers first, to shuffle between them.")
                                       + (app.s.shuffle !== "off" && !app.film ? " It waits while the dots or a picture are on the desktop." : "")
-                                QQC2.ComboBox {
-                                    readonly property var values: ["off", "30min", "hour", "day"]
-                                    model: ["Off", "Every 30 minutes", "Every hour", "Every day"]; implicitWidth: 210
-                                    Accessible.name: "Shuffle"
-                                    currentIndex: Math.max(0, values.indexOf(app.s.shuffle))
-                                    enabled: app.busy === 0 && (shuf.enough || app.s.shuffle !== "off")
-                                    onActivated: i => app.set("shuffle", values[i])
+                                Row {
+                                    spacing: 8
+                                    QQC2.ComboBox {
+                                        readonly property var values: ["off", "30min", "hour", "day", "end"]
+                                        model: ["Off", "Every 30 minutes", "Every hour", "Every day", "When the video ends"]; implicitWidth: 210
+                                        Accessible.name: "Shuffle"
+                                        currentIndex: Math.max(0, values.indexOf(app.s.shuffle))
+                                        enabled: app.busy === 0 && (shuf.enough || app.s.shuffle !== "off")
+                                        onActivated: i => app.set("shuffle", values[i])
+                                    }
+                                    QQC2.ComboBox {
+                                        readonly property var values: ["1", "5", "15", "30"]
+                                        visible: app.s.shuffle === "end"
+                                        model: ["After 1 minute or more", "After 5 minutes or more", "After 15 minutes or more", "After 30 minutes or more"]; implicitWidth: 230
+                                        Accessible.name: "Play each one for at least"
+                                        currentIndex: values.indexOf(app.s["shuffle.min"] || "5")
+                                        enabled: app.busy === 0
+                                        onActivated: i => app.set("shuffle.min", values[i])
+                                    }
                                 }
                             }
                             Setting {

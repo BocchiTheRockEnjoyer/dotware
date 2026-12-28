@@ -32,6 +32,7 @@ Item {
     readonly property bool failed: film.status === Loader.Error || !!(film.item && film.item.failed)
     function retry() { if (film.item) film.item.retry() }
     signal coloured(string list)         // a page's main colours (Web.qml)
+    signal ending()                      // the video is about to end (FadePlayer.qml)
     property string fit: "fill"          // fill (cropped), fit (all of it, bars around), stretch
     property string keep: "middle"       // filling: the part that's kept (middle, top, bottom, left, right)
     property bool dotted: false
@@ -64,6 +65,7 @@ Item {
                 item.hearing = Qt.binding(() => v.hearing); item.mayHear = Qt.binding(() => v.mayHear)
                 item.held = Qt.binding(() => v.held); item.options = Qt.binding(() => v.options); item.pointer = Qt.binding(() => v.pointer); item.page = Qt.binding(() => v.page)
             } else {
+                item.ending.connect(v.ending)
                 item.rate = Qt.binding(() => v.rate)
                 item.level = Qt.binding(() => v.level)
                 item.from = Qt.binding(() => v.from); item.to = Qt.binding(() => v.to)      // (before the file)

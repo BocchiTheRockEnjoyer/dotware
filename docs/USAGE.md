@@ -210,6 +210,11 @@ speed, sound and volume, frames per second, mouse following and **Use the intern
 `set shuffle hour`, `shuffle next`. For a key that does the same, turn on **Super+Shift+W for the next one** under Shuffle (it's off to begin
 with; `set wallpaper.key on`).
 
+**When the video ends:** instead of a time, shuffle can wait for the video to finish (or to reach the end you chose under **Part to
+play**). A short one repeats until it has played for at least 1, 5, 15 or 30 minutes (5 to start with), counting only while it really plays.
+Web pages and scenes have no end: they change after that time or 30 minutes, whichever is longer. From a terminal: `set shuffle end`,
+`set shuffle.min 15`.
+
 **Playlists:** group favourites under names such as Calm or Anime, and let shuffle keep to one group. In **Dot Settings → Wallpaper**, open
 your favourites and choose **Playlists** to make, rename or delete one; each picture then has a list button to tick the playlists it's in.
 **Shuffle from** picks the one in use, and **Next** follows it. In Dot Search, `playlist calm` switches to it and shows its next wallpaper.

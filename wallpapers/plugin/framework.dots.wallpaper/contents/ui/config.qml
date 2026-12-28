@@ -47,6 +47,7 @@ Kirigami.FormLayout {
     property alias cfg_VideoPauseBattery: videoBattery.checked; property bool cfg_VideoPauseBatteryDefault
 
     property string cfg_VideoError; property string cfg_VideoErrorDefault
+    property int cfg_ShuffleEnd; property int cfg_ShuffleEndDefault         // shuffle's, not a choice here
     property int cfg_VideoFrom; property int cfg_VideoFromDefault          // the part that plays: set in Dot Settings
     property int cfg_VideoTo; property int cfg_VideoToDefault
     property int cfg_WebCost; property int cfg_WebCostDefault

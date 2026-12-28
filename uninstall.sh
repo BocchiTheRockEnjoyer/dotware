@@ -120,7 +120,7 @@ for f in "$C"/framework-dots/look-wallpapers.json*; do [ ! -e "$f" ] || mv "$f" 
 for f in "$C"/framework-dots/wallpaper-favourites.json*; do [ ! -e "$f" ] || mv "$f" "$bak/"; done     # your favourite wallpapers
 for f in "$C"/framework-dots/wallpaper-playlists.json*; do [ ! -e "$f" ] || mv "$f" "$bak/"; done      # and your playlists of them
 for f in "$C"/framework-dots/wallpaper-settings.json*; do [ ! -e "$f" ] || mv "$f" "$bak/"; done      # and what each one was set to
-rm -f "$C/framework-dots/shuffle" "$C/framework-dots/picker-sort"
+rm -f "$C/framework-dots/shuffle" "$C/framework-dots/shuffle-min" "$C/framework-dots/picker-sort"
 for f in wallpaper-options wallpaper-modes.json; do [ ! -e "$state/$f" ] || mv "$state/$f" "$bak/"; done     # web pages' and scenes' own settings, and the day and night wallpapers
 if [ -e "$state/backup-before.json" ]; then mv "$state/backup-before.json" "$bak/"; fi     # how things were before loading a backup
 if [ -d "$state/contacts" ]; then mv "$state/contacts" "$bak/contacts"; fi     # contacts you exported from your phone

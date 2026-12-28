@@ -24,7 +24,7 @@ from a terminal:
   framework-dots-settings loudness FILE        how much "Same loudness" turns a video up or down (needs ffmpeg)
   framework-dots-settings heavy                the videos that are heavy to play (needs ffprobe, from ffmpeg)
   framework-dots-settings set picker.sort fav|new|name         how Dot Settings lists wallpapers to choose from
-  framework-dots-settings shuffle next         another favourite now (set shuffle 30min|hour|day does it by itself)
+  framework-dots-settings shuffle next         another favourite now (set shuffle 30min|hour|day|end does it by itself)
   framework-dots-settings backup save|load FILE    your settings, looks and favourites in one file, for another computer or
                                               a reinstall (save --replace writes over a file)    backup undo (before the last load)
   framework-dots-settings playlist list|new NAME|delete NAME|rename OLD NEW|add NAME FILE|remove NAME FILE|play NAME
@@ -55,7 +55,9 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       Each video, web page and scene keeps its own look, dot colours, fit, brightness, speed, sound and volume, frames per second,
       mouse following and use of the internet, and each video the part of it that plays.
       shuffle.list (a playlist's name, or all)
-      shuffle (off|30min|hour|day: goes through your favourites while a video, web page or scene is the wallpaper)
+      shuffle (off|30min|hour|day|end: goes through your favourites while a video, web page or scene is the wallpaper;
+      end: the next one when the video ends)  shuffle.min (1|5|15|30: with end, the minutes one is on at least, counting
+      only while it plays; web pages and scenes have no end, and change after this or 30 minutes, whichever is longer)
       wallpaper.key (on|off: Super+Shift+W shows another favourite, like shuffle next)
       wallpaper.modes (on|off: light mode and dark mode each keep their own wallpaper)
       With two screens or more, --screen N before get or set wallpaper/wp.* means that screen only (0 is the first one).
@@ -247,7 +249,7 @@ DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "lo
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
-                 "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoSound": False, "VideoLevel": True, "Volume": 50, "VideoFrom": 0, "VideoTo": 0,
+                 "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoSound": False, "VideoLevel": True, "Volume": 50, "VideoFrom": 0, "VideoTo": 0, "ShuffleEnd": 0,
                  "VideoFit": "fill", "VideoKeep": "middle", "PauseGame": True, "SoundYields": True,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
                  "WebFps": 30, "WebSlowBattery": True, "WebSong": True, "WebCost": -1, "WebBlank": False, "Scene": "", "Smooth": True}
@@ -298,7 +300,7 @@ def wall_set(key, value, then={}, only="true", **more):
     """one setting of the moving wallpaper on every desktop that has it, or several at once ("then": written after those)"""
     write = "".join("".join(" d.writeConfig(%s, %s);" % (js(k), js(v)) for k, v in group.items()) + " d.reloadConfig();"
                     for group in ({key: value, **more}, then) if group)
-    r = plasma('var n = 0; ' + ("desktops()" if key == "WebOptions" else desks()) + '.forEach(function (d) { if (d.wallpaperPlugin == %s) { d.currentConfigGroup = ["Wallpaper", %s, "General"]; if (!(%s)) return;'
+    r = plasma('var n = 0; ' + ("desktops()" if key in ("WebOptions", "ShuffleEnd") else desks()) + '.forEach(function (d) { if (d.wallpaperPlugin == %s) { d.currentConfigGroup = ["Wallpaper", %s, "General"]; if (!(%s)) return;'
                '%s n++ } }); print("n=" + n)' % (js(WALL), js(WALL), only, write))
     if not any(re.match("n=[1-9]", l) for l in r): raise Fail("No desktop uses the moving dot wallpaper.")
 
@@ -736,6 +738,7 @@ def show(what, path, more={}):          # more: settings that go before the reme
     wall_set("WebOnline", False)
     if plasma_get().get("wp." + what) == path: wall_set("Show" + what, False)       # the same one: open it afresh, it may have been away
     mine = {**{k: WALL_DEFAULTS[k] for k in PER}, **setups_read().get(os.path.realpath(path), {}), **{k: v for k, v in more.items() if k != "WebOnline"}}
+    mine["ShuffleEnd"] = shuffle_end()
     online = mine.pop("WebOnline") and what == "Web"
     wall_set(what, path, VideoError="", WebCost=-1, WebBlank=False, **mine, **{"Show" + k: k == what for k in FILMS.values()},
              then={"WebOnline": True} if online else {})
@@ -1005,10 +1008,12 @@ def wallpaper(v):
 # ---- favourites, and shuffle going through them ----
 # A systemd timer, there only while shuffle is on, runs "shuffle tick" every 5 minutes. 30min and hour add up the time between
 # ticks, so only time awake and logged in counts; day changes at the first tick of a new date. SHUFFLED holds that count, when
-# the wallpaper last changed, and which favourites have had their turn.
+# the wallpaper last changed, and which favourites have had their turn. "end" isn't timed here: the wallpaper counts how long it
+# has played (ShuffleEnd, the minimum) and runs "shuffle ended" (ShuffleEnd.qml).
 FAVS, SHUFFLE, SHUFFLED = CONF + "/wallpaper-favourites.json", CONF + "/shuffle", STATE + "/shuffle.json"
 SHUFFLE_TIMER = C + "/systemd/user/framework-dots-shuffle.timer"
-EVERY = {"30min": 1800, "hour": 3600, "day": 0}
+EVERY = {"30min": 1800, "hour": 3600, "day": 0, "end": None}
+SHUFFLE_MIN, MINUTES = CONF + "/shuffle-min", ("1", "5", "15", "30")     # "end": how long one is on, at least
 CHECKS = {"video": video_check, "web": web_check, "scene": scene_check}
 PICKS = ("wallpaper", "wp.Video", "wp.Web", "wp.Scene")        # choosing by hand starts shuffle's count again
 
@@ -1124,12 +1129,43 @@ def shuffled_write(st): write(SHUFFLED, json.dumps(st) + "\n")
 
 def restart_count(st): st.update(waited=0, mono=time.monotonic(), changed=time.time())
 
+def shuffle_min():
+    v = read(SHUFFLE_MIN)
+    return v if v in MINUTES else "5"
+
+def shuffle_end(): return int(shuffle_min()) if shuffle_now() == "end" else 0
+
+def shuffle_tell():
+    """lets every screen's wallpaper know whether to say when its video ends"""
+    n = shuffle_end()
+    try: wall_set("ShuffleEnd", n, only='String(d.readConfig("ShuffleEnd") || 0) != "%d"' % n)
+    except Fail: pass       # they all know already, or none is ours
+
+def shuffle_min_set(v):
+    with shuffle_lock():
+        write(SHUFFLE_MIN, pick(v, *MINUTES) + "\n"); shuffle_tell()
+
+def shuffle_ended(path):
+    """the wallpaper's video has ended (or a page has had its time). Screens that show the same all say so: the first moves
+    them all on, and the others then name a file that's gone"""
+    global SCREEN
+    try:
+        with shuffle_lock():
+            if shuffle_now() != "end": return
+            daynight_swap()
+            now = plasma_get()
+            key = FILMS.get(now.get("wallpaper"))
+            if not key or SCREEN < 0 and now.get("screens.differ") == "on": return
+            if os.path.realpath(now.get("wp." + key, "")) != os.path.realpath(path) or len(shuffle_pool()[0]) < 2: return
+            st = shuffled_read(); shuffle_go(st, False); shuffled_write(st)
+    except (Fail, OSError) as e: print(e)
+
 def shuffle_set(v):
     pick(v, "off", *EVERY)
     name = SHUFFLE_TIMER.rsplit("/", 1)[1]
     with shuffle_lock():
         if v == "off":
-            mark(SHUFFLE, False)
+            mark(SHUFFLE, False); shuffle_tell()
             if has(SHUFFLE_TIMER): units("disable", "--now", name); os.remove(SHUFFLE_TIMER); units("daemon-reload")
             return
         if v != shuffle_now():          # the same again: the count goes on
@@ -1137,6 +1173,7 @@ def shuffle_set(v):
         write(SHUFFLE_TIMER, "[Unit]\nDescription=Change to another favourite wallpaper (shuffle, in Dot Settings)\n\n[Timer]\n"
               "OnActiveSec=5min\nOnUnitActiveSec=5min\nAccuracySec=30s\n\n[Install]\nWantedBy=timers.target\n")
         units("daemon-reload"); units("enable", name); units("start", name)
+        shuffle_tell()
 
 def shuffle_go(st, hand):
     """the next favourite, on every screen; screens that differ each move on by themselves. By the timer, only screens
@@ -1223,6 +1260,7 @@ def shuffle_tick():
     try:
         with shuffle_lock():
             daynight_swap()
+            if every == "end": return shuffle_tell()       # (a desktop that's new to our wallpaper hears of it too)
             st, now = shuffled_read(), time.monotonic()
             st["waited"] += min(360, now - st["mono"] if now >= st["mono"] else now); st["mono"] = now       # (less after a restart)
             shuffled_write(st)
@@ -1834,6 +1872,7 @@ def get():
         "power": power_now(from_plasma), "power.auto": onoff(has(AUTO)), "hz60": onoff(has(HZ60)),
         "ffmpeg": "yes" if shutil.which("ffmpeg") else "no",
         "shuffle": shuffle_now(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)), "wallpaper.key": onoff(has(KEY_FILE)),
+        "shuffle": shuffle_now(), "shuffle.min": shuffle_min(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)), "wallpaper.key": onoff(has(KEY_FILE)),
         "picker.sort": sort_now(),
         "doctor.notify": onoff(not has(STATE + "/off.doctor-notify")), "battery": "yes" if battery_here() else "no",
         "backup.before": "yes" if has(UNDO) else "no",
@@ -1860,7 +1899,7 @@ KEYS = {
     "touchpad.haptic": lambda v: touchpad("haptic", num("0" if v == "off" else v, 0, 100)),
     "search": lambda v: search(is_on(v)),
     "accent": accent, "accent.wallpaper": lambda v: accent_wallpaper(is_on(v)), "mode": mode, "mode.auto": mode_auto,
-    "wallpaper": wallpaper, "wallpaper.modes": lambda v: daynight_set(is_on(v)), "wallpaper.key": wallpaper_key, "shuffle": shuffle_set, "shuffle.list": list_use, "bell": lambda v: bell(is_on(v)),
+    "wallpaper": wallpaper, "wallpaper.modes": lambda v: daynight_set(is_on(v)), "wallpaper.key": wallpaper_key, "shuffle": shuffle_set, "shuffle.min": shuffle_min_set, "shuffle.list": list_use, "bell": lambda v: bell(is_on(v)),
     "boards": lambda v: widget_set(BOARDS, "boardStyle", pick(v, "card", "bare", "paper", "round"), "There are no Dot Boards on the desktop."),
     "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
     "dense.bar": lambda v: widget_set(DENSE_BAR, "dense", is_on(v)),
@@ -2762,7 +2801,7 @@ def main(a):
     global SCREEN
     if a[:1] == ["--screen"]:
         at = re.fullmatch("at:(-?[0-9]{1,6}),(-?[0-9]{1,6})", a[1] if len(a) > 1 else "")
-        if len(a) < 3 or not (at or re.fullmatch("[0-9]{1,2}", a[1])) or not (a[2] == "get" or a[2:] == ["shuffle", "next"] or (a[2:4], len(a)) == (["playlist", "play"], 5) or a[2] == "drop"
+        if len(a) < 3 or not (at or re.fullmatch("[0-9]{1,2}", a[1])) or not (a[2] == "get" or a[2:] == ["shuffle", "next"] or (a[2:4], len(a)) == (["shuffle", "ended"], 5) or (a[2:4], len(a)) == (["playlist", "play"], 5) or a[2] == "drop"
                 or a[2] == "set" and (a[3:4] == ["wallpaper"] or a[3:4] and a[3].startswith("wp."))):
             print("Use: --screen N get | --screen N set wallpaper VALUE | --screen N set wp.NAME VALUE | --screen N shuffle next | --screen N playlist play NAME | --screen N drop FILE...", file=sys.stderr); return 2
         SCREEN, a = screen_at(*at.groups()) if at else int(a[1]), a[2:]
@@ -2801,6 +2840,7 @@ def main(a):
     elif cmd == "shuffle" and arg == "next": shuffle_next()
     elif cmd == "shuffle" and arg == "tick": shuffle_tick()
     elif cmd == "shuffle" and arg == "key": shuffle_key()
+    elif cmd == "shuffle" and arg == "ended" and len(a) == 3: shuffle_ended(a[2])
     elif cmd == "shuffle": print("Use: shuffle next | tick", file=sys.stderr); return 2
     elif cmd == "options" and (arg, len(a)) in (("list", 3), ("reset", 3), ("set", 5)):
         try: options(arg, *a[2:])
