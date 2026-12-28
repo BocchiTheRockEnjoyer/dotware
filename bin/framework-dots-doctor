@@ -11,6 +11,7 @@ S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}";
 say() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}"; }
 kr() { kreadconfig6 --file kwinrc --group "$1" --key "$2" ${3:+--default "$3"} 2>/dev/null; }
 qtp() { local q; for q in qtpaths6 /usr/lib/qt6/bin/qtpaths6 /usr/lib64/qt6/bin/qtpaths6 /usr/libexec/qt6/qtpaths6 qtpaths; do command -v "$q" >/dev/null 2>&1 && { "$q" "$@" 2>/dev/null; return; }; done; }
+shell_re='\.?plasmashell(-wr[a-z]*)?'   # NixOS runs it through a wrapper: ".plasmashell-wrapped", cut to ".plasmashell-wr"
 kwin() { busctl --user call org.kde.KWin "$@" 2>/dev/null | awk '{print $2}'; }
 
 checks() {
@@ -23,8 +24,13 @@ checks() {
   say info "System" "$os, Plasma ${plasma:-unknown}, Qt $(qtp --qt-version || echo unknown), ${XDG_SESSION_TYPE:-unknown session}"
 
   # ---- Plasma and KWin running ----
-  if pgrep -u "$(id -u)" -x plasmashell >/dev/null; then say ok "Plasma desktop" "Running"
+  if pgrep -u "$(id -u)" -x "$shell_re" >/dev/null; then say ok "Plasma desktop" "Running"
   else say bad "Plasma desktop" "Not running" plasma; fi
+
+  # ---- Python, which Dot Settings, Dot Search and the accent colours run on ----
+  if ! command -v python3 >/dev/null; then say bad "Python" "python3 is missing: Dot Settings, Dot Search and the accent colours need it"
+  elif ! python3 -c 'import gi' 2>/dev/null; then say warn "Python" "PyGObject (python3-gi) is missing: Dot Search, the clipboard and dictation need it"
+  else say ok "Python" "python3 with PyGObject"; fi
 
   # ---- the widgets on the desktop and panels are installed ----
   local rc="$C/plasma-org.kde.plasma.desktop-appletsrc" id missing="" n=0
@@ -135,7 +141,7 @@ PY
 
   # ---- errors from Dotware's own parts since this login ----
   local errs count pid since
-  pid="$(pgrep -u "$(id -u)" -xo plasmashell)"; since="$(stat -c %Y "/proc/$pid" 2>/dev/null)"
+  pid="$(pgrep -u "$(id -u)" -xo "$shell_re")"; since="$(stat -c %Y "/proc/$pid" 2>/dev/null)"
   errs="$(journalctl --user --since "@${since:-0}" -b --no-pager -o cat 2>/dev/null \
     | grep -E "$S/(plasma/(plasmoids|wallpapers)|kwin/(effects|scripts))/(local\.|framework)[^/]*/.*(Error|error)" \
     | sed -E "s#^.*$S/(plasma/(plasmoids|wallpapers)|kwin/(effects|scripts))/##" | sort | uniq -c | sort -rn)"

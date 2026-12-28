@@ -4,5 +4,5 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
-ExecStartPre=/bin/sleep 1
+ExecStartPre=/usr/bin/env sleep 1
 ExecStart=%h/.local/bin/framework-dots-wallaccent

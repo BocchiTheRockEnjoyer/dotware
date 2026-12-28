@@ -189,12 +189,18 @@ panels_do() {
 # ---- the window (installer/Install.qml) ----
 # install.sh and uninstall.sh share a folder with it, $gdir; the top of Install.qml says what's in it
 gdir="" gpid="" gicon=""
-qml_program() {      # Qt's qml program, if there's a desktop to open a window on. Not over SSH.
+find_qml() {         # Qt 6's qml program: its usual names and places, then Qt's own bin folder, then a plain "qml" if it's Qt 6's (NixOS)
   local q
-  [ -z "${FD_ANSWERS:-}${FD_TEST:-}${SSH_CONNECTION:-}" ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || return 0
-  for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/bin/qml /usr/lib/aarch64-linux-gnu/qt6/bin/qml; do
+  for q in qml6 /usr/lib/qt6/bin/qml /usr/lib64/qt6/bin/qml /usr/libexec/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/bin/qml /usr/lib/aarch64-linux-gnu/qt6/bin/qml \
+      "$(qtpaths6 --query QT_INSTALL_BINS 2>/dev/null || echo /nonexistent)/qml"; do
     if command -v "$q" >/dev/null; then echo "$q"; return 0; fi
   done
+  q="$(command -v qml)" || return 0
+  case "$(timeout 2 "$q" --version 2>&1)" in *" 6."*) echo "$q" ;; esac   # an older Qt's qml can't open these windows
+}
+qml_program() {      # Qt's qml program, if there's a desktop to open a window on. Not over SSH.
+  [ -z "${FD_ANSWERS:-}${FD_TEST:-}${SSH_CONNECTION:-}" ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || return 0
+  find_qml
 }
 window_icon() {      # $1: the qml program. KWin gives a window the icon of the menu entry with its name, so it has one while it's open
   local f
