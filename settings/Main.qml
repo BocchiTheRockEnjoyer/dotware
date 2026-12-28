@@ -570,6 +570,116 @@ QQC2.ApplicationWindow {
             QQC2.Label { visible: app.kind === "fav" && app.filmsRead && !app.films.length; text: "Star a wallpaper to keep it here."; opacity: 0.6; Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
     }
+    // times in "Part to play": 1:30, 0:07.5 or 1:02:03, and back to milliseconds (-1: not a time)
+    function clockText(ms) {
+        var t = Math.round(ms / 100), h = Math.floor(t / 36000), m = Math.floor(t / 600) % 60, sec = (t % 600) / 10
+        return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (sec < 10 ? "0" : "") + sec
+    }
+    function clockRead(text) {
+        var p = /^(?:(?:(\d+):)?(\d+):)?(\d+(?:[.,]\d+)?)$/.exec(text.trim())
+        return p ? Math.round(((Number(p[1] || 0) * 60 + Number(p[2] || 0)) * 60 + Number(p[3].replace(",", "."))) * 1000) : -1
+    }
+    function partText(from, to) { return from && to ? clockText(from) + " to " + clockText(to) : from ? "From " + clockText(from) : to ? "Up to " + clockText(to) : "All of it" }
+    QQC2.Dialog {
+        id: partBox
+        anchors.centerIn: parent; width: Math.min(app.width - 60, 640); height: Math.min(app.height - 40, implicitHeight)
+        modal: true; padding: 14
+        title: "Part to play"
+        property string file
+        property int a: 0                    // the start and the end, in ms; an end of 0 is the video's own
+        property int b: 0
+        readonly property var view: preview.status === Loader.Ready && !preview.item.broken ? preview.item : null
+        readonly property int length: view ? view.duration : 0
+        readonly property string wrong: startAt.text.trim() !== "" && app.clockRead(startAt.text) < 0 || endAt.text.trim() !== "" && app.clockRead(endAt.text) < 0 ? "Write a time as minutes:seconds, such as 1:30."
+            : b > 0 && b < a + 1000 ? "The end has to be at least a second after the start."
+            : length > 0 && a > Math.max(0, length - 1000) ? "The start has to be at least a second before the video ends." : ""
+        function start() {
+            file = app.shownFile; put(Number(app.s["wp.VideoFrom"] || 0), Number(app.s["wp.VideoTo"] || 0)); open()
+        }
+        function put(from, to) {
+            a = from; b = to
+            startAt.text = app.clockText(a); endAt.text = b ? app.clockText(b) : ""
+            handles()
+        }
+        function handles() { if (length > 0) range.setValues(Math.min(a, length), b ? Math.min(b, length) : length) }
+        onLengthChanged: { handles(); if (view && a > 0 && a < length) view.seek(a) }
+        // a handle was moved: the two stay a second apart, and the picture shows that spot
+        function moved(end) {
+            var gap = Math.min(1000, length), x = Math.round(end ? range.second.value : range.first.value)
+            x = end ? Math.max(x, a + gap) : Math.min(x, (b || length) - gap)
+            if (end) put(a, x >= length - 250 ? 0 : x); else put(x < 250 ? 0 : x, b)
+            view.seek(x)
+        }
+        function use() {
+            if (app.shownFile !== file) { app.message = "The wallpaper has changed since, so nothing was saved."; close(); return }
+            var from = a, to = length > 0 && b >= length - 250 ? 0 : b
+            app.set("wp.VideoFrom", from, () => app.set("wp.VideoTo", to))
+            close()
+        }
+        onOpened: startAt.forceActiveFocus()
+        contentItem: ColumnLayout {
+            spacing: 10
+            Rectangle {
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredHeight: 300; Layout.minimumHeight: 80
+                color: "black"; visible: preview.status === Loader.Ready && !preview.item.broken
+                Loader {
+                    id: preview
+                    anchors.fill: parent; active: partBox.visible; source: "PartPreview.qml"
+                    onLoaded: item.file = app.link(partBox.file)
+                }
+            }
+            QQC2.Label {
+                visible: preview.status === Loader.Error || !!(preview.item && preview.item.broken); Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65
+                text: "There's no preview here (it needs Qt Multimedia), but you can still type the times."
+            }
+            RowLayout {
+                visible: partBox.length > 0; Layout.fillWidth: true; spacing: 8
+                DotButton { label: partBox.view && partBox.view.playing ? "Pause" : "Play"; onClicked: partBox.view.toggle() }
+                QQC2.Slider {
+                    Layout.fillWidth: true; from: 0; to: Math.max(1, partBox.length)        // (a step size would draw ticks)
+                    value: partBox.view ? partBox.view.position : 0; Accessible.name: "Position in the video"
+                    onMoved: partBox.view.seek(value)
+                    Keys.onLeftPressed: partBox.view.seek(Math.max(0, value - 1000))
+                    Keys.onRightPressed: partBox.view.seek(Math.min(to, value + 1000))
+                }
+                QQC2.Label { text: partBox.view ? app.clockText(Math.floor(partBox.view.position / 1000) * 1000) + " of " + app.clockText(Math.floor(partBox.length / 1000) * 1000) : "" }
+            }
+            RowLayout {
+                visible: partBox.length > 0; Layout.fillWidth: true; spacing: 8
+                QQC2.Label { text: "Part" }
+                QQC2.RangeSlider {
+                    id: range
+                    Layout.fillWidth: true; from: 0; to: Math.max(1, partBox.length); stepSize: 500
+                    first.onMoved: partBox.moved(false); second.onMoved: partBox.moved(true)
+                    first.handle.Accessible.name: "Start"; second.handle.Accessible.name: "End"
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 8
+                QQC2.Label { text: "Start" }
+                QQC2.TextField {
+                    id: startAt; implicitWidth: 80; Accessible.name: "Start"
+                    onTextEdited: { var t = text.trim() === "" ? 0 : app.clockRead(text); if (t >= 0) { partBox.a = t; partBox.handles() } }
+                }
+                DotButton { visible: partBox.length > 0; label: "Start here"; onClicked: { var x = partBox.view.position; partBox.put(x, partBox.b >= x + 1000 ? partBox.b : 0) } }
+                Item { Layout.fillWidth: true }
+                QQC2.Label { text: "End" }
+                QQC2.TextField {
+                    id: endAt; implicitWidth: 80; placeholderText: "the end"; Accessible.name: "End"
+                    onTextEdited: { var t = text.trim() === "" ? 0 : app.clockRead(text); if (t >= 0) { partBox.b = t; partBox.handles() } }
+                }
+                DotButton { visible: partBox.length > 0; label: "End here"; onClicked: { var x = partBox.view.position; partBox.put(x >= partBox.a + 1000 ? partBox.a : 0, x) } }
+            }
+            QQC2.Label { visible: text !== ""; text: partBox.wrong; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.warn }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 8
+                DotButton { label: "All of it"; onClicked: partBox.put(0, 0) }
+                Item { Layout.fillWidth: true }
+                DotButton { label: "Cancel"; onClicked: partBox.close() }
+                DotButton { label: "Use"; enabled: partBox.wrong === "" && app.busy === 0; onClicked: partBox.use() }
+            }
+        }
+    }
     QQC2.Popup {
         id: tickBox
         property string file
@@ -1853,6 +1963,12 @@ QQC2.ApplicationWindow {
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.VideoKeep"])); enabled: app.busy === 0
                                     onActivated: i => app.set("wp.VideoKeep", values[i])
                                 }
+                            }
+                            Setting {
+                                shown: app.s.wallpaper === "video" && app.s["wp.VideoFrom"] !== undefined; name: "Part to play"; also: "trim start end skip intro"
+                                info: app.partText(Number(app.s["wp.VideoFrom"] || 0), Number(app.s["wp.VideoTo"] || 0))
+                                about: "Skips an intro or a logo: the video plays from the start you choose to the end you choose, over and over."
+                                DotButton { label: "Choose"; Accessible.name: "Choose the part to play"; enabled: app.busy === 0; onClicked: partBox.start() }
                             }
                             Setting {
                                 shown: !app.webPage; name: "Speed"; info: Math.round(sp.value) + "%"

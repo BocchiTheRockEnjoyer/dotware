@@ -29,13 +29,24 @@ Item {
     property color bars: "black"
     property bool firstFrame: true
     readonly property alias mediaStatus: player.mediaStatus
+    property int from: 0                 // ms: the part that plays (0: the very start, the very end)
+    property int to: 0
+    signal ending()                      // once a round, a moment before the end (for shuffle)
+    // whatever makes no sense is left out: a start under a second before the end, or an end under a second after the start
+    readonly property int begin: from > 0 && from <= player.duration - 1000 ? from : 0
+    readonly property int stop: to >= begin + 1000 && to < player.duration ? to : player.duration
+    readonly property bool trimmed: begin > 0 || stop < player.duration
+    property bool nearing: false
+    // also while paused, when no positions come in
+    onBeginChanged: if (player.position < begin) player.position = begin
+    onStopChanged: if (trimmed && player.position >= stop) player.position = begin
     readonly property bool failed: player.error !== MediaPlayer.NoError || player.mediaStatus === MediaPlayer.InvalidMedia
                                    || (player.mediaStatus >= MediaPlayer.LoadedMedia && !player.hasVideo)       // only sound
-    // the sound comes in and goes out gently, at both ends of the video and with the fade between two videos
-    readonly property int edge: Math.min(3000, player.duration / 3)
+    // the sound comes in and goes out gently, at both ends of the part and with the fade between two videos
+    readonly property int edge: Math.min(3000, (stop - begin) / 3)
     readonly property real fade: {
         if (!sound) return 1             // (not worked out for every frame when nobody hears it)
-        var near = Math.min(player.position, player.duration - player.position)
+        var near = Math.min(player.position - begin, stop - player.position)
         if (edge <= 0 || near >= edge) return 1
         var t = Math.max(0, near / edge)
         return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
@@ -48,6 +59,7 @@ Item {
     Rectangle { anchors.fill: parent; color: root.bars; visible: root.fit === "fit" }
     VideoOutput {
         id: videoOutput
+        visible: !(root.from > 0 && root.firstFrame)     // the frames from before the start point aren't shown
         fillMode: root.fit === "fit" ? VideoOutput.PreserveAspectFit : root.fit === "stretch" ? VideoOutput.Stretch : VideoOutput.PreserveAspectCrop
         // Filling and keeping a side: as big as the whole video at that scale, and moved so that side stays in view
         readonly property bool moved: root.fit === "fill" && root.keep !== "middle" && sourceRect.width > 0 && sourceRect.height > 0
@@ -70,7 +82,15 @@ Item {
         // without this the next video may still play when paused
         onMediaStatusChanged: if (mediaStatus === MediaPlayer.BufferedMedia && root.firstFrame) play()
         // always show the first frame, even when it starts out paused
-        onPositionChanged: at => { if (root.firstFrame && at > 0) { root.firstFrame = false; settle.start() } }
+        onPositionChanged: at => {
+            if (root.firstFrame && at > root.begin) { root.firstFrame = false; settle.start() }
+            var rate = playbackRate
+            // back to the part's start just before its end; before the file's own end, so that it never starts over from 0
+            if (root.trimmed && (at >= root.stop - (root.stop < duration ? 25 * rate : 50 + 100 * rate) || at < root.begin - 500)) { player.position = root.begin; return }
+            var near = root.stop > 0 && at >= root.stop - Math.min(1500 * rate, (root.stop - root.begin) / 2)
+            if (near && !root.nearing) { root.nearing = true; root.ending() }
+            else if (!near) root.nearing = false
+        }
     }
     Timer { id: settle; interval: 200; onTriggered: root.updatePlaybackState() }
 }

@@ -22,7 +22,7 @@ WallpaperItem {
     // of the old one can be taken first (Turn.qml).
     readonly property var want: ({ scene: root.cfg.ShowScene && root.cfg.Scene !== "", web: root.cfg.ShowWeb && root.cfg.Web !== "", video: root.cfg.ShowVideo && root.cfg.Video !== "",
         Scene: root.cfg.Scene, Web: root.cfg.Web, Video: root.cfg.Video, VideoLook: root.cfg.VideoLook, VideoColour: root.cfg.VideoColour, VideoDots: root.cfg.VideoDots,
-        VideoFit: root.cfg.VideoFit, VideoKeep: root.cfg.VideoKeep, Brightness: root.cfg.Brightness, Speed: root.cfg.Speed, Volume: root.cfg.Volume })
+        VideoFit: root.cfg.VideoFit, VideoKeep: root.cfg.VideoKeep, Brightness: root.cfg.Brightness, Speed: root.cfg.Speed, Volume: root.cfg.Volume, VideoFrom: root.cfg.VideoFrom, VideoTo: root.cfg.VideoTo })
     property var now: want
     property bool gap: false             // for a moment nothing is loaded, so the old one is gone before the new one starts
     function thing(w) { return w.scene ? "s" + w.Scene : w.web ? "w" + w.Web : w.video ? "v" + w.Video : "" }
@@ -215,6 +215,7 @@ WallpaperItem {
         onLoaded: {
             item.coloured.connect(list => root.note("Seen", list + "|" + item.page))      // for framework-dots-wallaccent
             item.file = Qt.binding(() => root.web ? "" : root.link(root.now.Video))
+            item.from = Qt.binding(() => root.now.VideoFrom); item.to = Qt.binding(() => root.now.VideoTo)
             item.playing = Qt.binding(() => root.video && root.awake && !(lock.item && lock.item.locked))
             item.web = Qt.binding(() => root.web)
             item.page = Qt.binding(() => root.scene ? root.now.Scene : root.web ? root.now.Web : "")

@@ -15,6 +15,8 @@ Item {
     property bool level: false
     property bool hushed: false
     property real rate: 1
+    property int from: 0                 // the part that plays, in ms (VideoPlayer.qml)
+    property int to: 0
     property bool shouldPlay: true
     property string fit: "fill"
     property string keep: "middle"
@@ -29,7 +31,11 @@ Item {
     Component { id: maker; VideoPlayer { anchors.fill: parent; sound: root.sound; volume: root.volume; level: root.level; hushed: root.hushed; rate: root.rate; shouldPlay: root.shouldPlay
         fit: root.fit; keep: root.keep; bars: root.bars } }
 
-    onFileChanged: load()
+    // once all of a change is in, so that a video never gets the next one's part
+    onFileChanged: Qt.callLater(load)
+    onFromChanged: Qt.callLater(part)
+    onToChanged: Qt.callLater(part)
+    function part() { [current, pending].forEach(p => { if (p && p.file === file) { p.from = from; p.to = to } }) }
     // the file may be back: a drive that wasn't ready at login, say
     function retry() { fade.stop(); dropOld(); if (current) { current.destroy(); current = null } load() }
     function dropOld() { if (old) old.destroy(); old = null }
@@ -37,7 +43,7 @@ Item {
         if (pending) { pending.mediaStatusChanged.disconnect(whenLoaded); pending.destroy(); pending = null }
         broken = false
         if (String(file) === "" || (current && current.file === file)) return
-        pending = maker.createObject(root, { file: file, visible: false })
+        pending = maker.createObject(root, { file: file, from: from, to: to, visible: false })
         pending.mediaStatusChanged.connect(whenLoaded)
         whenLoaded()
     }

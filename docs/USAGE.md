@@ -195,6 +195,9 @@ allowed that page before. From a terminal: `framework-dots-settings drop FILE`.
 **Choosing one:** the list can be sorted by favourites first, newest (when it came to this computer) or name. Videos marked **Heavy** are 4K,
 or as much work as that (1440p at 60 frames a second); this needs ffprobe, from ffmpeg. Scenes and web pages aren't marked, as their files
 don't say what they cost to play.
+**Part to play:** to skip an intro or a logo, choose where a video starts and ends (**Part to play**, under Picture). It's kept for each
+video; from a terminal, `set wp.VideoFrom 12000` and `set wp.VideoTo 90000` (milliseconds; 0 is the very start or end).
+
 **Smooth changes:** going from one video, web page or scene to another (or to and from the dots), the old picture stays until the new one is
 ready, then breaks into dots that let it through. Sound stops at once, and only one of the two ever runs. A wallpaper that's slow to start keeps
 the old picture for six seconds at most. Turn it off with **Smooth changes** (`set wp.Smooth off`); it's also off with KDE's animations set to instant.

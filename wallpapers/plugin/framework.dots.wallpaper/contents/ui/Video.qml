@@ -27,6 +27,8 @@ Item {
     property bool level: false           // same loudness (videos)
     property bool hushed: false          // playing, but not to be heard
     property real rate: 1
+    property int from: 0                 // a video: the part that plays, in ms
+    property int to: 0
     readonly property bool failed: film.status === Loader.Error || !!(film.item && film.item.failed)
     function retry() { if (film.item) film.item.retry() }
     signal coloured(string list)         // a page's main colours (Web.qml)
@@ -64,6 +66,7 @@ Item {
             } else {
                 item.rate = Qt.binding(() => v.rate)
                 item.level = Qt.binding(() => v.level)
+                item.from = Qt.binding(() => v.from); item.to = Qt.binding(() => v.to)      // (before the file)
                 item.file = Qt.binding(() => v.file)
                 item.fit = Qt.binding(() => v.fit); item.keep = Qt.binding(() => v.keep)
                 // bars: the background's colour; for dots, whatever draws as unlit ones
