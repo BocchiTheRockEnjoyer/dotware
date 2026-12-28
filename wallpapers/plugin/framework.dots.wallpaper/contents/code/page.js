@@ -214,8 +214,51 @@
     }
     window.dotware = { change: change, fps: rate, point: point, press: press, blank: blank, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
 
-    // the rest of what pages may ask for: there, but with nothing to say
-    ["wallpaperRegisterMediaStatusListener", "wallpaperRegisterMediaPropertiesListener", "wallpaperRegisterMediaThumbnailListener",
-     "wallpaperRegisterMediaPlaybackListener", "wallpaperRegisterMediaTimelineListener"]
-        .forEach(function (n) { window[n] = function () {} })
+    // The song playing (Song.qml sends it): its name, cover, the cover's colours, whether it's paused and how far along it is
+    var hearers = {}, said = {}, song = { state: 0 }, Picture = window.Image, picture = 0
+    window.wallpaperMediaIntegration = { PLAYBACK_STOPPED: 0, PLAYBACK_PLAYING: 1, PLAYBACK_PAUSED: 2 }
+    ;["Status", "Properties", "Thumbnail", "Playback", "Timeline"].forEach(function (kind) {
+        window["wallpaperRegisterMedia" + kind + "Listener"] = function (f) { hearers[kind] = f; if (said[kind]) setTimeout(function () { if (hearers[kind] === f) say(kind) }, 0) }
+    })
+    function say(kind) { if (typeof hearers[kind] === "function") try { hearers[kind](Object.assign({}, said[kind])) } catch (e) { console.error(e) } }
+    function news(kind, what) { if (JSON.stringify(said[kind]) !== JSON.stringify(what)) { said[kind] = what; say(kind) } }
+    function hex(c) { return "#" + c.map(function (v) { return ("0" + Math.round(v).toString(16)).slice(-2) }).join("") }
+    function light(c) { var l = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] }
+    function contrast(a, b) { var x = light(a), y = light(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+    // the three colours there's most of that aren't much alike, and what's readable on the first
+    function colours(d) {
+        var bins = {}, found = []
+        for (var i = 0; i < d.length; i += 4) { var k = (d[i] >> 5) + "," + (d[i + 1] >> 5) + "," + (d[i + 2] >> 5), b = bins[k] || (bins[k] = [0, 0, 0, 0]); b[0] += d[i]; b[1] += d[i + 1]; b[2] += d[i + 2]; b[3]++ }
+        Object.keys(bins).map(function (k) { return bins[k] }).sort(function (a, b) { return b[3] - a[3] }).forEach(function (b) {
+            var c = [b[0] / b[3], b[1] / b[3], b[2] / b[3]]
+            if (found.length < 3 && found.every(function (f) { return Math.abs(f[0] - c[0]) + Math.abs(f[1] - c[1]) + Math.abs(f[2] - c[2]) > 90 })) found.push(c)
+        })
+        while (found.length < 3) found.push(found[found.length - 1])
+        var bw = contrast(found[0], [0, 0, 0]) > contrast(found[0], [255, 255, 255]) ? [0, 0, 0] : [255, 255, 255]
+        var text = found.slice(1).filter(function (c) { return contrast(found[0], c) >= 4.5 })[0] || bw
+        return { primaryColor: hex(found[0]), secondaryColor: hex(found[1]), tertiaryColor: hex(found[2]), textColor: hex(text), highContrastColor: hex(bw) }
+    }
+    function cover(from) {
+        var mine = ++picture, none = { thumbnail: "data:image/png;base64,", primaryColor: "#000000", secondaryColor: "#000000", tertiaryColor: "#000000", textColor: "#000000", highContrastColor: "#000000" }
+        if (!from) { news("Thumbnail", none); return }
+        var img = new Picture()
+        img.onload = function () {
+            if (mine !== picture) return
+            var c = document.createElement("canvas"), k = Math.min(1, 512 / Math.max(img.width, img.height)), g = c.getContext("2d", { willReadFrequently: true })
+            c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); g.drawImage(img, 0, 0, c.width, c.height)
+            var whole = c.toDataURL("image/png")
+            c.width = c.height = 48; g.drawImage(img, 0, 0, 48, 48)
+            news("Thumbnail", Object.assign({ thumbnail: whole }, colours(g.getImageData(0, 0, 48, 48).data)))
+        }
+        img.onerror = function () { if (mine === picture) news("Thumbnail", none) }
+        img.src = from
+    }
+    function playing(s) {          // null: not told (switched off, or a page that may go online)
+        song = s || { state: 0 }
+        news("Status", { enabled: !!s })
+        news("Properties", { title: song.title || "", artist: song.artist || "", subTitle: "", albumTitle: song.album || "", albumArtist: "", genres: "", contentType: song.state ? "music" : "" })
+        news("Playback", { state: song.state })
+        news("Timeline", { position: song.position || 0, duration: song.duration || 0 })
+    }
+    window.dotware.song = playing; window.dotware.cover = cover
 })()

@@ -8,12 +8,24 @@
 <script>
 var notes = { left: new Float32Array(64), right: new Float32Array(64) }
 wallpaperRegisterAudioListener(function (n) { notes.left.set(n.slice(0, 64)); notes.right.set(n.slice(64, 128)) })
+// the song playing, for scenes that show it
+var song = WebWallGL.createMediaSource({ hasMedia: false }), at = { position: 0, since: 0, state: 0 }
+wallpaperRegisterMediaPropertiesListener(function (m) { song.set({ hasMedia: m.title !== "" || m.artist !== "", title: m.title, artist: m.artist, album: m.albumTitle, albumArtist: m.artist }) })
+wallpaperRegisterMediaPlaybackListener(function (m) { tick(); at.state = m.state; song.set({ state: m.state }) })
+wallpaperRegisterMediaTimelineListener(function (m) { at.position = m.position; at.since = performance.now(); song.set({ position: m.position, duration: m.duration }) })
+wallpaperRegisterMediaThumbnailListener(function (m) {
+    function c(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255 }) }
+    var has = m.thumbnail.length > 30
+    song.set({ thumbnail: has ? m.thumbnail : "", hasThumbnail: has, primaryColor: c(m.primaryColor), secondaryColor: c(m.secondaryColor), tertiaryColor: c(m.tertiaryColor), textColor: c(m.textColor), highContrastColor: c(m.highContrastColor) })
+})
+function tick() { var n = performance.now(); if (at.state === 1) at.position += (n - at.since) / 1000; at.since = n }
+setInterval(function () { if (at.state === 1) { tick(); song.set({ position: at.position }) } }, 1000)
 function failed(e) { console.error(e); document.title = "dotware-failed" }
 try {
     WebWallGL.mount(document.getElementById("scene"), {
         source: WebWallGL.httpSource("/" + location.pathname.split("/")[1]),
         fps: 120,                        // page.js already keeps it to the number you chose
-        fit: "cover", scriptTrust: "trusted", localAssets: "lazy", autoQuality: false, media: null,
+        fit: "cover", scriptTrust: "trusted", localAssets: "lazy", autoQuality: false, media: song,
         volume: dotware.sounds ? 1 : 0, audio: { snapshot: function () { return notes } }, onError: failed
     }).then(function (player) {
         dotware.sound = function (on) { player.setVolume(on ? 1 : 0) }

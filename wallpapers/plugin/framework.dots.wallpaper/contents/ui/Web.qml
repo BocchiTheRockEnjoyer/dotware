@@ -17,6 +17,7 @@ Item {
     function rate() { if (shouldPlay && view.item && view.item.loaded) view.item.runJavaScript("window.dotware && dotware.fps(" + (slow ? Math.min(15, fps) : fps) + ")") }
     property bool shouldPlay: true       // otherwise it stops entirely, showing the last picture
     property bool hearing: false         // music is playing, and it may listen
+    property bool songs: false           // it may know which song is playing
     property int options: 0              // goes up when you change one of the page's settings in Dot Settings
     property point pointer: Qt.point(-1, -1)        // where it is over the desktop, or -1
     property bool held: false             // the left button is down on empty desktop
@@ -69,6 +70,17 @@ Item {
     }
     function at() { return (pointer.x / zoom).toFixed(1) + "," + (pointer.y / zoom).toFixed(1) }       // in the page's pixels
     onHeldChanged: if (shouldPlay && view.item && view.item.loaded) view.item.runJavaScript("window.dotware && dotware.press(" + at() + "," + held + ")")
+    // tells the page which song is playing; the cover only when it's another one, as it's big
+    property string coverTold: "-"
+    onSongsChanged: tellSong()
+    function tellSong() {
+        if (!shouldPlay || !view.item || !view.item.loaded) return
+        var s = songs ? song.item : null, c = s ? s.cover : ""
+        view.item.runJavaScript("window.dotware && dotware.song(" + JSON.stringify(s ? s.now : null) + ")")
+        if (c !== coverTold) { coverTold = c; view.item.runJavaScript("window.dotware && dotware.cover(" + JSON.stringify(c) + ")") }
+    }
+    Loader { id: song; active: web.songs; source: "Song.qml"; onLoaded: web.tellSong() }
+    Connections { target: song.item; function onChanged() { web.tellSong() } }
     Timer { id: moves; interval: 15; onTriggered: web.point() }
     function start() {
         told = Qt.point(-1, -1); stop(); stale = false; blank = false; seen = false
@@ -148,10 +160,10 @@ Item {
             picture.visible = true; picture.scheduleUpdate()
         }
         function freeze() { giveUp.stop(); if (item && !web.shouldPlay) { item.visible = false; item.lifecycleState = WebEngineView.LifecycleState.Frozen } }
-        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; awake.restart(); web.rate(); web.tell(); web.point() }
+        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; awake.restart(); web.rate(); web.tellSong(); web.tell(); web.point() }
         Timer { id: giveUp; interval: 1500; onTriggered: view.freeze() }       // behind a window there may be no picture to take
         Timer { id: awake; interval: 400; onTriggered: if (web.shouldPlay) picture.visible = false }
-        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; web.failed = false; if (!web.shouldPlay) view.rest(); web.rate(); web.tell(); web.point() } }
+        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; web.failed = false; if (!web.shouldPlay) view.rest(); web.rate(); web.coverTold = "-"; web.tellSong(); web.tell(); web.point() } }
         onActiveChanged: { picture.visible = false; settled.stop(); giveUp.stop(); awake.stop() }
         sourceComponent: WebEngineView {
             id: engine

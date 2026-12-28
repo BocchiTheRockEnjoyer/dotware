@@ -177,6 +177,7 @@ WallpaperItem {
             item.held = Qt.binding(() => root.web && root.held)
             item.online = Qt.binding(() => root.cfg.WebOnline && !root.scene)
             item.fps = Qt.binding(() => Math.max(10, Math.min(60, root.cfg.WebFps)))
+            item.songs = Qt.binding(() => root.web && root.cfg.WebSong && (root.scene || !root.cfg.WebOnline))     // never a page that can go online
             item.slow = Qt.binding(() => root.web && root.cfg.WebSlowBattery && !root.cfg.WebPauseBattery && root.onBattery)
             item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5))
             item.sound = Qt.binding(() => root.web ? root.cfg.WebSound : root.cfg.VideoSound)

@@ -158,13 +158,17 @@ pauses behind windows that cover the desktop and while the screen is locked; **P
 
 **Web page:** the same, with one of your Wallpaper Engine web pages or any `.html` in a folder of its own. It's a stranger's code, so it's kept
 apart: it can only read its own folder, and the internet is off until you turn on **Use the internet**. (That stops ordinary requests; a page
-built to get round it could still send a few bytes through WebRTC, but it has no files of yours to send.) Pages made for it follow the mouse (**Follow the mouse** turns that off); clicks don't reach them. Some
+built to get round it could still send a few bytes through WebRTC, but the only thing of yours it has is the song playing, below.) Pages made for it follow the mouse, and clicks on empty desktop
+reach them (**Follow the mouse** turns both off). Some
 pages are heavy: Dot Settings shows what yours costs after a minute, and it pauses on battery unless you say otherwise. It needs Qt WebEngine
 (`qt6-webengine` on Arch). If you let a page or scene play on battery, it draws at most 15 frames a second while unplugged (**Fewer frames on battery**).
 
 **Scene:** your Wallpaper Engine scenes, playing live: clocks keep time and visualisers follow the music. You need Wallpaper Engine from Steam
 with the scenes downloaded, and Qt WebEngine. Scenes are kept apart like web pages, and never get the internet. Most work, but some have parts
 missing, and clicks don't reach them.
+
+**The song playing:** web pages and scenes made to show it get its title, artist, album and cover (**Show the song playing**). A page
+you've let use the internet never gets it, as it could pass on what you listen to. Pages that sign in to Spotify themselves don't use this.
 
 **Their own settings:** many web pages and scenes come with settings, like a clock to switch off or a colour to pick. **Settings**, next to
 **Change** in Dot Settings, lists them. Changes show while it plays and are kept for each wallpaper; **Put back** undoes them all. You can
