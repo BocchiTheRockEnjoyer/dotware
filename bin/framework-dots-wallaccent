@@ -88,7 +88,7 @@ def colours(img):
 def colours_of(img):
     # a plain "qml" comes last: it can be an older Qt's
     q = next(filter(None, map(shutil.which, ("qml6", "/usr/lib/qt6/bin/qml", "/usr/lib64/qt6/bin/qml", "/usr/libexec/qt6/qml",
-        "/usr/lib/x86_64-linux-gnu/qt6/bin/qml", "/usr/lib/aarch64-linux-gnu/qt6/bin/qml", "qml"))), None)
+        "/usr/lib/x86_64-linux-gnu/qt6/bin/qml", "/usr/lib/aarch64-linux-gnu/qt6/bin/qml", "qml", HOME + "/.local/bin/framework-dots-qml"))), None)
     if not q or not os.path.exists(PICKER): return []
     env = dict(os.environ, QT_FORCE_STDERR_LOGGING="1", QT_QPA_PLATFORM="offscreen")
     try: r = subprocess.run([q, PICKER, "--", "file://" + quote(img)], env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=15)

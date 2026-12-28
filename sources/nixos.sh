@@ -30,5 +30,7 @@ there whisper-cpp 'bin/whisper-cli$'
 there ydotool 'bin/ydotoold$'
 there wl-clipboard 'bin/wl-copy$'
 there easyeffects 'bin/easyeffects$'
+there kdePackages.qtwebengine 'lib/qt-6/qml/QtWebEngine/qmldir$'
+there ffmpeg 'bin/ffprobe$'
 there fastfetch 'bin/fastfetch$'
 echo "All good."

@@ -151,7 +151,9 @@ checks() {
     on=$((on + 1))
     [ "$(kwin /Effects org.kde.kwin.Effects isEffectLoaded s "$x")" = true ] || off="$off ${x#framework_dots_}"
   done
-  if [ -n "$off" ]; then off="${off# }"; say warn "Window effects" "Switched on but not running: $off." "fx:${off// /,}"
+  if [ -n "$off" ] && [ "$(kwin /Effects org.kde.kwin.Effects isEffectSupported s fade)" = false ]; then
+    say info "Window effects" "This computer's graphics can't run KDE's window animations, so ours are off too (usual in a virtual machine)"
+  elif [ -n "$off" ]; then off="${off# }"; say warn "Window effects" "Switched on but not running: $off." "fx:${off// /,}"
   else say ok "Window effects" "$on switched on, all running"; fi
   off=""; on=0
   for x in "$S"/kwin/scripts/framework_dots_*/; do

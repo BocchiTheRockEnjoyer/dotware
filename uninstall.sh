@@ -177,7 +177,9 @@ if [ -z "${FD_TEST:-}" ]; then
     desktops().forEach(clear)' >/dev/null
   sleep 2
   case "$(plasma 'print("FDN" + panels().length + ".")' || true)" in *FDN0.*) plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null; echo "Added KDE's standard panel, because there was no other one."; sleep 2 ;; esac
-  systemctl --user disable --now framework-dots-mode.path framework-dots-mode.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service framework-dots-wallaccent.path framework-dots-wallaccent.service framework-dots-looks.timer framework-dots-shuffle.timer >/dev/null 2>&1
+  # (one by one: a name that isn't there makes systemctl leave the others running)
+  for u in framework-dots-mode.path framework-dots-mode.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service framework-dots-wallaccent.path framework-dots-wallaccent.service framework-dots-looks.timer framework-dots-shuffle.timer; do
+    systemctl --user disable --now "$u" >/dev/null 2>&1; done
   busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-dictate dictate >/dev/null 2>&1 || true
   if [ -e "$S/applications/framework-dots-next-wallpaper.desktop" ]; then busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-next-wallpaper.desktop _launch >/dev/null 2>&1 || true; fi
 
@@ -307,6 +309,7 @@ rm -f "$S/color-schemes/FrameworkGraphite.colors" "$S/color-schemes/FrameworkGra
 if [ -s "$state/pictures.sha256" ]; then
   while read -r h p; do case "$p" in Pictures/Wallpapers/*) if [ "$(sha256sum "$HOME/$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ]; then rm -f "$HOME/$p"; fi ;; esac; done < "$state/pictures.sha256"
 fi
+rm -f "$S"/applications/framework.dots.install.*.desktop      # a window that was cut off leaves this
 rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C/systemd/user/plasma-plasmashell.service.d/dot-web.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service" "$C/systemd/user/framework-dots-wallaccent.path" "$C/systemd/user/framework-dots-wallaccent.service" "$C/systemd/user/framework-dots-looks.service" "$C/systemd/user/framework-dots-looks.timer" "$C/systemd/user/framework-dots-shuffle.service" "$C/systemd/user/framework-dots-shuffle.timer"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
 for x in glow gaps swipe; do

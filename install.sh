@@ -864,6 +864,7 @@ if [ -n "$sys" ]; then
   o="$S/plasma-qml/org/kde/plasma/workspace/osd"; mkdir -p "$o" "$C/systemd/user/plasma-plasmashell.service.d"
   grep -v '^prefer' "$sys/qmldir" > "$o/qmldir"; cp "$sys/Osd.qml" "$sys/plasmashell_osd.qmltypes" "$o/"; cp "$here/osd/OsdItem.qml" "$o/"; ln -sf "$sys/libplasmashell_osd.so" "$o/"
   printf '[Service]\nEnvironment=QML_IMPORT_PATH=%%h/.local/share/plasma-qml\n' > "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf"
+elif [ -e /etc/NIXOS ]; then echo "Skipping the dotted volume pop-up: NixOS always uses KDE's own."
 else
   echo "Skipping the dotted volume pop-up: KDE keeps its files somewhere else on this system."
 fi
