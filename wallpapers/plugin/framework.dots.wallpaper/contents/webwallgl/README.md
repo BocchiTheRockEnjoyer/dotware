@@ -9,5 +9,8 @@ carry over when it's updated:
 It includes Mediabunny (https://github.com/Vanilagy/mediabunny), Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/
 - Old animated pictures (`TEXS0001`, as in `gifscene.pkg`) play: their numbers are read as whole numbers, and frames on several
   sheets are stacked into one. Without this they're black.
-- A lit particle material's `overbright` doesn't dim below 1: particles aren't lit here, so they'd be all but black. A stand-in,
-  not lighting.
+- 3D scenes (no flat canvas) with particles: models hide the particles behind them, the particle layer is turned on all three
+  axes, `vortex_v2` spins about its own `axis` (`centerforce` keeps particles on their circles, a guess at what it means), and
+  lit particle materials are lit by the scene's point lights (colour, strength, distance; one value per particle).
+- Where there's no such light to use (flat scenes), a lit particle material's `overbright` doesn't dim below 1, or the
+  particles would be all but black.

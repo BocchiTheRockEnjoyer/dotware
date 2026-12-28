@@ -8,7 +8,12 @@ function fastfetch --description 'fastfetch, with the dot-matrix picture when th
         # Your system's own logo is big; the minimal design is small enough as it is
         set -l room 52
         grep -qs '"type": "builtin"' $conf; and set room 92
-        if test "$COLUMNS" -lt $room
+        if test "$COLUMNS" -lt $room; and test $room -eq 92 -a "$COLUMNS" -ge 62
+            # fastfetch's own small logo, for the systems that have one
+            printf '\e[?7l'
+            command fastfetch --logo-type small
+            printf '\e[?7h'
+        else if test "$COLUMNS" -lt $room
             command fastfetch --logo none
         else
             printf '\e[?7l'
