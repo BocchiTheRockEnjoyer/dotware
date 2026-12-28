@@ -41,8 +41,9 @@ def shared():
     """Wallpaper Engine's shared files, in the Steam library the scene is in, or else the usual one"""
     for lib in (ROOT.split("/steamapps/")[0], os.path.expanduser("~/.local/share/Steam"), os.path.expanduser("~/.steam/steam"),
                 os.path.expanduser("~/.var/app/com.valvesoftware.Steam/.local/share/Steam")):
-        if os.path.isdir(lib + "/steamapps/common/wallpaper_engine/assets"):
-            return os.path.realpath(lib + "/steamapps/common/wallpaper_engine/assets")
+        there = os.path.realpath(lib + "/steamapps/common/wallpaper_engine/assets")
+        if there.endswith("/wallpaper_engine/assets") and os.path.isdir(there):       # a scene's own folder could hold a link to anywhere
+            return there
     return None
 
 

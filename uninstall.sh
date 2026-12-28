@@ -116,9 +116,12 @@ rm -f "$C/framework-dots/logo"
 if [ -x "$HOME/.local/bin/framework-dots-accent" ]; then "$HOME/.local/bin/framework-dots-accent" reset --files-only --quiet; fi
 if [ -d "$C/framework-dots/looks" ]; then mv "$C/framework-dots/looks" "$bak/looks"; fi     # the looks you saved
 if [ -e "$C/framework-dots/look-rules.json" ]; then mv "$C/framework-dots/look-rules.json" "$bak/"; fi     # and when they switch
+for f in "$C"/framework-dots/look-wallpapers.json*; do [ ! -e "$f" ] || mv "$f" "$bak/"; done     # the wallpaper each look remembers
 for f in "$C"/framework-dots/wallpaper-favourites.json*; do [ ! -e "$f" ] || mv "$f" "$bak/"; done     # your favourite wallpapers
+for f in "$C"/framework-dots/wallpaper-playlists.json*; do [ ! -e "$f" ] || mv "$f" "$bak/"; done      # and your playlists of them
 for f in "$C"/framework-dots/wallpaper-settings.json*; do [ ! -e "$f" ] || mv "$f" "$bak/"; done      # and what each one was set to
 rm -f "$C/framework-dots/shuffle"
+if [ -e "$state/backup-before.json" ]; then mv "$state/backup-before.json" "$bak/"; fi     # how things were before loading a backup
 if [ -d "$state/contacts" ]; then mv "$state/contacts" "$bak/contacts"; fi     # contacts you exported from your phone
 rm -f "$C/framework-dots/accent" "$C/framework-dots/dictate" "$C/framework-dots/touchpad"; rmdir "$C/framework-dots" 2>/dev/null
 

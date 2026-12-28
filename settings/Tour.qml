@@ -53,7 +53,9 @@ QQC2.ApplicationWindow {
         { art: "mic", title: "Dictation", text: "Press Super+H anywhere and talk. The words are typed where your cursor is, and nothing leaves your computer.",
           rows: [["Tap", "to start, and again to stop"], ["Hold", "to talk only while it's down"], ["First time", whisper ? "it downloads a speech model, about 550 MB" : "install its parts in Dot Settings, under Updates"]] },
         { art: "boards", title: "The desktop", text: "The wallpaper is alive: some patterns move with your music, and it shows the words of the song that's playing.",
-          rows: [["More boards", "right-click the desktop, Add Widgets, search for Dot"], ["Move them", "right-click the desktop, Enter Edit Mode"], ["Patterns", "in Dot Settings, under Desktop"]] },
+          rows: [["More boards", "right-click the desktop, Add Widgets, search for Dot"], ["Move them", "right-click the desktop, Enter Edit Mode"], ["Patterns", "in Dot Settings, under Wallpaper"]] },
+        { art: "wall", title: "Your own wallpaper", text: "A video, a web page or a Wallpaper Engine scene can be your wallpaper too, as it is or drawn in dots.",
+          rows: [["Choose one", "in Dot Settings, under Wallpaper"], ["Favourites", "star the ones you like, and they can take turns"], ["In Dot Search", "wallpaper and a name, or next wallpaper"]] },
         { art: "done", title: "That's it", text: "Dot Settings, in the app menu, has all the switches. If something looks off, its Doctor page checks every part.",
           rows: [["Undo it all", "bash ~/.local/share/framework-dots/uninstall.sh"]] }
     ]
@@ -61,6 +63,7 @@ QQC2.ApplicationWindow {
         search: ["...#####.......", "..#.....#......", ".#.......#.....", ".#.......#.....", ".#.......#.....", ".#.......#.....", ".#.......#.....", "..#.....#......", "...#####.#.....", "..........#....", "...........#...", "............#.."],
         bar:    ["###############", "#.#.#.....#.#.#", "###############", "...............", "....#######....", "....#.....#....", "....#.###.#....", "....#.....#....", "....#.###.#....", "....#.....#....", "....#######...."],
         mic:    [".....###.....", "....#####....", "....#####....", "....#####....", "....#####....", ".#..#####..#.", ".#..#####..#.", ".#...###...#.", "..#.......#..", "...#######...", "......#......", "......#......", "....#####...."],
+        wall:   ["#################", "#...............#", "#..##...........#", "#.####......#...#", "#.####.....###..#", "#..##.....#####.#", "#.....#..######.#", "#....###.########", "#...#############", "#..##############", "#################"],
         boards: ["#######.#######", "#.....#.#.....#", "#.#.#.#.#.###.#", "#.....#.#.....#", "#######.#######", "...............", "#######.#######", "#.....#.#.....#", "#.###.#.#.#.#.#", "#.....#.#.....#", "#######.#######"],
         done:   ["............#", "...........##", "..........##.", ".........##..", "#.......##...", "##.....##....", ".##...##.....", "..##.##......", "...###.......", "....#........"]
     })

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
+import "shared" as Shared
 
 WallpaperItem {
     id: root
@@ -64,6 +65,13 @@ WallpaperItem {
             item.games = Qt.binding(() => root.cfg.PauseGame)
         }
     }
+    // Sound from one screen at a time: of those with sound on and playing, the leftmost (then the top) one
+    readonly property bool wantsSound: video && (root.web ? root.cfg.WebSound : root.cfg.VideoSound) && !!film.item && film.item.playing
+    readonly property real soundRank: Screen.virtualX * 100000 + Screen.virtualY
+    Connections { target: Shared.Screens; function onPlugged() { if (Shared.Screens.all[0] === root) fill.restart() } }
+    // a screen never seen before gets this wallpaper, rather than KDE's own (framework-dots-settings screens fill)
+    Loader { id: helper; active: false; source: "Fill.qml" }
+    Timer { id: fill; interval: 4000; onTriggered: { helper.active = true; helper.item.run() } }
     // a game full screen, on whichever screen: rest, so it gets the power
     readonly property bool gaming: !!(cover.item && cover.item.game)
     // on battery: what's showing either stops, or (a web page or scene) draws fewer frames
@@ -143,8 +151,8 @@ WallpaperItem {
         if (!catcher) { var spot = catcherSpot(); if (spot) catcher = listenerComp.createObject(spot) }
     }
     onDesktopRootChanged: relisten()
-    Component.onCompleted: relisten()
-    Component.onDestruction: drop()
+    Component.onCompleted: { relisten(); Shared.Screens.add(root); if (Shared.Screens.all[0] === root) fill.start() }
+    Component.onDestruction: { drop(); Shared.Screens.remove(root) }
     // the layers can turn up after the wallpaper, or be rebuilt (taking the catcher with them): look again
     Timer { interval: 3000; repeat: true; running: !!root.desktopRoot && !root.catcher; onTriggered: root.relisten() }
     // over bare desktop the catcher knows where the pointer is; over a widget, the listener does
@@ -166,7 +174,7 @@ WallpaperItem {
         onTriggered: { tries++; film.item.retry() }
     }
     Timer { interval: 600000; running: root.video; onTriggered: again.tries = 0 }
-    Loader { id: lock; active: root.video; source: "Lock.qml" }
+    Loader { id: lock; source: "Lock.qml" }        // always: a video can start while the screen is locked
     Loader {
         id: film
         anchors.fill: parent
@@ -186,7 +194,7 @@ WallpaperItem {
             item.songs = Qt.binding(() => root.web && root.cfg.WebSong && (root.scene || !root.cfg.WebOnline))     // never a page that can go online
             item.slow = Qt.binding(() => root.web && root.cfg.WebSlowBattery && !root.cfg.WebPauseBattery && root.onBattery)
             item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5) && !root.gaming)
-            item.sound = Qt.binding(() => root.web ? root.cfg.WebSound : root.cfg.VideoSound)
+            item.sound = Qt.binding(() => root.wantsSound && Shared.Screens.sounds === root)
             item.rate = Qt.binding(() => root.cfg.Speed / 100)
             item.gain = Qt.binding(() => root.cfg.Brightness / 100)
             item.dotted = Qt.binding(() => root.dottedVideo)

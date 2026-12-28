@@ -69,7 +69,8 @@ QQC2.ApplicationWindow {
     function quote(t) { return "'" + String(t).replace(/'/g, "'\\''") + "'" }
     // is this look the one on now? (what isn't on this computer doesn't count, nor the mode while it switches by itself)
     function lookOn(l) {
-        return loaded && Object.keys(l.set).every(k => s[k] === undefined || s[k] === "none" || (k === "mode" && s["mode.auto"] !== "off" && s["mode.auto"] !== "none")
+        var file = s["wp." + { video: "Video", web: "Web", scene: "Scene" }[s.wallpaper]]     // the very one it remembers
+        return loaded && (!l.files || !l.files.length || l.files.indexOf(file) >= 0) && Object.keys(l.set).every(k => s[k] === undefined || s[k] === "none" || (k === "mode" && s["mode.auto"] !== "off" && s["mode.auto"] !== "none")
                                                        || s[k].toLowerCase() === l.set[k].toLowerCase())
     }
     function look(verb, name, done) {
@@ -78,6 +79,18 @@ QQC2.ApplicationWindow {
             busy--
             message = err.trim() || (code !== 0 ? "That didn't work." : "")
             refresh(); loadLooks(); if (done && code === 0) done(out.trim())
+        })
+    }
+
+    // back up and move (the Updates page): what the last save, load or undo said
+    property string bkSaid: ""
+    property bool bkBusy: false
+    function backup(args) {
+        busy++; bkBusy = true; bkSaid = ""; message = ""
+        run(tool + " backup " + args, (code, out, err) => {
+            busy--; bkBusy = false
+            bkSaid = (out.trim() + "\n" + err.trim()).trim() || "That didn't work."
+            refresh(); loadLooks()
         })
     }
 
@@ -158,6 +171,7 @@ QQC2.ApplicationWindow {
             out.split("\n").forEach(l => { var i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1) })
             s = o; loaded = true
             if (o.shuffle !== undefined) loadFavs()
+            if (o.playlists !== undefined && o.playlists !== playlistsText) { playlistsText = o.playlists; try { playlists = JSON.parse(o.playlists) } catch (e) { playlists = [] } }
         })
     }
     function set(key, value, done) {
@@ -212,7 +226,8 @@ QQC2.ApplicationWindow {
         up:     ["...#...", "..###..", ".#.#.#.", "#..#..#", "...#...", "...#...", "...#..."],
         bin:    ["..###..", "#######", ".#...#.", ".#.#.#.", ".#.#.#.", ".#...#.", ".#####."],
         key:    ["..###..", "..#.#..", "..###..", "...#...", "...##..", "...#...", "...##.."],
-        star:   ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "#.....#"]
+        star:   ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "#.....#"],
+        list:   ["#.#####", ".......", "#.#####", ".......", "#.#####"]
     })
     // a button with a dotted icon
     // (its words are in `label`, not `text`: KDE's button style would draw `text` a second time underneath)
@@ -235,10 +250,21 @@ QQC2.ApplicationWindow {
     // Which screen the wallpaper settings are about: -1 is all of them. Plasma numbers them; their names come from where they are.
     property int wallScreen: -1
     readonly property string onScreen: wallScreen < 0 ? "" : " --screen " + wallScreen
-    readonly property var screensNow: (s.screens || "").split("|").filter(l => l !== "").map(l => {
+    readonly property var screensNow: named((s.screens || "").split("|").filter(l => l !== "").map(l => {
         var [n, x, y, w, h] = l.split(" ").map(Number), it = Qt.application.screens.find(c => c.virtualX === x && c.virtualY === y)
-        return { n: n, name: "Screen " + (n + 1) + (it && it.name ? " (" + it.name + ")" : "") }
-    })
+        return { n: n, x: x, y: y, port: it && it.name ? it.name : "" }
+    }))
+    // "Screen 1 (laptop, left)": with two, where each one is says most
+    function named(all) {
+        var side = all.length === 2 && all[0].x !== all[1].x
+        return all.map((c, i) => {
+            var words = [/^(eDP|LVDS|DSI)/.test(c.port) ? "laptop" : c.port]
+            if (all.length === 2) { var o = all[1 - i]; words.push(side ? c.x < o.x ? "left" : "right" : c.y < o.y ? "top" : "bottom") }
+            words = words.filter(w => w !== "").join(", ")
+            return { n: c.n, name: "Screen " + (c.n + 1) + (words ? " (" + words + ")" : "") }
+        })
+    }
+    readonly property var screensShow: { try { return JSON.parse(s["screens.shows"] || "{}") } catch (e) { return {} } }
     onScreensNowChanged: if (wallScreen >= 0 && loaded && !screensNow.some(c => c.n === wallScreen)) { wallScreen = -1; refresh() }        // unplugged
     // My video, web pages and scenes: the ones you have in Wallpaper Engine, and a button for any other file
     readonly property bool scene: s.wallpaper === "scene"
@@ -257,6 +283,19 @@ QQC2.ApplicationWindow {
     readonly property int favCount: favs.filter(f => f.there).length
     readonly property string shownFile: film ? s[filmKeys[s.wallpaper]] || "" : ""
     function isFav(file) { return favs.some(f => f.file === file) }
+    // playlists of favourites: [{ name, files }], and the one shuffle keeps to (none: all favourites)
+    property var playlists: []
+    property string playlistsText: ""
+    readonly property var pool: playlists.find(p => p.name === s["shuffle.list"]) || null
+    readonly property int poolCount: favs.filter(f => f.there && (!pool || pool.files.indexOf(f.file) >= 0)).length
+    function playlist(args, done) {
+        busy++; message = ""
+        run(tool + " playlist " + args.map(quote).join(" "), (code, out, err) => {
+            busy--
+            if (code !== 0) message = err.trim() || "That didn't work."
+            refresh(); if (done) done(code)
+        })
+    }
     function loadFavs(done) {
         run(tool + " fav list", (code, out) => {
             if (!favQueue.length && code === 0) try { favs = JSON.parse(out) } catch (e) {}
@@ -278,12 +317,12 @@ QQC2.ApplicationWindow {
                 message = err.trim() || "That didn't work."
                 favs = add ? favs.filter(f => f.file !== it.file) : favs.concat([Object.assign({ there: true }, it)])
             }
-            if (favQueue.length) favNext(); else loadFavs()
+            if (favQueue.length) favNext(); else if (playlists.length) refresh(); else loadFavs()      // (removing one takes it out of playlists)
         })
     }
     function shuffleNext() {
         busy++; message = ""
-        run(tool + " shuffle next", (code, out, err) => {
+        run(tool + onScreen + " shuffle next", (code, out, err) => {
             busy--
             if (code !== 0) message = err.trim() || "That didn't work."
             refresh(); filmLook.restart()
@@ -326,6 +365,7 @@ QQC2.ApplicationWindow {
                 Layout.fillWidth: true
                 QQC2.TextField { id: filmFind; placeholderText: "Find by name"; Layout.fillWidth: true }
                 DotButton { visible: app.kind !== "fav"; label: "Another file"; glyph: app.glyphs.folder; onClicked: { filmBox.close(); filmFile.open() } }
+                DotButton { visible: app.kind === "fav" && app.s.playlists !== undefined; label: "Playlists"; onClicked: { app.message = ""; listBox.open() } }
                 DotButton { visible: app.kind === "fav"; label: "Done"; onClicked: filmBox.close() }
             }
             GridView {
@@ -367,6 +407,22 @@ QQC2.ApplicationWindow {
                         }
                     }
                     onClicked: if (!gone) { filmBox.close(); app.setFilm(app.filmKeys[what], modelData.file) }
+                    // which playlists this favourite is in (only once there is one)
+                    QQC2.AbstractButton {
+                        id: inLists
+                        z: 2; x: 8; y: 8; width: 26; height: 26
+                        visible: app.kind === "fav" && app.playlists.length > 0 && fd.lit
+                        focusPolicy: Qt.StrongFocus; hoverEnabled: true
+                        Accessible.name: "Playlists for " + fd.modelData.title
+                        QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Playlists"
+                        onClicked: { app.message = ""; tickBox.file = fd.modelData.file; tickBox.parent = inLists; tickBox.open() }
+                        Keys.onReturnPressed: clicked()
+                        onActiveFocusChanged: if (activeFocus) filmGrid.positionViewAtIndex(fd.index, GridView.Contain)
+                        background: Rectangle { radius: width / 2; color: "#000000"; opacity: inLists.hovered || inLists.visualFocus ? 0.85 : 0.6; border.width: inLists.visualFocus ? 2 : 0; border.color: app.accent }
+                        contentItem: Item {
+                            DotGlyph { anchors.centerIn: parent; rows: app.glyphs.list; dot: 2.4; color: app.playlists.some(p => p.files.indexOf(fd.modelData.file) >= 0) ? app.accent : "#ffffff" }
+                        }
+                    }
                     // the star, on a dark spot so it reads on any picture
                     QQC2.AbstractButton {
                         id: star
@@ -386,6 +442,72 @@ QQC2.ApplicationWindow {
                 }
             }
             QQC2.Label { visible: app.kind === "fav" && app.filmsRead && !app.films.length; text: "Star a wallpaper to keep it here."; opacity: 0.6; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        }
+    }
+    QQC2.Popup {
+        id: tickBox
+        property string file
+        y: 30; padding: 8
+        contentItem: ColumnLayout {
+            spacing: 2
+            Repeater {
+                model: app.playlists
+                QQC2.CheckBox {
+                    required property var modelData
+                    text: modelData.name; checked: modelData.files.indexOf(tickBox.file) >= 0; enabled: app.busy === 0
+                    onToggled: app.playlist([checked ? "add" : "remove", modelData.name, tickBox.file])
+                }
+            }
+            QQC2.Label { visible: app.message !== ""; text: app.message; textFormat: Text.PlainText; color: app.healthColour.warn; wrapMode: Text.Wrap; Layout.maximumWidth: 220 }
+        }
+    }
+    // make, rename and delete playlists
+    QQC2.Dialog {
+        id: listBox
+        anchors.centerIn: parent; width: Math.min(app.width - 60, 460)
+        modal: true; padding: 14; title: "Playlists"
+        property string renaming
+        property string deleting
+        onOpened: { renaming = ""; deleting = ""; newList.text = "" }
+        contentItem: ColumnLayout {
+            spacing: 8
+            QQC2.Label {
+                Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 12
+                text: app.playlists.length ? "Put a favourite in a playlist with the list button on its picture." : "Group your favourites, such as Calm or Anime, and let shuffle keep to one group."
+            }
+            ListView {
+                Layout.fillWidth: true; implicitHeight: Math.min(contentHeight, 240); clip: true; spacing: 6
+                model: app.playlists
+                delegate: RowLayout {
+                    id: pl
+                    required property var modelData
+                    readonly property bool editing: listBox.renaming === modelData.name
+                    width: ListView.view.width; spacing: 8
+                    function rename() {
+                        var to = edit.text.trim()
+                        if (to === "" || to === modelData.name) listBox.renaming = ""
+                        else app.playlist(["rename", modelData.name, to], code => { if (code === 0) listBox.renaming = "" })
+                    }
+                    QQC2.Label { visible: !pl.editing; text: pl.modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.fillWidth: true }
+                    QQC2.Label { visible: !pl.editing; text: pl.modelData.files.filter(f => app.isFav(f)).length; opacity: 0.6; Accessible.name: text + " wallpapers" }
+                    QQC2.TextField { id: edit; visible: pl.editing; text: pl.modelData.name; maximumLength: 30; Layout.fillWidth: true; Accessible.name: "New name"; onAccepted: pl.rename() }
+                    DotButton { label: pl.editing ? "Save" : "Rename"; enabled: app.busy === 0; onClicked: if (pl.editing) pl.rename(); else { listBox.renaming = pl.modelData.name; edit.forceActiveFocus() } }
+                    DotButton {
+                        readonly property bool sure: listBox.deleting === pl.modelData.name
+                        label: sure ? "Really delete?" : ""; glyph: sure ? [] : app.glyphs.bin; enabled: app.busy === 0
+                        Accessible.name: "Delete the playlist " + pl.modelData.name
+                        QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Delete (your favourites stay)"
+                        onClicked: if (sure) app.playlist(["delete", pl.modelData.name]); else listBox.deleting = pl.modelData.name
+                    }
+                }
+            }
+            RowLayout {
+                spacing: 8
+                QQC2.TextField { id: newList; placeholderText: "New playlist"; maximumLength: 30; Layout.fillWidth: true; Accessible.name: "New playlist's name"; onAccepted: if (make.enabled) make.clicked() }
+                DotButton { id: make; label: "Add"; enabled: app.busy === 0 && newList.text.trim() !== ""; onClicked: app.playlist(["new", newList.text], code => { if (code === 0) newList.text = "" }) }
+                DotButton { label: "Done"; onClicked: listBox.close() }
+            }
+            QQC2.Label { visible: app.message !== ""; text: app.message; textFormat: Text.PlainText; color: app.healthColour.warn; wrapMode: Text.Wrap; Layout.fillWidth: true }
         }
     }
     // the settings a page's or scene's maker gave it (options.py in the wallpaper): the ones that show now
@@ -986,7 +1108,7 @@ QQC2.ApplicationWindow {
                                             width: 172; height: 142
                                             enabled: app.loaded && app.busy === 0; hoverEnabled: true
                                             Accessible.name: modelData.name
-                                            onClicked: if (!current) app.look("use", modelData.name)
+                                            onClicked: app.look("use", modelData.name)       // (nothing to change: it does nothing)
                                             background: Rectangle {
                                                 radius: 6
                                                 color: card.current ? Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.14) : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, card.hovered ? 0.07 : 0.04)
@@ -1103,7 +1225,7 @@ QQC2.ApplicationWindow {
                             title: "Share"
                             Setting {
                                 name: "Your looks are small files"
-                                about: "Send one to somebody, or add one you were given. A look can only change the settings above, nothing else on your computer."
+                                about: "Send one to somebody, or add one you were given. A look can only change the settings above, nothing else on your computer. It remembers your wallpaper on this computer; a shared look leaves it out."
                                 RowLayout {
                                     DotButton {
                                         label: "Add…"; glyph: app.glyphs.down; enabled: app.busy === 0
@@ -1294,7 +1416,7 @@ QQC2.ApplicationWindow {
                                     QQC2.Label {
                                         Layout.fillWidth: true; Layout.preferredWidth: 1; wrapMode: Text.Wrap; opacity: 0.65; Layout.bottomMargin: 8
                                         text: (({ dots: "Moving dots", video: "Video", web: "Web page", scene: "Scene", picture: "Picture", other: "Something else" })[app.s.wallpaper] || "")
-                                              + (app.screensNow.length < 2 ? "" : app.wallScreen >= 0 ? ", on this screen" : app.s["screens.differ"] === "on" ? ", on this screen (they differ)" : ", on every screen")
+                                              + (app.screensNow.length < 2 ? "" : app.wallScreen >= 0 ? ", on this screen" : app.s["screens.differ"] === "on" ? ", on " + app.screensNow[0].name + " (they differ)" : ", on every screen")
                                     }
                                     Flow {
                                         Layout.fillWidth: true; spacing: 8
@@ -1307,7 +1429,7 @@ QQC2.ApplicationWindow {
                                             QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: Accessible.name
                                             onClicked: app.toggleFav({ kind: app.s.wallpaper, title: app.s["wp.Title"] || app.shownFile.split("/").pop(), file: app.shownFile, preview: app.s["wp.Preview"] || "" })
                                         }
-                                        DotButton { visible: app.film && app.s.shuffle !== undefined; label: "Next"; enabled: app.busy === 0 && app.favCount >= 2; onClicked: app.shuffleNext() }
+                                        DotButton { visible: app.film && app.s.shuffle !== undefined; label: "Next"; enabled: app.busy === 0 && app.poolCount >= 2; onClicked: app.shuffleNext() }
                                         DotButton { visible: app.film && app.optRows.length > 0; label: "Settings"; onClicked: optBox.open() }
                                     }
                                 }
@@ -1332,7 +1454,7 @@ QQC2.ApplicationWindow {
                             }
                             QQC2.Label {
                                 visible: hero.cost >= 50; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.warn; textFormat: Text.StyledText
-                                text: "<b>This " + app.filmName + " is heavy: about " + hero.cost + "% of one processor core.</b> It will drain the battery and may spin up the fan. Fewer frames can help."
+                                text: "<b>" + (app.screensNow.length > 1 ? "The wallpapers on your screens are heavy together" : "This " + app.filmName + " is heavy") + ": about " + hero.cost + "% of one processor core.</b> It will drain the battery and may spin up the fan. Fewer frames can help."
                             }
                         }
                         Section {
@@ -1340,12 +1462,22 @@ QQC2.ApplicationWindow {
                             Setting {
                                 shown: app.screensNow.length > 1; name: "Screen"
                                 about: "Pick one screen to give it a wallpaper of its own."
-                                info: app.wallScreen >= 0 ? "What you choose below is for this screen only."
-                                    : app.s["screens.differ"] === "on" ? "Your screens have different wallpapers now. What you choose below goes to all of them." : ""
-                                QQC2.ComboBox {
-                                    model: ["All screens"].concat(app.screensNow.map(c => c.name)); implicitWidth: 220
-                                    currentIndex: 1 + app.screensNow.findIndex(c => c.n === app.wallScreen); enabled: app.busy === 0
-                                    onActivated: i => { app.wallScreen = i < 1 ? -1 : app.screensNow[i - 1].n; app.refresh() }
+                                info: app.screensNow.map(c => app.plain(c.name + ": " + (app.screensShow[c.n] || "?"))).join("<br>") + "<br>"
+                                    + (app.wallScreen >= 0 ? "Change, Next and the settings below are for the chosen screen only."
+                                       : "Change, Next and the settings below go to every screen.")
+                                Row {
+                                    spacing: 8
+                                    QQC2.ComboBox {
+                                        model: ["All screens"].concat(app.screensNow.map(c => c.name)); implicitWidth: 220
+                                        currentIndex: 1 + app.screensNow.findIndex(c => c.n === app.wallScreen); enabled: app.busy === 0
+                                        onActivated: i => { app.wallScreen = i < 1 ? -1 : app.screensNow[i - 1].n; app.refresh() }
+                                    }
+                                    DotButton {
+                                        visible: app.s["screens.differ"] === "on"; enabled: app.busy === 0
+                                        label: "Same on all"; Accessible.name: "Put " + (app.screensNow[Math.max(0, app.screensNow.findIndex(c => c.n === app.wallScreen))] || {}).name + "'s wallpaper on every screen"
+                                        QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: Accessible.name
+                                        onClicked: { app.set("wallpaper", "same"); app.wallScreen = -1 }
+                                    }
                                 }
                             }
                             Setting {
@@ -1369,11 +1501,11 @@ QQC2.ApplicationWindow {
                             title: "Shuffle"
                             Setting {
                                 id: shuf
-                                readonly property bool enough: app.favCount >= 2
+                                readonly property bool enough: app.poolCount >= 2
                                 shown: app.s.shuffle !== undefined && (app.film || app.favs.length > 0 || app.s.shuffle !== "off")
                                 name: "Change by itself"; also: "shuffle favourites"
                                 about: "Goes through your favourites in random order, each once before one repeats." + (app.screensNow.length > 1 ? " On every screen." : "")
-                                info: (enough ? "" : app.favCount === 1 ? "You have one favourite. Star one more to shuffle between them." : "Star at least two wallpapers first, to shuffle between them.")
+                                info: (enough ? "" : app.pool ? "That playlist needs at least two wallpapers. Add more under Favourites, or shuffle from all." : app.favCount === 1 ? "You have one favourite. Star one more to shuffle between them." : "Star at least two wallpapers first, to shuffle between them.")
                                       + (app.s.shuffle !== "off" && !app.film ? " It waits while the dots or a picture are on the desktop." : "")
                                 QQC2.ComboBox {
                                     readonly property var values: ["off", "30min", "hour", "day"]
@@ -1385,8 +1517,20 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                shown: app.s.shuffle !== undefined && app.favs.length > 0
-                                name: "Favourites"; info: app.favCount + " saved"
+                                shown: app.s.shuffle !== undefined && app.playlists.length > 0
+                                name: "Shuffle from"; also: "playlist favourites"
+                                about: "All your favourites, or only the ones in one playlist. Next follows the same choice."
+                                QQC2.ComboBox {
+                                    model: ["All favourites"].concat(app.playlists.map(p => p.name)); implicitWidth: 210
+                                    Accessible.name: "Shuffle from"
+                                    currentIndex: 1 + app.playlists.indexOf(app.pool)
+                                    enabled: app.busy === 0
+                                    onActivated: i => app.set("shuffle.list", i < 1 ? "" : app.playlists[i - 1].name)
+                                }
+                            }
+                            Setting {
+                                shown: app.s.shuffle !== undefined && (app.favs.length > 0 || app.playlists.length > 0)
+                                name: "Favourites"; info: app.favCount + " saved"; also: "playlists"
                                 DotButton { label: "Show"; glyph: app.glyphs.star; Accessible.name: "Favourites"; onClicked: app.pickFilm("fav") }
                             }
                             Setting {
@@ -1507,7 +1651,7 @@ QQC2.ApplicationWindow {
                                 info: cost < 0 ? "What this " + app.filmName + " costs shows here after about a minute."
                                     : cost < 15 ? "This " + app.filmName + " is light: about " + cost + "% of one processor core."
                                     : cost < 50 ? "This " + app.filmName + " uses about " + cost + "% of one processor core." : ""
-                                warn: cost >= 50 ? "Heavy: about " + cost + "% of one processor core." : ""
+                                warn: cost >= 50 ? (app.screensNow.length > 1 ? "Heavy, all screens together: about " : "Heavy: about ") + cost + "% of one processor core." : ""
                                 QQC2.SpinBox {
                                     from: 10; to: 60; stepSize: 5; editable: true
                                     value: Number(app.s["wp.WebFps"] || 30); enabled: app.busy === 0
@@ -1823,7 +1967,7 @@ QQC2.ApplicationWindow {
                             WSetting { wkey: "w.dotlauncher.searchWindows"; name: "Open windows"; about: "<tt>win</tt> lists the windows on every desktop." }
                             WSetting { wkey: "w.dotlauncher.searchTimers"; name: "Timers"; about: "<tt>timer 10m tea</tt>, <tt>focus</tt>, <tt>stopwatch</tt> on the Focus Timer." }
                             WSetting { wkey: "w.dotlauncher.searchLooks"; name: "Looks"; about: "<tt>look night</tt> switches to a look you saved." }
-                            WSetting { wkey: "w.dotlauncher.searchWalls"; name: "Wallpapers"; about: "<tt>wallpaper</tt> lists your favourites and Wallpaper Engine's; <tt>next wallpaper</tt> changes to another favourite." }
+                            WSetting { wkey: "w.dotlauncher.searchWalls"; name: "Wallpapers"; about: "<tt>wallpaper</tt> lists your favourites and Wallpaper Engine's; <tt>next wallpaper</tt> changes to another favourite, and <tt>playlist</tt> with a name shuffles from that playlist." }
                             WSetting { wkey: "w.dotlauncher.searchQuiet"; name: "Do Not Disturb"; about: "<tt>quiet 1h</tt>, <tt>quiet until 3pm</tt>." }
                             WSetting { wkey: "w.dotlauncher.searchContacts"; name: "Phone contacts"; about: "<tt>call</tt> and <tt>text</tt>, through KDE Connect." }
                             WSetting { wkey: "w.dotlauncher.searchHistory"; name: "Last searches"; about: "The Up arrow brings back what you searched for, before you type. Kept on this computer." }
@@ -2139,6 +2283,30 @@ QQC2.ApplicationWindow {
                             Setting {
                                 name: "Remove Dotware"; about: "Opens a window that shows what goes and what comes back. Nothing happens until you say so there."
                                 QQC2.Button { text: "Remove…"; onClicked: app.run(app.tool + " remove", (code, out, err) => { if (code !== 0) app.message = err.trim() }) }
+                            }
+                        }
+                        Section {
+                            title: "Back up and move"
+                            Setting {
+                                name: "Everything in one file"; also: "backup back up save load restore export import reinstall another computer"
+                                about: "Saves your settings, looks, favourites and what each wallpaper is set to in one file, to load on another computer or after a reinstall. Loading adds to your looks and favourites and takes none away; Undo puts back how it was. Your city, searches and this computer's own settings (charge limit, touchpad, screen) aren't in it, and web pages must be allowed the internet again. Wallpaper files themselves aren't in it."
+                                info: app.bkBusy ? "Working…" : app.bkSaid !== "" ? app.bkSaid : "For yourself, not for sharing: it names your wallpaper files. To share a setup, send a saved look."
+                                RowLayout {
+                                    spacing: 8
+                                    QQC2.BusyIndicator { running: visible; visible: app.bkBusy; implicitWidth: 28; implicitHeight: 28 }
+                                    DotButton {
+                                        label: "Save…"; glyph: app.glyphs.down; enabled: app.busy === 0
+                                        // (the file dialog asks before writing over a file, so --replace is your choice made there)
+                                        onClicked: app.run("kdialog --title 'Save your settings' --getsavefilename \"$HOME/dotware-backup-$(date +%F).json\" 'Dotware backups (*.json)'", (code, out) => {
+                                            var f = out.replace(/\n$/, ""); if (code === 0 && f) app.backup("save --replace " + app.quote(f)) })
+                                    }
+                                    DotButton {
+                                        label: "Load…"; glyph: app.glyphs.up; enabled: app.busy === 0
+                                        onClicked: app.run("kdialog --title 'Load your settings' --getopenfilename \"$HOME\" 'Dotware backups (*.json)'", (code, out) => {
+                                            var f = out.replace(/\n$/, ""); if (code === 0 && f) app.backup("load " + app.quote(f)) })
+                                    }
+                                    QQC2.Button { text: "Undo"; visible: app.s["backup.before"] === "yes"; enabled: app.busy === 0; onClicked: app.backup("undo") }
+                                }
                             }
                         }
                         Section {

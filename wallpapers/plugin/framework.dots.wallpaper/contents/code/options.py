@@ -323,7 +323,7 @@ class Names:
                 self.app = []
             text = next((l[text] for l in self.lists if isinstance(l.get(text), str) and l[text].strip()), None) or plainly(text[3:])
         text = re.sub(r"(?is)<(script|style)\b.*?</\1\s*>", " ", text[:5000])
-        text = html.unescape(re.sub(r"(?s)<[^>]*>", " ", text))
+        text = html.unescape(re.sub(r"(?s)<[^>]*>", " ", text)).replace("<", "‹")      # an escaped tag must not become a real one
         text = " ".join("".join(c if c.isprintable() else " " for c in text).split())
         return text or (plainly(key) if key else "")
 

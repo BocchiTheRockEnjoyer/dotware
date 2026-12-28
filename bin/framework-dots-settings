@@ -17,6 +17,10 @@ from a terminal:
   framework-dots-settings videos | webpages | scenes    the video, web page or scene wallpapers you have in Wallpaper Engine
   framework-dots-settings fav list | fav add|remove FILE      your favourite videos, web pages and scenes
   framework-dots-settings shuffle next         another favourite now (set shuffle 30min|hour|day does it by itself)
+  framework-dots-settings backup save|load FILE    your settings, looks and favourites in one file, for another computer or
+                                              a reinstall (save --replace writes over a file)    backup undo (before the last load)
+  framework-dots-settings playlist list|new NAME|delete NAME|rename OLD NEW|add NAME FILE|remove NAME FILE|play NAME
+                                              groups of favourites (set shuffle.list NAME, or all, chooses what shuffle uses)
   framework-dots-settings options list|reset PAGE    options set PAGE KEY VALUE    a web page's or scene's own settings, as its maker made them
   framework-dots-settings charge-apply         puts your battery charge limit back (the battery widget runs it after login)
   framework-dots-settings charge-once on|off|tick|status   charge to full this time, then the limit comes back by itself
@@ -37,9 +41,13 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.ReactPointer (on|off: web pages and scenes follow the mouse)
       Each video, web page and scene keeps its own look, dot colours, fit, brightness, speed, sound, frames per second,
       mouse following and use of the internet.
+      shuffle.list (a playlist's name, or all)
       shuffle (off|30min|hour|day: goes through your favourites while a video, web page or scene is the wallpaper)
       wallpaper.modes (on|off: light mode and dark mode each keep their own wallpaper)
       With two screens or more, --screen N before get or set wallpaper/wp.* means that screen only (0 is the first one).
+      --screen N shuffle next moves that screen alone; set wallpaper same puts its wallpaper (without --screen, the first
+      screen's) on every screen. --screen at:X,Y is the screen starting at X,Y when screens differ, and all of them when not.
+      A screen that's unplugged keeps a wallpaper of its own; "screens fill" gives a screen never seen before the first one's.
        dense (on|off: every board)
       boards (card|bare|paper|round: the style of every board)
       dense.bar (on|off: the bar's meters and pop-ups)  temps (c|f|both: the clock and the weather board)  city (for both)
@@ -213,7 +221,26 @@ WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 
 FILMS = {"video": "Video", "web": "Web", "scene": "Scene"}        # what can stand in for the dots, and the setting with its file
 MOVING = ("dots", *FILMS)
 SCREEN = -1        # the screen whose wallpaper is meant (--screen), or -1: all of them
-def desks(): return "desktops().filter(function (d) { return %d < 0 || d.screen == %d })" % (SCREEN, SCREEN)
+def desks():
+    if SCREEN >= 0: return "desktops().filter(function (d) { return d.screen == %d })" % SCREEN
+    return "desktops().filter(function (d) { return %s.indexOf(d.id) < 0 })" % json.dumps(spare())
+
+# what a desktop shows, to tell whether two show the same
+LOOK = """function look(d) { d.currentConfigGroup = ["Wallpaper", d.wallpaperPlugin, "General"];
+  if (d.wallpaperPlugin != %s) return d.wallpaperPlugin + " " + d.readConfig("Image");
+  var k = ["Scene", "Web", "Video"].filter(function (k) { return String(d.readConfig("Show" + k)) == "true" && String(d.readConfig(k) || "") })[0];
+  return k ? k + " " + d.readConfig(k) : "dots " + (d.readConfig("Pattern") || "blackhole") };"""
+
+SPARE = None
+def spare():
+    """ids of the desktops of screens that aren't plugged in and show something of their own: "every screen" leaves those
+    alone, so that they come back as they were"""
+    global SPARE
+    if SPARE is None:
+        r = plasma(LOOK % js(WALL) + """var here = desktops().filter(function (d) { return d.screen >= 0 && d.screen < screenCount }).map(look);
+          print("spare=" + JSON.stringify(desktops().filter(function (d) { return d.screen >= screenCount && here.indexOf(look(d)) < 0 }).map(function (d) { return d.id })))""")
+        SPARE = next((json.loads(l[6:]) for l in r if l.startswith("spare=[")), [])
+    return SPARE
 
 def widget_set(types, key, value, missing=None):
     """one setting of every such widget"""
@@ -234,13 +261,18 @@ def clock(v):
     widget_set(CLOCKS, "hours", "" if v == "auto" else v)
     widget_set("local.dotboard", "use24", not re.search("%[rIlp]", out("locale", "t_fmt")) if v == "auto" else v == "24")
 
-def wall_set(key, value, then={}, **more):
+def wall_set(key, value, then={}, only="true", **more):
     """one setting of the moving wallpaper on every desktop that has it, or several at once ("then": written after those)"""
     write = "".join("".join(" d.writeConfig(%s, %s);" % (js(k), js(v)) for k, v in group.items()) + " d.reloadConfig();"
                     for group in ({key: value, **more}, then) if group)
-    r = plasma('var n = 0; ' + ("desktops()" if key == "WebOptions" else desks()) + '.forEach(function (d) { if (d.wallpaperPlugin == %s) { d.currentConfigGroup = ["Wallpaper", %s, "General"];'
-               '%s n++ } }); print("n=" + n)' % (js(WALL), js(WALL), write))
+    r = plasma('var n = 0; ' + ("desktops()" if key == "WebOptions" else desks()) + '.forEach(function (d) { if (d.wallpaperPlugin == %s) { d.currentConfigGroup = ["Wallpaper", %s, "General"]; if (!(%s)) return;'
+               '%s n++ } }); print("n=" + n)' % (js(WALL), js(WALL), only, write))
     if not any(re.match("n=[1-9]", l) for l in r): raise Fail("No desktop uses the moving dot wallpaper.")
+
+def wall_online(on):
+    """lets the page use the internet, or stops it. With other pages on other screens, only the one get() names is let out."""
+    page = plasma_get().get("wp.Web", "") if on and SCREEN < 0 else ""
+    wall_set("WebOnline", on, only='String(d.readConfig("Web")) == %s' % js(page) if page else "true")
 
 # Widget options Dot Settings can change ("w.WIDGET.KEY"): the default, for numbers the lowest and highest too, and for choices
 # (in square brackets) the rest of them. They're the widget's own settings, so they go with it and the uninstaller needs to do nothing.
@@ -291,13 +323,12 @@ def plasma_get():
     """everything only Plasma knows, in one script: the wallpaper (from the first desktop that has ours, or --screen's), Dense dots on the
     boards and in the bar, KDE's bell, the focus rounds' switches, and every widget option (from the first of
     each widget; a choice is "mixed" when two of a widget differ)"""
-    lines = plasma(EACH + """
+    lines = plasma(EACH + LOOK % js(WALL) + """
     var wall = %s, defaults = %s, opts = %s, wp = "other", o = "", bell = "on", quiet = "none", fdim = "none", temps = "none", clock = "none", seen = {};
     function say(v, d) { if (v === undefined || v === null || v === "") v = d; return v === true || v === "true" ? "on" : off(v) ? "off" : v }
-    var screens = [], look = {}; for (var i = 0; i < screenCount; i++) { var g = screenGeometry(i); screens.push([i, g.x, g.y, g.width, g.height].join(" ")) }
-    desktops().forEach(function (d) { if (d.screen < 0) return; d.currentConfigGroup = ["Wallpaper", d.wallpaperPlugin, "General"];
-      look[["ShowScene", "ShowWeb", "ShowVideo"].map(function (k) { return d.wallpaperPlugin == wall && say(d.readConfig(k), false) == "on" ? k + d.readConfig(k.slice(4)) : "" }).join() + d.wallpaperPlugin] = 1 });
-    print("screens=" + screens.join("|") + "\\nscreens.differ=" + (Object.keys(look).length > 1 ? "on" : "off") + "\\n");
+    var screens = [], looks = {}, each_ = []; for (var i = 0; i < screenCount; i++) { var g = screenGeometry(i); screens.push([i, g.x, g.y, g.width, g.height].join(" ")) }
+    desktops().forEach(function (d) { if (d.screen < 0 || d.screen >= screenCount) return; var l = look(d); looks[l] = 1; each_.push([d.screen, l]) });
+    print("screens=" + screens.join("|") + "\\nscreens.differ=" + (Object.keys(looks).length > 1 ? "on" : "off") + "\\nscreens.look=" + JSON.stringify(each_) + "\\n");
     %s.forEach(function (d) {
       if (d.wallpaperPlugin == wall) { if (["dots", "video", "web", "scene"].indexOf(wp) < 0) { d.currentConfigGroup = ["Wallpaper", wall, "General"];
         wp = say(d.readConfig("ShowScene"), false) == "on" && String(d.readConfig("Scene") || "") ? "scene" : say(d.readConfig("ShowWeb"), false) == "on" && String(d.readConfig("Web") || "") ? "web" : say(d.readConfig("ShowVideo"), false) == "on" && String(d.readConfig("Video") || "") ? "video" : "dots";
@@ -597,7 +628,7 @@ def wallpaper_ours():
     if "n=0" in r: raise Fail("That screen isn't there.")
     if not any(l.startswith("n=") for l in r): raise Fail("Plasma didn't answer.")
 
-SCENES = ("scene.pkg", "scene.json")
+SCENES = ("scene.pkg", "gifscene.pkg", "scene.json", "gifscene.json")   # (gifscene: ones made from an animated picture)
 VIDEOS = (".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".wmv")
 def qt_has(module, message):
     qml = [d for p in ("/usr/lib/qt6/qml", "/usr/lib64/qt6/qml", "/usr/lib/*/qt6/qml") for d in glob.glob(p)]
@@ -652,13 +683,13 @@ def keep_setups():
     text = json.dumps(new, indent=1) + "\n"
     if text.strip() != read(SETUPS): write(SETUPS, text)
 
-def show(what, path):
+def show(what, path, more={}):          # more: settings that go before the remembered ones (a look's)
     keep_setups(); wallpaper_keep(); wallpaper_ours()
     # "Use the internet" is one switch in the wallpaper for whichever page shows. It goes off before the next address is set,
     # whoever is changing, and on again only afterwards, for a page that you've allowed itself
     wall_set("WebOnline", False)
     if plasma_get().get("wp." + what) == path: wall_set("Show" + what, False)       # the same one: open it afresh, it may have been away
-    mine = {**{k: WALL_DEFAULTS[k] for k in PER}, **setups_read().get(os.path.realpath(path), {})}
+    mine = {**{k: WALL_DEFAULTS[k] for k in PER}, **setups_read().get(os.path.realpath(path), {}), **{k: v for k, v in more.items() if k != "WebOnline"}}
     online = mine.pop("WebOnline") and what == "Web"
     wall_set(what, path, VideoError="", WebCost=-1, WebBlank=False, **mine, **{"Show" + k: k == what for k in FILMS.values()},
              then={"WebOnline": True} if online else {})
@@ -708,12 +739,16 @@ def scene(path):
     """one of Wallpaper Engine's scenes as the wallpaper, on every screen"""
     show("Scene", scene_check(path))
 
-def engine_list(kind, endings):
-    """your Wallpaper Engine wallpapers of a kind (video, web or scene), from every Steam library: [{title, file, preview}]"""
-    libs, found = set(), []
+def steam_libs():
+    libs = set()
     for steam in (S + "/Steam", HOME + "/.steam/steam", HOME + "/.var/app/com.valvesoftware.Steam/.local/share/Steam"):
         libs.update(os.path.realpath(p) for p in [steam] + re.findall(r'"path"\s+"([^"]+)"', read(steam + "/steamapps/libraryfolders.vdf")))
-    for project in (p for lib in sorted(libs) for p in glob.glob(glob.escape(lib) + "/steamapps/workshop/content/431960/*/project.json")):
+    return sorted(libs)
+
+def engine_list(kind, endings):
+    """your Wallpaper Engine wallpapers of a kind (video, web or scene), from every Steam library: [{title, file, preview}]"""
+    libs, found = steam_libs(), []
+    for project in (p for lib in libs for p in glob.glob(glob.escape(lib) + "/steamapps/workshop/content/431960/*/project.json")):
         folder = os.path.dirname(project)
         try:
             with open(project, encoding="utf-8-sig", errors="replace") as f: d = json.load(f)
@@ -750,8 +785,52 @@ def film_title(path):
         except (OSError, ValueError, AttributeError, RecursionError): pass
     return os.path.basename(path) if path.lower().endswith(VIDEOS) else "/".join(path.split("/")[-2:])
 
+# every setting that says what a screen shows and how, for copying it to another
+SAME = [*WALL_DEFAULTS, "ShowVideo", "ShowWeb", "ShowScene", "FollowMode", "PauseCovered", "AutoTall", "LyricsPlace", "LyricsSize",
+        "LyricsStyle", "LyricsBack", "LyricsOffset", "WebOptions"]
+def same_as(n, targets):
+    """puts screen n's wallpaper, with all its settings, on the desktops in targets (a Plasma script giving a list)"""
+    r = plasma("""var src = desktops().filter(function (d) { return d.screen == %d })[0], wall = %s, keys = %s, defaults = %s;
+      if (src) { var p = src.wallpaperPlugin, v = {}; src.currentConfigGroup = ["Wallpaper", p, "General"];
+        (p == wall ? keys : ["Image"]).forEach(function (k) { var x = src.readConfig(k); if (x === undefined || x === "") x = defaults[k]; if (x !== undefined) v[k] = x });
+        %s.forEach(function (d) { if (d.id == src.id) return; d.wallpaperPlugin = p; d.currentConfigGroup = ["Wallpaper", p, "General"];
+          if (p == wall) { d.writeConfig("WebOnline", false); d.reloadConfig() }
+          Object.keys(v).forEach(function (k) { if (k != "WebOnline") d.writeConfig(k, v[k]) }); d.reloadConfig();
+          if (String(v.WebOnline) == "true") { d.writeConfig("WebOnline", true); d.reloadConfig() } });
+        print("same=yes") }""" % (n, js(WALL), js(SAME), js(WALL_DEFAULTS), targets))
+    if "same=yes" not in r: raise Fail("That screen isn't there.")
+
+def same_everywhere():
+    global SCREEN
+    n, SCREEN = max(SCREEN, 0), -1
+    keep_setups(); SCREEN = n; keep_setups()      # every screen's settings are remembered; for one file on two, the copied one's
+    SCREEN = -1
+    same_as(n, desks())
+
+# a screen never seen before gets KDE's own picture from Plasma: it gets the first screen's wallpaper instead. SEEN lists the
+# desktops there have been, so that one you give that picture yourself later keeps it.
+SEEN = STATE + "/screens.json"
+def screens_fill():
+    with shuffle_lock():
+        r = plasma("""var all = [], fresh = [], from = -1; desktops().forEach(function (d) { all.push(d.id); if (d.screen < 0 || d.screen >= screenCount) return;
+          if (d.wallpaperPlugin == %s) { if (from < 0 || d.screen < from) from = d.screen; return }
+          d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+          if (d.wallpaperPlugin == "org.kde.image" && !String(d.readConfig("Image") || "")) fresh.push(d.id) });
+          print("fill=" + JSON.stringify([all, fresh, from]))""" % js(WALL))
+        found = next((json.loads(l[5:]) for l in r if l.startswith("fill=[")), None)
+        if not found: return
+        here, fresh, source = found
+        try: seen = [i for i in json.loads(read(SEEN)) if type(i) is int]
+        except (ValueError, TypeError, RecursionError): seen = None
+        if seen is not None:
+            new = [i for i in fresh if i not in seen]
+            if new and source >= 0: same_as(source, "desktops().filter(function (d) { return %s.indexOf(d.id) >= 0 })" % json.dumps(new))
+        all_ = sorted(set(here) | set(seen or []))
+        if all_ != seen: write(SEEN, json.dumps(all_) + "\n")
+
 def wallpaper(v):
-    pick(v, *MOVING, "picture", "other")
+    pick(v, *MOVING, "picture", "other", "same")
+    if v == "same": return same_everywhere()
     if v not in FILMS: keep_setups()
     if v == "other": return wallpaper_back()
     if v in FILMS:
@@ -769,7 +848,7 @@ def wallpaper(v):
         return wall_set("VideoError", "", WebOnline=False, **dots, **{"Show" + k: False for k in FILMS.values()})
     f = HOME + "/Pictures/Wallpapers/dot-matrix-blackhole%s.png" % ("-light" if is_light() else "")
     if not has(f): raise Fail("The black hole picture isn't in ~/Pictures/Wallpapers.")
-    if SCREEN >= 0:
+    if SCREEN >= 0 or spare():
         plasma(desks() + """.forEach(function (d) { d.wallpaperPlugin = "org.kde.image"; d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
           d.writeConfig("Image", %s); d.reloadConfig() })""" % js("file://" + f))
     elif quiet("plasma-apply-wallpaperimage", f): raise Fail("Plasma couldn't set the wallpaper.")
@@ -834,6 +913,10 @@ def fav(verb, path):
             others.append({"kind": kind, "file": path})
         elif len(others) == len(favs): return
         write(FAVS, json.dumps(others, indent=1) + "\n")
+        lists, use = lists_read()           # a removed favourite leaves its playlists too
+        kept = {f["file"] for f in others}
+        if verb == "remove" and any(f not in kept for p in lists for f in p["files"]):
+            lists_write([{**p, "files": [f for f in p["files"] if f in kept]} for p in lists], use)
 
 def shuffle_now():
     v = read(SHUFFLE)
@@ -869,10 +952,12 @@ def shuffle_go(st, hand):
     """the next favourite, on every screen; screens that differ each move on by themselves. By the timer, only screens
     playing a video, page or scene move"""
     global SCREEN
-    there, first = favs_there(), plasma_get()
+    one, SCREEN = SCREEN, -1             # --screen: that screen moves alone
+    (there, only), first = shuffle_pool(), plasma_get()
     if "wallpaper" not in first: raise Fail("Plasma isn't answering.")
     screens = [-1]
-    if first.get("screens.differ") == "on": screens = [int(s.split()[0]) for s in first.get("screens", "").split("|") if s]
+    if first.get("screens.differ") == "on" or one >= 0: screens = [int(s.split()[0]) for s in first.get("screens", "").split("|") if s]
+    if one >= 0 and one not in screens: raise Fail("That screen isn't there.")
     views = []
     for i in screens:
         SCREEN = i; views.append((i, first if i < 0 else plasma_get()))
@@ -882,6 +967,7 @@ def shuffle_go(st, hand):
     def resting(w): return w.get("wp.VideoPauseBattery" if w["wallpaper"] == "video" else "wp.WebPauseBattery") == "on" and not plugged()
     moving = [(i, w) for i, w in views if film(w) and (hand or not resting(w))]
     if hand and not any(film(w) for _, w in views): moving = [(-1, first)]
+    if one >= 0: moving = [(i, w) for i, w in views if i == one and (hand or film(w) and not resting(w))]
     on, why, moved = {i: film(w) for i, w in views}, "", False       # what each screen shows, as they move on
     for i, w in moving:
         seen = set(st["seen"]) | {f["file"] for f in there if os.path.realpath(f["file"]) in on.values()}
@@ -901,6 +987,7 @@ def shuffle_go(st, hand):
     if moved: restart_count(st)
     elif hand:
         if not favs_read(): raise Fail("Add some favourites first.")
+        if only: raise Fail("There's nothing else in the playlist %s that can be shown. Add more to it, or shuffle from all favourites." % only + (" " + why if why else ""))
         raise Fail("There's no other favourite that can be shown." + (" " + why if why else ""))
 
 def shuffle_next():
@@ -919,9 +1006,89 @@ def shuffle_tick():
             shuffled_write(st)
             if every == "day": due = time.localtime(st["changed"])[:3] != time.localtime()[:3] and abs(time.time() - st["changed"]) >= 1800
             else: due = st["waited"] >= EVERY[every] - 60
-            if due and len(favs_there()) >= 2:
+            if due and len(shuffle_pool()[0]) >= 2:
                 shuffle_go(st, False); shuffled_write(st)
     except (Fail, OSError) as e: print(e)
+
+# ---- playlists: named groups of favourites that shuffle can keep to ----
+# Kept beside the favourites, whose own file is unchanged: {"use": NAME or "" for all, "lists": [{"name", "files"}]}
+PLAYLISTS = CONF + "/wallpaper-playlists.json"
+
+def list_name_ok(n): return 0 < len(n) <= 30 and n == n.strip() and n.isprintable() and n.casefold() != "all"
+
+def lists_read():
+    """([{name, files}], the one shuffle keeps to or ""); whatever in the file makes no sense is left out"""
+    try: d = json.loads(read(PLAYLISTS) or "{}")
+    except (ValueError, RecursionError): d = {}
+    if not isinstance(d, dict): d = {}
+    found = {}
+    for p in d["lists"] if isinstance(d.get("lists"), list) else []:
+        if isinstance(p, dict) and isinstance(p.get("name"), str) and list_name_ok(p["name"]) and isinstance(p.get("files"), list):
+            found.setdefault(p["name"].casefold(), {"name": p["name"], "files": list(dict.fromkeys(f for f in p["files"] if isinstance(f, str)))})
+    use = found.get(d["use"].casefold()) if isinstance(d.get("use"), str) else None
+    return list(found.values()), use["name"] if use else ""
+
+def lists_write(lists, use):
+    # like the favourites: a file that was edited by hand and broke is set aside, not written over
+    try: broken = not isinstance(json.loads(read(PLAYLISTS) or "{}"), dict)
+    except (ValueError, RecursionError): broken = True
+    if broken: os.replace(PLAYLISTS, PLAYLISTS + ".broken")
+    write(PLAYLISTS, json.dumps({"use": use, "lists": lists}, indent=1) + "\n")
+
+def list_find(lists, name):
+    p = next((p for p in lists if p["name"].casefold() == name.strip().casefold()), None)
+    if not p: raise Fail("There's no playlist called %s." % name.strip())
+    return p
+
+def list_new_name(lists, v, old=None):
+    v = v.strip()
+    if v.casefold() == "all": raise Fail('"All" means all your favourites. Pick another name.')
+    if not list_name_ok(v): raise Fail("A playlist's name is 1 to 30 ordinary characters.")
+    if any(p is not old and p["name"].casefold() == v.casefold() for p in lists): raise Fail("There's already a playlist called %s." % v)
+    return v
+
+def list_use(name):
+    """which playlist shuffle keeps to; "" or "all" for all favourites"""
+    with shuffle_lock():
+        lists, _ = lists_read()
+        lists_write(lists, "" if name.strip().casefold() in ("", "all") else list_find(lists, name)["name"])
+
+def playlist(verb, a):
+    if verb == "list":
+        lists, use = lists_read(); favs = [f["file"] for f in favs_read()]
+        return print(json.dumps([{"name": p["name"], "files": [f for f in p["files"] if f in favs], "using": p["name"] == use} for p in lists]))
+    if verb == "play":                  # for Dot Search: keep to it, and on to its next one
+        list_use(a[0]); return shuffle_next()
+    with shuffle_lock():
+        lists, use = lists_read()
+        if verb == "new":
+            if len(lists) >= 30: raise Fail("That's enough playlists: delete one first.")
+            lists.append({"name": list_new_name(lists, a[0]), "files": []})
+        else:
+            p = list_find(lists, a[0])
+            if verb == "delete":
+                lists.remove(p)
+                if use == p["name"]: use = ""
+            elif verb == "rename":
+                new = list_new_name(lists, a[1], p)
+                if use == p["name"]: use = new
+                p["name"] = new
+            else:
+                path = os.path.realpath(os.path.expanduser(a[1]))
+                same = [f["file"] for f in favs_read() if os.path.realpath(f["file"]) == path]
+                if verb == "add":
+                    if not same: raise Fail("That isn't one of your favourites. Add it first: fav add FILE")
+                    p["files"] += [f for f in same if f not in p["files"]]
+                else: p["files"] = [f for f in p["files"] if os.path.realpath(f) != path]
+        lists_write(lists, use)
+
+def shuffle_pool():
+    """the favourites shuffle chooses from, and the playlist's name ("" for all of them)"""
+    there = favs_there(); lists, use = lists_read()
+    if use:
+        files = list_find(lists, use)["files"]
+        there = [f for f in there if f["file"] in files]
+    return there, use
 
 # ---- day and night: light mode and dark mode each keep their own wallpaper ----
 # DAYNIGHT is there while it's on. "now": the mode on screen. "light" and "dark": {screen: what it showed}, noted when that
@@ -994,7 +1161,7 @@ def daynight_swap():
         if len({json.dumps(n, sort_keys=True) for n in want.values()}) == 1: want = dict.fromkeys(cur, next(iter(want.values())))
         todo = {s: n for s, n in want.items() if s in cur and cur[s] != ({**n, "light": is_light()} if n["kind"] == "picture" else n)}
         # the same for every screen: set them all at once; otherwise each by itself
-        all_ = len(todo) == len(cur) and len({json.dumps(n, sort_keys=True) for n in todo.values()}) == 1
+        all_ = len(todo) == len(cur) and not spare() and len({json.dumps(n, sort_keys=True) for n in todo.values()}) == 1
         failed = {}
         for s, n in [("-1", next(iter(todo.values())))] if all_ else todo.items():
             SCREEN = int(s)
@@ -1398,6 +1565,18 @@ def match_clean():
 
 
 # ---- reading and changing settings ----
+PATTERNS = {"blackhole": "Black hole", "swirl": "Swirl", "dunes": "Dunes", "dive": "Black hole \u2192 Disc", "jet": "Jet", "life": "Life"}
+def screen_words(looks):
+    """{screen: what it shows, in a few words}, from plasma_get's plugin or kind, then file or pattern."""
+    found = {}
+    try:
+        for n, look in json.loads(looks):
+            kind, _, what = look.partition(" ")
+            found[n] = film_title(what)[:60] if kind in FILMS.values() else PATTERNS.get(what, "Moving dots") if kind == "dots" \
+                       else "Black hole picture" if "dot-matrix-blackhole" in what else "Not one of Dotware's"
+    except (ValueError, TypeError): pass
+    return found
+
 def get():
     glow, gaps = "Script-framework_dots_glow", "Script-framework_dots_gaps"
     enabled = lambda x: onoff(kr("Plugins", "framework_dots_%sEnabled" % x, "false") == "true")
@@ -1405,12 +1584,15 @@ def get():
     colour = re.search("#[0-9a-fA-F]{6}", out(BIN + "framework-dots-accent", "show"))
     from_plasma = plasma_get()
     if "wallpaper" not in from_plasma: raise Fail("Plasma isn't answering.")
+    looks = from_plasma.pop("screens.look", "")
+    if "|" in from_plasma.get("screens", ""): from_plasma["screens.shows"] = json.dumps(screen_words(looks))
     film = from_plasma.get("wp." + FILMS.get(from_plasma["wallpaper"], "Video"), "")
     if from_plasma.get("wp.VideoError"):        # (the wallpaper stamps it with the time)
         from_plasma["wp.VideoError"] = "failed" if os.path.isfile(film) else "missing"
     if from_plasma["wallpaper"] in FILMS: from_plasma["wp.Title"] = film_title(film)
     if from_plasma["wallpaper"] in FILMS and film: from_plasma["wp.Preview"] = fav_preview(film)      # its maker's picture, or ""
     resting = from_plasma.get({"video": "wp.VideoPauseBattery", "web": "wp.WebPauseBattery", "scene": "wp.WebPauseBattery"}.get(from_plasma["wallpaper"], "")) == "on" and not plugged()
+    lists, use = lists_read()
     return {
         "glow": enabled("glow"), "gaps": enabled("gaps"), "gap": kr(gaps, "Gap", "10"), "glow.fps": kr(glow, "Fps", "2"), "glow.beat": kr(glow, "Beat", "off"), "glow.resize": kr(glow, "Resize", "scatter"),
         "charge": charge_state(), "touchpad": touch_state(), "touchpad.click": conf_get(TOUCH, "click"), "touchpad.haptic": conf_get(TOUCH, "haptic"),
@@ -1427,8 +1609,9 @@ def get():
         **from_plasma, "paused": onoff(resting),
         **{"match." + a: onoff(matches(a)) for a in MATCH if themed(a)},
         "power": power_now(from_plasma), "power.auto": onoff(has(AUTO)), "hz60": onoff(has(HZ60)),
-        "shuffle": shuffle_now(), "favs": len(favs_there()), "wallpaper.modes": onoff(has(DAYNIGHT)),
+        "shuffle": shuffle_now(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)),
         "doctor.notify": onoff(not has(STATE + "/off.doctor-notify")), "battery": "yes" if battery_here() else "no",
+        "backup.before": "yes" if has(UNDO) else "no",
     }
 
 TIMER_GONE = "The Focus Timer isn't on a bar or the desktop."
@@ -1446,7 +1629,7 @@ KEYS = {
     "touchpad.haptic": lambda v: touchpad("haptic", num("0" if v == "off" else v, 0, 100)),
     "search": lambda v: search(is_on(v)),
     "accent": accent, "accent.wallpaper": lambda v: accent_wallpaper(is_on(v)), "mode": mode, "mode.auto": mode_auto,
-    "wallpaper": wallpaper, "wallpaper.modes": lambda v: daynight_set(is_on(v)), "shuffle": shuffle_set, "bell": lambda v: bell(is_on(v)),
+    "wallpaper": wallpaper, "wallpaper.modes": lambda v: daynight_set(is_on(v)), "shuffle": shuffle_set, "shuffle.list": list_use, "bell": lambda v: bell(is_on(v)),
     "boards": lambda v: widget_set(BOARDS, "boardStyle", pick(v, "card", "bare", "paper", "round"), "There are no Dot Boards on the desktop."),
     "dense": lambda v: widget_set(BOARDS, "dense", is_on(v)),
     "dense.bar": lambda v: widget_set(DENSE_BAR, "dense", is_on(v)),
@@ -1464,7 +1647,8 @@ KEYS = {
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
     "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
-    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebOnline", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong")},
+    "wp.WebOnline": lambda v: wall_online(is_on(v)),
+    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong")},
     "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
@@ -1499,13 +1683,89 @@ LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "w
              "wp.VideoLook", "wp.VideoColour", "wp.VideoDots", "wp.VideoFit", "wp.VideoKeep", "glow", "glow.beat", "glow.resize", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
           + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile")) or k == "layout"]
 
+# The very wallpaper (which video, page or scene, and its settings) is kept apart from the look files, so a look you
+# send to somebody holds no path, and one you're sent can't name one. WALLS: {a look of yours, in small letters:
+# {screen: what it showed}}; BEFORE_WALL: the same for undo. "Use the internet" is never in it: that stays as you
+# last had it for that page.
+WALLS, BEFORE_WALL = CONF + "/look-wallpapers.json", STATE + "/look-before-wall.json"
+PER_KEYS = {"wp." + k for k in PER}
+
+def wall_ok(w):
+    """a noted wallpaper, {screen: {"kind", ..., "set"}}, with whatever makes no sense left out"""
+    found = {}
+    for screen, n in w.items() if isinstance(w, dict) else []:
+        if not (screen.isdigit() and isinstance(n, dict) and n.get("kind") in (*FILMS, "dots", "picture", "other")): continue
+        found[screen] = {k: v for k, v in n.items() if k in ("kind", "file", "pattern", "light", "plugin", "image") and isinstance(v, (str, bool))}
+        if isinstance(n.get("set"), dict):
+            found[screen]["set"] = {k: v for k, v in n["set"].items() if k in PER and k != "WebOnline" and type(v) is type(WALL_DEFAULTS[k])}
+    return found
+
+def json_read(path):
+    try: d = json.loads(read(path) or "{}")
+    except (ValueError, RecursionError): return {}
+    return d if isinstance(d, dict) else {}
+
+def look_wall(name, part):
+    """keeps a look's wallpaper, or forgets it (part: None)"""
+    d = json_read(WALLS)
+    if part is None and name.lower() not in d: return
+    set_aside(WALLS, dict)
+    d.pop(name.lower(), None)
+    if part: d[name.lower()] = part
+    write(WALLS, json.dumps(d, indent=1) + "\n")
+
+def wall_note():
+    """what each screen shows, with its own settings"""
+    global SCREEN
+    screen, found = SCREEN, on_screens()
+    try:
+        for s, n in found.items():
+            if n["kind"] not in MOVING: continue
+            SCREEN = int(s)
+            n["set"] = next(({k: v for k, v in st.items() if k != "WebOnline"} for _, st in showing()), {})
+    finally: SCREEN = screen
+    return found
+
+def alike(part): return len({json.dumps(n, sort_keys=True) for n in part.values()}) == 1
+def films(part): return {s: (n["kind"], n.get("file") or n.get("image") or n.get("pattern", "")) for s, n in part.items()}
+def same_films(a, b): return all(films(a)[s] == films(b)[s] for s in set(a) & set(b))
+
+def wall_todo(part, cur):
+    """the screens to change. The same on every screen when it was noted: it goes on every screen there is now"""
+    want = dict.fromkeys(cur, next(iter(part.values()))) if alike(part) else part
+    bare = lambda n: {k: v for k, v in n.items() if k != "light"}
+    return {s: n for s, n in want.items() if s in cur and bare(cur[s]) != bare(n)}
+
+def wall_put(todo, cur):
+    """puts them up by the same ways as choosing by hand; "" or one sentence saying why a screen kept its own"""
+    global SCREEN
+    why = ""
+    with shuffle_lock():
+        screen = SCREEN
+        for s, n in [("-1", next(iter(todo.values())))] if len(todo) == len(cur) and alike(todo) else todo.items():
+            SCREEN = int(s)
+            try:
+                kind, mine = n["kind"], n.get("set", {})
+                if kind in FILMS:
+                    if not os.path.isfile(n.get("file", "")): raise Fail("That wallpaper isn't on this computer any more, so yours stays.")
+                    show(FILMS[kind], CHECKS[kind](n["file"]), mine)
+                else:
+                    note_show(n)
+                    if kind == "dots" and mine: first = next(iter(mine)); wall_set(first, mine[first], **{k: v for k, v in mine.items() if k != first})
+                keep_setups()
+            except (Fail, Bad, OSError) as e: why = str(e) or "The look's wallpaper couldn't be shown, so yours stays."
+        SCREEN = screen
+        if shuffle_now() != "off": st = shuffled_read(); restart_count(st); shuffled_write(st)
+    return why
+
 def look_read(path):
     """a look's settings, or None if the file isn't a look"""
     try:
         if os.path.getsize(path) > 65536: return None
         with open(path, encoding="utf-8") as f: d = json.load(f)["look"]
-        return {k: str(d[k]) for k in LOOK_KEYS if k in d} or None
-    except (OSError, ValueError, LookupError, TypeError): return None
+        # (short words and numbers only: whatever else is in a file somebody sent is left out)
+        return {k: str(d[k]) for k in LOOK_KEYS if k in d and type(d[k]) in (str, int) and len(str(d[k])) <= 40} or None
+    except (OSError, ValueError, LookupError, TypeError, RecursionError): return None
 
 def looks():
     """every look: (name, ready-made?, settings), yours first; one of yours hides a ready-made one of the same name"""
@@ -1535,18 +1795,24 @@ def look_save(path, own=False, now=None):
     if d.get("wallpaper") not in MOVING: d = {k: v for k, v in d.items() if not k.startswith("wp.")}
     write(path, json.dumps({"look": d}, indent=1) + "\n")
 
-def look_use(d, undo=False):
-    """sets what differs from now; what can't be set here (a widget you don't have, say) is named, and the rest goes on"""
+def look_use(d, undo=False, part=None, tell=False):
+    """sets what differs from now; what can't be set here (a widget you don't have, say) is named, and the rest goes on. part: the very
+    wallpaper to put up (wall_note's)"""
     daynight_tick()
     now, failed = get(), []
     if now["mode.auto"] not in ("off", "none"): d = {k: v for k, v in d.items() if k != "mode"}     # the time of day decides
+    skip, why = set(), ""
+    if part:      # it brings the file and settings; screens that differ keep their own over the look's one set
+        skip = {"wallpaper"} | (set() if alike(part) else PER_KEYS | {"wp.Pattern"})
     # a pattern can only be set once the moving wallpaper is there, so the order is LOOK_KEYS'
-    def differ(wall): return [k for k in LOOK_KEYS if k in d and d[k].lower() != now.get(k, "").lower() and (now.get(k) != "none")
+    def differ(wall): return [k for k in LOOK_KEYS if k in d and k not in skip and d[k].lower() != now.get(k, "").lower() and (now.get(k) != "none")
                               and not (k.startswith("w.") and now.get(k, "mixed") == "mixed")    # not there, or two with a layout each: left alone
                               and (wall in MOVING or not k.startswith("wp."))]
     todo = differ(d.get("wallpaper", now["wallpaper"]))
-    if todo and not undo:         # not when nothing changes: that would lose the way back
-        look_save(BEFORE, True, now); write(BEFORE_MODES, json.dumps(daynight_read() or {}))
+    if not undo:
+        cur = wall_note()
+        if todo or part and wall_todo(part, cur):         # not when nothing changes: that would lose the way back
+            look_save(BEFORE, True, now); write(BEFORE_MODES, json.dumps(daynight_read() or {})); write(BEFORE_WALL, json.dumps(cur))
     done = []
     def use(k):
         try: change(k, d[k]); done.append(k)
@@ -1555,25 +1821,44 @@ def look_use(d, undo=False):
         use("mode")
         if has(DAYNIGHT): now = get()        # the mode brought its own wallpaper: compare with that
         todo = [k for k in (differ(d.get("wallpaper", now["wallpaper"])) if has(DAYNIGHT) else todo) if k != "mode"]
+    if part:
+        cur = wall_note(); changes = wall_todo(part, cur)
+        if changes:
+            why = wall_put(changes, cur); now = get()
+            if why: skip |= PER_KEYS | {"wp.Pattern"}        # they belong to the wallpaper that isn't here
+            else: done.append("wallpaper")
+        todo = [k for k in differ(now["wallpaper"]) if k != "mode"]
     if "wallpaper" in todo:
         use("wallpaper"); now = get()         # it brought its own settings: compare with those
         todo = [k for k in differ(now["wallpaper"]) if k not in ("mode", "wallpaper")]
     for k in todo: use(k)
     print("changed=" + " ".join(done))
     if failed: print("Couldn't set: " + ", ".join(failed), file=sys.stderr)
+    if why:
+        print(why, file=sys.stderr)
+        # from Dot Search or by itself there's no window to say it in
+        if tell or os.fstat(2).st_rdev == os.stat(os.devnull).st_rdev: quiet("notify-send", "-a", "Dot Settings", "Looks", why)
+
+def own_wall(name, d):
+    """the wallpaper remembered for a look of yours, unless the file has since become another kind of look"""
+    part = wall_ok(json_read(WALLS).get(name.lower()))
+    return part if d.get("wallpaper") in [n["kind"] for n in part.values()] else None
 
 def look(verb, name):
     if verb == "list":
         for n, ready, d in looks(): print("%s%s" % (n, "  (ready-made)" if ready else ""))
-    elif verb == "json": print(json.dumps([{"name": n, "ready": r, "set": d} for n, r, d in looks()]))
+    elif verb == "json":      # for Dot Settings and Dot Search, here only; "files": so two looks with different videos don't both count as on
+        print(json.dumps([{"name": n, "ready": r, "set": d, "files": [] if r else [w["file"] for w in (own_wall(n, d) or {}).values() if "file" in w]} for n, r, d in looks()]))
     elif verb == "undo":
         d = look_read(BEFORE)
         if not d: raise Fail("There's nothing to go back to.")
-        look_use(d, True); os.remove(BEFORE)
+        look_use(d, True, wall_ok(json_read(BEFORE_WALL))); os.remove(BEFORE); mark(BEFORE_WALL, False)
         daynight_back(daynight_read(BEFORE_MODES))
     elif verb == "save":
         name = look_name(name); old = same_look(name)
         look_save(LOOKS + "/" + name + ".json")
+        part = wall_note()
+        look_wall(name, part if any(n["kind"] in FILMS for n in part.values()) else None)
         for path in old:
             if os.path.basename(path) != name + ".json": os.remove(path)
     elif verb == "import":
@@ -1581,18 +1866,20 @@ def look(verb, name):
         if not d: raise Fail("That file isn't a Dotware look.")
         n = base = look_name(os.path.basename(name).rsplit(".json", 1)[0])[:36]; i = 2
         while same_look(n): n, i = "%s %d" % (base, i), i + 1
+        look_wall(n, None)       # (left over from one deleted by hand)
         write(LOOKS + "/" + n + ".json", json.dumps({"look": d}, indent=1) + "\n"); print(n)
     else:
         n, ready, d = next((l for l in looks() if l[0].lower() == name.strip().lower()), (None, None, None))
         if not n: raise Fail('There\'s no look called "%s".' % name)
-        if verb == "use": look_use(d)
+        if verb == "use": look_use(d, part=None if ready else own_wall(n, d))
         elif ready: raise Fail("That one came with Dotware, so it stays.")
-        else: os.remove(LOOKS + "/" + n + ".json")
+        else: os.remove(LOOKS + "/" + n + ".json"); look_wall(n, None)
 
 # ---- looks that switch by themselves ----
 # RULES holds [{"when": "18:00-23:00" | "monitor" | "battery", "look": NAME}, ...]; the first that applies wins. When none
 # does, what the look changed goes back to how it was, except anything you've changed since: that stays yours.
-# ON remembers the rule that's on, what its look set, and how those settings were before.
+# ON remembers the rule that's on, what its look set, and how those settings were before; "wall" and "wallbase" are
+# the wallpaper it left up and the one from before.
 RULES, ON = CONF + "/look-rules.json", STATE + "/look-auto.json"
 TIMER = C + "/systemd/user/framework-dots-looks.timer"
 
@@ -1625,7 +1912,8 @@ def looks_tick():
     os.makedirs(STATE, exist_ok=True)
     with open(STATE + "/look-auto.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)        # the timer and the battery widget can both ask at once
-        named = {n.lower(): d for n, _, d in looks()}
+        all_ = looks()
+        named = {n.lower(): d for n, _, d in all_}
         rule = next((r for r in rules_read() if r["look"].lower() in named and rule_applies(r["when"])), None)
         try: on = json.loads(read(ON) or "{}")
         except ValueError: on = {}
@@ -1635,13 +1923,26 @@ def looks_tick():
         was, base = on.get("set", {}), on.get("base", {})
         same = lambda k, v: now.get(k, "").lower() == v.lower()
         want = {k: base[k] for k, v in was.items() if k in base and same(k, v)}      # back to how it was, where you left it alone
+        cur, noted, wallbase = wall_note(), wall_ok(on.get("wall")), wall_ok(on.get("wallbase"))
+        left = bool(noted) and same_films(cur, noted)
+        if noted and not left:        # you've chosen another wallpaper since: it and its settings stay
+            want = {k: v for k, v in want.items() if k != "wallpaper" and k not in PER_KEYS | {"wp.Pattern"}}
+        new, part = {}, None
         if rule:
             new = named[rule["look"].lower()]
+            name, ready = next((n, r) for n, r, _ in all_ if n.lower() == rule["look"].lower())
+            part = None if ready else own_wall(name, new)
+        # the one from before comes back, if the last rule changed it and the next doesn't ask for another kind
+        if not part and left and wallbase and not same_films(noted, wallbase) and new.get("wallpaper") in [None, *(n["kind"] for n in wallbase.values())]:
+            part = wallbase
+        if rule:
             base = {k: want.get(k, now.get(k, "")) for k in {**want, **new}}
             base = {k: v for k, v in base.items() if settable(k, v, True)}
             want.update(new)
-            write(ON, json.dumps({"rule": rule, "set": want, "base": base, "modes": on.get("modes") or daynight_read()}) + "\n")
-        look_use(want, True)
+            kept = {"rule": rule, "set": want, "base": base, "modes": on.get("modes") or daynight_read(), "wall": cur, "wallbase": wallbase if left else cur}
+            write(ON, json.dumps(kept) + "\n")
+        look_use(want, True, part, tell=True)
+        if rule: write(ON, json.dumps({**kept, "wall": wall_note()}) + "\n")
         if not rule and has(ON): daynight_back(on.get("modes")); os.remove(ON)
 
 def rules_set(text):
@@ -1666,6 +1967,323 @@ def rules_show():
     try: on = json.loads(read(ON) or "{}").get("rule")
     except ValueError: on = None
     print(json.dumps({"rules": rules_read(), "on": on}))
+
+
+# ---- back up and move: every choice in one file, to load on another computer or after a reinstall ----
+# The file is your own (it names your wallpaper files) and is still never trusted: clean() keeps only what it knows, checked as
+# "set" would, both when saving and loading. What's this computer's (charge limit, touchpad, screen rate, size, fan, speakers)
+# or private (your city, searches, contacts, links) stays out, and so does "Use the internet": only you allow a page.
+# Loading adds to your looks, favourites and playlists (the same name or file: the backup's wins) and takes nothing away.
+# UNDO holds how things were before the last load.
+UNDO, BACKUP_VERSION, BACKUP_MAX = STATE + "/backup-before.json", 1, 2 * 1024 * 1024
+NOT_MOVED = ("charge", "speakers", "touchpad.click", "touchpad.haptic", "power", "hz60", "size", "city", "dict.fan", "dict.cool",
+             "wp.Video", "wp.Web", "wp.Scene", "wp.WebOnline", "shuffle.list")
+LAST = ("wallpaper", "wallpaper.modes", "shuffle")       # loaded in their own way, after the rest
+PER_OK = {"VideoLook": ("plain", "dots"), "VideoColour": ("accent", "own"), "VideoDots": ("low", "normal", "high", "highest"),
+          "VideoFit": ("fill", "fit", "stretch"), "VideoKeep": ("middle", "top", "bottom", "left", "right"),
+          "Brightness": range(40, 251), "Speed": range(25, 201), "WebFps": range(10, 61),
+          "VideoSound": (True, False), "WebSound": (True, False), "ReactPointer": (True, False)}
+
+def moved(key):
+    """is this a choice that goes into a backup?"""
+    if key.startswith("w."): widget, _, k = key[2:].partition("."); return k in WOPTS.get(widget, {})
+    return key in KEYS and key not in NOT_MOVED
+
+def plain(v, most=40): return isinstance(v, str) and len(v) <= most and v.isprintable()
+
+def as_dict(v): return v if isinstance(v, dict) else {}
+
+def as_list(v): return v if isinstance(v, list) else []
+
+def to_tilde(path):
+    for home in (HOME, os.path.realpath(HOME)):
+        if path.startswith(home + "/"): return "~" + path[len(home):]
+    return path
+
+def film_path(kind, path):
+    """a video's, page's or scene's path as it is here, or "": of the kinds choosing by hand allows, there now or not"""
+    if not plain(path, 4096): return ""
+    if path.startswith("~/"): path = HOME + path[1:]
+    if not os.path.isabs(path) or os.path.normpath(path) != path: return ""
+    if not os.path.isfile(path):          # a Workshop wallpaper may be in another Steam library here
+        m = re.search("/steamapps/workshop/content/431960/[0-9]+/.+$", path)
+        if m: path = next((lib + m[0] for lib in steam_libs() if os.path.isfile(lib + m[0])), path)
+    real = os.path.realpath(path)
+    ends = {"video": path.lower().endswith(VIDEOS), "web": real.lower().endswith((".html", ".htm")), "scene": os.path.basename(real).lower() in SCENES}
+    if not ends.get(kind) or kind != "video" and home_folder(os.path.dirname(real)): return ""
+    return path if kind == "video" else real
+
+def any_film(path): return next((p for p in (film_path(k, path) for k in FILMS) if p), "")
+
+def clean_per(s):
+    return {k: v for k, v in as_dict(s).items() if k in PER_OK and type(v) is type(WALL_DEFAULTS[k]) and v in PER_OK[k]}
+
+def clean_wall(w):
+    """{screen: what it shows}; a picture of your own stays out"""
+    found = {}
+    for screen, n in as_dict(w).items():
+        if not re.fullmatch("[0-9]{1,2}", screen) or not isinstance(n, dict): continue
+        kind = n.get("kind")
+        if kind in FILMS:
+            if not (file := film_path(kind, n.get("file"))): continue
+            new = {"kind": kind, "file": file}
+        elif kind == "dots": new = {"kind": kind, "pattern": n["pattern"] if n.get("pattern") in list(PATTERNS) else WALL_DEFAULTS["Pattern"]}
+        elif kind == "picture": new = {"kind": kind, "light": n.get("light") is True}
+        else: continue
+        if kind in MOVING and "set" in n: new["set"] = clean_per(n["set"])
+        found[screen] = new
+    return found
+
+def extra_ok(v):
+    """a field of a favourite that this version doesn't know: a short word, a number, or a list of short words"""
+    if isinstance(v, list): return len(v) <= 100 and all(plain(x, 200) for x in v)
+    return plain(v, 200) or type(v) in (bool, int) and abs(v) < 1e12 or type(v) is float and -1e12 < v < 1e12
+
+def clean_favs(favs):
+    found = {}
+    for f in as_list(favs)[:2000]:
+        if not isinstance(f, dict) or f.get("kind") not in FILMS or not (file := film_path(f["kind"], f.get("file"))): continue
+        more = {k: v for k, v in f.items() if k not in ("kind", "file") and plain(k) and extra_ok(v)}
+        found.setdefault(file, {"kind": f["kind"], "file": file, **dict(list(more.items())[:20])})
+    return list(found.values())
+
+def playlist_name(n): return plain(n, 30) and n != "" and n == n.strip() and n.casefold() != "all"
+
+def clean_playlists(d):
+    d, found = as_dict(d), {}
+    for p in as_list(d.get("lists"))[:30]:
+        if isinstance(p, dict) and playlist_name(p.get("name")):
+            files = [any_film(f) for f in as_list(p.get("files"))[:2000]]
+            found.setdefault(p["name"].casefold(), {"name": p["name"], "files": list(dict.fromkeys(f for f in files if f))})
+    use = found.get(d["use"].casefold()) if isinstance(d.get("use"), str) else None
+    return {"use": use["name"] if use else "", "lists": list(found.values())} if found else {}
+
+def clean_setups(d):
+    found = {}
+    for name, s in list(as_dict(d).items())[-SETUPS_MAX:]:
+        if name != "dots": name = any_film(name) and os.path.realpath(any_film(name))       # (as setups_read's are kept)
+        if name and clean_per(s): found[name] = clean_per(s)
+    return found
+
+def clean_values(d, allowed):
+    """settings by name; change() checks each value itself, all but the accent, which goes straight to its own tool"""
+    return {k: v for k, v in as_dict(d).items() if allowed(k) and plain(v) and v not in ("", "none", "mixed", "other", "edited")
+            and (k != "accent" or re.fullmatch("#[0-9a-fA-F]{6}", v))}
+
+def clean_looks(d):
+    found = {}
+    for name, look_ in list(as_dict(d).items())[:200]:
+        try: name = look_name(name)
+        except Fail: continue
+        if values := clean_values(look_, lambda k: k in LOOK_KEYS): found.setdefault(name.lower(), (name, values))
+    return dict(found.values())
+
+def clean_rules(rules):
+    found = []
+    for r in as_list(rules)[:50]:
+        if not isinstance(r, dict) or not plain(r.get("look")) or not plain(r.get("when")): continue
+        t = rule_times(r["when"])
+        if r["when"] in ("monitor", "battery") or t and t[0] != t[1]: found.append({"when": r["when"], "look": r["look"]})
+    return found
+
+def clean(d):
+    """all of a backup that this version understands and that's safe to use"""
+    return {"settings": clean_values(d.get("settings"), moved), "wallpaper": clean_wall(d.get("wallpaper")),
+            "favourites": clean_favs(d.get("favourites")), "playlists": clean_playlists(d.get("playlists")),
+            "wallpaper_settings": clean_setups(d.get("wallpaper_settings")), "looks": clean_looks(d.get("looks")),
+            "look_rules": clean_rules(d.get("look_rules")),
+            "look_wallpapers": {n.lower(): w for n, v in list(as_dict(d.get("look_wallpapers")).items())[:200] if plain(n) and (w := clean_wall(v))},
+            "day_night": {m: w for m in ("light", "dark") if (w := clean_wall(as_dict(d.get("day_night")).get(m)))}}
+
+def with_paths(data, path):
+    """the same, with every file's path passed through path()"""
+    wall = lambda w: {s: {**n, "file": path(n["file"])} if "file" in n else n for s, n in w.items()}
+    d = dict(data)
+    d["wallpaper"] = wall(d["wallpaper"])
+    d["favourites"] = [{**f, "file": path(f["file"])} for f in d["favourites"]]
+    if d["playlists"]: d["playlists"] = {**d["playlists"], "lists": [{**p, "files": [path(f) for f in p["files"]]} for p in d["playlists"]["lists"]]}
+    d["wallpaper_settings"] = {n if n == "dots" else path(n): s for n, s in d["wallpaper_settings"].items()}
+    d["look_wallpapers"] = {n: wall(w) for n, w in d["look_wallpapers"].items()}
+    d["day_night"] = {m: wall(w) for m, w in d["day_night"].items()}
+    return d
+
+def put_file(path, text, replace=True):
+    """whole or not at all, and only yours to read. replace=False: never over a file that's there"""
+    folder = os.path.dirname(os.path.abspath(path))
+    handle, part = tempfile.mkstemp(prefix=".dotware-", dir=folder)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as f: f.write(text); f.flush(); os.fsync(f.fileno())
+        if not replace:
+            try: os.link(part, path); return
+            except FileExistsError: raise Fail("There's a file of that name already, so it was left alone.")
+            except OSError:                    # a USB stick's file system has no links
+                if os.path.lexists(path): raise Fail("There's a file of that name already, so it was left alone.")
+        os.replace(part, path)
+    finally:
+        if os.path.lexists(part): os.remove(part)
+
+def settings_now(now): return clean_values(now, moved)
+
+def backup_save(path, replace):
+    keep_setups()
+    now = get()
+    mine = {n: d for n, ready, d in looks() if not ready}
+    dn = daynight_read() or {}
+    if dn.get("now"): dn[dn["now"]] = on_screens()
+    raw = {"settings": settings_now(now), "wallpaper": wall_note(),
+           "favourites": as_list(any_json(FAVS)), "playlists": json_read(PLAYLISTS), "wallpaper_settings": setups_read(),
+           "looks": mine, "look_rules": rules_read(), "look_wallpapers": json_read(WALLS), "day_night": dn}
+    data = {"dotware": "backup", "version": BACKUP_VERSION, "saved": time.strftime("%Y-%m-%d"), **with_paths(clean(raw), to_tilde)}
+    text = json.dumps(data, indent=1, ensure_ascii=False) + "\n"
+    if len(text.encode()) > BACKUP_MAX: raise Fail("There's too much to fit in a backup.")
+    put_file(path, text, replace)
+    print("Saved. It names your wallpaper files, so keep it to yourself.")
+
+def any_json(path):
+    try: return json.loads(read(path) or "null")
+    except (ValueError, RecursionError): return None
+
+def backup_read(path):
+    """the file's contents, checked, and whether a newer Dotware saved it"""
+    no = Fail("That file isn't a Dotware backup.")
+    try:
+        if not os.path.isfile(path) or os.path.getsize(path) > BACKUP_MAX: raise no
+        with open(path, encoding="utf-8-sig") as f: d = json.load(f)
+    except (OSError, ValueError, RecursionError): raise no
+    if not isinstance(d, dict) or d.get("dotware") != "backup" or type(d.get("version")) is not int or d["version"] < 1: raise no
+    return clean(d), d["version"] > BACKUP_VERSION
+
+@contextlib.contextmanager
+def hushed():
+    """what the tools called on the way print (the accent's count of files, say) isn't part of the summary"""
+    sys.stdout.flush(); kept, null = os.dup(1), os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null, 1)
+    try: yield
+    finally: sys.stdout.flush(); os.dup2(kept, 1); os.close(kept); os.close(null)
+
+def set_each(want, failed):
+    """sets what differs from now, one by one; what can't be set here goes into failed, and the rest goes on"""
+    now = get()
+    first = ["mode.auto", "mode", "accent.wallpaper", "accent"]
+    for k in sorted(want, key=lambda k: first.index(k) if k in first else len(first)):
+        v = want[k]
+        if k in LAST or v.lower() == now.get(k, "").lower(): continue
+        if k == "mode" and now.get("mode.auto") not in ("off", "none"): continue        # the time of day decides
+        if k == "accent" and want.get("accent.wallpaper") == "on": continue
+        try: change(k, v)
+        except (Bad, Fail, OSError): failed.append(k); continue
+        if k.startswith("mode"): now = get()
+
+def load_wall(part):
+    """puts the backup's wallpaper up, by the same ways as choosing it by hand; "" or why a screen kept its own"""
+    if not part: return ""
+    cur = wall_note(); todo = wall_todo(part, cur)
+    gone = [s for s, n in todo.items() if n["kind"] in FILMS and not os.path.isfile(n["file"])]
+    todo = {s: n for s, n in todo.items() if s not in gone}
+    why = wall_put(todo, cur) if todo else ""
+    return "One of those wallpapers isn't on this computer, so the one you have stays." if gone else why
+
+def apply(settings, part, failed):
+    """settings, then the wallpaper, then the wallpaper's settings. A video's, page's or scene's own come with it"""
+    set_each({k: v for k, v in settings.items() if not k.startswith("wp.")}, failed)
+    why = load_wall(part)
+    set_each({k: v for k, v in settings.items() if k.startswith("wp.") and k not in PER_KEYS and (k != "wp.Pattern" or not part or alike(part))}, failed)
+    return why
+
+def finish(settings, failed):
+    """shuffle goes back on last: until then it mustn't move on"""
+    try: change("shuffle", settings.get("shuffle", "off"))
+    except (Bad, Fail, OSError): failed.append("shuffle")
+
+def not_set(failed):
+    if not failed: return
+    names = list(dict.fromkeys(k.rsplit(".", 1)[0] if k.startswith("w.") else k for k in failed))
+    print("Couldn't set here: " + ", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else "") + ".")
+
+def undo_files(): return [FAVS, PLAYLISTS, SETUPS, WALLS, RULES, DAYNIGHT]
+
+def state_now(looks_to_change):
+    keep_setups()
+    now = get()
+    text = lambda p: read(p) + "\n" if has(p) else None
+    return {"settings": {**settings_now(now), "fastfetch.logo": logo_now(), "shuffle": shuffle_now()}, "wall": wall_note(),
+            "files": {p: text(p) for p in undo_files()},
+            "looks": {os.path.basename(p): text(p) for p in glob.glob(LOOKS + "/*.json")}, "new_looks": looks_to_change}
+
+def backup_load(path):
+    data, newer = backup_read(path)
+    before = state_now([n + ".json" for n in data["looks"]])
+    older = read(UNDO)
+    os.makedirs(STATE, exist_ok=True)
+    put_file(UNDO, json.dumps(before))              # from here on there's a way back, however far this gets
+    failed, settings = [], data["settings"]
+    daynight = settings.get("wallpaper.modes", onoff(has(DAYNIGHT))); shuffle = settings.get("shuffle", shuffle_now())
+    notes = data["day_night"] or {k: v for k, v in (daynight_read() or {}).items() if k in ("light", "dark")}
+    with hushed():
+        shuffle_set("off"); daynight_set(False)          # neither should change the wallpaper halfway through
+        why = apply(settings, data["wallpaper"], failed)
+
+        if data["wallpaper_settings"]:                   # "Use the internet" stays as you had it, per page
+            d = setups_read()
+            for name, s in data["wallpaper_settings"].items():
+                d[name] = {**d.pop(name, {}), **s}
+            for name in [n for n in d if n != "dots"][:-SETUPS_MAX]: del d[name]
+            set_aside(SETUPS, dict); write(SETUPS, json.dumps(d, indent=1) + "\n")
+        if data["favourites"]:
+            with shuffle_lock():
+                mine = {f["file"]: f for f in as_list(any_json(FAVS)) if isinstance(f, dict) and isinstance(f.get("file"), str)}
+                for f in data["favourites"]: mine[f["file"]] = {**mine.get(f["file"], {}), **f}
+                set_aside(FAVS, list); write(FAVS, json.dumps(list(mine.values()), indent=1) + "\n")
+        if data["playlists"]:
+            old = clean_playlists(json_read(PLAYLISTS))
+            lists = {p["name"].casefold(): p for p in old.get("lists", []) + data["playlists"]["lists"]}
+            set_aside(PLAYLISTS, dict)
+            write(PLAYLISTS, json.dumps({"use": data["playlists"]["use"] or old.get("use", ""), "lists": list(lists.values())[-30:]}, indent=1) + "\n")
+        for name, values in data["looks"].items():
+            for old_ in same_look(name): os.remove(old_)
+            write(LOOKS + "/" + name + ".json", json.dumps({"look": values}, indent=1) + "\n")
+            look_wall(name, data["look_wallpapers"].get(name.lower()))
+        if data["look_rules"]:
+            try: rules_set(json.dumps(data["look_rules"]))
+            except (Fail, OSError): failed.append("look rules")
+
+        with shuffle_lock():
+            if daynight == "on": write(DAYNIGHT, json.dumps({"now": mode_now(), **notes}) + "\n")
+        finish({"shuffle": shuffle}, failed)
+        after = state_now(before["new_looks"])
+        if older and after == before: put_file(UNDO, older)      # nothing changed: the way back stays the one before
+    print("Loaded." + (" A newer Dotware saved this file, so only what this one knows was loaded." if newer else ""))
+    if why: print(why)
+    not_set(failed)
+    print("Use of the internet isn't restored: allow each web page again yourself.")
+
+def set_aside(path, kind):
+    """a file that was edited by hand and broke is set aside, not written over"""
+    if has(path) and read(path) and not isinstance(any_json(path), kind): os.replace(path, path + ".broken")
+
+def backup_undo():
+    d = json_read(UNDO)
+    if not d: raise Fail("There's nothing to go back to.")
+    settings, files, failed = as_dict(d.get("settings")), as_dict(d.get("files")), []
+    with hushed():
+        shuffle_set("off"); daynight_set(False)
+        why = apply(settings, as_dict(d.get("wall")), failed)
+        for path in undo_files():                        # after the wallpaper: putting it up notes things in these
+            if path not in files: continue
+            if files[path] is not None: write(path, files[path])
+            elif has(path): os.remove(path)
+        loaded = [n[:-5] for n in as_list(d.get("new_looks")) if isinstance(n, str) and "/" not in n]
+        for name in loaded:
+            for path in same_look(name): os.remove(path)
+        for name, text in as_dict(d.get("looks")).items():      # only those the load wrote over: not ones you've changed or deleted since
+            if "/" not in name and isinstance(text, str) and name[:-5].lower() in [n.lower() for n in loaded]: write(LOOKS + "/" + name, text)
+        try: rules_set(json.dumps(rules_read()))         # the timer follows the rules that are back
+        except (Fail, OSError): failed.append("look rules")
+        finish(settings, failed)
+        os.remove(UNDO)
+    print("Back to how it was before loading.")
+    if why: print(why)
+    not_set(failed)
 
 
 # ---- updates: the newest version on GitHub, against the one the installer noted ----
@@ -1796,12 +2414,20 @@ def extras_install(items):
     return 0
 
 
+def screen_at(x, y):
+    """the screen that starts there, if screens show different things; otherwise all of them"""
+    now = plasma_get()
+    if now.get("screens.differ") != "on": return -1
+    return next((int(n) for n, sx, sy, *_ in (s.split() for s in now.get("screens", "").split("|") if s) if (sx, sy) == (x, y)), -1)
+
 def main(a):
     global SCREEN
     if a[:1] == ["--screen"]:
-        if len(a) < 3 or not re.fullmatch("[0-9]{1,2}", a[1]) or a[2] not in ("get", "set") or (a[2] == "set" and not (a[3:4] == ["wallpaper"] or a[3:4] and a[3].startswith("wp."))):
-            print("Use: --screen N get | --screen N set wallpaper VALUE | --screen N set wp.NAME VALUE", file=sys.stderr); return 2
-        SCREEN, a = int(a[1]), a[2:]
+        at = re.fullmatch("at:(-?[0-9]{1,6}),(-?[0-9]{1,6})", a[1] if len(a) > 1 else "")
+        if len(a) < 3 or not (at or re.fullmatch("[0-9]{1,2}", a[1])) or not (a[2] == "get" or a[2:] == ["shuffle", "next"] or (a[2:4], len(a)) == (["playlist", "play"], 5)
+                or a[2] == "set" and (a[3:4] == ["wallpaper"] or a[3:4] and a[3].startswith("wp."))):
+            print("Use: --screen N get | --screen N set wallpaper VALUE | --screen N set wp.NAME VALUE | --screen N shuffle next | --screen N playlist play NAME", file=sys.stderr); return 2
+        SCREEN, a = screen_at(*at.groups()) if at else int(a[1]), a[2:]
     cmd, arg = a[0] if a else "open", a[1] if len(a) > 1 else ""
     if cmd == "get": print("\n".join("%s=%s" % kv for kv in get().items()))
     elif cmd == "set":
@@ -1822,7 +2448,14 @@ def main(a):
     elif cmd == "webpages": print(json.dumps(engine_list("web", (".html", ".htm"))))
     elif cmd == "fav" and (arg, len(a)) in (("list", 2), ("add", 3), ("remove", 3)): fav(arg, a[2] if len(a) > 2 else "")
     elif cmd == "fav": print("Use: fav list | fav add FILE | fav remove FILE", file=sys.stderr); return 2
+    elif cmd == "backup" and arg == "save" and len(a) == 3 + (a[2:3] == ["--replace"]): backup_save(a[-1], len(a) == 4)
+    elif cmd == "backup" and (arg, len(a)) == ("load", 3): backup_load(a[2])
+    elif cmd == "backup" and (arg, len(a)) == ("undo", 2): backup_undo()
+    elif cmd == "backup": print("Use: backup save [--replace] FILE | backup load FILE | backup undo", file=sys.stderr); return 2
+    elif cmd == "playlist" and (arg, len(a)) in (("list", 2), ("new", 3), ("delete", 3), ("play", 3), ("rename", 4), ("add", 4), ("remove", 4)): playlist(arg, a[2:])
+    elif cmd == "playlist": print("Use: playlist list | new NAME | delete NAME | rename OLD NEW | add NAME FILE | remove NAME FILE | play NAME", file=sys.stderr); return 2
     elif cmd == "modes-tick": daynight_tick()
+    elif cmd == "screens" and arg == "fill": screens_fill()
     elif cmd == "shuffle" and arg == "next": shuffle_next()
     elif cmd == "shuffle" and arg == "tick": shuffle_tick()
     elif cmd == "shuffle": print("Use: shuffle next | tick", file=sys.stderr); return 2

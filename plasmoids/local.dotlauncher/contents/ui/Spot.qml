@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.kicker as Kicker
 import org.kde.plasma.plasma5support as P5Support
@@ -70,6 +71,7 @@ Kicker.DashboardWindow {
     property var favWalls: []           // favourite wallpapers: [{ kind, title, file, pic }] (read as the search opens)
     property var otherWalls: []         // the rest from Wallpaper Engine (only after "wallpaper" is typed)
     property var wallsOn: []            // the files showing now
+    property var wallLists: []          // the names of your playlists
     property bool wallsHere: false      // the moving-dot wallpaper is installed
     property real favWallsAt: 0         // when each was last asked for
     property real otherWallsAt: 0
@@ -605,8 +607,14 @@ Kicker.DashboardWindow {
     }
     function findWalls(q) {
         var next = /^\s*(next\s+wallpaper|wallpapers?\s+next|shuffle(\s+wallpapers?)?)\s*$/i.test(q), m = /^\s*wallpapers?\b\s*(.*)$/i.exec(q)
-        if (!next && !m) return []
+        var p = /^\s*playlists?\b\s*(.*)$/i.exec(q)
+        if (!next && !m && !p) return []
         readFavWalls()
+        if (p) {
+            var want = p[1].trim().toLowerCase()
+            if (!wallsHere || !wallLists.length) return []
+            return wallLists.concat(["All"]).filter(n => n.toLowerCase().indexOf(want) === 0).slice(0, most).map(n => ({ playlist: n, title: n === "All" ? "All favourites" : n, sub: "Shuffle from " + (n === "All" ? "them all" : "this playlist"), icon: "media-playlist-shuffle-symbolic", verb: "Play", label: "WALL", lead: "", say: " \u2192 " + short(n, 30) }))
+        }
         if (next && wallsHere && favWalls.length > 1) return [{ next: true, title: "Next wallpaper", sub: "Another favourite", icon: "media-skip-forward-symbolic", verb: "", label: "WALL", lead: "", say: " \u2192 next wallpaper" }]
         if (!m) return []
         readOtherWalls()
@@ -624,6 +632,9 @@ Kicker.DashboardWindow {
     }
     // Dot Settings changes it; if that fails, what it says shows on screen
     function setWall(args) {
+        // screens with wallpapers of their own: only the one the search is on changes
+        var here = "--screen at:" + Math.round(page.Screen.virtualX) + "," + Math.round(page.Screen.virtualY) + " "
+        args = here + args
         browser.connectSource("setsid -f sh -c 'e=$(\"$HOME/.local/bin/framework-dots-settings\" \"$@\" 2>&1 >/dev/null) || busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService showText ss dialog-error \"$(printf %s \"${e:-That did not work.}\" | tail -n 1)\"' _ " + args + " >/dev/null 2>&1 # " + Date.now())
         favWallsAt = 0                  // another one shows now
     }
@@ -869,6 +880,7 @@ Kicker.DashboardWindow {
         if (r.look) { browser.connectSource("setsid -f \"$HOME/.local/bin/framework-dots-settings\" look use " + qq(r.look) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
         if (r.wall) { setWall("set " + { video: "wp.Video", web: "wp.Web", scene: "wp.Scene" }[r.wallKind] + " " + qq(r.wall)); done(); return }
         if (r.next) { setWall("shuffle next"); done(); return }
+        if (r.playlist !== undefined) { setWall("playlist play " + qq(r.playlist)); done(); return }
         if (r.dots) { setWall("set wallpaper dots"); done(); return }
         if (r.win) { wins.requestActivate(wins.makeModelIndex(r.at)); done(); return }
         if (r.app || r.act) { browser.connectSource("setsid -f python3 -I -S \"$HOME/.local/bin/framework-dots-apps\" " + (r.act ? "act " + qq(r.id) + " " + qq(r.act) : "open " + qq(r.id)) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
@@ -1143,13 +1155,14 @@ Kicker.DashboardWindow {
             id: wallList
             engine: "executable"
             // nothing without the moving-dot wallpaper; then the favourites, and the files its screens show now
-            function cmd() { return "[ -d \"${XDG_DATA_HOME:-$HOME/.local/share}/plasma/wallpapers/framework.dots.wallpaper\" ] || exit 0; \"$HOME/.local/bin/framework-dots-settings\" fav list 2>/dev/null || echo '[]'; busctl --user --json=short call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s " + spot.qq("desktops().forEach(function (d) { if (d.wallpaperPlugin != 'framework.dots.wallpaper') return; d.currentConfigGroup = ['Wallpaper', d.wallpaperPlugin, 'General']; ['Video', 'Web', 'Scene'].forEach(function (k) { if (String(d.readConfig('Show' + k)) == 'true') print(d.readConfig(k) + '\\n') }) })") + " 2>/dev/null # " + Date.now() }
+            function cmd() { return "[ -d \"${XDG_DATA_HOME:-$HOME/.local/share}/plasma/wallpapers/framework.dots.wallpaper\" ] || exit 0; \"$HOME/.local/bin/framework-dots-settings\" fav list 2>/dev/null || echo '[]'; \"$HOME/.local/bin/framework-dots-settings\" playlist list 2>/dev/null || echo '[]'; busctl --user --json=short call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s " + spot.qq("desktops().forEach(function (d) { if (d.wallpaperPlugin != 'framework.dots.wallpaper') return; d.currentConfigGroup = ['Wallpaper', d.wallpaperPlugin, 'General']; ['Video', 'Web', 'Scene'].forEach(function (k) { if (String(d.readConfig('Show' + k)) == 'true') print(d.readConfig(k) + '\\n') }) })") + " 2>/dev/null # " + Date.now() }
             onNewData: function (c, data) {
                 disconnectSource(c)
                 var l = (data["stdout"] || "").split("\n")
                 spot.wallsHere = l[0] !== ""
                 try { spot.favWalls = JSON.parse(l[0]).filter(f => f.there).map(f => spot.wallOf(f, f.kind)) } catch (e) { spot.favWalls = [] }
-                try { spot.wallsOn = String(JSON.parse(l[1]).data[0]).split("\n").filter(x => x) } catch (e) { spot.wallsOn = [] }
+                try { spot.wallLists = JSON.parse(l[1]).map(p => String(p.name)) } catch (e) { spot.wallLists = [] }
+                try { spot.wallsOn = String(JSON.parse(l[2]).data[0]).split("\n").filter(x => x) } catch (e) { spot.wallsOn = [] }
                 Qt.callLater(spot.rebuild)
             }
         }

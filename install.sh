@@ -90,7 +90,7 @@ while [ $# -gt 0 ]; do
     --lyrics) lyrics=y ;; --no-lyrics) lyrics=n ;; --wallpaper-music) hear=y ;; --no-wallpaper-music) hear=n ;;
     --ghostty) ghostty=y ;; --no-ghostty) ghostty=n ;;
     --terminal) term=y ;; --no-terminal) term=n ;;
-    --fastfetch) ff="${2:-}"; case "$ff" in dots|minimal) shift ;; *) echo "--fastfetch needs dots or minimal."; exit 2 ;; esac ;;
+    --fastfetch) ff="${2:-}"; case "$ff" in dots|minimal) shift ;; compact) ff=dots; shift ;; *) echo "--fastfetch needs dots or minimal."; exit 2 ;; esac ;;
     --logo) logo="${2:-}"; case "$logo" in os|framework|tuxedo|system76|thinkpad) shift ;; *) echo "--logo needs os (your system's own), framework, tuxedo, system76 or thinkpad."; exit 2 ;; esac ;;
     --kitty) kitty=y ;; --no-kitty) kitty=n ;;
     --desktop-search) dsearch=y ;; --no-desktop-search) dsearch=n ;;

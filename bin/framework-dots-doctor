@@ -13,6 +13,83 @@ kr() { kreadconfig6 --file kwinrc --group "$1" --key "$2" ${3:+--default "$3"} 2
 qtp() { local q; for q in qtpaths6 /usr/lib/qt6/bin/qtpaths6 /usr/lib64/qt6/bin/qtpaths6 /usr/libexec/qt6/qtpaths6 qtpaths; do command -v "$q" >/dev/null 2>&1 && { "$q" "$@" 2>/dev/null; return; }; done; }
 kwin() { busctl --user call org.kde.KWin "$@" 2>/dev/null | awk '{print $2}'; }
 
+qt() { local d; for d in /usr/lib/qt6 /usr/lib64/qt6 /usr/lib/*/qt6; do if [ -e "$d/$1" ]; then return 0; fi; done; return 1; }
+wallpaper() {
+  local tool="$HOME/.local/bin/framework-dots-settings" got n i kind err what where pack playing="" seen="" bad=0 cost=0 c
+  got="$("$tool" get 2>/dev/null)" || return 0
+  n=1; if grep -qx 'screens.differ=on' <<< "$got"; then n="$(sed -n 's/^screens=//p' <<< "$got" | tr '|' '\n' | grep -c .)"; fi
+  for ((i = 0; i < n; i++)); do
+    where=""; if [ "$n" -gt 1 ]; then got="$("$tool" --screen "$i" get 2>/dev/null)" || continue; where="Screen $((i + 1)): "; fi
+    kind="$(sed -n 's/^wallpaper=//p' <<< "$got")"; err="$(sed -n 's/^wp.VideoError=//p' <<< "$got")"
+    case "$kind" in
+      video) what="video"; pack="QtMultimedia" ;; web) what="web page"; pack="QtWebEngine" ;; scene) what="scene"; pack="QtWebEngine" ;;
+      dots) playing="$playing, moving dots"; continue ;;
+      *) playing="$playing, a picture or another wallpaper"; continue ;;
+    esac
+    if qt . && ! qt "qml/$pack"; then
+      if [ "$pack" = QtMultimedia ]; then err="Videos need Qt Multimedia, which isn't installed. The package is usually qt6-multimedia."
+      else err="Web pages and scenes need Qt WebEngine, which isn't installed. The package is usually qt6-webengine."; fi
+    elif [ "$err" = missing ]; then err="The $what's file isn't there any more. Choose another, or put it back (Steam may have removed it)."
+    elif [ "$err" = failed ] && [ "$kind" = video ] && ! qt plugins/multimedia/libffmpegmediaplugin.so; then
+      err="The video can't be played. Qt's FFmpeg part isn't installed, which most videos need. The package is usually qt6-multimedia-ffmpeg."
+    elif [ "$err" = failed ]; then err="The $what can't be shown, so the dots are. Its file may be damaged: try another one."
+    elif grep -qx 'wp.WebBlank=on' <<< "$got" && ! grep -qx 'paused=on' <<< "$got"; then
+      say info "Wallpaper" "${where}The $what isn't showing anything yet. It may be waiting for music, need a part switched on in its settings, or need the internet."; bad=1; continue      # (often fine, so no warning)
+    fi
+    if [ -n "$err" ]; then say warn "Wallpaper" "$where$err"; bad=1; continue; fi
+    if grep -qx 'paused=on' <<< "$got"; then playing="$playing, a $what (paused on battery)"; else playing="$playing, a $what"; fi
+    c="$(sed -n 's/^wp.WebCost=\([0-9]*\).*/\1/p' <<< "$got")"; if [ "$pack" = QtWebEngine ] && [ "${c:-0}" -gt "$cost" ]; then cost="$c"; fi
+    if [ "$kind" = scene ] && [ -z "$seen" ]; then
+      seen="$(sed -n 's/^wp.Scene=//p' <<< "$got")"; seen="${seen%%/steamapps/*}/steamapps/common/wallpaper_engine/assets"
+      [ -d "$seen" ] || [ -d "$HOME/.local/share/Steam/steamapps/common/wallpaper_engine/assets" ] || [ -d "$HOME/.steam/steam/steamapps/common/wallpaper_engine/assets" ] \
+        || [ -d "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/wallpaper_engine/assets" ] \
+        || say info "" "Some scenes also use Wallpaper Engine's own files, which aren't here. If parts are missing, install Wallpaper Engine in Steam."
+    fi
+  done
+  playing="${playing#, }"; if [ "$bad" = 0 ] && [ -n "$playing" ]; then say ok "Wallpaper" "${playing^}"; fi
+  # yours to choose, so it's only said, never a warning
+  if [ "$cost" -ge 50 ]; then say info "" "It's heavy: about $cost% of one processor core. Keep it if you like it; fewer frames per second (Dot Settings, Wallpaper) make it lighter."; fi
+}
+
+# how busy the desktop keeps the graphics chip, over two seconds. Linux counts it for each program (fdinfo), so this is
+# Plasma alone: the wallpaper and widgets, not your games or browser
+graphics() {
+  local pid; pid="$(pgrep -u "$(id -u)" -xo plasmashell)" || return 0
+  python3 -I - "$pid" 2>/dev/null <<'PY'
+import glob, os, re, sys, time
+def family(top):
+    kids = {}
+    for p in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open("/proc/%s/stat" % p) as f: kids.setdefault(int(f.read().rsplit(")", 1)[1].split()[1]), []).append(int(p))
+        except (OSError, ValueError, IndexError): pass
+    found = [top]
+    for p in found: found += kids.get(p, [])
+    return found
+def sample():
+    """{(chip, engine): {program: (busy, out of)}}; busy is in nanoseconds, or in ticks out of a total"""
+    seen = {}
+    for p in family(int(sys.argv[1])):
+        for path in glob.glob("/proc/%d/fdinfo/*" % p):
+            try:
+                with open(path) as f: d = dict(re.findall(r"^(drm-[\w-]+):\s*(\S+)", f.read(), re.M))
+            except (OSError, ValueError): continue
+            who, chip = d.get("drm-client-id"), d.get("drm-pdev", "")
+            for k, v in d.items():
+                m = re.match(r"drm-(engine|cycles)-(?!capacity-)(.+)", k)
+                if who and m and v.isdigit():
+                    total = int(d.get("drm-total-cycles-" + m[2], 0)) if m[1] == "cycles" else time.monotonic_ns()
+                    if total: seen.setdefault((chip, m[2]), {})[who] = (int(v), total)
+    return seen
+a = sample(); time.sleep(2); b = sample()
+if not b: print("info\tGraphics chip\tThis driver doesn't say how busy the desktop keeps it\t"); sys.exit()
+busy = [sum(max(0, n[0] - a[e][w][0]) / (n[1] - a[e][w][1]) for w, n in ws.items() if w in a.get(e, {}) and n[1] > a[e][w][1]) for e, ws in b.items()]
+n = min(100, round(max(busy) * 100))
+print("ok\tGraphics chip\tThe wallpaper and widgets are using %s of it right now\t" % ("about %d%%" % n if n else "less than 1%"))
+if n >= 40: print("info\t\tThat's heavy, and uses battery. Keep it if you like it; a lighter wallpaper or fewer frames per second bring it down.\t")
+PY
+}
+
 checks() {
   # ---- what this is ----
   local v os plasma
@@ -92,6 +169,10 @@ checks() {
   for fam in "FD Dots" "Space Mono"; do fc-list ":family=$fam" family 2>/dev/null | grep -q . || miss="$miss, $fam"; done
   if [ -n "$miss" ] && [ -e "$S/fonts/fd-dots/FDDots.ttf" ]; then say bad "Fonts" "Installed but not picked up yet: ${miss#, }" fonts
   elif [ -n "$miss" ]; then say bad "Fonts" "Missing: ${miss#, }" reinstall; else say ok "Fonts" "FD Dots and Space Mono"; fi
+
+  # ---- the wallpaper on each screen plays, and if not, why (never its name: this is pasted into bug reports) ----
+  wallpaper
+  graphics
 
   # ---- the battery: the charge limit you chose is the one in force, and what sleeping costs ----
   local want have bat

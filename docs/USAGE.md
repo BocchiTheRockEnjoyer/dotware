@@ -28,7 +28,7 @@ Tips and longer guides for Dotware's features. For installing, see the [README](
   - **ROUGHLY** means KDE Connect's battery reading is stuck, so it's Bluetooth's, which comes in coarse steps.
   - If the phone only rings once you open it (Android 14 or newer), allow KDE Connect **Full screen notifications** and **Display over
     other apps** (both under **Special app access** in Android's settings), and background activity.
-- **Doctor** (in Dot Settings): checks every part is installed and running. It also tells you if the laptop never reaches real hardware
+- **Doctor** (in Dot Settings): checks every part is installed and running, says why a wallpaper won't play, and shows how hard the wallpaper and widgets work the graphics chip. It also tells you if the laptop never reaches real hardware
   sleep, which an HDMI or DisplayPort card often stops.
 
 ## Dot Search
@@ -94,7 +94,8 @@ A look is your whole setup under one name: light or dark, the accent colour, the
 brightness, the glow, gaps, animations, title bars, the board style, dense dots, the layouts of the boards and pop-ups, and what the bar's pop-ups show. **Dot Settings** →
 **Looks** has four to start with (Dotware, Tide, Phosphor and Quiet).
 
-- **Save yours:** set things up how you like, type a name and press **Save**. The same name again replaces it.
+- **Save yours:** set things up how you like, type a name and press **Save**. The same name again replaces it. A look
+  remembers which video, web page or scene you had, and its settings, on this computer only; a shared look leaves that out.
 - **Switch:** click one, or type `look` and its name in Dot Search. **Undo** goes back to how things were before.
 - **Share:** each look is a small file in `~/.config/framework-dots/looks`. Send one to somebody, or press **Add…** for one
   you were given. A look can only change the settings above, so a file from somebody else can't do anything more.
@@ -116,6 +117,12 @@ When none does, everything goes back to how it was before, except what you chang
 times you pick. It's Plasma's own switch (6.5 or newer), so it waits until you've paused for a few seconds, and Night Light
 uses the same times. Sunrise and sunset are for the city your clock shows the weather of. Picking Dark or Light yourself
 turns it off. While it's on, looks leave light and dark to it.
+
+**Back up and move:** Dot Settings → **Updates** → **Save…** puts your settings, saved looks and their times, favourites, what each
+wallpaper is set to and your day and night wallpapers in one file. **Load…** brings them back on another computer or after a reinstall, and
+**Undo** puts back how it was. The file names your wallpaper files, so keep it to yourself (to share a setup, send a look). Wallpaper files
+aren't in it, nor your city, searches, notes or this computer's own settings (charge limit, touchpad, screen, size), and web pages must be
+allowed the internet again. From a terminal: `framework-dots-settings backup save FILE`, `backup load FILE`, `backup undo`.
 
 ## Dictation
 
@@ -181,6 +188,12 @@ paused on battery. Screens with different wallpapers each move on by themselves.
 speed, sound, frames per second, mouse following and **Use the internet**, so a page you haven't allowed starts offline. From a terminal: `framework-dots-settings fav add FILE`,
 `set shuffle hour`, `shuffle next`.
 
+**Playlists:** group favourites under names such as Calm or Anime, and let shuffle keep to one group. In **Dot Settings → Wallpaper**, open
+your favourites and choose **Playlists** to make, rename or delete one; each picture then has a list button to tick the playlists it's in.
+**Shuffle from** picks the one in use, and **Next** follows it. In Dot Search, `playlist calm` switches to it and shows its next wallpaper.
+Deleting a playlist keeps your favourites. From a terminal: `framework-dots-settings playlist new Calm`, `playlist add Calm FILE`,
+`set shuffle.list Calm` (or `all`); also `playlist list`, `rename`, `remove` and `delete`.
+
 **Day and night wallpapers:** switch this on and light mode and dark mode each remember their own wallpaper: whatever you choose in one
 belongs to it, and comes back when the mode changes, by hand or by itself. From a terminal: `framework-dots-settings set wallpaper.modes on`.
 
@@ -192,8 +205,14 @@ you've let use the internet never gets it, as it could pass on what you listen t
 choose pictures, videos and folders of your own there too. The page gets only those, and isn't told where they are; think twice before choosing
 something private for a page that may use the internet. Keyboard shortcuts aren't there, and what you've set in Wallpaper Engine itself isn't picked up.
 
-**Two screens or more:** **Screen**, at the top of the wallpaper settings, gives a screen a wallpaper of its own, with its own settings. A page's or
-scene's **Settings** go with the wallpaper, so they're the same wherever it shows.
+**Two screens or more:** **Screen**, at the top of the wallpaper settings, gives a screen a wallpaper of its own, with its own settings, and lists
+what each one shows. With a screen chosen, **Change**, **Next** and the settings below are for that screen only; **Same on all** puts one screen's
+wallpaper on every screen again. A screen you unplug gets its own wallpaper back when you plug it in, and a screen never seen before starts with the
+first screen's. Each screen plays its own video, page or scene (so two cost about twice as much) and pauses by itself when covered. Only one screen
+makes sound at a time: the leftmost of those with sound on that are playing. While screens differ, Dot Search's wallpaper commands change the screen
+it's open on. One file on two screens can have different settings; the last you changed is what's remembered for it. A page's or scene's
+**Settings** go with the wallpaper, so they're the same wherever it shows. A saved look holds one wallpaper, and using it puts that on every screen.
+From a terminal: `framework-dots-settings --screen 1 shuffle next`, `--screen 1 set wallpaper same`.
 
 **Matching colours:** with **Match my wallpaper** on (Dot Settings → **Colours**), the accent takes the main colour of your picture, video, web
 page or scene. Pages and scenes go by their maker's preview picture, so a page without one keeps the colour you have.

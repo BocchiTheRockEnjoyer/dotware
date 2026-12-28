@@ -34,14 +34,16 @@ def ask_plasma():
         if shutil.which(q):
             cmd = [q, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", SCRIPT]; break
     else:
-        cmd = ["busctl", "--user", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", SCRIPT]
+        cmd = ["busctl", "--user", "--json=short", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", SCRIPT]
     try: out = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=10).stdout
     except (OSError, subprocess.TimeoutExpired): return None, ""
-    out = out.replace("\\n", "\n")
-    p, i, f = (re.search(k + r'=([^\n"]*)', out) for k in "PIF")
+    if cmd[0] == "busctl":
+        try: out = json.loads(out)["data"][0]
+        except (ValueError, LookupError): return None, ""
+    p, i, f = (re.search("^" + k + "=(.*)", out, re.M) for k in "PIF")
     plugin = p.group(1) if p else None
     i = f if plugin == "framework.dots.wallpaper" else i
-    seen, _, of = (re.search(r'S=([^\n"]*)', out) or ["", ""])[1].partition("|")
+    seen, _, of = (re.search("^S=(.*)", out, re.M) or ["", ""])[1].partition("|")
     if i and of == i.group(1): SEEN[:] = [(c, float(s)) for c, s in re.findall(r"#([0-9a-fA-F]{6})/([\d.]+)", seen)]
     return plugin, (i.group(1) if i else "")
 
