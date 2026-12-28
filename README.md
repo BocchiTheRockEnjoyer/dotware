@@ -15,6 +15,7 @@
 <p align="center">
   <a href="#install"><b>Install</b></a> ·
   <a href="#features"><b>Features</b></a> ·
+  <a href="#live-wallpapers"><b>Live wallpapers</b></a> ·
   <a href="#screenshots"><b>Screenshots</b></a> ·
   <a href="docs/USAGE.md"><b>Guide</b></a> ·
   <a href="#faq"><b>FAQ</b></a> ·
@@ -66,8 +67,7 @@ only the extras ask for your password.
 - **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser
 - **Moving wallpaper:** a black hole, swirl, dunes, jet, Game of Life or the weather. Most move with your music, with the song's lyrics
   in time
-- **My video, web page or scene:** your own as the wallpaper, as it is or redrawn in dots, with the lyrics on top. Lists the ones you
-  have in Wallpaper Engine too
+- **[Live wallpapers](#live-wallpapers):** your own videos and web pages, and your Wallpaper Engine ones, scenes included
 - **Windows:** they form from dots, dissolve, and pour into the dock, with an optional [glow](docs/USAGE.md#window-glow) around the one
   you're using
 - **[Dot Search](docs/USAGE.md#dot-search):** apps, files and what's inside them, settings, bookmarks, maths, timers and more, with a
@@ -76,11 +76,34 @@ only the extras ask for your password.
 - **Terminals and apps:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim, Kate, Firefox-based browsers and
   more. It never replaces your own configs
 - **[Looks](docs/USAGE.md#looks):** save your whole setup under a name, switch with one click, or share it as a small file
-- **Dot Settings:** one window for all of it
+- **Dot Settings:** one window for all of it, with a Doctor that finds problems and a backup you can take to another computer
 - **Framework Laptop 13 Pro:** clearer speakers, and the touchpad's click force and haptics
 
 <img src="preview/search.webp" width="100%" alt="Dot Search: typing black lists matching files, apps and settings, with a preview of the picture beside them">
 <p align="center"><sub>Dot Search</sub></p>
+
+## Live wallpapers
+
+Besides Dotware's own moving dots, your wallpaper can be a **video**, a **web page** or a **Wallpaper Engine scene**. Choose one in
+**Dot Settings** → **Wallpaper**, or drop a file onto that window.
+
+<img src="preview/wallpapers.webp" width="100%" alt="Four desktops: a pixel city, red waves, a purple sunset, and the same sunset drawn in dots, each with the bar and boards in a matching colour">
+<p align="center"><sub>A scene, a web page, a video, and the same video drawn in dots, with <b>Match my wallpaper</b> on.<br>
+From the Steam Workshop: <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=843532366">Aesthetic City</a>, <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1774958332">Ambient Waves</a> and
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2662985042">Nebula Sunset</a>. They belong to their makers and don't come with Dotware.</sub></p>
+
+- **As it is or in dots:** any of them can be redrawn in dots, in your accent colour or its own
+- **Wallpaper Engine:** the ones you've downloaded are listed for you. Those made for it follow your mouse and your music, and most of
+  their own settings work too
+- **Favourites:** shuffle through them, group them in playlists, or keep one for light mode and one for dark
+- **Each screen its own:** or the same on all of them
+- **Matching colours:** the accent can follow the wallpaper
+- **Easy on the battery:** they stop behind windows that cover them, behind the lock screen and while a game is full screen. On battery
+  they can stop too, or draw fewer frames
+- **Kept apart:** a web page or scene can only read its own folder, and a page gets the internet only if you allow it
+
+Videos need Qt Multimedia. Web pages and scenes need Qt WebEngine (about 280 MB). The installer doesn't add them, but Dot Settings names
+the package if one is missing. There's more in the [guide](docs/USAGE.md#wallpaper).
 
 ## Screenshots
 
@@ -89,6 +112,7 @@ only the extras ask for your password.
 
 <table>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/menu.webp" width="100%" alt="The app menu in three of its layouts: Rail, Search first and Index"><br><sub>App menu: Rail, Search first and Index</sub></td></tr>
+<tr><td colspan="2" align="center" valign="top"><img src="preview/wallpaper-settings.webp" width="100%" alt="The Wallpaper page in Dot Settings, showing a scene called Singularity, with shuffle and favourites below it"><br><sub>Wallpaper in Dot Settings (scene: <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3644403720">Singularity</a>)</sub></td></tr>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/search-start.webp" width="100%" alt="Dot Search before you type"><br><sub>Dot Search before you type</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/swirl.webp" width="100%" alt="Swirl wallpaper"><br><sub>Swirl wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/dunes.webp" width="100%" alt="Dunes wallpaper"><br><sub>Dunes wallpaper</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/windows.webp" width="100%" alt="Title bars, fastfetch, visualiser and btop"><br><sub>Title bars, fastfetch, visualiser and btop</sub></td><td width="50%" align="center" valign="top"><img src="preview/looks.webp" width="100%" alt="Looks in Dot Settings"><br><sub>Looks in Dot Settings</sub></td></tr>
@@ -133,6 +157,7 @@ since installing stay, and so do packages the extras installed (it lists them fo
 | The bar or dock disappeared | Run `systemctl --user restart plasma-plasmashell` |
 | Lost the icons after changing the Global Theme | System Settings → **Global Theme** → **Dotware** (leave the layout option unticked) |
 | Moving wallpaper is frozen | It pauses behind windows; move or minimise them. Check **Pause on battery** too |
+| A video, web page or scene doesn't show | **Dot Settings** → **Wallpaper** says why. Often Qt Multimedia or Qt WebEngine is missing |
 
 Still stuck? In **Dot Settings** → **Doctor**, press **Copy report**, then [open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose).
 
@@ -161,11 +186,20 @@ tick. The lock and login screens are left alone.
 </details>
 
 <details>
+<summary><b>Do I need Wallpaper Engine?</b></summary>
+
+Not for your own videos and web pages. For scenes you do: buy it on Steam and download some from its Workshop. It doesn't have to be
+running. Most scenes work, but some have parts missing.
+
+</details>
+
+<details>
 <summary><b>What gets sent online?</b></summary>
 
 - Your city, to [open-meteo.com](https://open-meteo.com), if you set one for the weather (and for sunrise and sunset, if you let light and dark mode
   switch by themselves)
 - The song's title, artist and length, to [LRCLIB](https://lrclib.net), for lyrics
+- Whatever a web page wallpaper asks for, but only if you turn on **Use the internet** for it
 - A version check to GitHub, when you open **Updates** in Dot Settings or run the installer again
 - The dictation models are downloaded once from Hugging Face
 - A request for the day's exchange rates to the [European Central Bank](https://www.ecb.europa.eu), when you type an
