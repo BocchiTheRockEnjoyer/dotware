@@ -46,6 +46,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       power (laptop: easy on the battery | pc: smoothest | auto: Laptop on battery, PC plugged in)  hz60 (on|off: 60 Hz on battery)
       quiet focusdim (on|off: Do Not Disturb / dim the other windows during focus rounds)
       glow.fps (1-10: the settled glow's updates a second)  glow.beat (off|on|ac: the glow pulses to music; ac: only plugged in)
+      glow.resize (scatter|stay: what the glow does while you resize a window)
       charge (off|50-100: stop charging the battery at that percent)  speakers (an EasyEffects output preset's name)
       touchpad.click (light|medium|firm or 1-3)  touchpad.haptic (0-100 or off: the haptic touchpad's feel)
       match.APP (on|off: does that app follow Dotware's colours: kitty ghostty konsole alacritty fish btop bat delta lazygit eza micro nvim floorp)
@@ -1411,7 +1412,7 @@ def get():
     if from_plasma["wallpaper"] in FILMS and film: from_plasma["wp.Preview"] = fav_preview(film)      # its maker's picture, or ""
     resting = from_plasma.get({"video": "wp.VideoPauseBattery", "web": "wp.WebPauseBattery", "scene": "wp.WebPauseBattery"}.get(from_plasma["wallpaper"], "")) == "on" and not plugged()
     return {
-        "glow": enabled("glow"), "gaps": enabled("gaps"), "gap": kr(gaps, "Gap", "10"), "glow.fps": kr(glow, "Fps", "2"), "glow.beat": kr(glow, "Beat", "off"),
+        "glow": enabled("glow"), "gaps": enabled("gaps"), "gap": kr(gaps, "Gap", "10"), "glow.fps": kr(glow, "Fps", "2"), "glow.beat": kr(glow, "Beat", "off"), "glow.resize": kr(glow, "Resize", "scatter"),
         "charge": charge_state(), "touchpad": touch_state(), "touchpad.click": conf_get(TOUCH, "click"), "touchpad.haptic": conf_get(TOUCH, "haptic"),
         **{"fx." + x: enabled(x) for x in KDE_FX},
         "search": onoff(has(KRUNNER + "/framework-dots-search.conf")),
@@ -1437,6 +1438,7 @@ KEYS = {
     "gap": lambda v: script_option("gaps", "Gap", num(v, 0, 40)),
     "glow.fps": lambda v: script_option("glow", "Fps", num(v, 1, 10)),
     "glow.beat": lambda v: script_option("glow", "Beat", pick(v, "off", "on", "ac")),
+    "glow.resize": lambda v: script_option("glow", "Resize", pick(v, "scatter", "stay")),
     "alttab": lambda v: alttab(is_on(v)),
     "titlebars": lambda v: titlebars(is_on(v)),
     "power": power, "hz60": hz60, "charge": charge, "speakers": speaker_preset,
@@ -1494,7 +1496,7 @@ def change(key, v):
 LOOKS, READY, BEFORE = CONF + "/looks", STATE + "/looks", STATE + "/look-before.json"
 BEFORE_MODES = STATE + "/look-before-modes.json"      # day and night wallpapers as they were then
 LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.Lyrics",
-             "wp.VideoLook", "wp.VideoColour", "wp.VideoDots", "wp.VideoFit", "wp.VideoKeep", "glow", "glow.beat", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
+             "wp.VideoLook", "wp.VideoColour", "wp.VideoDots", "wp.VideoFit", "wp.VideoKeep", "glow", "glow.beat", "glow.resize", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
           + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile")) or k == "layout"]
 
 def look_read(path):

@@ -1582,6 +1582,16 @@ QQC2.ApplicationWindow {
                                     onPicked: i => app.set("glow.beat", ["off", "on", "ac"][i])
                                 }
                             }
+                            Setting {
+                                name: "While resizing"
+                                about: "Scatter: the dots break loose and chase the window. Stay: the band keeps to the window's edge, which is a little less work."
+                                enabled: app.on("glow")
+                                Choice {
+                                    names: ["Scatter", "Stay"]; current: Math.max(0, ["scatter", "stay"].indexOf(app.s["glow.resize"] || "scatter"))
+                                    enabled: app.loaded && app.busy === 0
+                                    onPicked: i => app.set("glow.resize", ["scatter", "stay"][i])
+                                }
+                            }
                         }
                         Section {
                             title: "Gaps"
