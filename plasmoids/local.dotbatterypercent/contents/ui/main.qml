@@ -153,7 +153,8 @@ PlasmoidItem {
                   : "systemctl --user stop " + awakeUnit + " 2>/dev/null; pkill -fx '" + awakeCmd + "'; pkill -fx 'sleep 99999998'")
         later.restart()
     }
-    function setProfile(p) { profile = p; profileHold = Date.now() + 8000; sh.run("powerprofilesctl set " + p); later.restart() }
+    // (Fedora's tuned answers on the same D-Bus name, but has no powerprofilesctl)
+    function setProfile(p) { profile = p; profileHold = Date.now() + 8000; sh.run("powerprofilesctl set " + p + " 2>/dev/null || busctl --system set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile s " + p + " || busctl --system set-property net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile s " + p); later.restart() }
     // "13.8 minutes" -> "14 min", "1.2 hours" -> "1 h 12 min"
     function minutes(t) {
         var m = /([\d.]+)\s*(\w+)/.exec(t || ""); if (!m) return 0

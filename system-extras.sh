@@ -27,6 +27,8 @@ dry="${FD_EXTRAS_DRY:-}"
 do_() { if [ -n "$dry" ]; then echo "would run: $*"; else "$@"; fi; }
 
 pm=""; for p in pacman dnf zypper apt-get; do if command -v "$p" >/dev/null 2>&1; then pm=$p; break; fi; done
+# Fedora Atomic (Kinoite, Bazzite): /usr is read-only, so packages are layered with rpm-ostree, which is left to you
+[ ! -e "${FD_OSTREE:-/run/ostree-booted}" ] || ! command -v rpm-ostree >/dev/null 2>&1 || pm=rpm-ostree
 batpath() { local b; for b in /sys/class/power_supply/*; do [ "$(cat "$b/type" 2>/dev/null)" = Battery ] && echo "$b" && return; done; }
 framework() { [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ] && modinfo cros_charge_control >/dev/null 2>&1; }
 tpnode() { local u; for u in /sys/class/hidraw/hidraw*/device/uevent; do grep -qs 'PIXA3854' "$u" && echo "/dev/$(basename "$(dirname "$(dirname "$u")")")" && return; done; }
@@ -86,10 +88,10 @@ cands() {
     *:whisper) echo "whisper-cpp whisper.cpp" ;;
     *:ydotool) echo "ydotool" ;;
     *:clipboard) echo "wl-clipboard" ;;
-    pacman:kvantum|dnf:kvantum) echo "kvantum" ;;
+    pacman:kvantum|dnf:kvantum|rpm-ostree:kvantum) echo "kvantum" ;;
     zypper:kvantum) echo "kvantum-qt6 kvantum-manager" ;;
     apt-get:kvantum) echo "qt6-style-kvantum qt-style-kvantum" ;;
-    *:aurorae) echo "aurorae kwin-aurorae" ;;
+    *:aurorae) echo "aurorae kwin-aurorae aurorae6" ;;      # aurorae6: openSUSE
     *:easyeffects) echo "easyeffects" ;;
     *:fastfetch) echo "fastfetch" ;;
     *:lsp) echo "lsp-plugins-lv2 lsp-plugins" ;;
@@ -97,6 +99,7 @@ cands() {
 }
 avail() {
   case "$pm" in
+    rpm-ostree) true ;;      # (the names are Fedora's)
     pacman) pacman -Si "$1" ;; dnf) dnf -q info "$1" ;; zypper) zypper -q se -x "$1" ;; apt-get) apt-cache show "$1" ;;
   esac >/dev/null 2>&1
 }
@@ -114,7 +117,9 @@ if has dictation || has glass || has titlebars || has speakers || has fastfetch;
       [ -n "$(ls -d /usr/lib/lv2/lsp-plugins*.lv2 /usr/lib64/lv2/lsp-plugins*.lv2 /usr/lib/*-linux-gnu/lv2/lsp-plugins*.lv2 2>/dev/null)" ] || add lsp "LSP plugins"
     fi
     [ -z "$none" ] || echo "Not available from this system's packages:$none. Everything else goes ahead."
-    if [ -n "$pkgs" ]; then
+    if [ -n "$pkgs" ] && [ "$pm" = rpm-ostree ]; then
+      echo "This system is read-only, so packages weren't installed. To add them, run:  rpm-ostree install$pkgs  and restart."
+    elif [ -n "$pkgs" ]; then
       echo "Installing:$pkgs"
       case "$pm" in
         pacman) do_ pacman -S --needed --noconfirm $pkgs ;;
@@ -122,6 +127,8 @@ if has dictation || has glass || has titlebars || has speakers || has fastfetch;
         zypper) do_ zypper -n install $pkgs ;;
         apt-get) do_ apt-get install -y $pkgs ;;
       esac && echo "FDX installed$pkgs" || echo "The packages didn't install (see above)."
+      # Fedora's whisper-cpp has the library only, not the program dictation runs
+      ! has dictation || [ -n "$dry" ] || command -v whisper-cli >/dev/null || echo "Dictation also needs whisper-cli, which this system's whisper.cpp package doesn't include: build it from github.com/ggml-org/whisper.cpp and put it in ~/.local/bin."
     fi
   fi
 fi

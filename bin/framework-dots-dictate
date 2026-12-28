@@ -256,7 +256,7 @@ class Dictate:
 
     def ready(self, key):
         if not shutil.which("whisper-cli"):
-            notify("Dictation needs whisper.cpp", "Install the whisper-cpp package from your distro, then try again.")
+            notify("Dictation needs whisper.cpp", "Install whisper.cpp, then try again. It has to provide whisper-cli, which Fedora's whisper-cpp package doesn't.")
             return False
         for tool, package in (("wl-copy", "wl-clipboard"), ("pw-record", "PipeWire's tools (pipewire or pipewire-utils)")):
             if not shutil.which(tool):
@@ -478,12 +478,19 @@ class Dictate:
 
     def ensure_ydotool(self):
         sock = os.environ.get("YDOTOOL_SOCKET") or os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), ".ydotool_socket")
-        if not os.path.exists(sock) and not os.path.exists("/tmp/.ydotool_socket"):
-            subprocess.run(["systemctl", "--user", "start", "ydotool.service"], stderr=subprocess.DEVNULL)
+        ready = lambda: os.path.exists(sock) or os.access("/tmp/.ydotool_socket", os.W_OK)     # (a root daemon's isn't ours to use)
+        if not ready():
+            own = subprocess.run(["systemctl", "--user", "start", "ydotool.service"], stderr=subprocess.DEVNULL).returncode != 0
+            if own:        # Fedora's service is a system one, so there's none of yours to start: run the daemon as you
+                daemon = shutil.which("ydotoold")
+                own = bool(daemon) and subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--unit=framework-dots-ydotoold",
+                                                       daemon, "--socket-path=" + sock], stderr=subprocess.DEVNULL).returncode == 0
             for _ in range(20):
-                if os.path.exists(sock) or os.path.exists("/tmp/.ydotool_socket"):
+                if ready():
                     break
                 time.sleep(0.1)
+            if own:
+                time.sleep(1)      # KWin needs a moment to notice the new keyboard
 
 
 def main():
