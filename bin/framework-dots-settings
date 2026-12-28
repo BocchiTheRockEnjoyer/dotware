@@ -27,7 +27,8 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)
       wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoSound wp.VideoPauseBattery (on|off)
       wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
-      wp.Scene (a Wallpaper Engine scene's scene.pkg: shows it, with wp.WebSound, wp.WebPauseBattery and wp.WebFps)
+      wp.WebSlowBattery (on|off: at most 15 frames a second if it plays on battery)
+      wp.Scene (a Wallpaper Engine scene's scene.pkg: shows it, with wp.WebSound, wp.WebPauseBattery, wp.WebSlowBattery and wp.WebFps)
       wp.ReactPointer (on|off: web pages and scenes follow the mouse)
       With two screens or more, --screen N before get or set wallpaper/wp.* means that screen only (0 is the first one).
        dense (on|off: every board)
@@ -38,6 +39,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       glow.fps (1-10: the settled glow's updates a second)  glow.beat (off|on|ac: the glow pulses to music; ac: only plugged in)
       charge (off|50-100: stop charging the battery at that percent)  speakers (an EasyEffects output preset's name)
       touchpad.click (light|medium|firm or 1-3)  touchpad.haptic (0-100 or off: the haptic touchpad's feel)
+      match.APP (on|off: does that app follow Dotware's colours: kitty ghostty konsole alacritty fish btop bat delta lazygit eza micro nvim floorp)
       alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
       doctor.notify (on|off: a notification after updating if something needs a look)
       appmenu (dot|kde: which app menu is in the bar)
@@ -147,7 +149,7 @@ WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
                  "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoSound": False,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
-                 "WebFps": 30, "WebCost": -1, "WebBlank": False, "Scene": ""}
+                 "WebFps": 30, "WebSlowBattery": True, "WebCost": -1, "WebBlank": False, "Scene": ""}
 FILMS = {"video": "Video", "web": "Web", "scene": "Scene"}        # what can stand in for the dots, and the setting with its file
 MOVING = ("dots", *FILMS)
 SCREEN = -1        # the screen whose wallpaper is meant (--screen), or -1: all of them
@@ -861,6 +863,155 @@ def logo(v):
     quiet(BIN + "framework-dots-accent", "reapply", "--files-only", "--quiet")
 
 
+# ---- apps that match: one switch per themed app ----
+# Off: Dotware's colours come out of that app and yours (or its own) are back. A whole file that's only colours is swapped;
+# where there are other settings too, only the colour line changes. A file is $state/match.off/APP while the app is off, and
+# $state/match keeps the other side: "ours" (Dotware's, while off) and "own" (yours, while on).
+OFF, SIDES = STATE + "/match.off", STATE + "/match/"
+KITTY = ".config/kitty/"
+AUTOS = [KITTY + "%s-theme.auto.conf" % x for x in ("dark", "light", "no-preference")]
+TERM_FILES = {      # app: files swapped whole (the program has the app's name)
+    "alacritty": [".config/alacritty/framework-dots.toml"],
+    "fish": [".config/fish/conf.d/framework-dots.fish", ".config/fish/functions/fish_prompt.fish", ".config/fish/functions/fish_right_prompt.fish"],
+    "delta": [".config/delta/framework-dots.gitconfig"], "lazygit": [".config/lazygit/config.yml"], "eza": [".config/eza/theme.yml"],
+}
+LINES = {           # app: (file, the line's value, ours (and light mode's), without us)
+    "ghostty": [(".config/ghostty/framework-dots.ghostty", r"^((?:#off )?theme *=.*)$",
+                 ("theme = light:framework-dots-light,dark:framework-dots-dark",), "#off theme = light:framework-dots-light,dark:framework-dots-dark")],
+    "konsole": [(".local/share/konsole/Framework Dots.profile", r"^ColorScheme=(.*)$", ("FrameworkDots", "FrameworkDotsLight"), "Breeze"),
+                (".local/share/konsole/Framework Dots.profile", r"^UseCustomCursorColor=(.*)$", ("true",), "false")],
+    "btop": [(".config/btop/btop.conf", r"^color_theme = (.*)$", ('"framework-dots"', '"framework-dots-light"'), '"Default"')],
+    "micro": [(".config/micro/settings.json", r'"colorscheme"\s*:\s*("[^"]*")', ('"framework-dots"',), '"default"')],
+    "bat": [(".config/bat/config", r"^(#?--theme=.*)$", ('--theme="Framework Dots"',), '#--theme="Framework Dots"')],
+    "nvim": [(".config/nvim/init.lua", r"^((?:-- )?pcall\(vim\.cmd\.colorscheme.*)$",
+              ('pcall(vim.cmd.colorscheme, "framework-dots")',), '-- pcall(vim.cmd.colorscheme, "framework-dots")')],
+}
+MATCH = ("kitty", "ghostty", "konsole", "alacritty", "fish", "btop", "bat", "delta", "lazygit", "eza", "micro", "nvim", "floorp")
+
+def matches(app): return not has(OFF + "/" + app)
+
+def recorded(rel):
+    """did the installer put this file there?"""
+    if rel == ".config/alacritty/framework-dots.toml": rel = ".config/alacritty/framework-dots-dark.toml"
+    return any(l.endswith("  " + rel) for l in read(STATE + "/terminal.sha256").splitlines())
+
+def app_files(app):
+    """the files swapped whole"""
+    if app == "kitty": return [KITTY + "kitty.conf", *AUTOS]
+    if app != "floorp": return TERM_FILES.get(app, [])
+    return [os.path.relpath(d + "/chrome/" + f, HOME) for d in read(STATE + "/floorp").splitlines() for f in ("userChrome.css", "userContent.css")]
+
+def is_ours(app, rel):
+    if rel == KITTY + "kitty.conf": return has(STATE + "/kitty.conf.ours")
+    if app == "kitty": return has(STATE + "/" + os.path.basename(rel)) or read(HOME + "/" + rel).startswith(("# Dotware: used while", "# Pointil: used while", "# Framework Dots: used while"))
+    if app == "floorp": return "Graphite / orange dot theme" in read(HOME + "/" + rel)
+    return recorded(rel)
+
+def themed(app):
+    """is it here, with Dotware's colours to take out?"""
+    if not matches(app): return True
+    if app == "kitty": there = has(STATE + "/kitty.conf.ours")
+    elif app == "floorp": return read(STATE + "/floorp") != ""
+    else: there = any(recorded(r) for r in TERM_FILES.get(app, []) + [l[0] for l in LINES.get(app, [])])
+    return there and shutil.which(app) is not None
+
+def move(src, to):
+    os.makedirs(os.path.dirname(to), exist_ok=True); shutil.move(src, to)
+
+def their_original(rel):
+    """what you had there before Dotware, if that was kept"""
+    if rel == KITTY + "kitty.conf":
+        f = STATE + "/original/kitty/kitty.conf"
+        return f if has(f) and read(f) != read(STATE + "/kitty.conf.ours") else None
+    if "/chrome/" in rel:
+        f = "%s/floorp-before/%s/%s" % (STATE, rel.split("/")[-3], os.path.basename(rel))
+        return f if has(f) else None
+
+def swap(app, on):
+    for rel in app_files(app):
+        cur, ours, own = HOME + "/" + rel, SIDES + "ours/" + rel, SIDES + "own/" + rel
+        plain = SIDES + "plain/" + rel       # kitty.conf with our colours taken out, to tell it from a theme of yours
+        if on:
+            if not os.path.lexists(ours): continue
+            if os.path.lexists(own): os.remove(own)
+            if os.path.lexists(cur):
+                if has(plain) and read(plain) == read(cur): os.remove(cur)
+                else: move(cur, own)
+            move(ours, cur)
+        else:
+            if not (os.path.lexists(cur) and is_ours(app, rel)): continue
+            move(cur, ours)
+            theirs = own if os.path.lexists(own) else their_original(rel)
+            if theirs: shutil.copy2(theirs, cur, follow_symlinks=False)
+            elif rel == KITTY + "kitty.conf":       # nothing of yours: the font and the rest stay, the colours go
+                text = re.sub(r"(?m)^(# Dotware Graphite colours|# ANSI colours.*|(foreground|background|selection_\w+|cursor|cursor_text_color|url_color|\w*_border_color|\w*tab\w*(foreground|background)|color\d+)\s.*)\n", "", read(ours) + "\n")
+                write(cur, text); write(plain, text)
+
+def lines(app, on):
+    try: kept = json.loads(read(SIDES + "lines.json", "{}"))
+    except ValueError: kept = {}
+    for n, (rel, rx, ours, without) in enumerate(LINES.get(app, [])):
+        path, key = HOME + "/" + rel, "%s.%d" % (app, n)
+        if not (has(path) and recorded(rel)): continue
+        with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f: text = f.read()
+        m = re.search(rx, text, re.M)
+        if not m: continue
+        now = m.group(1)
+        if on:
+            if now != without and now not in ours: kept[key] = now
+            elif now == without: kept.pop(key, None)
+            new = ours[0]
+        elif now in ours: new = kept.get(key, without)
+        else: continue          # you've picked another yourself
+        with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as f: f.write(text[:m.start(1)] + new + text[m.end(1):])
+    write(SIDES + "lines.json", json.dumps(kept))
+
+def match(app, on):
+    if on == matches(app): return
+    if not themed(app): raise Fail("Dotware hasn't themed %s here." % app)
+    accent_tool = BIN + "framework-dots-accent"
+    custom = has(CONF + "/accent") or has(FF_LOGO)
+    if custom: quiet(accent_tool, "reset", "--files-only", "--keep-choice", "--quiet")      # files are compared and kept in orange
+    swap(app, on); lines(app, on)
+    mark(OFF + "/" + app, not on)
+    if custom: quiet(accent_tool, "reapply", "--files-only", "--quiet")
+    if on: later(BIN + "framework-dots-mode")       # light or dark, as it is now
+    if app in ("kitty", "ghostty"): quiet(accent_tool, "terminals")
+    if app == "bat": quiet("bat", "cache", "--build")
+
+def ghostty_keep():
+    """a theme you wrote in our Ghostty file moves to your own config, as ours stops being loaded"""
+    rel, rx, ours, without = LINES["ghostty"][0]
+    how = read(STATE + "/ghostty").split(" ", 1)
+    m = re.search(rx, read(HOME + "/" + rel), re.M)
+    now = m.group(1) if m else without
+    if matches("ghostty"):
+        try: now = json.loads(read(SIDES + "lines.json", "{}")).get("ghostty.0", without)
+        except ValueError: return
+    if now == without or now in ours or len(how) < 2 or not has(how[1]): return
+    with open(how[1], "a", encoding="utf-8") as f: f.write(now + "\n")
+    if not matches("ghostty"):      # ours goes back as it was, to be removed
+        path = HOME + "/" + rel
+        with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f: text = f.read()
+        with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as f: f.write(re.sub(rx, lambda _: without, text, count=1, flags=re.M))
+    try: kept = json.loads(read(SIDES + "lines.json", "{}"))
+    except ValueError: return
+    kept.pop("ghostty.0", None); write(SIDES + "lines.json", json.dumps(kept))
+
+def match_clean():
+    """for the uninstaller: a theme of yours ends up in place, and where you have none, our files are back for it to remove"""
+    for app in MATCH:
+        if app == "ghostty": ghostty_keep()
+        if not matches(app):
+            theirs = any(os.path.lexists(HOME + "/" + r) and read(HOME + "/" + r) != read(SIDES + "plain/" + r) for r in app_files(app))
+            for rel, rx, ours, without in LINES.get(app, []):
+                m = re.search(rx, read(HOME + "/" + rel), re.M)
+                theirs = theirs or bool(m and m.group(1) != without)
+            if not theirs: match(app, True)
+        elif any(os.path.lexists(SIDES + "own/" + r) for r in app_files(app)) or '"%s.' % app in read(SIDES + "lines.json"):
+            match(app, False)
+
+
 # ---- reading and changing settings ----
 def get():
     glow, gaps = "Script-framework_dots_glow", "Script-framework_dots_gaps"
@@ -870,8 +1021,8 @@ def get():
     from_plasma = plasma_get()
     if "wallpaper" not in from_plasma: raise Fail("Plasma isn't answering.")
     film = from_plasma.get("wp." + FILMS.get(from_plasma["wallpaper"], "Video"), "")
-    if from_plasma.get("wp.VideoError") and not os.path.isfile(film):
-        from_plasma["wp.VideoError"] = "missing"
+    if from_plasma.get("wp.VideoError"):        # (the wallpaper stamps it with the time)
+        from_plasma["wp.VideoError"] = "failed" if os.path.isfile(film) else "missing"
     if from_plasma["wallpaper"] in FILMS: from_plasma["wp.Title"] = film_title(film)
     resting = from_plasma.get({"video": "wp.VideoPauseBattery", "web": "wp.WebPauseBattery", "scene": "wp.WebPauseBattery"}.get(from_plasma["wallpaper"], "")) == "on" and not plugged()
     return {
@@ -888,6 +1039,7 @@ def get():
         "mode": "light" if is_light() else "dark", "mode.auto": mode_auto_now(), "look.before": "yes" if has(BEFORE) else "no", "alttab": onoff(kr("TabBox", "LayoutName") == "framework_dots"),
         "titlebars": onoff(kr("org.kde.kdecoration2", "theme").startswith("__aurorae__svg__framework-dots")),
         **from_plasma, "paused": onoff(resting),
+        **{"match." + a: onoff(matches(a)) for a in MATCH if themed(a)},
         "power": power_now(from_plasma), "power.auto": onoff(has(AUTO)), "hz60": onoff(has(HZ60)),
         "doctor.notify": onoff(not has(STATE + "/off.doctor-notify")), "battery": "yes" if battery_here() else "no",
     }
@@ -924,11 +1076,12 @@ KEYS = {
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
     "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
-    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebOnline", "WebSound", "WebPauseBattery")},
+    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "Lyrics", "VideoSound", "VideoPauseBattery", "WebOnline", "WebSound", "WebPauseBattery", "WebSlowBattery")},
     "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
     **{"fx." + x: lambda v, x=x: animation(x, is_on(v)) for x in KDE_FX},
+    **{"match." + a: lambda v, a=a: match(a, is_on(v)) for a in MATCH},
 }
 
 def change(key, v):
@@ -1275,6 +1428,7 @@ def main(a):
     # for the installer, which sets these two up the same way
     elif cmd == "gtk4-buttons" and arg in ("on", "off"): gtk4_buttons(arg == "on")
     elif cmd == "glass": glass()
+    elif cmd == "match-clean": match_clean()
     elif cmd in ("", "open", "tour"):
         q = find_qml()
         if not q:

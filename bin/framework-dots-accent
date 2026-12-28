@@ -193,11 +193,13 @@ def apply_files(accent, scheme_done=None, plain=False):
     with open(STATE + "/pending", "w") as f: f.write("\n".join(dict.fromkeys([*halfway, "#" + hexs(main.accent)])) + "\n")
     halfway = [Palette(a) for a in halfway]
     own = brand() if main.default and not plain else None
+    off = off_paths()
     text, dark, light = map(Palette, own or (accent,) * 3)
     first = [f for f in BASE_FILES if f.endswith(SCHEMES)]
     for pat in first + [None] + [f for f in BASE_FILES if f not in first]:
         if pat is None and scheme_done: scheme_done()
         for path in sorted(glob.glob(pat, recursive=True) if pat else []):
+            if any(o in path for o in off): continue
             real = os.path.realpath(path)
             if real in seen or not os.path.isfile(real) or not real.startswith(REAL + "/") or real.endswith(".fdtmp"): continue
             seen.add(real); rel = os.path.relpath(real, REAL)
@@ -231,6 +233,13 @@ def apply_files(accent, scheme_done=None, plain=False):
     if main.default and not own: shutil.rmtree(STATE, ignore_errors=True)
     return changed, skipped
 
+def off_paths():
+    """the files of apps switched off in Dot Settings → Colours → Apps that match: theirs to colour"""
+    t = dict(kitty=[CONF + "/kitty/"], alacritty=[CONF + "/alacritty/framework-dots.toml"], konsole=[SHARE + "/konsole/Framework Dots.profile"],
+             fish=[CONF + "/fish/conf.d/framework-dots.fish", CONF + "/fish/functions/fish_prompt.fish"], delta=[CONF + "/delta/framework-dots.gitconfig"],
+             lazygit=[CONF + "/lazygit/config.yml"], eza=[CONF + "/eza/theme.yml"], floorp=["/chrome/user"])
+    return [p for app, paths in t.items() if os.path.exists(SHARE + "/framework-dots/match.off/" + app) for p in paths]
+
 # ---- making the desktop notice ----
 def run(*a, **k): return subprocess.run(a, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **k).returncode if shutil.which(a[0]) or os.path.isabs(a[0]) else 127
 def read(file, group, key):
@@ -252,13 +261,15 @@ def new_colours():
     # (Dot Settings, Discover, System Settings) find the new accent, so they're told about the colours once more.
     for group in range(6): bus("emit", "/KIconLoader", "org.kde.KIconLoader", "iconChanged", "i", str(group))
     bus("emit", "/KGlobalSettings", "org.kde.KGlobalSettings", "notifyChange", "ii", "0", "0")
+def terminals():
+    run("pkill", "-USR1", "-u", str(os.getuid()), "-x", "kitty")      # kitty reloads its settings
+    run("pkill", "-USR2", "-u", str(os.getuid()), "-x", "ghostty")    # and so does Ghostty
 def refresh():
     """the rest: what doesn't follow the colour scheme by itself"""
     fx = ["call", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects"]
     for e in ("framework_dots_dissolve", "framework_dots_minimize", "framework_dots_desktops", "framework_dots_maximize"):
         if read("kwinrc", "Plugins", e + "Enabled") == "true": bus(*fx, "unloadEffect", "s", e); bus(*fx, "loadEffect", "s", e)
-    run("pkill", "-USR1", "-u", str(os.getuid()), "-x", "kitty")      # kitty reloads its settings
-    run("pkill", "-USR2", "-u", str(os.getuid()), "-x", "ghostty")    # and so does Ghostty
+    terminals()
     if os.path.exists(CONF + "/bat/themes/Framework Dots.tmTheme"): run("bat", "cache", "--build")
     if os.access(HOME + "/.local/bin/framework-dots-mode", os.X_OK):       # btop and the rest; it waits for settings to settle, so not in the way
         subprocess.Popen([HOME + "/.local/bin/framework-dots-mode"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -282,6 +293,7 @@ def main(a):
     if len(a) != 1 or a[0] in ("-h", "--help"): print(__doc__.strip()); return 0 if a else 2
     if os.getuid() == 0: print("Run this as yourself, not with sudo."); return 1
     if a[0] == "show": print(current()); return 0
+    if a[0] == "terminals": terminals(); return 0
     if a[0] == "colours": print(json.dumps(wall(current()))); return 0
     if a[0] == "pick":
         if not shutil.which("kdialog"): print("The colour window needs kdialog. Or run: framework-dots-accent '#rrggbb'"); return 1

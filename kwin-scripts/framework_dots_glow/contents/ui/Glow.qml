@@ -384,7 +384,10 @@ Item {
     onRelChanged: {
         if (!win || dragging) return                  // during a drag the band stays where the window was
         if (win !== lastWin && shown && lastWin !== null) {
-            if (swiping) { rectA = rectB = v(rel); swiping = false; swipeDone.stop(); spreadTarget = 0 }   // settle round it
+            if (swiping) {
+                swiping = false; swipeDone.stop(); rectB = v(rel)
+                if (behind() > Math.max(40, 0.25 * Math.hypot(rectB.x + rectB.z / 2 - swipeFrom.x - swipeFrom.z / 2, rectB.y + rectB.w / 2 - swipeFrom.y - swipeFrom.w / 2))) flyOn(); else { rectA = rectB; spreadTarget = 0 }      // a quick swipe leaves them behind: they fly the rest. Else settle round it
+            }
             else {
                 rectA = rectB; rectB = v(rel)
                 if (justSwitched()) screenSwarm(); else { flyLen = flight; flyStart = time; launch() }
@@ -458,15 +461,36 @@ Item {
     // drag variant "follow": the band breaks into bees that chase the window as a loose cloud, each on its own spring
     // (some keep up, some trail behind), and settle back into the band round it when you let go
     function makeSpread() {
-        var r = rectB, n = Math.min(maxBees, Math.round(2 * (r.z + r.w) / 4)), list = []
+        var r = rectB, n = Math.min(maxBees, Math.round(2 * (r.z + r.w) / 4)), list = [], air = beesOut ? bees : []      // (still in the air: they turn from where they are)
         for (var i = 0; i < n; i++) {
-            var s = (i + Math.random()) / n, out = 1 + Math.random() * 9, p0 = edgePoint(r, s, out), k = 25 + Math.random() * 70
+            var s = (i + Math.random()) / n, out = 1 + Math.random() * 9, f = air[i % (air.length || 1)], p0 = f && f.x !== undefined ? f : edgePoint(r, s, out), k = 25 + Math.random() * 70
             list.push({ s: s, out: out, x: p0.x, y: p0.y, vx: 0, vy: 0, k: k, c: 2 * Math.sqrt(k) * 0.55,
                         rad: 2 + Math.random() * 7, w: (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 4), ph: Math.random() * 6.3,
                         buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 1.5 })
         }
         spreadBees = list; beesOut = false
         for (var q = 0; q < swarm.count; q++) { var it = swarm.itemAt(q); if (it) { it.width = it.height = 2.2; it.radius = 1.1 } }
+    }
+    // how far the loose bees are from their places round the window, on average
+    function behind() {
+        var d = 0, n = spreadBees.length
+        for (var i = 0; i < n; i++) { var b = spreadBees[i], p = edgePoint(rectB, b.s, b.out); d += Math.hypot(p.x - b.x, p.y - b.y) }
+        return n ? d / n : 0
+    }
+    // the loose bees fly to the window from where they are, and the band builds up as they land
+    function flyOn() {
+        var b = rectB, from = spreadBees, sx = 0, sy = 0, list = []
+        for (var i = 0; i < from.length; i++) {
+            var o = from[i], k = Math.random(); sx += o.x; sy += o.y
+            list.push({ p0: Qt.point(o.x, o.y), p3: edgePoint(b, o.s, o.out), r: 6 + 52 * k * k, w: o.w * 2, ph: o.ph,
+                        delay: Math.random() * 0.12, wait: true, len: 0.66 + Math.random() * 0.2, buzzF: o.buzzF, buzzP: o.buzzP, buzzA: o.buzzA })
+        }
+        resetSpread()
+        cloud = Qt.point((sx / from.length + b.x + b.z / 2) / 2, (sy / from.length + b.y + b.w / 2) / 2)
+        rectA = Qt.vector4d(b.x + b.z / 2, b.y + b.w / 2, 0, 0); flyLen = flight * 0.5; flyStart = time + flight * 0.45
+        launchedAt = 0; beeStart = time; beeFlight = flight; bees = list; beesOut = true
+        for (var j = 0; j < swarm.count; j++) { var it = swarm.itemAt(j); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
+        moveBees()
     }
     function resetSpread() {
         spread = 0; spreadTarget = 0; dissolve = 0; cheerK = 1
@@ -506,7 +530,7 @@ Item {
             var it = swarm.itemAt(i), b = bees[i]; if (!it) continue
             if (!b) { it.visible = false; continue }
             var u = Math.min(1, Math.max(0, (t - b.delay) / b.len))
-            if (u <= 0 || u >= 1) { it.visible = false; if (u <= 0) any = true; continue }
+            if (u <= 0 && !b.wait || u >= 1) { it.visible = false; if (u <= 0) any = true; continue }
             any = true
             var e = u * u * (3 - 2 * u), q = 1 - e
             // the bee's spot in the ball: circling the middle
@@ -516,6 +540,7 @@ Item {
             var y = q*q*q*b.p0.y + mid*cy + e*e*e*b.p3.y
             var buzz = Math.sin(Math.PI * u) * b.buzzA          // calm at take-off and landing
             x += Math.sin(time * b.buzzF + b.buzzP) * buzz; y += Math.cos(time * b.buzzF * 1.3 + b.buzzP) * buzz
+            b.x = x; b.y = y
             it.x = x - 1.5; it.y = y - 1.5; it.opacity = 1
             it.visible = !covered(x, y)
         }

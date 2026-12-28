@@ -48,6 +48,7 @@ Kirigami.FormLayout {
     property alias cfg_WebOnline: webOnline.checked; property bool cfg_WebOnlineDefault
     property alias cfg_WebSound: webSound.checked; property bool cfg_WebSoundDefault
     property alias cfg_WebPauseBattery: webBattery.checked; property bool cfg_WebPauseBatteryDefault
+    property alias cfg_WebSlowBattery: webSlow.checked; property bool cfg_WebSlowBatteryDefault
     property alias cfg_WebFps: webFps.value; property int cfg_WebFpsDefault
     readonly property bool film: showVideo.checked || paged
     readonly property bool paged: showWeb.checked || showScene.checked
@@ -91,6 +92,7 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: webOnline; visible: showWeb.checked; text: "Let it use the internet (only for pages you trust)" }
     QQC2.CheckBox { id: webSound; visible: page.paged; text: "Play its sound" }
     QQC2.CheckBox { id: webBattery; visible: page.paged; text: "Pause it on battery" }
+    QQC2.CheckBox { id: webSlow; visible: page.paged && !webBattery.checked; text: "At most 15 frames a second on battery" }
     QQC2.ComboBox {
         visible: page.film
         textRole: "text"; valueRole: "value"

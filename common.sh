@@ -63,6 +63,9 @@ put_sum() {
 # The value in use: yours, or the copy KDE makes when switching light/dark mode
 now() { ini "$C/$1" "$2" "$3" || ini "$C/kdedefaults/$1" "$2" "$3"; }
 
+# Does this app follow Dotware's colours? (Dot Settings → Colours → Apps that match)
+matches() { [ ! -e "$state/match.off/$1" ]; }
+
 # ---- talking to Plasma and KWin ----
 plasma() {   # runs a Plasma script and prints its output on one line
   local q

@@ -77,6 +77,14 @@ on your computer and fades over a few weeks; **Dot Settings** → **Desktop** �
 
 KRunner stays on **Alt+F2**.
 
+## Apps that match
+
+**Dot Settings** → **Colours** → **Apps that match** has a switch for each app Dotware has themed: terminals first, then
+the command-line tools and the browser theme. On, the app follows the accent colour and light or dark mode. Off, Dotware
+leaves its colours alone: you get back the theme you had before (or the app's own), and a theme you pick then is yours to
+keep, through updates, switching back on and off again, and uninstalling. kitty gets your old `kitty.conf` back whole if
+you had one. From a terminal: `framework-dots-settings set match.kitty off`.
+
 ## Looks
 
 A look is your whole setup under one name: light or dark, the accent colour, the wallpaper pattern with its speed and
@@ -152,7 +160,7 @@ pauses behind windows that cover the desktop and while the screen is locked; **P
 apart: it can only read its own folder, and the internet is off until you turn on **Use the internet**. (That stops ordinary requests; a page
 built to get round it could still send a few bytes through WebRTC, but it has no files of yours to send.) Pages made for it follow the mouse (**Follow the mouse** turns that off); clicks don't reach them. Some
 pages are heavy: Dot Settings shows what yours costs after a minute, and it pauses on battery unless you say otherwise. It needs Qt WebEngine
-(`qt6-webengine` on Arch).
+(`qt6-webengine` on Arch). If you let a page or scene play on battery, it draws at most 15 frames a second while unplugged (**Fewer frames on battery**).
 
 **Scene:** your Wallpaper Engine scenes, playing live: clocks keep time and visualisers follow the music. You need Wallpaper Engine from Steam
 with the scenes downloaded, and Qt WebEngine. Scenes are kept apart like web pages, and never get the internet. Most work, but some have parts

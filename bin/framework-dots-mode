@@ -5,18 +5,20 @@ update() {
   bg=$(kreadconfig6 --file kdeglobals --group Colors:Window --key BackgroundNormal)
   l=$(printf '%s' "$bg" | awk -F, 'NF>=3{print (($1*299+$2*587+$3*114)/1000>128)?1:0}')
   [ -n "$l" ] || return 0
+  # an app switched off in Dot Settings is left alone
+  off() { [ -e "${XDG_DATA_HOME:-$HOME/.local/share}/framework-dots/match.off/$1" ]; }
   b="${XDG_CONFIG_HOME:-$HOME/.config}/btop/btop.conf"; t=framework-dots; [ "$l" = 0 ] || t=framework-dots-light
   # btop picks this up the next time it starts; other btop themes are left alone
-  if grep -qsE '^color_theme = "framework-dots(-light)?"$' "$b" && ! grep -qs "^color_theme = \"$t\"$" "$b"; then sed -i --follow-symlinks "s/^color_theme = .*/color_theme = \"$t\"/" "$b"; fi
+  if ! off btop && grep -qsE '^color_theme = "framework-dots(-light)?"$' "$b" && ! grep -qs "^color_theme = \"$t\"$" "$b"; then sed -i --follow-symlinks "s/^color_theme = .*/color_theme = \"$t\"/" "$b"; fi
   # Alacritty reloads its colours by itself; Konsole's profile picks the matching scheme for new windows
   m=dark; [ "$l" = 0 ] || m=light
   al="${XDG_CONFIG_HOME:-$HOME/.config}/alacritty"
-  if [ -f "$al/framework-dots-$m.toml" ] && ! cmp -s "$al/framework-dots-$m.toml" "$al/framework-dots.toml"; then cp "$al/framework-dots-$m.toml" "$al/.fd.tmp" && mv "$al/.fd.tmp" "$al/framework-dots.toml"; fi
+  if ! off alacritty && [ -f "$al/framework-dots-$m.toml" ] && ! cmp -s "$al/framework-dots-$m.toml" "$al/framework-dots.toml"; then cp "$al/framework-dots-$m.toml" "$al/.fd.tmp" && mv "$al/.fd.tmp" "$al/framework-dots.toml"; fi
   # Dolphin's glass style: the light or dark one, used from the next time Dolphin opens
   kv="${XDG_CONFIG_HOME:-$HOME/.config}/Kvantum/kvantum.kvconfig"; kt=FrameworkDots; [ "$l" = 0 ] || kt=FrameworkDotsLight
   if grep -qsx 'theme=FrameworkDots\(Light\)\?' "$kv" && ! grep -qsx "theme=$kt" "$kv"; then sed -i --follow-symlinks "s/^theme=FrameworkDots\(Light\)\?$/theme=$kt/" "$kv"; fi
   kp="${XDG_DATA_HOME:-$HOME/.local/share}/konsole/Framework Dots.profile"; ks=FrameworkDots; [ "$l" = 0 ] || ks=FrameworkDotsLight
-  if [ -f "$kp" ] && ! grep -qx "ColorScheme=$ks" "$kp"; then sed -i --follow-symlinks "s/^ColorScheme=FrameworkDots\(Light\)\?$/ColorScheme=$ks/" "$kp"; fi
+  if ! off konsole && [ -f "$kp" ] && ! grep -qx "ColorScheme=$ks" "$kp"; then sed -i --follow-symlinks "s/^ColorScheme=FrameworkDots\(Light\)\?$/ColorScheme=$ks/" "$kp"; fi
 }
 # KDE writes its settings in several steps, so keep checking until the file has been quiet for 3 seconds
 quiet=0; seen=

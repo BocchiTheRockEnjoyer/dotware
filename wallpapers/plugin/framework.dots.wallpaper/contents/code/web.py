@@ -15,7 +15,7 @@
 # It quits with Plasma, or when the wallpaper stops saying it's still there.
 #
 # usage: FD_NAME=NAME web.py PORT PAGE.html|scene.pkg|scene.json online|offline       (the name is a secret, which others could see in the command)
-import array, cmath, hashlib, http.server, json, math, mimetypes, os, re, subprocess, sys, threading, time, urllib.parse
+import array, cmath, hashlib, http.server, json, math, mimetypes, os, re, struct, subprocess, sys, threading, time, urllib.parse
 
 import options
 
@@ -308,8 +308,29 @@ class Server(http.server.ThreadingHTTPServer):
         pass
 
 
+def broken():
+    """a file that's plainly not what it says: a scene.pkg cut short (which would play as a blank), or a page full of zeros"""
+    try:
+        with open(PAGE, "rb") as f:
+            if not SCENE:
+                start = f.read(4096)
+                return b"\0" in start and start[:2] not in (b"\xff\xfe", b"\xfe\xff")     # (UTF-16 has them)
+            if not PAGE.lower().endswith(".pkg"):
+                return False
+            word = lambda: struct.unpack("<I", f.read(4))[0]
+            if not f.read(min(word(), 64)).startswith(b"PKGV"):
+                return True
+            end = 0
+            for _ in range(word()):     # each thing in it: its name, where it starts and how long it is
+                f.seek(word(), 1)
+                end = max(end, word() + word())
+            return f.tell() + end > os.fstat(f.fileno()).st_size
+    except (OSError, OverflowError, ValueError, struct.error):
+        return True
+
+
 def main():
-    if not os.path.isfile(PAGE):
+    if not os.path.isfile(PAGE) or broken():
         sys.exit(2)
     try:
         server = Server(("127.0.0.1", PORT), Page)

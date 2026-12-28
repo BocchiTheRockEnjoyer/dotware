@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtWebEngine
 import org.kde.plasma.plasma5support as P5Support
 
@@ -11,11 +12,18 @@ Item {
     property bool online: false
     property bool sound: false
     property int fps: 30
+    property bool slow: false            // unplugged: at most 15 frames a second, without loading it again
+    onSlowChanged: { look.steady = false; rate() }
+    function rate() { if (shouldPlay && view.item && view.item.loaded) view.item.runJavaScript("window.dotware && dotware.fps(" + (slow ? Math.min(15, fps) : fps) + ")") }
     property bool shouldPlay: true       // otherwise it stops entirely, showing the last picture
     property bool hearing: false         // music is playing, and it may listen
     property int options: 0              // goes up when you change one of the page's settings in Dot Settings
     property point pointer: Qt.point(-1, -1)        // where it is over the desktop, or -1
+    property bool held: false             // the left button is down on empty desktop
     property bool failed: false
+    // Pages are made for a screen 1920 pixels wide or more, and many run off the sides of less: with display scaling a
+    // screen can have less room than that (1440 at 200% here), so the page is then zoomed out to get it. (Scenes size themselves.)
+    readonly property real zoom: scene ? 1 : Math.min(1, Math.max(1 / (Screen.devicePixelRatio || 1), Math.max(width, height) / 1920))
     property int cost: -1                // the browser engine's work, in percent of one processor core (-1: not known yet)
 
     property bool blank: false           // nothing to see: some pages start with every part switched off
@@ -57,8 +65,10 @@ Item {
     function point() {
         if (pointer === told || !shouldPlay || !view.item || !view.item.loaded) return
         told = pointer; moves.restart()
-        view.item.runJavaScript("window.dotware && dotware.point(" + pointer.x.toFixed(1) + "," + pointer.y.toFixed(1) + ")")
+        view.item.runJavaScript("window.dotware && dotware.point(" + at() + ")")
     }
+    function at() { return (pointer.x / zoom).toFixed(1) + "," + (pointer.y / zoom).toFixed(1) }       // in the page's pixels
+    onHeldChanged: if (shouldPlay && view.item && view.item.loaded) view.item.runJavaScript("window.dotware && dotware.press(" + at() + "," + held + ")")
     Timer { id: moves; interval: 15; onTriggered: web.point() }
     function start() {
         told = Qt.point(-1, -1); stop(); stale = false; blank = false; seen = false
@@ -82,11 +92,11 @@ Item {
         id: helper
         engine: "executable"
         property string running: ""
-        onNewData: cmd => {        // it has quit
+        onNewData: (cmd, data) => {        // it has quit (2: it won't serve that, so there's no use asking again)
             disconnectSource(cmd)
             if (cmd !== running) return
             running = ""
-            if (++web.crashes > 3) { web.stop(); web.failed = true } else { web.stop(); later.start() }
+            if (++web.crashes > 3 || data["exit code"] === 2) { web.stop(); web.failed = true } else { web.stop(); later.start() }
         }
     }
     Timer { id: later; interval: 1500; onTriggered: web.start() }
@@ -101,7 +111,7 @@ Item {
                 if (text === null || web.base !== "") return
                 dial.stop()
                 var r = JSON.parse(text)
-                view.code = "var DOTWARE = " + JSON.stringify({ online: web.online && !web.scene, fps: web.fps, sound: web.sound, settings: r.settings, music: at + ".dotware/music" }) + ";\n" + r.code
+                view.code = "var DOTWARE = " + JSON.stringify({ online: web.online && !web.scene, scale: 1 / web.zoom, fps: web.slow ? Math.min(15, web.fps) : web.fps, sound: web.sound, settings: r.settings, music: at + ".dotware/music" }) + ";\n" + r.code
                 view.first = at + r.page; web.base = at; look.used = -1; look.start()
             })
         }
@@ -115,8 +125,8 @@ Item {
         onTriggered: web.get(web.base + ".dotware/here", text => {
             if (text === null) return
             var now = Date.now(), u = Number(text)
-            // stopped pages cost nothing, which isn't what we want to know
-            if (used >= 0 && web.shouldPlay && steady && now - at < 30000) web.cost = Math.round((u - used) * 100000 / (now - at))
+            // stopped pages cost nothing, which isn't what we want to know (and the cost shown is at your own frame rate)
+            if (used >= 0 && web.shouldPlay && !web.slow && steady && now - at < 30000) web.cost = Math.round((u - used) * 100000 / (now - at))
             used = u; at = now; steady = web.shouldPlay
         })
         property bool steady: false
@@ -138,10 +148,10 @@ Item {
             picture.visible = true; picture.scheduleUpdate()
         }
         function freeze() { giveUp.stop(); if (item && !web.shouldPlay) { item.visible = false; item.lifecycleState = WebEngineView.LifecycleState.Frozen } }
-        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; awake.restart(); web.tell(); web.point() }
+        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; awake.restart(); web.rate(); web.tell(); web.point() }
         Timer { id: giveUp; interval: 1500; onTriggered: view.freeze() }       // behind a window there may be no picture to take
         Timer { id: awake; interval: 400; onTriggered: if (web.shouldPlay) picture.visible = false }
-        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; web.failed = false; if (!web.shouldPlay) view.rest(); web.tell(); web.point() } }
+        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; web.failed = false; if (!web.shouldPlay) view.rest(); web.rate(); web.tell(); web.point() } }
         onActiveChanged: { picture.visible = false; settled.stop(); giveUp.stop(); awake.stop() }
         sourceComponent: WebEngineView {
             id: engine
@@ -149,6 +159,7 @@ Item {
             anchors.fill: parent
             enabled: false                           // clicks are the desktop's
             backgroundColor: "black"
+            zoomFactor: web.zoom
             audioMuted: !web.sound || !web.shouldPlay
             profile: WebEngineProfile { offTheRecord: true }       // keeps nothing
             settings.localContentCanAccessFileUrls: false; settings.localContentCanAccessRemoteUrls: false
@@ -169,7 +180,7 @@ Item {
             onJavaScriptConsoleMessage: {}           // some never stop talking, and it would all go in the system log
             onHearsChanged: runJavaScript("window.dotware && dotware.hear(" + hears + ")")
             onLoadingChanged: i => {
-                if (i.status === WebEngineView.LoadSucceededStatus) { if (!web.scene) settled.restart() }
+                if (i.status === WebEngineView.LoadSucceededStatus) { zoomFactor = Qt.binding(() => web.zoom); if (!web.scene) settled.restart() }
                 else if (i.status === WebEngineView.LoadFailedStatus && !loaded) { web.stop(); web.failed = true }
             }
             // the page may not go anywhere else, or ask you things

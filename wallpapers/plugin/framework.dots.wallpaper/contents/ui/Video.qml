@@ -8,8 +8,10 @@ Item {
     property string page: ""
     property int options: 0
     property point pointer: Qt.point(-1, -1)
+    property bool held: false
     property bool online: false
     property int fps: 30
+    property bool slow: false
     property bool hearing: false
     readonly property int cost: web && film.item ? film.item.cost : -1
     readonly property bool blank: web && !!film.item && film.item.blank
@@ -43,8 +45,9 @@ Item {
             if (v.web) {
                 item.online = Qt.binding(() => v.online)
                 item.fps = Qt.binding(() => v.fps)
+                item.slow = Qt.binding(() => v.slow)
                 item.hearing = Qt.binding(() => v.hearing)
-                item.options = Qt.binding(() => v.options); item.pointer = Qt.binding(() => v.pointer); item.page = Qt.binding(() => v.page)
+                item.held = Qt.binding(() => v.held); item.options = Qt.binding(() => v.options); item.pointer = Qt.binding(() => v.pointer); item.page = Qt.binding(() => v.page)
             } else {
                 item.rate = Qt.binding(() => v.rate)
                 item.file = Qt.binding(() => v.file)

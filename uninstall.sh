@@ -105,6 +105,12 @@ fi
 bak="$S/framework-dots-backup-$(date +%Y%m%d-%H%M%S)-uninstall"; mkdir -p "$bak" || exit 1
 for f in kdeglobals kwinrc breezerc dolphinrc ksplashrc plasmarc kcminputrc plasmashellrc plasma-org.kde.plasma.desktop-appletsrc; do [ ! -e "$C/$f" ] || cp -a "$C/$f" "$bak/"; done
 
+# Apps switched off in Dot Settings: a theme of yours is left in place
+if [ -d "$state/match" ]; then
+  [ ! -x "$HOME/.local/bin/framework-dots-settings" ] || "$HOME/.local/bin/framework-dots-settings" match-clean || true
+  cp -a "$state/match" "$bak/match"
+fi
+
 # Back to the original files, so everything below recognises them
 rm -f "$C/framework-dots/logo"
 if [ -x "$HOME/.local/bin/framework-dots-accent" ]; then "$HOME/.local/bin/framework-dots-accent" reset --files-only --quiet; fi
@@ -268,7 +274,8 @@ fi
 
 # ---- files ----
 step 75 "Removing files"
-if [ -e "$state/kitty.conf.ours" ]; then
+if ! matches kitty; then :
+elif [ -e "$state/kitty.conf.ours" ]; then
   if cmp -s "$state/kitty.conf.ours" "$C/kitty/kitty.conf"; then
     rm -f "$C/kitty/kitty.conf"; if [ -e "$orig/kitty/kitty.conf" ] && ! cmp -s "$orig/kitty/kitty.conf" "$state/kitty.conf.ours"; then cp -a "$orig/kitty/kitty.conf" "$C/kitty/kitty.conf"; fi
   else echo "Left kitty.conf alone, because you've edited it."; fi

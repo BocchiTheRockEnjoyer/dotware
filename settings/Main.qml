@@ -1044,6 +1044,21 @@ QQC2.ApplicationWindow {
                                 Timer { id: timesApply; interval: 900; onTriggered: app.set("mode.auto", dayAt.textFromValue(dayAt.value) + "-" + dayAt.textFromValue(nightAt.value)) }
                             }
                         }
+                        Heading { text: "APPS THAT MATCH"; visible: matchHint.visible }
+                        Hint { id: matchHint; visible: apps.shown > 0; text: "On: the app follows Dotware's accent colour and light or dark. Off: Dotware leaves its colours alone, and yours are back." }
+                        Repeater {
+                            id: apps
+                            readonly property int shown: model.filter(a => app.s["match." + a[0]] !== undefined).length
+                            model: [["kitty", "kitty"], ["ghostty", "Ghostty"], ["konsole", "Konsole", "The \"Framework Dots\" profile."], ["alacritty", "Alacritty"], ["fish", "fish", "Its colours and the Dotware prompt."],
+                                    ["btop", "btop"], ["bat", "bat"], ["delta", "delta", "Its whole Dotware file."], ["lazygit", "lazygit", "Its whole Dotware file."], ["eza", "eza"], ["micro", "micro"], ["nvim", "Neovim"],
+                                    ["floorp", "Floorp and Firefox", "The whole browser theme. Restart the browser to see it."]]
+                            Setting {
+                                required property var modelData
+                                visible: app.s["match." + modelData[0]] !== undefined
+                                name: modelData[1]; about: modelData[2] || ""
+                                Toggle { key: "match." + parent.parent.modelData[0] }
+                            }
+                        }
                         Heading { text: "IN PLASMA'S SETTINGS" }
                         PlasmaPage { name: "Global Theme"; about: "Dotware and Dotware Light are here too (leave the layout option unticked)."; kcmName: "kcm_lookandfeel" }
                         PlasmaPage { name: "Fonts"; about: "Space Mono everywhere, as set by the installer."; kcmName: "kcm_fonts" }
@@ -1161,6 +1176,11 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting { name: "Pause on battery"; about: (app.webPage ? (app.scene ? "Scenes" : "Web pages") + " can use a lot of power." : "Videos use more power than the dots.") + " They always pause behind windows that cover the desktop, and while the screen is locked."; Toggle { key: app.webPage ? "wp.WebPauseBattery" : "wp.VideoPauseBattery" } }
+                            Setting {
+                                visible: app.webPage && app.s["wp.WebPauseBattery"] === "off"; name: "Fewer frames on battery"
+                                about: "At most 15 a second while unplugged. The cost shown above is measured while plugged in."
+                                Toggle { key: "wp.WebSlowBattery" }
+                            }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
@@ -1504,7 +1524,7 @@ QQC2.ApplicationWindow {
                                 : "The terminal looks aren't installed. Run the installer again and say yes to them."
                         }
                         Heading { text: "COLOURS" }
-                        Hint { text: "Ghostty, kitty, Konsole, Alacritty, btop, bat, delta, lazygit and the fish prompt follow the accent colour and light/dark mode by themselves." }
+                        Hint { text: "Ghostty, kitty, Konsole, Alacritty, btop, bat, delta, lazygit and the fish prompt follow the accent colour and light/dark mode by themselves. To keep your own colours in one, see Colours → Apps that match." }
                         Heading { text: "SUPER+T" }
                         Hint { text: "Opens a terminal: Ghostty if you have it, then kitty, otherwise Konsole." }
                         PlasmaPage { name: "Change which terminal or key"; about: "Search for the terminal's name in Shortcuts."; kcmName: "kcm_keys" }

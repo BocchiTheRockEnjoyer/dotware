@@ -14,6 +14,11 @@
         })
     }
     if (window !== window.top) return
+    // the screen in the same pixels as the window (see Web.qml)
+    if (DOTWARE.scale && DOTWARE.scale !== 1) ["width", "height", "availWidth", "availHeight"].forEach(function (k) {
+        var v = Math.round(screen[k] * DOTWARE.scale)
+        Object.defineProperty(screen, k, { configurable: true, get: function () { return v } })
+    })
     var fps = DOTWARE.fps, listener = null, ears = [], source = null, silent = new Array(128).fill(0)
 
     // Drawing: at most fps times a second. (Later and Gone: some pages replace Map and Set with their own.) Pages ask for a frame each time they've drawn one, and would run as fast as the screen.
@@ -124,6 +129,12 @@
         try { if (listener.applyUserProperties) listener.applyUserProperties(now[0]) } catch (e) { console.error(e) }
         try { fill(now[1]) } catch (e) { console.error(e) }
     }
+    // unplugged or plugged in again: draws less or more often
+    function rate(n) {
+        if (n === fps) return
+        fps = n
+        if (told && listener && listener.applyGeneralProperties) try { listener.applyGeneralProperties({ fps: fps }) } catch (e) { console.error(e) }
+    }
     // Whether there's anything to see, for a hint in Dot Settings: some pages start with every part switched off. A 3D canvas can
     // only be read in the same breath as it was drawn, so the look itself waits for the next frame, and says so the time after.
     var looking = false, empty = null, small = null
@@ -154,9 +165,11 @@
     function blank() { looking = true; setTimeout(function () { if (looking) look() }, 1000); return empty }
     // The pointer: the desktop's icons are in front of the wallpaper, so the browser engine never hears it. The same events, made here.
     var under = null, lastX = 0, lastY = 0, elementAt = document.elementFromPoint.bind(document)
+    var held = false, down = null, downX = 0, downY = 0
     function send(el, kind, x, y, bubbles, other) {
         var with_ = { bubbles: bubbles, cancelable: bubbles, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y,
-                      movementX: x - lastX, movementY: y - lastY, relatedTarget: other || null }
+                      movementX: x - lastX, movementY: y - lastY, relatedTarget: other || null,
+                      buttons: held ? 1 : 0, detail: kind === "down" || kind === "up" ? 1 : 0 }
         el.dispatchEvent(new PointerEvent("pointer" + kind, Object.assign({ pointerId: 1, pointerType: "mouse", isPrimary: true }, with_)))
         el.dispatchEvent(new MouseEvent("mouse" + kind, with_))
     }
@@ -173,9 +186,33 @@
             under = el
         }
         if (el) send(el, "move", x, y, true)
+        if (held && !gone) slide(down, x, "input")
         lastX = x; lastY = y
     }
-    window.dotware = { change: change, point: point, blank: blank, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
+    // The left button on empty desktop: pressed, let go, and a click if it didn't move off in between
+    function press(x, y, on) {
+        var gone = x < 0 || y < 0
+        if (gone) { x = lastX; y = lastY } else { y = Math.min(y, window.innerHeight - 17); point(x, y) }
+        var el = under && under.isConnected ? under : elementAt(x, y) || document.documentElement
+        held = on
+        if (on) { down = el; downX = x; downY = y; send(el, "down", x, y, true); slide(el, x, "input"); return }
+        if (!down) return
+        var was = down
+        down = null
+        send(el, "up", x, y, true)
+        slide(was, x, "change")
+        if (gone || Math.abs(x - downX) + Math.abs(y - downY) > 10 * (DOTWARE.scale || 1)) return
+        while (was && !was.contains(el)) was = was.parentElement
+        if (was) was.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, detail: 1 }))
+    }
+    // made-up events don't move the browser's own sliders, so that's done here
+    function slide(el, x, what) {
+        if (!(el instanceof HTMLInputElement) || el.type !== "range" || el.disabled) return
+        var r = el.getBoundingClientRect(), a = Number(el.min || 0), b = Number(el.max || 100)
+        if (what === "input") Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, a + Math.max(0, Math.min(1, (x - r.left) / r.width)) * (b - a))
+        el.dispatchEvent(new Event(what, { bubbles: true }))
+    }
+    window.dotware = { change: change, fps: rate, point: point, press: press, blank: blank, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; open() } };
 
     // the rest of what pages may ask for: there, but with nothing to say
     ["wallpaperRegisterMediaStatusListener", "wallpaperRegisterMediaPropertiesListener", "wallpaperRegisterMediaThumbnailListener",

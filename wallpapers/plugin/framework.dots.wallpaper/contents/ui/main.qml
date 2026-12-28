@@ -21,7 +21,12 @@ WallpaperItem {
     readonly property bool web: scene || (root.cfg.ShowWeb && root.cfg.Web !== "")     // (a scene is played by a web page)
     readonly property bool wantVideo: web || (root.cfg.ShowVideo && root.cfg.Video !== "")
     readonly property bool noVideo: wantVideo && !video
-    Timer { interval: 1500; running: root.noVideo !== (root.cfg.VideoError !== ""); onTriggered: root.note("VideoError", root.noVideo ? "failed" : "") }
+    // Looked at again and again, and stamped with the time: Plasma only saves a value that differs from the last one it saved, and
+    // Dot Settings empties this behind its back, so a second broken file in a row would go unsaid
+    Timer {
+        interval: 2000; repeat: true; running: root.wantVideo || root.cfg.VideoError !== ""
+        onTriggered: if (root.noVideo !== (root.cfg.VideoError !== "")) root.note("VideoError", root.noVideo ? "failed " + Date.now() : "")
+    }
     // for Dot Settings, which reads it from the settings file
     function note(key, value) { root.configuration[key] = value; root.configuration.writeConfig() }
     readonly property int webCost: film.item ? film.item.cost : -1
@@ -30,7 +35,14 @@ WallpaperItem {
     onWebBlankChanged: if (webBlank !== root.cfg.WebBlank) note("WebBlank", webBlank)
     readonly property bool webSeen: !!film.item && film.item.seen          // there is something: also when it said otherwise last time
     onWebSeenChanged: if (webSeen && root.cfg.WebBlank) note("WebBlank", false)
-    readonly property bool video: wantVideo && film.status !== Loader.Error && !(film.item && film.item.failed)
+    Loader {
+        id: there
+        active: root.wantVideo; source: "FileThere.qml"
+        onLoaded: item.file = Qt.binding(() => root.scene ? root.cfg.Scene : root.web ? root.cfg.Web : root.cfg.Video)
+    }
+    readonly property bool gone: !!(there.item && there.item.gone)
+    Connections { target: there.item; function onBack() { again.tries = 0; if (film.item) film.item.retry() } }
+    readonly property bool video: wantVideo && !gone && film.status !== Loader.Error && !(film.item && film.item.failed)
     readonly property bool dottedVideo: root.cfg.VideoLook === "dots"
     // a path as a link: a # or % in a file's name would otherwise cut it short
     function link(p) { return p.indexOf("file:") === 0 ? p : "file://" + p.split("/").map(encodeURIComponent).join("/") }
@@ -48,7 +60,10 @@ WallpaperItem {
         source: "Covered.qml"
         onLoaded: item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
     }
-    Loader { id: power; active: root.wantVideo ? (root.web ? root.cfg.WebPauseBattery : root.cfg.VideoPauseBattery) : root.cfg.PauseBattery; source: "Battery.qml" }
+    // on battery: what's showing either stops, or (a web page or scene) draws fewer frames
+    readonly property bool pauses: root.wantVideo ? (root.web ? root.cfg.WebPauseBattery : root.cfg.VideoPauseBattery) : root.cfg.PauseBattery
+    Loader { id: power; active: root.pauses || (root.web && root.cfg.WebSlowBattery); source: "Battery.qml" }
+    readonly property bool onBattery: !!(power.item && power.item.onBattery)
     Loader { id: sky; active: root.cfg.ShowWeather && !root.video; source: "Weather.qml" }
     readonly property string chosen: ["swirl", "dunes", "dive", "jet", "life"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     // Auto: a tall (portrait) screen shows the jet, whatever is picked for the wide ones
@@ -58,7 +73,7 @@ WallpaperItem {
     // Hearing the music (dunes, and the disc once the dive is wanted): only while it plays and at least half of the desktop can be seen, so the sound
     // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
     readonly property bool hearing: root.cfg.HearMusic && (root.pattern === "dunes" || root.pattern === "jet" || root.pattern === "life" || (root.pattern === "dive" && dots.diveWant)) && root.visible && !!(musicWatch.item && musicWatch.item.playing)
-        && (!cover.item || cover.item.seen >= 0.5) && !(power.item && power.item.onBattery)
+        && (!cover.item || cover.item.seen >= 0.5) && !(root.pauses && root.onBattery)
     Loader { id: ears; active: !root.video && root.cfg.HearMusic && ["dunes", "dive", "jet", "life"].indexOf(root.pattern) >= 0; source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
     Connections { target: ears.item; function onHit(strength) { dots.burst(strength) } }
     // The pointer. On Plasma's desktop the icon and widget layers sit above the wallpaper and take mouse presses, and Qt
@@ -75,6 +90,19 @@ WallpaperItem {
     property Item catcher: null
     property var listener: null
     property Item listenerIn: null
+    // Clicks for web pages: a handler on top that only watches (the desktop still gets them for its menu, icons and widgets)
+    property Item presser: null
+    property bool held: false             // the left button is down on empty desktop
+    property var pressAt: null
+    Component {
+        id: presserComp
+        Item { anchors.fill: parent; z: 1e6; PointHandler { onActiveChanged: {
+            if (active) { root.pressAt = Qt.point(point.position.x, point.position.y); Qt.callLater(root.grab) }
+            else { root.grab(); root.held = false }
+        } } }
+    }
+    // decided once the desktop has had the press too: only then does it know whether there's an icon under it
+    function grab() { if (!pressAt) return; var at = pressAt; pressAt = null; held = bare(at) }
     // The dots' reaction to the pointer is switched off for now; set this to true to bring it back. Web pages and scenes get it.
     readonly property bool pointerFeature: false
     readonly property Item desktopRoot: (root.web ? root.video : pointerFeature) && root.cfg.ReactPointer ? root.Window.contentItem : null
@@ -92,10 +120,21 @@ WallpaperItem {
         var icons = findItem(root.parent, "FolderViewLayerLoader", 0)
         return (icons && findItem(icons, "WheelInterceptor", 0)) || (!icons && findItem(root.parent, "AppletsLayout", 0)) || null
     }
-    function drop() { if (catcher) catcher.destroy(); if (listener) listener.destroy(); catcher = null; listener = null; listenerIn = null }
+    // not on an icon or a widget, nor while you're arranging widgets
+    function bare(at) {
+        var view = findItem(root.parent, "FolderView_QMLTYPE", 0), layout = findItem(root.parent, "AppletsLayout", 0), on = layout ? layout.children : []
+        if ((view && view.hoveredItem) || (Plasmoid.containment && Plasmoid.containment.corona && Plasmoid.containment.corona.editMode)) return false
+        for (var i = 0; i < on.length; i++)
+            if (on[i].visible && String(on[i]).indexOf("FolderViewLayerLoader") !== 0 && on[i].contains(on[i].mapFromItem(desktopRoot, at.x, at.y))) return false
+        return true
+    }
+    function drop() { if (catcher) catcher.destroy(); if (listener) listener.destroy(); if (presser) presser.destroy(); catcher = null; listener = null; presser = null; listenerIn = null; held = false }
     function relisten() {
         if (!desktopRoot) { drop(); return }
-        if (listenerIn !== desktopRoot) { if (listener) listener.destroy(); listener = listenerComp.createObject(desktopRoot); listenerIn = desktopRoot }
+        if (listenerIn !== desktopRoot) {
+            if (listener) listener.destroy(); if (presser) presser.destroy()
+            listener = listenerComp.createObject(desktopRoot); presser = presserComp.createObject(desktopRoot); listenerIn = desktopRoot
+        }
         if (!catcher) { var spot = catcherSpot(); if (spot) catcher = catcherComp.createObject(spot) }
     }
     onDesktopRootChanged: relisten()
@@ -112,13 +151,13 @@ WallpaperItem {
         : edge.containsMouse ? Qt.point(edge.mouseX, edge.mouseY)
         : root.mapFromItem(listenerIn, listener.point.position.x, listener.point.position.y)
 
-    readonly property bool awake: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !(power.item && power.item.onBattery)
+    readonly property bool awake: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !(root.pauses && root.onBattery)
 
     // a video on a drive that wasn't ready at login: look again for a few minutes
     Timer {
         id: again
         property int tries: 0
-        interval: 15000; repeat: true; running: root.wantVideo && !root.video && film.status === Loader.Ready && !film.item.trying && tries < 20
+        interval: 15000; repeat: true; running: root.wantVideo && !root.video && !root.gone && film.status === Loader.Ready && !film.item.trying && tries < 20
         onTriggered: { tries++; film.item.retry() }
     }
     Timer { interval: 600000; running: root.video; onTriggered: again.tries = 0 }
@@ -135,8 +174,10 @@ WallpaperItem {
             item.page = Qt.binding(() => root.scene ? root.cfg.Scene : root.web ? root.cfg.Web : "")
             item.options = Qt.binding(() => root.cfg.WebOptions)
             item.pointer = Qt.binding(() => root.web && root.cfg.ReactPointer && root.hovering ? root.pointer : Qt.point(-1, -1))
+            item.held = Qt.binding(() => root.web && root.held)
             item.online = Qt.binding(() => root.cfg.WebOnline && !root.scene)
             item.fps = Qt.binding(() => Math.max(10, Math.min(60, root.cfg.WebFps)))
+            item.slow = Qt.binding(() => root.web && root.cfg.WebSlowBattery && !root.cfg.WebPauseBattery && root.onBattery)
             item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5))
             item.sound = Qt.binding(() => root.web ? root.cfg.WebSound : root.cfg.VideoSound)
             item.rate = Qt.binding(() => root.cfg.Speed / 100)

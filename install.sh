@@ -261,6 +261,8 @@ ee="$(ee_dir)"
 # defaults; an option on the command line wins. An update keeps the browser theme up to date if you had it.
 # (Taken out by hand since, or Chrome's own title bar turned back on? Then that's how you want it.)
 any() { local f; while read -r f; do ! grep -qsE "$2" "$f$3" || return 0; done < "$1"; return 1; }
+matches floorp || floorp="${floorp:-y}"      # (switched off in Dot Settings: still kept up to date, as is kitty's below)
+kc="$C/kitty/kitty.conf"; matches kitty || kc="$state/match/ours/.config/kitty/kitty.conf"
 [ -n "$floorp" ] || [ ! -s "$state/floorp" ] || ! any "$state/floorp" 'Graphite / orange dot theme' /chrome/userChrome.css || floorp=y
 [ -n "$chromium" ] || [ ! -s "$state/chromium" ] || ! any "$state/chromium" '"custom_chrome_frame": ?false' "" || chromium=y
 if [ "$yes" = 1 ]; then    # no questions: the theme only, plus what the options ask for. An update keeps the terminal looks you have up to date too (below).
@@ -272,7 +274,7 @@ if [ -n "$now" ]; then
   had() { if "$@" >/dev/null 2>&1; then echo y; else echo n; fi; }
   [ -n "$term" ] || term="$(had grep -v '  \.config/ghostty/' "$state/terminal.sha256")"
   [ -n "$ghostty" ] || ghostty="$(had grep -sF framework-dots.ghostty "$C/ghostty/config.ghostty" "$C/ghostty/config")"
-  [ -n "$kitty" ] || kitty="$(plain() { sed 's/#[0-9a-fA-F]\{6\}//g' "$1" 2>/dev/null; }; had [ -n "$(plain "$C/kitty/kitty.conf")" -a "$(plain "$state/kitty.conf.ours")" = "$(plain "$C/kitty/kitty.conf")" ])"      # (an accent colour changes only its colours)
+  [ -n "$kitty" ] || kitty="$(plain() { sed 's/#[0-9a-fA-F]\{6\}//g' "$1" 2>/dev/null; }; had [ -n "$(plain "$kc")" -a "$(plain "$state/kitty.conf.ours")" = "$(plain "$kc")" ])"      # (an accent colour changes only its colours)
   [ -n "$floorp" ] || floorp=n; [ -n "$chromium" ] || chromium=n; [ -n "$claude" ] || claude=n; [ -n "$extras" ] || extras=n
   [ -n "$speakers" ] || speakers="$(had [ -s "$state/speakers" ])"
   [ -n "$dsearch" ] || dsearch="$(had [ -e "$state/desktop-search" ])"
@@ -460,6 +462,7 @@ choices() {
 # ---- the window ----
 finish() {      # however this ends, the window hears about it; then wait until it's closed, as its files are here
   local code=$?
+  [ -z "${apps_off:-}" ] || match_back
   trap - EXIT; [ -n "$gdir" ] || exit "$code"
   if [ "$code" = 0 ]; then step "done" ""; else step failed ""; fi
   while kill -0 "$gpid" 2>/dev/null; do
@@ -643,6 +646,13 @@ mine() {      # writes a setting if it's still ours; if not, notes what you kept
 
 # Installed before the pointer was added? Then keep a note of the one in use now.
 if [ ! -e "$state/original/kcminputrc" ] && [ -e "$C/kcminputrc" ] && ! grep -qs '^cursorTheme=framework-dots$' "$C/kcminputrc"; then cp -a "$C/kcminputrc" "$state/original/kcminputrc"; fi
+
+# Apps switched off in Dot Settings are switched on while their files are brought up to date, then off again however this ends
+apps_off="$(ls "$state/match.off" 2>/dev/null || true)"
+match_apps() { local a; for a in $apps_off; do "$HOME/.local/bin/framework-dots-settings" set "match.$a" "$1" >/dev/null || echo "Couldn't switch $a $1: see Dot Settings → Colours."; done; }
+match_back() { match_apps off; apps_off=""; }
+[ -n "$gdir" ] || trap match_back EXIT
+match_apps on
 
 # A changed accent colour goes back to orange while files are compared and copied, and is put back after
 accent="$HOME/.local/bin/framework-dots-accent"
