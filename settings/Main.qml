@@ -806,7 +806,7 @@ QQC2.ApplicationWindow {
                     readOnly: app.problem === null
                     wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; Accessible.name: "The report"
                     font.family: "monospace"; font.pixelSize: 11
-                    placeholderText: app.problem === null ? "Looking…" : ""
+                    placeholderText: app.problem === null ? "Checking your desktop. This takes a few seconds…" : ""
                     KeyNavigation.priority: KeyNavigation.BeforeItem; KeyNavigation.tab: openReport.enabled ? openReport : cancelReport; KeyNavigation.backtab: whatText
                 }
             }
@@ -2634,9 +2634,10 @@ QQC2.ApplicationWindow {
                                     spacing: 8
                                     QQC2.Button { text: app.checking ? "Checking…" : "Check again"; enabled: !app.checking; onClicked: app.checkHealth() }
                                     DotButton {
-                                        label: "Copy report"; glyph: app.glyphs.copy
-                                        enabled: !app.checking
-                                        onClicked: app.run(app.tool + " doctor --report", (code, out) => { clip.text = out; clip.selectAll(); clip.copy(); app.message = "Copied the report. Paste it into a bug report on GitHub." })
+                                        property bool reading: false          // (it takes a few seconds)
+                                        label: reading ? "Copying…" : "Copy report"; glyph: app.glyphs.copy
+                                        enabled: !app.checking && !reading
+                                        onClicked: { reading = true; app.run(app.tool + " doctor --report", (code, out) => { reading = false; clip.text = out; clip.selectAll(); clip.copy(); app.message = "Copied the report. Paste it into a bug report on GitHub." }) }
                                     }
                                     DotButton { label: "Report a problem"; glyph: app.glyphs.open; onClicked: reportBox.start() }
                                     QQC2.BusyIndicator { running: app.checking; visible: app.checking; implicitWidth: 28; implicitHeight: 28 }
