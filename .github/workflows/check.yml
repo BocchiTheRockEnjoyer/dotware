@@ -25,7 +25,7 @@ jobs:
           - name: Fedora
             image: fedora:latest
             what: install
-            get: dnf -y --setopt=install_weak_deps=False install plasma-workspace kf6-kconfig qt6-qtdeclarative-devel qt6-qttools python3 python3-gobject fontconfig diffutils findutils
+            get: dnf -y --setopt=install_weak_deps=False install plasma-workspace kf6-kconfig qt6-qtdeclarative-devel qt6-qttools python3 python3-gobject fontconfig diffutils findutils util-linux
     container: ${{ matrix.image }}
     steps:
       - name: Get Plasma's tools
