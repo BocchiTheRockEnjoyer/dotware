@@ -33,7 +33,7 @@ Item {
     property int to: 0
     signal ending()                      // once a round, a moment before the end (for shuffle)
     // whatever makes no sense is left out: a start under a second before the end, or an end under a second after the start
-    readonly property int begin: from > 0 && from <= player.duration - 1000 ? from : 0
+    readonly property int begin: from > 0 && player.seekable && from <= player.duration - 1000 ? from : 0
     readonly property int stop: to >= begin + 1000 && to < player.duration ? to : player.duration
     readonly property bool trimmed: begin > 0 || stop < player.duration
     property bool nearing: false

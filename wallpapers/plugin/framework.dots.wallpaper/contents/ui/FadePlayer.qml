@@ -30,8 +30,6 @@ Item {
     property var current: null           // on top
     property var old: null               // under it, until the new one has faded in
     Component { id: maker; VideoPlayer { anchors.fill: parent; sound: root.sound; volume: root.volume; level: root.level; hushed: root.hushed; rate: root.rate; shouldPlay: root.shouldPlay
-        fit: root.fit; keep: root.keep; bars: root.bars } }
-    Component { id: maker; VideoPlayer { anchors.fill: parent; sound: root.sound; volume: root.volume; hushed: root.hushed; rate: root.rate; shouldPlay: root.shouldPlay
         fit: root.fit; keep: root.keep; bars: root.bars
         onEnding: if (this === root.current) root.ending() } }
 
