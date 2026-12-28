@@ -306,7 +306,7 @@ rm -f "$S/color-schemes/FrameworkGraphite.colors" "$S/color-schemes/FrameworkGra
 if [ -s "$state/pictures.sha256" ]; then
   while read -r h p; do case "$p" in Pictures/Wallpapers/*) if [ "$(sha256sum "$HOME/$p" 2>/dev/null | cut -d' ' -f1)" = "$h" ]; then rm -f "$HOME/$p"; fi ;; esac; done < "$state/pictures.sha256"
 fi
-rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service" "$C/systemd/user/framework-dots-wallaccent.path" "$C/systemd/user/framework-dots-wallaccent.service" "$C/systemd/user/framework-dots-looks.service" "$C/systemd/user/framework-dots-looks.timer" "$C/systemd/user/framework-dots-shuffle.service" "$C/systemd/user/framework-dots-shuffle.timer"
+rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C/systemd/user/plasma-plasmashell.service.d/dot-web.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service" "$C/systemd/user/framework-dots-wallaccent.path" "$C/systemd/user/framework-dots-wallaccent.service" "$C/systemd/user/framework-dots-looks.service" "$C/systemd/user/framework-dots-looks.timer" "$C/systemd/user/framework-dots-shuffle.service" "$C/systemd/user/framework-dots-shuffle.timer"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
 for x in glow gaps swipe; do
   [ -e "$S/kwin/scripts/framework_dots_$x" ] || continue

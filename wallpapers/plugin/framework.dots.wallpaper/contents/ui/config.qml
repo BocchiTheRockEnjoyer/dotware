@@ -40,6 +40,8 @@ Kirigami.FormLayout {
     property string cfg_VideoFit; property string cfg_VideoFitDefault
     property string cfg_VideoKeep; property string cfg_VideoKeepDefault
     property alias cfg_PauseGame: pauseGame.checked; property bool cfg_PauseGameDefault
+    property alias cfg_Volume: volume.value; property int cfg_VolumeDefault
+    property alias cfg_SoundYields: yields.checked; property bool cfg_SoundYieldsDefault
     property alias cfg_VideoSound: videoSound.checked; property bool cfg_VideoSoundDefault
     property alias cfg_VideoPauseBattery: videoBattery.checked; property bool cfg_VideoPauseBatteryDefault
 
@@ -137,6 +139,8 @@ Kirigami.FormLayout {
         onActivated: page.cfg_VideoKeep = currentValue
     }
     QQC2.CheckBox { id: videoSound; visible: showVideo.checked; text: "Play its sound" }
+    RowLayout { visible: showVideo.checked ? videoSound.checked : page.paged && webSound.checked; Kirigami.FormData.label: "Volume:"; QQC2.Slider { id: volume; from: 0; to: 100; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: volume.value + "%" } }
+    QQC2.CheckBox { id: yields; visible: showVideo.checked ? videoSound.checked : page.paged && webSound.checked; text: "Quiet while other sound plays" }
     QQC2.CheckBox { id: videoBattery; visible: showVideo.checked; text: "Pause it on battery" }
     QQC2.ComboBox {
         visible: !page.film

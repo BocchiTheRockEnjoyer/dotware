@@ -12,6 +12,9 @@ Item {
     readonly property bool scene: /\.(pkg|json)$/i.test(page)
     property bool online: false
     property bool sound: false
+    property real volume: 1
+    property bool hushed: false
+    onVolumeChanged: if (view.item && view.item.loaded) view.item.runJavaScript("window.dotware && dotware.volume(" + volume + ")")
     property int fps: 30
     property bool slow: false            // unplugged: at most 15 frames a second, without loading it again
     onSlowChanged: { look.steady = false; rate() }
@@ -145,7 +148,7 @@ Item {
                 if (text === null || web.base !== "") return
                 dial.stop()
                 var r = JSON.parse(text)
-                view.code = "var DOTWARE = " + JSON.stringify({ online: web.online && !web.scene, scale: 1 / web.zoom, fps: web.slow ? Math.min(15, web.fps) : web.fps, sound: web.sound, settings: r.settings, music: at + ".dotware/music" }) + ";\n" + r.code
+                view.code = "var DOTWARE = " + JSON.stringify({ online: web.online && !web.scene, scale: 1 / web.zoom, fps: web.slow ? Math.min(15, web.fps) : web.fps, sound: web.sound, volume: web.volume, settings: r.settings, music: at + ".dotware/music" }) + ";\n" + r.code
                 view.first = at + r.page; web.base = at; look.used = -1; look.start()
             })
         }
@@ -184,7 +187,7 @@ Item {
             picture.visible = true; picture.scheduleUpdate()
         }
         function freeze() { giveUp.stop(); if (item && !web.shouldPlay) { item.visible = false; item.lifecycleState = WebEngineView.LifecycleState.Frozen } }
-        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; item.runJavaScript("window.dotware && dotware.wake()"); awake.asked = 0; awake.restart(); web.rate(); web.tellSong(); web.tell(); web.point() }
+        function wake() { giveUp.stop(); item.lifecycleState = WebEngineView.LifecycleState.Active; item.visible = true; item.runJavaScript("window.dotware && dotware.wake()"); awake.asked = 0; awake.restart(); web.volumeChanged(); web.rate(); web.tellSong(); web.tell(); web.point() }
         Timer { id: giveUp; interval: 1500; onTriggered: view.freeze() }       // behind a window there may be no picture to take
         // the picture goes once the page is drawing again, or after 0.4 s
         Timer {
@@ -197,7 +200,7 @@ Item {
                 view.item.runJavaScript("!!window.dotware && dotware.drawn()", r => { if (r === true && awake.running && web.shouldPlay) { awake.stop(); picture.visible = false } })
             }
         }
-        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; web.failed = false; if (!web.shouldPlay) view.rest(); web.rate(); web.coverTold = "-"; web.tellSong(); web.tell(); web.point() } }
+        Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; web.failed = false; web.volumeChanged(); if (!web.shouldPlay) view.rest(); web.rate(); web.coverTold = "-"; web.tellSong(); web.tell(); web.point() } }
         onActiveChanged: { web.looked = false; picture.visible = false; settled.stop(); giveUp.stop(); awake.stop() }
         sourceComponent: WebEngineView {
             id: engine
@@ -206,7 +209,7 @@ Item {
             enabled: false                           // clicks are the desktop's
             backgroundColor: "black"
             zoomFactor: web.zoom
-            audioMuted: !web.sound || !web.shouldPlay
+            audioMuted: !web.sound || !web.shouldPlay || web.hushed
             profile: WebEngineProfile { offTheRecord: true }       // keeps nothing
             settings.localContentCanAccessFileUrls: false; settings.localContentCanAccessRemoteUrls: false
             settings.playbackRequiresUserGesture: false; settings.showScrollBars: false; settings.errorPageEnabled: false

@@ -1788,6 +1788,20 @@ QQC2.ApplicationWindow {
                             title: "Sound and music"
                             shown: app.s.wallpaper === "dots" || app.film
                             Setting { shown: app.film; name: "Sound"; about: "Plays the " + app.filmName + "'s own sound, if it has any."; Toggle { key: app.webPage ? "wp.WebSound" : "wp.VideoSound" } }
+                            Setting {
+                                shown: app.film && app.s[app.webPage ? "wp.WebSound" : "wp.VideoSound"] === "on"
+                                name: "Volume"; info: Math.round(vol.value) + "%"; about: "How loud this " + app.filmName + " is, next to your other sounds."
+                                QQC2.Slider {
+                                    id: vol; from: 0; to: 100; stepSize: 5; implicitWidth: 220
+                                    value: Number(app.s["wp.Volume"] || 50); enabled: app.busy === 0
+                                    onPressedChanged: if (!pressed) app.set("wp.Volume", Math.round(value))
+                                }
+                            }
+                            Setting {
+                                shown: app.film && app.s[app.webPage ? "wp.WebSound" : "wp.VideoSound"] === "on"
+                                name: "Quiet while other sound plays"; about: "Music, videos, games and calls come first: the wallpaper fades back in a few seconds after they stop."
+                                Toggle { key: "wp.SoundYields" }
+                            }
                             Setting { shown: app.s.wallpaper === "dots" || app.webPage; name: "Move with the beat"; about: app.webPage ? "Lets " + app.filmName + "s made for it hear how loud the music is." : "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
                             Setting {
                                 shown: app.webPage; name: "Show the song playing"

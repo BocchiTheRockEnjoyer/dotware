@@ -22,7 +22,7 @@ WallpaperItem {
     // of the old one can be taken first (Turn.qml).
     readonly property var want: ({ scene: root.cfg.ShowScene && root.cfg.Scene !== "", web: root.cfg.ShowWeb && root.cfg.Web !== "", video: root.cfg.ShowVideo && root.cfg.Video !== "",
         Scene: root.cfg.Scene, Web: root.cfg.Web, Video: root.cfg.Video, VideoLook: root.cfg.VideoLook, VideoColour: root.cfg.VideoColour, VideoDots: root.cfg.VideoDots,
-        VideoFit: root.cfg.VideoFit, VideoKeep: root.cfg.VideoKeep, Brightness: root.cfg.Brightness, Speed: root.cfg.Speed })
+        VideoFit: root.cfg.VideoFit, VideoKeep: root.cfg.VideoKeep, Brightness: root.cfg.Brightness, Speed: root.cfg.Speed, Volume: root.cfg.Volume })
     property var now: want
     property bool gap: false             // for a moment nothing is loaded, so the old one is gone before the new one starts
     function thing(w) { return w.scene ? "s" + w.Scene : w.web ? "w" + w.Web : w.video ? "v" + w.Video : "" }
@@ -87,7 +87,12 @@ WallpaperItem {
     }
     // Sound from one screen at a time: of those with sound on and playing, the leftmost (then the top) one
     readonly property bool wantsSound: video && (root.web ? root.cfg.WebSound : root.cfg.VideoSound) && !!film.item && film.item.playing
-    readonly property real soundRank: Screen.virtualX * 100000 + Screen.virtualY
+    readonly property real soundRank: Screen.virtualX * 100000 + Screen.virtualY + (behind ? 1e12 : 0)
+    // no sound from behind windows or a game, not even for the moment it plays while you swipe past
+    readonly property bool behind: !!cover.item && ((root.cfg.PauseCovered && cover.item.shut) || cover.item.gameOn)
+    // nor over another program's sound, on any screen
+    Loader { id: others; active: root.cfg.SoundYields && root.wantVideo && (root.web ? root.cfg.WebSound : root.cfg.VideoSound); source: "OtherSound.qml" }
+    readonly property bool hushed: behind || !!(others.item && others.item.playing)
     Connections { target: Shared.Screens; function onPlugged() { if (Shared.Screens.all[0] === root) fill.restart() } }
     // a screen never seen before gets this wallpaper, rather than KDE's own (framework-dots-settings screens fill)
     Loader { id: helper; active: false; source: "Fill.qml" }
@@ -223,6 +228,8 @@ WallpaperItem {
             item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5) && !root.gaming)
             item.mayHear = Qt.binding(() => root.cfg.HearMusic)
             item.sound = Qt.binding(() => root.wantsSound && Shared.Screens.sounds === root && !(turn.item && !turn.item.taken))
+            item.volume = Qt.binding(() => Math.max(0, Math.min(100, root.now.Volume)) / 100)
+            item.hushed = Qt.binding(() => root.hushed)
             item.rate = Qt.binding(() => root.now.Speed / 100)
             item.gain = Qt.binding(() => root.now.Brightness / 100)
             item.dotted = Qt.binding(() => root.dottedVideo)

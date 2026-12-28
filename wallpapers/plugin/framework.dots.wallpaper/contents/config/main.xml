@@ -27,6 +27,8 @@
     <entry name="VideoFit" type="String"><default>fill</default></entry>
     <entry name="VideoKeep" type="String"><default>middle</default></entry>
     <entry name="PauseGame" type="Bool"><default>true</default></entry>
+    <entry name="Volume" type="Int"><default>50</default></entry>
+    <entry name="SoundYields" type="Bool"><default>true</default></entry>
     <entry name="VideoSound" type="Bool"><default>false</default></entry>
     <entry name="VideoPauseBattery" type="Bool"><default>false</default></entry>
     <entry name="VideoError" type="String"><default></default></entry>

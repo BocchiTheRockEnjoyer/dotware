@@ -10,6 +10,10 @@ Item {
     id: root
     property url file
     property bool sound: false
+    property real volume: 1
+    property bool hushed: false
+    property real open: hushed ? 0 : 1
+    Behavior on open { NumberAnimation { duration: 300 } }
     property real rate: 1
     property bool shouldPlay: false
     property string fit: "fill"
@@ -45,7 +49,7 @@ Item {
         x: (root.width - width) * (root.keep === "left" ? 0 : root.keep === "right" ? 1 : 0.5)
         y: (root.height - height) * (root.keep === "top" ? 0 : root.keep === "bottom" ? 1 : 0.5)
     }
-    AudioOutput { id: audioOutput; volume: root.opacity * root.fade }
+    AudioOutput { id: audioOutput; volume: root.opacity * root.fade * root.volume * root.open }
     MediaPlayer {
         id: player
         videoOutput: videoOutput

@@ -23,6 +23,8 @@ Item {
     property url file
     property bool playing: false
     property bool sound: false
+    property real volume: 0.5            // 0..1, as on the slider
+    property bool hushed: false          // playing, but not to be heard
     property real rate: 1
     readonly property bool failed: film.status === Loader.Error || !!(film.item && film.item.failed)
     function retry() { if (film.item) film.item.retry() }
@@ -49,6 +51,8 @@ Item {
         onLoaded: {
             item.shouldPlay = Qt.binding(() => v.playing)
             item.sound = Qt.binding(() => v.sound)
+            item.volume = Qt.binding(() => v.volume * v.volume)      // (ears: half way sounds about half as loud)
+            item.hushed = Qt.binding(() => v.hushed)
             if (v.web) {
                 item.coloured.connect(v.coloured)
                 item.online = Qt.binding(() => v.online)

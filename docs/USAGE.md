@@ -166,9 +166,11 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Weather** (beta, off by default): rain and snow where you are
 
 **My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video**. Pick one of your Wallpaper Engine videos or any other video
-file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own, with four steps of dot density. Its sound is off until you turn it on. It
+file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own, with four steps of dot density. Its sound is off until you turn it on, and then has its own **Volume**. It
 pauses behind windows that cover the desktop and while the screen is locked; **Pause on battery** is a switch. It needs Qt Multimedia
 (`qt6-multimedia` and `qt6-multimedia-ffmpeg` on Arch); without it, the dots stay.
+If you turn its sound on (this goes for web pages and scenes too), it keeps quiet while any other program plays sound and comes back a few
+seconds after that stops; **Quiet while other sound plays** turns that off.
 **Fit** says what happens to a video that isn't your screen's shape: it fills the screen (and **Keep** picks the part that stays), shows all of
 it with bars around, or stretches. While a game is full screen, the wallpaper on every screen pauses, the moving dots too;
 **Pause while a game is full screen** turns that off.
@@ -199,7 +201,7 @@ the old picture for six seconds at most. Turn it off with **Smooth changes** (`s
 minutes, every hour (both count only while the computer is awake) or once a day. They come in random order, each once before any comes
 round again. Shuffle only works while a video, page or scene is your wallpaper (with the dots or a picture it waits), and rests while that's
 paused on battery. Screens with different wallpapers each move on by themselves. Each video, page and scene keeps its own look, brightness,
-speed, sound, frames per second, mouse following and **Use the internet**, so a page you haven't allowed starts offline. From a terminal: `framework-dots-settings fav add FILE`,
+speed, sound and volume, frames per second, mouse following and **Use the internet**, so a page you haven't allowed starts offline. From a terminal: `framework-dots-settings fav add FILE`,
 `set shuffle hour`, `shuffle next`. For a key that does the same, turn on **Super+Shift+W for the next one** under Shuffle (it's off to begin
 with; `set wallpaper.key on`).
 

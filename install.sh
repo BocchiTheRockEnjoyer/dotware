@@ -865,6 +865,9 @@ if [ -n "$sys" ]; then
 else
   echo "Skipping the dotted volume pop-up: KDE keeps its files somewhere else on this system."
 fi
+# A web page or scene wallpaper with sound isn't a music player: without this it shows up as the song playing, and has your media keys
+mkdir -p "$C/systemd/user/plasma-plasmashell.service.d"
+printf '[Service]\nEnvironment=QTWEBENGINE_CHROMIUM_FLAGS=--disable-features=HardwareMediaKeyHandling\n' > "$C/systemd/user/plasma-plasmashell.service.d/dot-web.conf"
 fc-cache -f "$S/fonts" 2>/dev/null || true
 
 # Firefox-based browsers: the theme's two files in each profile's chrome folder, and the setting that lets the browser

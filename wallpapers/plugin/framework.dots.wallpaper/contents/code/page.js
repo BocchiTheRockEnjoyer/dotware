@@ -13,7 +13,56 @@
             Object.defineProperty(k.prototype, "contentDocument", { get: function () { var d = doc.get.call(this); if (d && d.defaultView) noCalls(d.defaultView); return d } })
         })
     }
-    if (window !== window.top) return
+    // How loud: the engine has only on and off, so what the page plays goes through here, in frames too. The page still reads
+    // back the volumes it set itself.
+    var loud = DOTWARE.volume, Media = HTMLMediaElement.prototype, real = Object.getOwnPropertyDescriptor(Media, "volume"), set = new WeakMap(), routed = new WeakSet(), playing_ = [], gains = [], Ref = window.WeakRef
+    // kept from the start: a page's own "var frames", "parent" or "length" takes the place of the window's
+    var up = window.parent, count = Object.getOwnPropertyDescriptor(window, "length").get
+    function own(el) { return set.has(el) ? set.get(el) : 1 }
+    function level(el) {
+        if (!set.has(el)) { set.set(el, real.get.call(el)); playing_ = playing_.filter(function (r) { return r.deref() }); playing_.push(new Ref(el)) }
+        real.set.call(el, routed.has(el) ? own(el) : own(el) * loud)
+    }
+    Object.defineProperty(Media, "volume", { configurable: true, enumerable: true, get: function () { return own(this) },
+        set: function (v) { v = +v; if (!(v >= 0 && v <= 1)) { real.set.call(this, v); return } level(this); set.set(this, v); level(this) } })
+    var play = Media.play, auto = Object.getOwnPropertyDescriptor(Media, "autoplay")
+    Media.play = function () { level(this); return play.apply(this, arguments) }
+    Object.defineProperty(Media, "autoplay", { configurable: true, enumerable: true, get: auto.get, set: function (v) { level(this); auto.set.call(this, v) } })
+    // what starts by itself; inside a shadow root it's only heard there
+    function hearing(root) { ["loadstart", "play"].forEach(function (n) { root.addEventListener(n, function (e) { if (e.target instanceof HTMLMediaElement) level(e.target) }, true) }) }
+    var shadow = Element.prototype.attachShadow
+    Element.prototype.attachShadow = function () { var root = shadow.apply(this, arguments); hearing(root); return root }
+    hearing(document)
+    if (window.AudioContext) {
+        var connect = AudioNode.prototype.connect, disconnect = AudioNode.prototype.disconnect, ends = new WeakMap(), from = AudioContext.prototype.createMediaElementSource, Source = window.MediaElementAudioSourceNode
+        var Live = AudioContext, Speakers = AudioDestinationNode, gain = BaseAudioContext.prototype.createGain
+        // the page's way to the speakers, by way of a volume knob
+        function knob(to) {
+            if (!(to instanceof Speakers) || !(to.context instanceof Live)) return to
+            if (!ends.has(to)) { var g = gain.call(to.context); g.gain.value = loud; connect.call(g, to); ends.set(to, g); gains = gains.filter(function (r) { return r.deref() }); gains.push(new Ref(g)) }
+            return ends.get(to)
+        }
+        AudioNode.prototype.connect = function (to) { var a = [].slice.call(arguments); a[0] = knob(to); var r = connect.apply(this, a); return a[0] === to ? r : to }
+        AudioNode.prototype.disconnect = function (to) { var a = [].slice.call(arguments); if (a.length) a[0] = knob(to); return disconnect.apply(this, a) }
+        AudioContext.prototype.createMediaElementSource = function (el) { var n = from.call(this, el); routed.add(el); level(el); return n }
+        window.MediaElementAudioSourceNode = new Proxy(Source, { construct: function (T, a, N) { var n = Reflect.construct(T, a, N); if (a[1] && a[1].mediaElement) { routed.add(a[1].mediaElement); level(a[1].mediaElement) } return n } })
+    }
+    function volume(v) {
+        loud = v
+        playing_.forEach(function (r) { var el = r.deref(); if (el) level(el) })
+        gains.forEach(function (r) { var g = r.deref(); if (g) g.gain.value = v })
+        for (var i = 0, n = count.call(window); i < n; i++) window[i].postMessage({ dotwareVolume: v }, "*")
+    }
+    // frames hear it from the page they're in, and ask it once when they start
+    window.addEventListener("message", function (e) {
+        var d = e.data
+        if (!d || typeof d !== "object") return
+        if (d.dotwareVolume === "?" && e.source) e.source.postMessage({ dotwareVolume: loud }, "*")
+        else if (typeof d.dotwareVolume === "number" && window !== window.top && e.source === up) volume(Math.max(0, Math.min(1, d.dotwareVolume)))
+        else return
+        e.stopImmediatePropagation()
+    }, true)
+    if (window !== window.top) { up.postMessage({ dotwareVolume: "?" }, "*"); return }
     // the screen in the same pixels as the window (see Web.qml)
     if (DOTWARE.scale && DOTWARE.scale !== 1) ["width", "height", "availWidth", "availHeight"].forEach(function (k) {
         var v = Math.round(screen[k] * DOTWARE.scale)
@@ -216,7 +265,7 @@
         if (what === "input") Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, a + Math.max(0, Math.min(1, (x - r.left) / r.width)) * (b - a))
         el.dispatchEvent(new Event(what, { bubbles: true }))
     }
-    window.dotware = { change: change, fps: rate, point: point, press: press, blank: blank, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; misses = 0; open() } };
+    window.dotware = { change: change, fps: rate, point: point, press: press, blank: blank, volume: volume, changed: null, sounds: DOTWARE.sound, sound: function (on) { this.sounds = on }, hear: function (on) { wanted = on; misses = 0; open() } };
 
     // The song playing (Song.qml sends it): its name, cover, the cover's colours, whether it's paused and how far along it is
     var hearers = {}, said = {}, song = { state: 0 }, Picture = window.Image, picture = 0

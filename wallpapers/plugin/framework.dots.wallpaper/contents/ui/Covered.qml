@@ -10,6 +10,9 @@ Item {
     property rect screen
     readonly property bool covered: _covered && !KWindowSystem.showingDesktop && !passing
     property bool _covered: false
+    // the same, but not on the way to another desktop: the picture may play then, the sound waits until it's known what's there
+    readonly property bool shut: _covered && !KWindowSystem.showingDesktop
+    readonly property bool gameOn: games && _game && !KWindowSystem.showingDesktop
     // how much of the desktop shows through the windows, 0..1
     readonly property real seen: KWindowSystem.showingDesktop ? 1 : _seen
     property real _seen: 1
