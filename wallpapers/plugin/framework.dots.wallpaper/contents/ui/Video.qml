@@ -24,6 +24,9 @@ Item {
     property real rate: 1
     readonly property bool failed: film.status === Loader.Error || !!(film.item && film.item.failed)
     function retry() { if (film.item) film.item.retry() }
+    signal coloured(string list)         // a page's main colours (Web.qml)
+    property string fit: "fill"          // fill (cropped), fit (all of it, bars around), stretch
+    property string keep: "middle"       // filling: the part that's kept (middle, top, bottom, left, right)
     property bool dotted: false
     property bool own: false             // the dots take the video's own colours, not the accent
     property color accent: "#f3531a"
@@ -44,6 +47,7 @@ Item {
             item.shouldPlay = Qt.binding(() => v.playing)
             item.sound = Qt.binding(() => v.sound)
             if (v.web) {
+                item.coloured.connect(v.coloured)
                 item.online = Qt.binding(() => v.online)
                 item.fps = Qt.binding(() => v.fps)
                 item.slow = Qt.binding(() => v.slow); item.songs = Qt.binding(() => v.songs)
@@ -52,6 +56,9 @@ Item {
             } else {
                 item.rate = Qt.binding(() => v.rate)
                 item.file = Qt.binding(() => v.file)
+                item.fit = Qt.binding(() => v.fit); item.keep = Qt.binding(() => v.keep)
+                // bars: the background's colour; for dots, whatever draws as unlit ones
+                item.bars = Qt.binding(() => v.dotted ? Qt.rgba(v.lightness, v.lightness, v.lightness, 1) : v.background)
             }
         }
     }

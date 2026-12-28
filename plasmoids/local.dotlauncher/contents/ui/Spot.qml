@@ -23,6 +23,8 @@ import org.kde.taskmanager as TaskManager
 // rounded to read well. Quiet: "quiet 1h", "quiet until 3pm", "quiet tomorrow" or "quiet off" for Do Not Disturb.
 // Timers: "timer 10m tea", "focus 50", "focus break", "stopwatch" (and "... stop") run the Dot Focus Timer widget.
 // Looks: "look" lists the looks saved in Dot Settings (and the ready-made ones), "look night" switches to one.
+// Wallpapers: "wallpaper" lists your favourites and then the rest from Wallpaper Engine, "wallpaper blue" narrows them by name,
+// "next wallpaper" (or "shuffle") goes to another favourite, "wallpaper dots" back to the dots. A favourite is found by name too.
 // Quick answers, read from this computer by framework-dots-answer when one of these is typed (Enter copies it): "ip", "uptime",
 // "disk", "battery", "memory", "cpu" (or "temp"), "version", "wifi". "quit firefox" (or kill, close) asks a program to close.
 // Windows: "win" lists every open window on every desktop, most recent first; "win" and words finds one; Enter goes there.
@@ -65,6 +67,12 @@ Kicker.DashboardWindow {
     property var clips: []              // the clipboard history, newest first (only after "clip" is typed)
     property bool clipAsked: false
     property var looks: null            // the names of the looks in Dot Settings (only after "look" is typed)
+    property var favWalls: []           // favourite wallpapers: [{ kind, title, file, pic }] (read as the search opens)
+    property var otherWalls: []         // the rest from Wallpaper Engine (only after "wallpaper" is typed)
+    property var wallsOn: []            // the files showing now
+    property bool wallsHere: false      // the moving-dot wallpaper is installed
+    property real favWallsAt: 0         // when each was last asked for
+    property real otherWallsAt: 0
     property var rates: null            // exchange rates against the euro: { date, rates: { USD: 1.07, ... } }
     property bool ratesAsked: false
     property int pick: 0
@@ -287,7 +295,7 @@ Kicker.DashboardWindow {
     }
     // ---- how a row looks ----
     readonly property var icons: ({ "TAB": "internet-web-browser-symbolic", "BOOKMARK": "bookmarks-symbolic", "SEARCH": "edit-find-symbolic", "WEB": "internet-web-browser-symbolic", "CLIPBOARD": "edit-paste-symbolic",
-        "QUIET": "notifications-disabled-symbolic", "LOOK": "preferences-desktop-theme-global-symbolic", "QUIT": "application-exit-symbolic", 
+        "QUIET": "notifications-disabled-symbolic", "LOOK": "preferences-desktop-theme-global-symbolic", "WALL": "preferences-desktop-wallpaper-symbolic", "QUIT": "application-exit-symbolic",
         "SYSTEM": "dialog-information-symbolic", "COMMAND": "utilities-terminal-symbolic" })
     // and the ones the icon theme has no dots for
     readonly property var calc: ["..#######..", ".#.......#.", ".#.#####.#.", ".#.......#.", ".#.#.#.#.#.", ".#.......#.", ".#.#.#.#.#.", ".#.......#.", ".#.#.#.#.#.", ".#.......#.", "..#######.."]
@@ -301,8 +309,11 @@ Kicker.DashboardWindow {
         readonly property var glyph: row && spot.glyphs[row.label] || null
         height: width
         readonly property string colour: row && row.colour || ""
+        readonly property string pic: row && row.pic || ""      // a wallpaper's own small picture
+        Image { id: face; anchors.fill: parent; anchors.margins: Math.round(parent.width * 0.08); visible: ri.pic !== ""; asynchronous: true; fillMode: Image.PreserveAspectCrop; clip: true; sourceSize.height: Math.ceil(ri.width * 2)
+            source: ri.pic ? "file://" + ri.pic.split("/").map(encodeURIComponent).join("/") : "" }
         Rectangle { anchors.centerIn: parent; visible: ri.colour !== ""; width: Math.round(parent.width * 0.8); height: width; radius: width / 2; color: ri.colour || "transparent"; border.width: 1; border.color: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, 0.25) }
-        Kirigami.Icon { anchors.fill: parent; roundToIconSize: false; visible: !ri.glyph && ri.colour === ""; source: ri.row && !ri.glyph && !ri.colour ? spot.iconOf(ri.row) : ""; fallback: "text-x-generic" }
+        Kirigami.Icon { anchors.fill: parent; roundToIconSize: false; visible: !ri.glyph && ri.colour === "" && (ri.pic === "" || face.status === Image.Error); source: ri.row && !ri.glyph && !ri.colour ? spot.iconOf(ri.row) : ""; fallback: "text-x-generic" }
         DotIcon { anchors.centerIn: parent; visible: !!ri.glyph; rows: ri.glyph || []; pitch: ri.width / 11; color: page.ink }
     }
     function iconOf(r) { return r.icon || icons[r.label] || "edit-find-symbolic" }
@@ -576,6 +587,46 @@ Kicker.DashboardWindow {
         hits = hits.filter(first).concat(hits.filter(function (n) { return !first(n) }))
         return hits.slice(0, most).map(function (n) { return { look: n, title: n, sub: "", verb: "Switch to", label: "LOOK", lead: "", say: " \u2192 " + short(n, 30) } })
     }
+    // ---- wallpapers: favourites first, then the rest from Wallpaper Engine ----
+    // read as needed and kept a while: never on each key
+    function readFavWalls() { if (Date.now() - favWallsAt < 20000) return; favWallsAt = Date.now(); wallList.connectSource(wallList.cmd()) }
+    function readOtherWalls() { if (Date.now() - otherWallsAt < 300000) return; otherWallsAt = Date.now(); wallRest.connectSource(wallRest.cmd()) }
+    // a title is a stranger's text: one line, not too long; the picture only from the wallpaper's own folder
+    function wallOf(w, kind) {
+        var file = String(w.file), pic = String(w.preview || "")
+        if (pic.indexOf(file.slice(0, file.lastIndexOf("/") + 1)) !== 0 || pic.indexOf("/../") >= 0) pic = ""
+        return { kind: kind, file: file, title: short(w.title, 80), pic: pic }
+    }
+    // the same wallpaper by another way in (a linked Steam folder)
+    function wallKey(f) { var k = f.indexOf("/workshop/content/431960/"); return k < 0 ? f : f.slice(k) }
+    function wallRow(w) {
+        var kind = { video: "Video", web: "Web page", scene: "Scene" }[w.kind]
+        return { wall: w.file, wallKind: w.kind, title: w.title, pic: w.pic, sub: kind + (wallsOn.some(f => wallKey(f) === wallKey(w.file)) ? "  \u00b7  showing now" : ""), verb: "Show", label: "WALL", lead: "", say: " \u2192 " + short(w.title, 30) }
+    }
+    function findWalls(q) {
+        var next = /^\s*(next\s+wallpaper|wallpapers?\s+next|shuffle(\s+wallpapers?)?)\s*$/i.test(q), m = /^\s*wallpapers?\b\s*(.*)$/i.exec(q)
+        if (!next && !m) return []
+        readFavWalls()
+        if (next && wallsHere && favWalls.length > 1) return [{ next: true, title: "Next wallpaper", sub: "Another favourite", icon: "media-skip-forward-symbolic", verb: "", label: "WALL", lead: "", say: " \u2192 next wallpaper" }]
+        if (!m) return []
+        readOtherWalls()
+        if (!wallsHere) return []
+        var t = m[1].trim().toLowerCase(), has = w => w.title.toLowerCase().indexOf(t) >= 0
+        var out = favWalls.filter(has).concat(otherWalls.filter(w => has(w) && !favWalls.some(f => wallKey(f.file) === wallKey(w.file)))).slice(0, most).map(wallRow)
+        if (t.length > 2 && ("dots".indexOf(t) === 0 || "moving dots".indexOf(t) === 0)) out.unshift({ dots: true, title: "Moving dots", sub: "The usual wallpaper", verb: "Show", label: "WALL", lead: "", say: " \u2192 moving dots" })
+        return out.slice(0, most)
+    }
+    // a favourite by its name alone: each word typed starts a word of it
+    function favByName(q) {
+        var words = q.toLowerCase().split(/\s+/).filter(w => w !== "")
+        if (!wallsHere || q.trim().length < 3) return []
+        return favWalls.filter(f => { var ws = f.title.toLowerCase().split(/[^a-z0-9\u00c0-\uffff]+/); return words.every(w => ws.some(x => x.indexOf(w) === 0)) }).slice(0, 2).map(wallRow)
+    }
+    // Dot Settings changes it; if that fails, what it says shows on screen
+    function setWall(args) {
+        browser.connectSource("setsid -f sh -c 'e=$(\"$HOME/.local/bin/framework-dots-settings\" \"$@\" 2>&1 >/dev/null) || busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService showText ss dialog-error \"$(printf %s \"${e:-That did not work.}\" | tail -n 1)\"' _ " + args + " >/dev/null 2>&1 # " + Date.now())
+        favWallsAt = 0                  // another one shows now
+    }
     // ---- quiet: Do Not Disturb for a while ----
     function timeText(d) {
         var t = Qt.formatTime(d, hm), now = new Date()
@@ -673,6 +724,7 @@ Kicker.DashboardWindow {
     function ident(r) {
         if (!r) return ""
         if (r.file) return "FILE:" + r.path
+        if (r.wall) return "WALL:" + r.wall
         if (r.mark) return "MARK:" + r.url
         if (r.app) return r.label + ":" + r.title
         if (r.act) return "ACT:" + r.id + ":" + r.act
@@ -742,13 +794,14 @@ Kicker.DashboardWindow {
         var only1 = !!fl && extra.length > 0                          // "pic beach": those files, and an app if one fits all of it
         // "win ...", "quiet ...", "timer ...": only those (and when they find nothing, the usual search, e.g. Window settings)
         var only = cfg.searchWindows ? findWindows(q) || [] : []
-        if (!only.length) only = (cfg.searchQuiet ? findQuiet(q) : []).concat(cfg.searchTimers ? findTimer(q) : []).concat(cfg.searchQuit ? findQuit(q) : []).concat(cfg.searchLooks ? findLooks(q) : [])
+        if (!only.length) only = (cfg.searchQuiet ? findQuiet(q) : []).concat(cfg.searchTimers ? findTimer(q) : []).concat(cfg.searchQuit ? findQuit(q) : []).concat(cfg.searchLooks ? findLooks(q) : []).concat(cfg.searchWalls ? findWalls(q) : [])
         if (only.length) { rows = labelled(only); pick = Math.min(pick, only.length - 1); return }
         var cash = cfg.searchMoney ? findMoney(q) : []
         var web = browser.search && q.trim() !== ""                 // the last row searches the web in your browser
         var found = only1 ? [] : findMarks(q), files = only1 ? [] : findRecent(q), keyedNow = !!keyedSite(q), slk = only1 ? [] : findSlack(q), ppl = cfg.searchContacts && !only1 ? findContacts(q) : []
         extra = extra.filter(x => !files.some(f => recent[f.i][0] === x.path))
-        var room = spot.most - (web ? 1 : 0) - found.length - files.length - slk.length - ppl.length - (keyedNow ? 1 : only1 ? 0 : Math.min(extra.length ? 1 : 2, sites.length, siteRows))   // room for site rows
+        var mine = cfg.searchWalls && !only1 ? favByName(q) : []         // favourite wallpapers, under the apps
+        var room = spot.most - mine.length - (web ? 1 : 0) - found.length - files.length - slk.length - ppl.length - (keyedNow ? 1 : only1 ? 0 : Math.min(extra.length ? 1 : 2, sites.length, siteRows))   // room for site rows
         var most = only1 ? (fl.words ? 2 : 0) : room - Math.min(2, extra.length), known = false
         for (var i = 0; i < groups.count && out.length < most; i++) {
             var g = groups.objectAt(i); if (!g || !g.m) continue
@@ -783,7 +836,7 @@ Kicker.DashboardWindow {
         out = fr.length && (only1 || (files.length ? files[0].score === 3 : fr[0].title.toLowerCase().indexOf(lead) === 0)) && !topStarts && !(found.length && found[0].score === 3) ? fr.concat(out) : out.concat(fr)
         out = slk.length && slk[0].score === 3 && !topStarts ? slk.concat(out) : out.concat(slk)
         out = ppl.length && (ppl[0].score === 4 || (ppl[0].score === 3 && !topStarts)) ? ppl.concat(out) : out.concat(ppl)
-        out = favour(out, q)
+        out = favour(out.concat(mine), q)
         out = (cfg.searchAnswers ? findAnswers(q) : []).concat(cash.concat(out))
         var keyed = keyedSite(q)
         if (keyed) out = [keyed].concat(out)
@@ -814,6 +867,9 @@ Kicker.DashboardWindow {
         if (r.quiet) { setQuiet(r.until); done(); return }
         if (r.timer) { sendTimer(r.timer); done(); return }
         if (r.look) { browser.connectSource("setsid -f \"$HOME/.local/bin/framework-dots-settings\" look use " + qq(r.look) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
+        if (r.wall) { setWall("set " + { video: "wp.Video", web: "wp.Web", scene: "wp.Scene" }[r.wallKind] + " " + qq(r.wall)); done(); return }
+        if (r.next) { setWall("shuffle next"); done(); return }
+        if (r.dots) { setWall("set wallpaper dots"); done(); return }
         if (r.win) { wins.requestActivate(wins.makeModelIndex(r.at)); done(); return }
         if (r.app || r.act) { browser.connectSource("setsid -f python3 -I -S \"$HOME/.local/bin/framework-dots-apps\" " + (r.act ? "act " + qq(r.id) + " " + qq(r.act) : "open " + qq(r.id)) + " >/dev/null 2>&1 # " + Date.now()); done(); return }
         if (r.quitApp) {
@@ -858,7 +914,7 @@ Kicker.DashboardWindow {
     onKeyEscapePressed: big ? lookSmall() : held ? letGo() : input.text !== "" ? input.clear() : done()
     onActiveChanged: if (!active && visible) done()
     onMostRecentChanged: Qt.callLater(rebuild)
-    onVisibleChanged: if (visible) { looks = null; reelAt = -1; reel = []; hurry = false; note = ""; pinList.connectSource(pinList.cmd()); held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
+    onVisibleChanged: if (visible) { looks = null; if (owner.cfg.searchWalls) readFavWalls(); reelAt = -1; reel = []; hurry = false; note = ""; pinList.connectSource(pinList.cmd()); held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
 
     mainItem: MouseArea {
         id: page
@@ -1083,6 +1139,32 @@ Kicker.DashboardWindow {
             }
         }
         // the looks' names, read when "look" is typed
+        P5Support.DataSource {
+            id: wallList
+            engine: "executable"
+            // nothing without the moving-dot wallpaper; then the favourites, and the files its screens show now
+            function cmd() { return "[ -d \"${XDG_DATA_HOME:-$HOME/.local/share}/plasma/wallpapers/framework.dots.wallpaper\" ] || exit 0; \"$HOME/.local/bin/framework-dots-settings\" fav list 2>/dev/null || echo '[]'; busctl --user --json=short call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s " + spot.qq("desktops().forEach(function (d) { if (d.wallpaperPlugin != 'framework.dots.wallpaper') return; d.currentConfigGroup = ['Wallpaper', d.wallpaperPlugin, 'General']; ['Video', 'Web', 'Scene'].forEach(function (k) { if (String(d.readConfig('Show' + k)) == 'true') print(d.readConfig(k) + '\\n') }) })") + " 2>/dev/null # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                var l = (data["stdout"] || "").split("\n")
+                spot.wallsHere = l[0] !== ""
+                try { spot.favWalls = JSON.parse(l[0]).filter(f => f.there).map(f => spot.wallOf(f, f.kind)) } catch (e) { spot.favWalls = [] }
+                try { spot.wallsOn = String(JSON.parse(l[1]).data[0]).split("\n").filter(x => x) } catch (e) { spot.wallsOn = [] }
+                Qt.callLater(spot.rebuild)
+            }
+        }
+        P5Support.DataSource {
+            id: wallRest
+            engine: "executable"
+            function cmd() { return "F=\"$HOME/.local/bin/framework-dots-settings\"; for k in videos webpages scenes; do \"$F\" $k 2>/dev/null || echo '[]'; done # " + Date.now() }
+            onNewData: function (c, data) {
+                disconnectSource(c)
+                var l = (data["stdout"] || "").split("\n"), all = []
+                for (var i = 0; i < 3; i++) try { all = all.concat(JSON.parse(l[i]).map(w => spot.wallOf(w, ["video", "web", "scene"][i]))) } catch (e) {}
+                spot.otherWalls = all
+                Qt.callLater(spot.rebuild)
+            }
+        }
         P5Support.DataSource {
             id: lookList
             engine: "executable"

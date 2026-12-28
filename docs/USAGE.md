@@ -36,7 +36,7 @@ Tips and longer guides for Dotware's features. For installing, see the [README](
 **Alt+Space** opens it, with the apps you use most in a row and your latest files under them. The **arrow keys** choose and
 **Enter** opens. Once you type, it lists what matches, and **Tab** finishes the word. Beside the list is a preview: the picture
 itself, a text file's first lines, a PDF's first page (with `pdftoppm`), or what's in a folder. Keys, password files and hidden files are never opened for it.
-The apps, the files and the preview can each be turned off in **Dot Settings** → **Desktop**. It finds:
+The apps, the files and the preview can each be turned off in **Dot Settings** → **Dot Search**. It finds:
 
 - apps, windows, settings and maths (the same results as KRunner). A typing slip (`fierfox`) or the initials (`ss` for System
   Settings) will do, and an app's own actions come with it: `firefox private` opens a private window
@@ -61,6 +61,9 @@ The apps, the files and the preview can each be turned off in **Dot Settings** �
 - timers on the Dot Focus Timer widget: `timer 10m tea`, `timer 30s`, `focus 50`, `focus break`, `stopwatch`, and `timer stop`
 - open windows on every desktop: `win` lists them, most recent first; `win` and a word finds one, and **Enter** goes there
 - your looks: `look` lists them, and `look night` switches to one ([more about looks](#looks))
+- your wallpapers: `wallpaper` lists your favourites and then the rest from Wallpaper Engine, `wallpaper blue` narrows them by
+  name, `next wallpaper` (or `shuffle`) changes to another favourite, and `wallpaper dots` goes back to the moving dots. A favourite
+  turns up by its name alone too
 - quick answers from this computer (**Enter** copies them): `ip`, `uptime`, `disk`, `battery`, `memory`, `cpu` (or
   `temp`), `version` and `wifi`
 - colours: `#f3531a`, `rgb(243, 83, 26)` or `hsl(16, 90%, 53%)` shows it, copies it in any of the three, or makes it the accent
@@ -73,7 +76,7 @@ the screen: the arrows go through the results, and **Esc** goes back. **↑** be
 last searches, one at a time.
 
 It learns: whatever you open after typing something comes first the next time you type the same start. The list stays
-on your computer and fades over a few weeks; **Dot Settings** → **Desktop** → **Forget it all** clears it, and your last searches.
+on your computer and fades over a few weeks; **Dot Settings** → **Dot Search** → **Forget it all** clears it, and your last searches.
 
 KRunner stays on **Alt+F2**.
 
@@ -151,10 +154,13 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
 
-**My video:** in Dot Settings → **Desktop**, set **Wallpaper** to **My video**. Pick one of your Wallpaper Engine videos or any other video
+**My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video**. Pick one of your Wallpaper Engine videos or any other video
 file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own. Its sound is off until you turn it on. It
 pauses behind windows that cover the desktop and while the screen is locked; **Pause on battery** is a switch. It needs Qt Multimedia
 (`qt6-multimedia` and `qt6-multimedia-ffmpeg` on Arch); without it, the dots stay.
+**Fit** says what happens to a video that isn't your screen's shape: it fills the screen (and **Keep** picks the part that stays), shows all of
+it with bars around, or stretches. While a game is full screen, the wallpaper on every screen pauses, the moving dots too;
+**Pause while a game is full screen** turns that off.
 
 **Web page:** the same, with one of your Wallpaper Engine web pages or any `.html` in a folder of its own. It's a stranger's code, so it's kept
 apart: it can only read its own folder, and the internet is off until you turn on **Use the internet**. (That stops ordinary requests; a page
@@ -166,6 +172,16 @@ pages are heavy: Dot Settings shows what yours costs after a minute, and it paus
 **Scene:** your Wallpaper Engine scenes, playing live: clocks keep time and visualisers follow the music. You need Wallpaper Engine from Steam
 with the scenes downloaded, and Qt WebEngine. Scenes are kept apart like web pages, and never get the internet. Most work, but some have parts
 missing, and clicks don't reach them.
+
+**Favourites and shuffle:** keep the videos, web pages and scenes you like best as favourites, and let shuffle go through them: every 30
+minutes, every hour (both count only while the computer is awake) or once a day. They come in random order, each once before any comes
+round again. Shuffle only works while a video, page or scene is your wallpaper (with the dots or a picture it waits), and rests while that's
+paused on battery. Screens with different wallpapers each move on by themselves. Each video, page and scene keeps its own look, brightness,
+speed, sound, frames per second, mouse following and **Use the internet**, so a page you haven't allowed starts offline. From a terminal: `framework-dots-settings fav add FILE`,
+`set shuffle hour`, `shuffle next`.
+
+**Day and night wallpapers:** switch this on and light mode and dark mode each remember their own wallpaper: whatever you choose in one
+belongs to it, and comes back when the mode changes, by hand or by itself. From a terminal: `framework-dots-settings set wallpaper.modes on`.
 
 **The song playing:** web pages and scenes made to show it get its title, artist, album and cover (**Show the song playing**). A page
 you've let use the internet never gets it, as it could pass on what you listen to. Pages that sign in to Spotify themselves don't use this.

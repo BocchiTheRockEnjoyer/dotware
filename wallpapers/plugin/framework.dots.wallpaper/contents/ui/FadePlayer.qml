@@ -13,13 +13,17 @@ Item {
     property bool sound: false
     property real rate: 1
     property bool shouldPlay: true
+    property string fit: "fill"
+    property string keep: "middle"
+    property color bars: "black"
     readonly property bool failed: broken || !!(current && current.failed)
     property bool broken: false          // the new video couldn't be opened
     // A video is heavy, so there are never more than these three, however fast they're changed
     property var pending: null           // still loading
     property var current: null           // on top
     property var old: null               // under it, until the new one has faded in
-    Component { id: maker; VideoPlayer { anchors.fill: parent; sound: root.sound; rate: root.rate; shouldPlay: root.shouldPlay } }
+    Component { id: maker; VideoPlayer { anchors.fill: parent; sound: root.sound; rate: root.rate; shouldPlay: root.shouldPlay
+        fit: root.fit; keep: root.keep; bars: root.bars } }
 
     onFileChanged: load()
     // the file may be back: a drive that wasn't ready at login, say

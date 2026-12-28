@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import QtWebEngine
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.kirigami as Kirigami
 
 // A web page as the wallpaper, Wallpaper Engine's included, or one of its scenes (../code/scene.html plays those). ../code/web.py serves the page's own folder on 127.0.0.1 and
 // (unless online is on) has the browser engine refuse everything else; ../code/page.js gives it what Wallpaper Engine would.
@@ -35,6 +36,22 @@ Item {
         onTriggered: view.item.runJavaScript("window.dotware ? dotware.blank() : null", r => { if (r === true) web.blank = true; else if (r === false) { web.blank = false; web.seen = true } })
     }
     property bool seen: false
+
+    // The page's main colours, once, a few seconds after it's there (for an accent that matches the wallpaper). Taken from a
+    // small picture of the page itself, kept under it: never drawn in dots, and safe if the page is taken away meanwhile.
+    signal coloured(string list)
+    property bool looked: false
+    Timer { interval: 5000; running: !web.looked && web.shouldPlay && !!view.item && view.item.loaded; onTriggered: { web.looked = true; eye.source = undefined; still.scheduleUpdate() } }
+    ShaderEffectSource {
+        id: still
+        width: 128; height: Math.max(1, Math.round(128 * web.height / Math.max(1, web.width)))
+        live: false; sourceItem: view.item
+        onScheduledUpdateCompleted: if (web.looked) eye.source = still
+    }
+    Kirigami.ImageColors {
+        id: eye
+        onPaletteChanged: if (source === still && palette.length) web.coloured(palette.slice(0, 8).map(c => c.color + "/" + c.ratio.toFixed(3)).join(" "))
+    }
 
     property int port: 0
     property string name: ""
@@ -177,7 +194,7 @@ Item {
             }
         }
         Timer { id: settled; interval: 1500; onTriggered: if (view.item) { view.item.loaded = true; web.failed = false; if (!web.shouldPlay) view.rest(); web.rate(); web.coverTold = "-"; web.tellSong(); web.tell(); web.point() } }
-        onActiveChanged: { picture.visible = false; settled.stop(); giveUp.stop(); awake.stop() }
+        onActiveChanged: { web.looked = false; picture.visible = false; settled.stop(); giveUp.stop(); awake.stop() }
         sourceComponent: WebEngineView {
             id: engine
             property bool loaded: false

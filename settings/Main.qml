@@ -45,10 +45,11 @@ QQC2.ApplicationWindow {
         run(tool + " update now", (code, out, err) => {
             if (code !== 0) { updState = "error"; updError = err.trim() || "The update didn't finish."; return }
             // the new version may bring a new Dot Settings: open that one on this page
-            run("setsid " + tool + " open Updates >/dev/null 2>&1 &", () => reopened.start())
+            run("setsid " + tool + " open --replace Updates >/dev/null 2>&1 &", () => reopened.start())
         })
     }
     onPageChanged: {
+        scroll.contentItem.contentY = 0      // each page opens at its top
         if (pages[page] === "Updates" && !upd.latest && updState === "") checkUpdates()
         if (pages[page] === "Doctor") checkHealth()
         if (pages[page] === "Looks") loadLooks()
@@ -156,6 +157,7 @@ QQC2.ApplicationWindow {
             var o = {}
             out.split("\n").forEach(l => { var i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1) })
             s = o; loaded = true
+            if (o.shuffle !== undefined) loadFavs()
         })
     }
     function set(key, value, done) {
@@ -166,6 +168,22 @@ QQC2.ApplicationWindow {
             refresh(); if (done) done(code)
         })
     }
+    onActiveChanged: if (active && loaded && busy === 0) refresh()      // shuffle may have changed the wallpaper meanwhile
+    // Opened again while open: that `framework-dots-settings` writes its number and a section into this pipe and
+    // raises the window itself. cat sleeps until then, and goes when the window does.
+    property int waits: 0
+    function listen() {
+        // (numbered: the same command again, from inside its own answer, would get that answer again)
+        run('[ -p "$FD_SETTINGS_PIPE" ] && exec setpriv --pdeathsig TERM cat "$FD_SETTINGS_PIPE" # ' + ++waits, (code, out) => {
+            if (code !== 0) return
+            out.trim().split("\n").forEach(l => {
+                var at = l.indexOf(" ")
+                goTo(l.slice(at + 1))
+                run('rm -f "$FD_SETTINGS_PIPE.' + Number(l.slice(0, at)) + '"')      // says it was heard
+            })
+            listen()
+        })
+    }
     Timer { id: reopened; interval: 1200; onTriggered: Qt.quit() }      // once the new window is up
     function kcm(name) { run("systemsettings " + name + " >/dev/null 2>&1 &") }
     function on(key) { return s[key] === "on" }
@@ -174,10 +192,10 @@ QQC2.ApplicationWindow {
         // Dot Settings menu entry claims (StartupWMClass), so it gets its own name and icon in the dock
         Qt.application.domain = "dots.framework"; Qt.application.name = "Dot Settings"
         visible = true
-        refresh(); checkExtras(); loadLooks()
+        refresh(); checkExtras(); loadLooks(); listen()
         // `framework-dots-settings open Colours` opens on that section
-        var a = Qt.application.arguments, i = pages.indexOf(a[a.length - 1])
-        if (i >= 0) page = i
+        var a = Qt.application.arguments
+        goTo(a[a.length - 1])
     }
 
     TextEdit { id: clip; visible: false }
@@ -193,7 +211,8 @@ QQC2.ApplicationWindow {
         down:   ["...#...", "...#...", "#..#..#", ".#.#.#.", "..###..", "...#...", "#######"],
         up:     ["...#...", "..###..", ".#.#.#.", "#..#..#", "...#...", "...#...", "...#..."],
         bin:    ["..###..", "#######", ".#...#.", ".#.#.#.", ".#.#.#.", ".#...#.", ".#####."],
-        key:    ["..###..", "..#.#..", "..###..", "...#...", "...##..", "...#...", "...##.."]
+        key:    ["..###..", "..#.#..", "..###..", "...#...", "...##..", "...#...", "...##.."],
+        star:   ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", "#.....#"]
     })
     // a button with a dotted icon
     // (its words are in `label`, not `text`: KDE's button style would draw `text` a second time underneath)
@@ -201,14 +220,15 @@ QQC2.ApplicationWindow {
         id: db
         property var glyph: []
         property string label
+        property color glyphColor: app.ink
         implicitWidth: row.implicitWidth + 28; implicitHeight: Math.max(row.implicitHeight + 14, 32)
         Accessible.name: label
         contentItem: Item {
             RowLayout {
                 id: row
                 anchors.centerIn: parent; spacing: 7
-                DotGlyph { visible: db.glyph.length > 0; rows: db.glyph; dot: 2.4; color: db.enabled ? app.ink : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.4); Layout.alignment: Qt.AlignVCenter }
-                QQC2.Label { text: db.label; opacity: db.enabled ? 1 : 0.4; Layout.alignment: Qt.AlignVCenter }
+                DotGlyph { visible: db.glyph.length > 0; rows: db.glyph; dot: 2.4; color: db.enabled ? db.glyphColor : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.4); Layout.alignment: Qt.AlignVCenter }
+                QQC2.Label { visible: db.label !== ""; text: db.label; opacity: db.enabled ? 1 : 0.4; Layout.alignment: Qt.AlignVCenter }
             }
         }
     }
@@ -231,18 +251,64 @@ QQC2.ApplicationWindow {
     property string kind: "video"        // what's being chosen
     function plain(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;") }
     function link(p) { return p ? "file://" + p.split("/").map(encodeURIComponent).join("/") : "" }
+    // favourite wallpapers: [{ kind, title, file, preview, there }]. A star shows at once; the commands run one at a time.
+    property var favs: []
+    property var favQueue: []
+    readonly property int favCount: favs.filter(f => f.there).length
+    readonly property string shownFile: film ? s[filmKeys[s.wallpaper]] || "" : ""
+    function isFav(file) { return favs.some(f => f.file === file) }
+    function loadFavs(done) {
+        run(tool + " fav list", (code, out) => {
+            if (!favQueue.length && code === 0) try { favs = JSON.parse(out) } catch (e) {}
+            if (done) done()
+        })
+    }
+    function toggleFav(it) {
+        var add = !isFav(it.file)
+        favs = add ? favs.concat([Object.assign({ there: true }, it)]) : favs.filter(f => f.file !== it.file)
+        favQueue.push([add, it])
+        message = ""
+        if (favQueue.length === 1) favNext()
+    }
+    function favNext() {
+        var [add, it] = favQueue[0]
+        run(tool + " fav " + (add ? "add " : "remove ") + quote(it.file), (code, out, err) => {
+            favQueue.shift()
+            if (code !== 0) {       // the star goes back
+                message = err.trim() || "That didn't work."
+                favs = add ? favs.filter(f => f.file !== it.file) : favs.concat([Object.assign({ there: true }, it)])
+            }
+            if (favQueue.length) favNext(); else loadFavs()
+        })
+    }
+    function shuffleNext() {
+        busy++; message = ""
+        run(tool + " shuffle next", (code, out, err) => {
+            busy--
+            if (code !== 0) message = err.trim() || "That didn't work."
+            refresh(); filmLook.restart()
+        })
+    }
+    // the list: "video", "web" or "scene" from Wallpaper Engine, or "fav". It keeps its order while it's open.
     function pickFilm(what) {
+        if (what !== kind) filmFind.text = ""
         kind = what; films = []; filmsRead = false; filmBox.open()
-        run(tool + ({ web: " webpages", scene: " scenes" }[what] || " videos"), (code, out) => {
-            try { films = JSON.parse(out) } catch (e) { films = [] }
-            filmsRead = true
-            if (!films.length && filmBox.visible) { filmBox.close(); filmFile.open() }
+        loadFavs(() => {
+            if (kind !== what) return
+            if (what === "fav") { films = favs.slice(); filmsRead = true; return }
+            run(tool + ({ web: " webpages", scene: " scenes" }[what] || " videos"), (code, out) => {
+                if (kind !== what) return
+                var all = []; try { all = JSON.parse(out) } catch (e) {}
+                films = all.filter(f => isFav(f.file)).concat(all.filter(f => !isFav(f.file)))
+                filmsRead = true
+                if (!films.length && filmBox.visible) { filmBox.close(); filmFile.open() }
+            })
         })
     }
     // the wallpaper needs a moment to find out that something can't be shown
     function setFilm(key, value) { set(key, value, code => { if (code === 0) filmLook.restart() }) }
     Timer { id: filmLook; interval: 3500; onTriggered: app.refresh() }
-    Timer { interval: 20000; repeat: true; running: app.visible && app.film && app.pages[app.page] === "Desktop"; onTriggered: if (app.busy === 0) app.refresh() }
+    Timer { interval: 20000; repeat: true; running: app.visible && app.film && app.pages[app.page] === "Wallpaper"; onTriggered: if (app.busy === 0) app.refresh() }
     FileDialog {
         id: filmFile
         title: ({ web: "Choose a web page", scene: "Choose a scene (scene.pkg)" })[app.kind] || "Choose a video"
@@ -253,13 +319,14 @@ QQC2.ApplicationWindow {
         id: filmBox
         anchors.centerIn: parent; width: Math.min(app.width - 60, 780); height: app.height - 70
         modal: true; padding: 14
-        title: !app.filmsRead ? "Looking…" : "Your Wallpaper Engine " + ({ web: "web pages (", scene: "scenes (" }[app.kind] || "videos (") + app.films.length + ")"
+        title: !app.filmsRead ? "Looking…" : app.kind === "fav" ? "Your favourites (" + app.favs.length + ")" : "Your Wallpaper Engine " + ({ web: "web pages (", scene: "scenes (" }[app.kind] || "videos (") + app.films.length + ")"
         contentItem: ColumnLayout {
             spacing: 10
             RowLayout {
                 Layout.fillWidth: true
                 QQC2.TextField { id: filmFind; placeholderText: "Find by name"; Layout.fillWidth: true }
-                DotButton { label: "Another file"; glyph: app.glyphs.folder; onClicked: { filmBox.close(); filmFile.open() } }
+                DotButton { visible: app.kind !== "fav"; label: "Another file"; glyph: app.glyphs.folder; onClicked: { filmBox.close(); filmFile.open() } }
+                DotButton { visible: app.kind === "fav"; label: "Done"; onClicked: filmBox.close() }
             }
             GridView {
                 id: filmGrid
@@ -271,21 +338,54 @@ QQC2.ApplicationWindow {
                 delegate: QQC2.ItemDelegate {
                     id: fd
                     required property var modelData
+                    required property int index
+                    readonly property string what: modelData.kind || app.kind
+                    readonly property bool gone: modelData.there === false
+                    readonly property bool lit: app.isFav(modelData.file)
                     width: filmGrid.cellWidth - 8; height: filmGrid.cellHeight - 8; padding: 5
-                    Accessible.name: modelData.title
-                    highlighted: app.s[app.filmKeys[app.kind]] === modelData.file
+                    Accessible.name: modelData.title + (gone ? ", file is gone" : "")
+                    focusPolicy: Qt.StrongFocus
+                    Keys.onReturnPressed: clicked()
+                    highlighted: !gone && app.s[app.filmKeys[what]] === modelData.file && (app.kind !== "fav" || app.s.wallpaper === what)
+                    onActiveFocusChanged: if (activeFocus) filmGrid.positionViewAtIndex(index, GridView.Contain)
                     contentItem: ColumnLayout {
                         spacing: 4
-                        Image {
+                        Rectangle {
                             Layout.fillWidth: true; Layout.fillHeight: true
-                            source: app.link(fd.modelData.preview); fillMode: Image.PreserveAspectCrop; clip: true
-                            asynchronous: true; sourceSize.width: 320
+                            color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.07)
+                            Image {
+                                anchors.fill: parent; opacity: fd.gone ? 0.25 : 1
+                                source: app.link(fd.modelData.preview); fillMode: Image.PreserveAspectCrop; clip: true
+                                asynchronous: true; sourceSize.width: 320
+                            }
+                            QQC2.Label { anchors.centerIn: parent; visible: fd.gone; text: "File is gone"; font.pixelSize: 12; font.bold: true }
                         }
-                        QQC2.Label { text: fd.modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 12; Layout.fillWidth: true }
+                        RowLayout {
+                            spacing: 6; opacity: fd.gone ? 0.5 : 1
+                            QQC2.Label { text: fd.modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 12; Layout.fillWidth: true }
+                            QQC2.Label { visible: app.kind === "fav"; text: fd.what === "web" ? "page" : fd.what; textFormat: Text.PlainText; font.pixelSize: 10; opacity: 0.6 }
+                        }
                     }
-                    onClicked: { filmBox.close(); app.setFilm(app.filmKeys[app.kind], modelData.file) }
+                    onClicked: if (!gone) { filmBox.close(); app.setFilm(app.filmKeys[what], modelData.file) }
+                    // the star, on a dark spot so it reads on any picture
+                    QQC2.AbstractButton {
+                        id: star
+                        z: 2; x: fd.width - width - 8; y: 8; width: 26; height: 26
+                        visible: app.s.shuffle !== undefined
+                        focusPolicy: Qt.StrongFocus; hoverEnabled: true
+                        Accessible.name: (fd.lit ? "Remove from favourites: " : "Add to favourites: ") + fd.modelData.title
+                        QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: fd.lit ? "Remove from favourites" : "Add to favourites"
+                        onClicked: app.toggleFav({ kind: fd.what, title: fd.modelData.title, file: fd.modelData.file, preview: fd.modelData.preview })
+                        Keys.onReturnPressed: clicked()
+                        onActiveFocusChanged: if (activeFocus) filmGrid.positionViewAtIndex(fd.index, GridView.Contain)
+                        background: Rectangle { radius: width / 2; color: "#000000"; opacity: star.hovered || star.visualFocus ? 0.85 : fd.lit ? 0.7 : 0.45; border.width: star.visualFocus ? 2 : 0; border.color: app.accent }
+                        contentItem: Item {
+                            DotGlyph { anchors.centerIn: parent; rows: app.glyphs.star; dot: 2.4; color: fd.lit ? app.accent : "#ffffff"; opacity: fd.lit || star.hovered || star.visualFocus ? 1 : 0.6 }
+                        }
+                    }
                 }
             }
+            QQC2.Label { visible: app.kind === "fav" && app.filmsRead && !app.films.length; text: "Star a wallpaper to keep it here."; opacity: 0.6; Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
     }
     // the settings a page's or scene's maker gave it (options.py in the wallpaper): the ones that show now
@@ -465,48 +565,146 @@ QQC2.ApplicationWindow {
         }
         NumberAnimation { id: glide; target: so.list; property: "contentY"; to: so.aim; duration: 120; easing.type: Easing.OutCubic }
     }
-    component Heading: QQC2.Label {
-        Layout.fillWidth: true; Layout.topMargin: Kirigami.Units.largeSpacing * 2
-        font.pixelSize: 13; font.bold: true; font.letterSpacing: 1.5; color: app.accentText
-        text: ""
+    // ---- a page is sections; a section is a box of rows, one line each ----
+    readonly property color line: Qt.rgba(ink.r, ink.g, ink.b, 0.11)
+    function hit(words) { var t = words.replace(/<[^>]*>/g, " ").toLowerCase(); return query.split(/\s+/).every(w => t.indexOf(w) >= 0) }
+    function anyLive(list) { for (var i = 0; i < list.length; i++) if (list[i].live === true) return true; return false }
+    function above(item, mark) { while (item && item[mark] !== true) item = item.parent; return item }
+    // for the few words on a folded section
+    function nameOf(key, names, before) { return s[key] === undefined ? "" : before + (names[s[key]] || s[key]) }
+    function count(keys) { return keys.filter(k => on(k)).length }
+
+    // the small round "?" that opens an explanation under its row
+    component Help: QQC2.AbstractButton {
+        id: help
+        property string about
+        checkable: true; hoverEnabled: true; focusPolicy: Qt.StrongFocus
+        implicitWidth: 20; implicitHeight: 20
+        Accessible.name: "About " + about
+        background: Rectangle {
+            radius: 10; color: help.checked ? app.accent : "transparent"
+            border.width: 1; border.color: help.checked || help.visualFocus || help.hovered ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.35)
+        }
+        contentItem: Text { text: "?"; font.family: app.font.family; font.pixelSize: 11; color: help.checked ? Kirigami.Theme.highlightedTextColor : app.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
     }
-    component Hint: QQC2.Label {
-        Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 12; textFormat: Text.StyledText
+    // a line of small text under a row or a heading
+    component Small: QQC2.Label {
+        color: app.ink        // (not faded with a row that can't be changed now: it may say why)
+        Layout.fillWidth: true; Layout.preferredWidth: 1; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.StyledText
     }
-    // one setting: a name and a line about it on the left, its control on the right
-    component Setting: RowLayout {
+    // one setting: its name, "?" for the explanation, and its control. `info` (what is so now) and `warn` are always there.
+    component Setting: GridLayout {
         id: row
         property string name
         property string about
+        property string info
+        property string warn
+        property string also          // more words the search finds it by
+        property bool shown: true     // whether it applies here
+        readonly property var section: app.above(parent, "isSection")
+        readonly property bool live: shown && app.hit([name, about, info, warn, also, section ? section.title : ""].join(" "))
+        // a wide control goes under the name, when there's no room beside it
+        readonly property bool brief: info.length <= 16        // a percentage and the like sits beside the name
+        readonly property bool wraps: width > 0 && holder.implicitWidth > width - Math.min(label.implicitWidth, 190) - 80
         default property alias control: holder.data
-        Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
-        ColumnLayout {
-            Layout.fillWidth: true; spacing: 2
-            QQC2.Label { text: row.name; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            QQC2.Label { visible: row.about !== ""; text: row.about; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6; font.pixelSize: 12; textFormat: Text.StyledText }
+        visible: live
+        Layout.fillWidth: true; columns: wraps ? 1 : 2; columnSpacing: 10; rowSpacing: 0
+        Rectangle { Layout.columnSpan: row.columns; Layout.fillWidth: true; implicitHeight: 1; color: app.line }
+        RowLayout {
+            Layout.fillWidth: true; Layout.minimumHeight: 34; Layout.leftMargin: 14; Layout.rightMargin: row.wraps ? 14 : 0; Layout.topMargin: 4; Layout.bottomMargin: 4; spacing: 8
+            QQC2.Label { id: label; text: row.name; Layout.fillWidth: true; Layout.maximumWidth: Math.ceil(implicitWidth); wrapMode: Text.Wrap }
+            Help { id: more; visible: row.about !== ""; about: row.name }
+            Loader {
+                active: row.brief && row.info !== ""; visible: active
+                sourceComponent: QQC2.Label { text: row.info; font.pixelSize: 12; color: app.ink; opacity: 0.65; textFormat: Text.PlainText }
+            }
+            Item { Layout.fillWidth: true }
         }
-        Item { id: holder; implicitWidth: childrenRect.width; implicitHeight: childrenRect.height; Layout.alignment: Qt.AlignVCenter }
+        Item {
+            id: holder
+            implicitWidth: childrenRect.width; implicitHeight: childrenRect.height
+            Layout.alignment: Qt.AlignVCenter; Layout.leftMargin: row.wraps ? 14 : 0; Layout.rightMargin: 14; Layout.bottomMargin: row.wraps ? 8 : 0
+        }
+        // (made only when there is something to say: forty closed explanations would slow the window's start)
+        Under { text: row.brief ? "" : row.info; Layout.columnSpan: row.columns }
+        Under { text: row.warn; colour: app.healthColour.warn; strength: 1; Layout.columnSpan: row.columns }
+        Under { text: more.checked && row.about !== "" ? row.about : ""; Layout.columnSpan: row.columns }
+    }
+    component Under: Loader {
+        id: un
+        property string text
+        property color colour: app.ink
+        property real strength: 0.65
+        active: text !== ""; visible: active
+        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.leftMargin: 14; Layout.rightMargin: 14; Layout.bottomMargin: 8
+        sourceComponent: Small { text: un.text; color: un.colour; opacity: un.strength }
     }
     // a widget's own option (framework-dots-settings "w.WIDGET.KEY"); the row shows only when that widget is on a bar or the desktop
     component WSetting: Setting {
         id: ws
         property string wkey
-        visible: app.loaded && app.s[wkey] !== undefined
+        shown: app.loaded && app.s[wkey] !== undefined
         Toggle { key: ws.wkey }
     }
+    // two or three short answers are buttons side by side, longer lists a drop-down
     component WChoice: Setting {
         id: wc
         property string wkey
         property var values: []
         property var names: []        // what to call them, if not the value itself
         property string unit: ""
-        visible: app.loaded && app.s[wkey] !== undefined
-        QQC2.ComboBox {
-            model: wc.names.length ? wc.names : wc.values.map(v => v + wc.unit)
-            currentIndex: wc.values.findIndex(v => String(v) === String(app.s[wc.wkey]))
-            displayText: currentIndex >= 0 ? currentText : app.s[wc.wkey] === "mixed" ? "Mixed" : (app.s[wc.wkey] || "") + wc.unit
-            enabled: app.busy === 0
-            onActivated: i => app.set(wc.wkey, wc.values[i])
+        readonly property var words: names.length ? names : values.map(v => v + unit)
+        readonly property int at: values.findIndex(v => String(v) === String(app.s[wkey]))
+        readonly property bool short_: values.length <= 3 && words.join("").length < 26
+        shown: app.loaded && app.s[wkey] !== undefined
+        also: words.join(" ")
+        info: short_ && at < 0 && app.s[wkey] ? (app.s[wkey] === "mixed" ? "Mixed" : "Now " + app.s[wkey] + unit) : ""
+        Loader {
+            sourceComponent: wc.short_ ? buttons : list
+            Component {
+                id: buttons
+                Choice { names: wc.words; current: wc.at; enabled: app.busy === 0; onPicked: i => app.set(wc.wkey, wc.values[i]) }
+            }
+            Component {
+                id: list
+                QQC2.ComboBox {
+                    model: wc.words; implicitWidth: 170; Accessible.name: wc.name
+                    currentIndex: wc.at
+                    displayText: currentIndex >= 0 ? currentText : app.s[wc.wkey] === "mixed" ? "Mixed" : (app.s[wc.wkey] || "") + wc.unit
+                    enabled: app.busy === 0
+                    onActivated: i => app.set(wc.wkey, wc.values[i])
+                }
+            }
+        }
+    }
+    component Choice: Rectangle {
+        id: ch
+        property var names: []
+        property int current: -1
+        signal picked(int i)
+        implicitWidth: segs.implicitWidth + 6; implicitHeight: segs.implicitHeight + 6
+        radius: 6; color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.07); opacity: enabled ? 1 : 0.45
+        Row {
+            id: segs
+            anchors.centerIn: parent
+            Repeater {
+                model: ch.names
+                QQC2.AbstractButton {
+                    id: seg
+                    required property string modelData
+                    required property int index
+                    readonly property bool lit: ch.current === index
+                    hoverEnabled: true; focusPolicy: Qt.StrongFocus; leftPadding: 10; rightPadding: 10; implicitHeight: 26
+                    text: modelData
+                    Accessible.name: modelData; Accessible.checkable: true; Accessible.checked: lit
+                    onClicked: if (!lit) ch.picked(index)
+                    background: Rectangle {
+                        radius: 4; color: seg.lit ? app.accent : seg.hovered ? Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.1) : "transparent"
+                        border.width: seg.visualFocus ? 1 : 0; border.color: seg.lit ? app.ink : app.accent
+                    }
+                    contentItem: QQC2.Label { text: seg.modelData; font.pixelSize: 12; color: seg.lit ? Kirigami.Theme.highlightedTextColor : app.ink; verticalAlignment: Text.AlignVCenter }
+                }
+            }
         }
     }
     component WNumber: Setting {
@@ -514,7 +712,7 @@ QQC2.ApplicationWindow {
         property string wkey
         property int from: 1
         property int to: 240
-        visible: app.loaded && app.s[wkey] !== undefined
+        shown: app.loaded && app.s[wkey] !== undefined
         RowLayout {
             spacing: 6
             QQC2.SpinBox {
@@ -538,7 +736,7 @@ QQC2.ApplicationWindow {
         id: pp
         property string kcmName
         property string button: "Open"
-        DotButton { label: pp.button; glyph: app.glyphs.open; onClicked: app.kcm(pp.kcmName) }
+        DotButton { label: pp.button; glyph: app.glyphs.open; Accessible.name: pp.button + " " + pp.name; onClicked: app.kcm(pp.kcmName) }
     }
     component Steps: ColumnLayout {
         property var lines: []
@@ -554,72 +752,191 @@ QQC2.ApplicationWindow {
             }
         }
     }
+    // words in a section that aren't a setting: not part of a search
+    component Note: QQC2.Label {
+        property bool shown: true
+        readonly property bool live: shown && app.query === ""
+        visible: live
+        Layout.fillWidth: true; Layout.preferredWidth: 1; wrapMode: Text.Wrap; textFormat: Text.StyledText; font.pixelSize: 12
+        leftPadding: 14; rightPadding: 14; topPadding: 9; bottomPadding: 9
+        background: Item { Rectangle { width: parent.width; height: 1; color: app.line } }
+    }
+    // anything else in a section, found by `words`
+    component Block: ColumnLayout {
+        id: blk
+        property string words
+        property bool shown: true
+        readonly property var section: app.above(parent, "isSection")
+        readonly property bool live: shown && app.hit(words + " " + (section ? section.title : ""))
+        default property alias content: inner.data
+        visible: live
+        Layout.fillWidth: true; spacing: 0
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: app.line }
+        ColumnLayout { id: inner; Layout.fillWidth: true; Layout.margins: 10; Layout.leftMargin: 14; Layout.rightMargin: 14; spacing: 6 }
+    }
+    component Group: ColumnLayout {
+        property bool shown: true
+        Layout.fillWidth: true; visible: shown
+    }
+    // a heading and its box. Long ones fold, with what is set now on the right. With nothing to show, it goes.
+    component Section: ColumnLayout {
+        id: sec
+        property string title
+        property string about
+        property bool fold: false
+        property string now
+        property bool shown: true
+        readonly property bool isSection: true
+        readonly property var page: app.above(parent, "isPage")
+        readonly property bool folding: fold && app.query === ""
+        readonly property bool live: shown && app.anyLive(body.children)
+        default property alias rows: body.data
+        visible: live
+        Layout.fillWidth: true; spacing: 4
+        RowLayout {
+            visible: !sec.folding && (sec.title !== "" || app.query !== "")
+            Layout.fillWidth: true; Layout.topMargin: 8; spacing: 8
+            QQC2.Label {
+                text: app.query === "" || !sec.page ? sec.title : sec.page.title + (sec.title !== "" && sec.title !== sec.page.title ? ", " + sec.title : "")
+                Layout.fillWidth: true; Layout.maximumWidth: Math.ceil(implicitWidth); elide: Text.ElideRight
+                font.pixelSize: 13; font.bold: true; color: app.accentText
+            }
+            Help { id: secMore; visible: sec.about !== "" && app.query === ""; about: sec.title }
+            Item { Layout.fillWidth: true }
+        }
+        Small { visible: secMore.checked && app.query === "" && sec.about !== ""; text: sec.about; opacity: 0.65; Layout.bottomMargin: 4 }
+        Rectangle {
+            Layout.fillWidth: true; implicitHeight: box.implicitHeight
+            radius: 8; color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.035); border.width: 1; border.color: app.line
+            ColumnLayout {
+                id: box
+                width: parent.width; spacing: 0
+                QQC2.AbstractButton {
+                    id: head
+                    visible: sec.folding; checkable: true; hoverEnabled: true; focusPolicy: Qt.StrongFocus
+                    Layout.fillWidth: true; implicitHeight: 42; leftPadding: 14; rightPadding: 14
+                    Accessible.name: sec.title + (sec.now !== "" ? ", " + sec.now : "") + (checked ? ", open" : ", folded")
+                    background: Rectangle { radius: 8; color: head.hovered ? Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.05) : "transparent"; border.width: head.visualFocus ? 1 : 0; border.color: app.accent }
+                    contentItem: RowLayout {
+                        spacing: 12
+                        QQC2.Label { text: sec.title; font.bold: true }
+                        QQC2.Label { text: sec.now; Layout.fillWidth: true; Layout.preferredWidth: 1; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; font.pixelSize: 12; opacity: 0.6 }
+                        Rectangle {        // the arrow: two sides of a square, on its corner
+                            implicitWidth: 7; implicitHeight: 7; rotation: head.checked ? 225 : 45; color: "transparent"; Layout.rightMargin: 3
+                            Rectangle { anchors.right: parent.right; width: 2; height: parent.height; color: app.ink; opacity: 0.6 }
+                            Rectangle { anchors.bottom: parent.bottom; height: 2; width: parent.width - 2; color: app.ink; opacity: 0.6 }
+                        }
+                    }
+                }
+                ColumnLayout { id: body; visible: !sec.folding || head.checked; Layout.fillWidth: true; spacing: 0 }
+            }
+        }
+    }
 
-    // ---- layout: sections on the left, the open one on the right ----
-    readonly property var pages: ["Looks", "Power", "Windows", "Colours", "Desktop", "Bar", "Dictation", "Terminal", "Shortcuts", "Touchpad", "Updates", "Doctor"]
+    // ---- layout: the pages on the left, the open one on the right ----
+    readonly property var groups: [["Style", ["Looks", "Colours", "Wallpaper", "Windows"]], ["Desktop", ["Bar", "Widgets", "Dot Search"]],
+                                   ["Computer", ["Power", "Touchpad", "Shortcuts", "Terminal", "Dictation"]], ["Dotware", ["Updates", "Doctor"]]]
+    readonly property var pages: groups.reduce((all, g) => all.concat(g[1]), [])
+    // what `framework-dots-settings open NAME` asks for ("Desktop" was the page the wallpaper was on)
+    function goTo(name) {
+        var i = pages.indexOf(name === "Desktop" ? "Wallpaper" : name)
+        if (i >= 0) { find.text = ""; page = i }
+    }
     // 11 by 11, like the bar's icons
-    readonly property var icons: [
+    readonly property var icons: ({
         // two cards, one behind the other
-        ["...########", "...#......#", "...#......#", "########..#", "#......#..#", "#......#..#", "#......#..#", "#......####", "#......#...", "#......#...", "########..."],
-        // a battery
-        ["....###....", "..#######..", "..#.....#..", "..#.....#..", "..#.....#..", "..#.###.#..", "..#.###.#..", "..#.###.#..", "..#.###.#..", "..#.....#..", "..#######.."],
-        // a window
-        ["###########", "#.......#.#", "###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "###########"],
+        "Looks": ["...########", "...#......#", "...#......#", "########..#", "#......#..#", "#......#..#", "#......#..#", "#......####", "#......#...", "#......#...", "########..."],
+        "Power": ["....###....", "..#######..", "..#.....#..", "..#.....#..", "..#.....#..", "..#.###.#..", "..#.###.#..", "..#.###.#..", "..#.###.#..", "..#.....#..", "..#######.."],
+        "Windows": ["###########", "#.......#.#", "###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "###########"],
         // a drop of colour
-        [".....#.....", ".....#.....", "....###....", "...#####...", "..#######..", "..#######..", ".#########.", ".#########.", ".#########.", "..#######..", "...#####..."],
-        // a screen
-        ["###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "###########", ".....#.....", ".....#.....", "...#####..."],
+        "Colours": [".....#.....", ".....#.....", "....###....", "...#####...", "..#######..", "..#######..", ".#########.", ".#########.", ".#########.", "..#######..", "...#####..."],
+        // a picture: a sun over hills
+        "Wallpaper": ["###########", "#.........#", "#......##.#", "#......##.#", "#.........#", "#...#.....#", "#..###..#.#", "#.#####.###", "###########", "###########", "..........."],
         // the bar and a pop-up
-        ["###########", "###########", "...........", "....#######", "....#.....#", "....#.....#", "....#.....#", "....#.....#", "....#.....#", "....#.....#", "....#######"],
-        // a microphone
-        ["....###....", "....###....", "....###....", "....###....", ".#..###..#.", ".#..###..#.", ".#.......#.", "..#.....#..", "...#####...", ".....#.....", "...#####..."],
-        // a terminal
-        ["###########", "#.........#", "#.........#", "#.#.......#", "#..#......#", "#...#.....#", "#..#......#", "#.#..####.#", "#.........#", "#.........#", "###########"],
-        // a keyboard
-        ["...........", "###########", "#.........#", "#.#.#.#.#.#", "#.........#", "#.#.#.#.#.#", "#.........#", "#..#####..#", "#.........#", "###########", "..........."],
-        // a touchpad
-        ["###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "###########", "#....#....#", "#....#....#", "###########"],
+        "Bar": ["###########", "###########", "...........", "....#######", "....#.....#", "....#.....#", "....#.....#", "....#.....#", "....#.....#", "....#.....#", "....#######"],
+        // boards of different sizes
+        "Widgets": ["#####.#####", "#...#.#...#", "#...#.#...#", "#...#.#####", "#...#......", "#####.#####", "......#...#", "#####.#...#", "#...#.#...#", "#...#.#...#", "#####.#####"],
+        // a magnifying glass
+        "Dot Search": ["...####....", "..#....#...", ".#......#..", ".#......#..", ".#......#..", ".#......#..", "..#....#...", "...#####...", ".......##..", "........##.", ".........##"],
+        "Dictation": ["....###....", "....###....", "....###....", "....###....", ".#..###..#.", ".#..###..#.", ".#.......#.", "..#.....#..", "...#####...", ".....#.....", "...#####..."],
+        "Terminal": ["###########", "#.........#", "#.........#", "#.#.......#", "#..#......#", "#...#.....#", "#..#......#", "#.#..####.#", "#.........#", "#.........#", "###########"],
+        "Shortcuts": ["...........", "###########", "#.........#", "#.#.#.#.#.#", "#.........#", "#.#.#.#.#.#", "#.........#", "#..#####..#", "#.........#", "###########", "..........."],
+        "Touchpad": ["###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "###########", "#....#....#", "#....#....#", "###########"],
         // an arrow down
-        [".....#.....", ".....#.....", ".....#.....", ".....#.....", ".#...#...#.", "..#..#..#..", "...#.#.#...", "....###....", ".....#.....", "...........", "###########"],
+        "Updates": [".....#.....", ".....#.....", ".....#.....", ".....#.....", ".#...#...#.", "..#..#..#..", "...#.#.#...", "....###....", ".....#.....", "...........", "###########"],
         // a first-aid cross
-        ["....###....", "....###....", "....###....", "....###....", "###########", "###########", "###########", "....###....", "....###....", "....###....", "....###...."]
-    ]
+        "Doctor": ["....###....", "....###....", "....###....", "....###....", "###########", "###########", "###########", "....###....", "....###....", "....###....", "....###...."]
+    })
+    // what's typed in the search box: every page then shows the options with those words
+    property string query: ""
+    Shortcut { sequences: [StandardKey.Find]; onActivated: { find.forceActiveFocus(); find.selectAll() } }
+    Shortcut { sequences: [StandardKey.Cancel]; enabled: app.query !== "" && !optBox.visible && !filmBox.visible; onActivated: find.text = "" }
 
     RowLayout {
         anchors.fill: parent; spacing: 0
         Rectangle {
-            Layout.fillHeight: true; Layout.preferredWidth: 210
+            Layout.fillHeight: true; Layout.preferredWidth: 190
             color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.04)
             ColumnLayout {
-                anchors { fill: parent; margins: Kirigami.Units.largeSpacing * 1.5 }
+                anchors { fill: parent; margins: Kirigami.Units.largeSpacing; bottomMargin: 2 }
                 spacing: 4
-                QQC2.Label { text: "DOT SETTINGS"; font.pixelSize: 15; font.bold: true; font.letterSpacing: 2 }
-                DotRule { Layout.bottomMargin: Kirigami.Units.largeSpacing }
-                Repeater {
-                    model: app.pages
-                    QQC2.ItemDelegate {
-                        id: tab
-                        required property string modelData
-                        required property int index
-                        Layout.fillWidth: true
-                        visible: modelData !== "Touchpad" || (app.s.touchpad || "none") !== "none"
-                        text: modelData
-                        highlighted: app.page === index
-                        contentItem: RowLayout {
-                            spacing: 10
-                            Item {
-                                implicitWidth: 22; implicitHeight: 22; Layout.alignment: Qt.AlignVCenter
-                                DotGlyph { anchors.centerIn: parent; rows: app.icons[tab.index]; dot: 1.7; color: tab.highlighted ? Kirigami.Theme.highlightedTextColor : app.ink }
-                            }
-                            QQC2.Label { text: tab.modelData; color: tab.highlighted ? Kirigami.Theme.highlightedTextColor : app.ink; Layout.fillWidth: true }
-                        }
-                        onClicked: { app.page = index; app.message = "" }
-                    }
+                QQC2.TextField {
+                    id: find
+                    Layout.fillWidth: true; placeholderText: "Search settings"
+                    Accessible.name: "Search settings"
+                    onTextChanged: { app.query = text.trim().toLowerCase(); scroll.contentItem.contentY = 0 }
+                    Keys.onEscapePressed: text = ""
                 }
-                Item { Layout.fillHeight: true }
-                QQC2.Label {
-                    Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5
-                    text: "Changes apply straight away. The uninstaller undoes them too."
+                Flickable {
+                    id: side
+                    Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                    contentHeight: list.implicitHeight; boundsBehavior: Flickable.StopAtBounds
+                    QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                    function show(item) {
+                        var y = item.mapToItem(list, 0, 0).y
+                        if (y < contentY) contentY = y
+                        else if (y + item.height > contentY + height) contentY = y + item.height - height
+                    }
+                    ColumnLayout {
+                        id: list
+                        width: side.width; spacing: 0
+                        Repeater {
+                            model: app.groups
+                            ColumnLayout {
+                                id: group
+                                required property var modelData
+                                Layout.fillWidth: true; spacing: 0
+                                QQC2.Label { text: group.modelData[0]; font.pixelSize: 11; opacity: 0.55; Layout.topMargin: 6; Layout.leftMargin: 8 }
+                                Repeater {
+                                    model: group.modelData[1]
+                                    QQC2.ItemDelegate {
+                                        id: tab
+                                        required property string modelData
+                                        readonly property int index: app.pages.indexOf(modelData)
+                                        Layout.fillWidth: true; implicitHeight: 28; topPadding: 1; bottomPadding: 1; leftPadding: 8
+                                        visible: modelData !== "Touchpad" || (app.s.touchpad || "none") !== "none"
+                                        text: modelData
+                                        highlighted: app.page === index && app.query === ""
+                                        onActiveFocusChanged: if (activeFocus) side.show(tab)
+                                        onHighlightedChanged: if (highlighted && side.height > 0) side.show(tab)
+                                        contentItem: RowLayout {
+                                            spacing: 8
+                                            Item {
+                                                implicitWidth: 20; implicitHeight: 20; Layout.alignment: Qt.AlignVCenter
+                                                DotGlyph { anchors.centerIn: parent; rows: app.icons[tab.modelData]; dot: 1.6; color: tab.highlighted ? Kirigami.Theme.highlightedTextColor : app.ink }
+                                            }
+                                            QQC2.Label { text: tab.modelData; color: tab.highlighted ? Kirigami.Theme.highlightedTextColor : app.ink; Layout.fillWidth: true }
+                                        }
+                                        onClicked: { find.text = ""; app.page = index; app.message = "" }
+                                    }
+                                }
+                            }
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.topMargin: 6; Layout.leftMargin: 8; wrapMode: Text.Wrap; font.pixelSize: 11; opacity: 0.5
+                            text: "Changes apply straight away. The uninstaller undoes them too."
+                        }
+                    }
                 }
             }
         }
@@ -637,495 +954,371 @@ QQC2.ApplicationWindow {
                 id: scroll
                 Layout.fillWidth: true; Layout.fillHeight: true
                 contentWidth: availableWidth
-                contentHeight: stack.height
+                contentHeight: stack.implicitHeight
                 ScrollOnly { parent: scroll; anchors.fill: parent; z: 5; list: scroll.contentItem }
-                // A StackLayout is as tall as its tallest page, so every page used to scroll as far as the longest one.
-                // It takes the open page's height instead.
-                StackLayout {
+                // only the open page shows, or while searching every page with something found
+                ColumnLayout {
                     id: stack
-                    readonly property Item open: currentIndex >= 0 && currentIndex < children.length ? children[currentIndex] : null
-                    width: scroll.availableWidth
-                    height: open ? open.implicitHeight : 0
-                    currentIndex: app.page
-                    onCurrentIndexChanged: scroll.contentItem.contentY = 0      // each page opens at its top
+                    width: scroll.availableWidth; spacing: 0
+                    onImplicitHeightChanged: Qt.callLater(() => scroll.contentItem.returnToBounds())       // after something folds shut
+                    QQC2.Label {
+                        visible: app.query !== ""; font.pixelSize: 22; font.bold: true
+                        Layout.fillWidth: true; Layout.preferredWidth: 1; wrapMode: Text.Wrap
+                        Layout.topMargin: Kirigami.Units.largeSpacing * 2; Layout.leftMargin: Kirigami.Units.largeSpacing * 3
+                        text: app.anyLive(stack.children) ? "Found" : "Nothing by that name. Try a shorter word."
+                    }
 
                     // ---------------- Looks ----------------
                     Page {
                         title: "Looks"
-                        Hint { text: "A look is your whole setup under one name: the colours, wallpaper, glow, gaps, animations, boards, layouts and what the bar shows. Pick one to switch to it, or type <tt>look</tt> in Dot Search." }
-                        Flow {
-                            Layout.fillWidth: true; Layout.topMargin: 6; spacing: 12
-                            Repeater {
-                                model: app.looks
-                                QQC2.AbstractButton {
-                                    id: card
-                                    required property var modelData
-                                    readonly property bool current: app.lookOn(modelData)
-                                    width: 172; height: 142
-                                    enabled: app.loaded && app.busy === 0; hoverEnabled: true
-                                    Accessible.name: modelData.name
-                                    onClicked: if (!current) app.look("use", modelData.name)
-                                    background: Rectangle {
-                                        radius: 6
-                                        color: card.current ? Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.14) : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, card.hovered ? 0.07 : 0.04)
-                                        border.width: 1; border.color: card.current || card.visualFocus ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.14)
+                        about: "A look is your whole setup under one name: colours, wallpaper, glow, gaps, animations, boards, layouts and what the bar shows. Pick one to switch to it, or type <tt>look</tt> in Dot Search."
+                        Section {
+                            Block {
+                                words: "looks look switch " + app.looks.map(l => l.name).join(" ")
+                                Flow {
+                                    Layout.fillWidth: true; spacing: 12
+                                    Repeater {
+                                        model: app.looks
+                                        QQC2.AbstractButton {
+                                            id: card
+                                            required property var modelData
+                                            readonly property bool current: app.lookOn(modelData)
+                                            width: 172; height: 142
+                                            enabled: app.loaded && app.busy === 0; hoverEnabled: true
+                                            Accessible.name: modelData.name
+                                            onClicked: if (!current) app.look("use", modelData.name)
+                                            background: Rectangle {
+                                                radius: 6
+                                                color: card.current ? Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.14) : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, card.hovered ? 0.07 : 0.04)
+                                                border.width: 1; border.color: card.current || card.visualFocus ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.14)
+                                            }
+                                            contentItem: Item {
+                                                LookPicture { x: 6; y: 6; width: parent.width - 12; height: 92; set: card.modelData.set; wallpaper: app.s.wallpaper || "dots" }
+                                                QQC2.Label {
+                                                    anchors { left: parent.left; right: bin.visible ? bin.left : parent.right; bottom: parent.bottom; margins: 10 }
+                                                    text: card.modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight; font.bold: card.current
+                                                }
+                                                QQC2.ToolButton {
+                                                    id: bin
+                                                    visible: !card.modelData.ready && (card.hovered || hovered)
+                                                    anchors { right: parent.right; bottom: parent.bottom; margins: 4 }
+                                                    width: 28; height: 28
+                                                    Accessible.name: "Delete " + card.modelData.name
+                                                    QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Delete"
+                                                    onClicked: { app.dropping = card.modelData.name; dropLook.open() }
+                                                    DotGlyph { anchors.centerIn: parent; rows: app.glyphs.bin; dot: 2.1 }
+                                                }
+                                            }
+                                        }
                                     }
-                                    contentItem: Item {
-                                        LookPicture { x: 6; y: 6; width: parent.width - 12; height: 92; set: card.modelData.set; wallpaper: app.s.wallpaper || "dots" }
-                                        QQC2.Label {
-                                            anchors { left: parent.left; right: bin.visible ? bin.left : parent.right; bottom: parent.bottom; margins: 10 }
-                                            text: card.modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight; font.bold: card.current
+                                }
+                            }
+                            Setting {
+                                shown: app.s["look.before"] === "yes"
+                                name: "Go back"
+                                about: "To how everything was before the last look you picked."
+                                QQC2.Button { text: "Undo"; enabled: app.busy === 0; onClicked: app.look("undo") }
+                            }
+                        }
+                        Section {
+                            title: "Save yours"
+                            Setting {
+                                name: "Save how everything looks now"
+                                RowLayout {
+                                    QQC2.TextField { id: lookName; placeholderText: "Work"; maximumLength: 40; implicitWidth: 220; onAccepted: if (keep.enabled) keep.clicked() }
+                                    QQC2.Button {
+                                        id: keep
+                                        readonly property bool again: app.looks.some(l => !l.ready && l.name.toLowerCase() === lookName.text.trim().toLowerCase())
+                                        text: again ? "Replace" : "Save"
+                                        enabled: app.loaded && app.busy === 0 && lookName.text.trim() !== ""
+                                        onClicked: app.look("save", lookName.text, () => lookName.text = "")
+                                    }
+                                }
+                            }
+                        }
+                        Section {
+                            title: "By itself"
+                            about: "Looks can switch by themselves. The highest one that applies is used; when none does, everything goes back to how it was. Anything you change yourself in the meantime stays."
+                            Block {
+                                words: "by itself time place monitor screen battery switch add"
+                                Repeater {
+                                    model: app.rules
+                                    Flow {
+                                        id: rule
+                                        required property var modelData
+                                        required property int index
+                                        readonly property bool timed: modelData.when.indexOf(":") > 0
+                                        readonly property bool current: !!app.ruleOn && app.ruleOn.when === modelData.when && app.ruleOn.look === modelData.look
+                                        Layout.fillWidth: true; spacing: 8; enabled: app.busy === 0
+                                        Item { width: 8; height: 32; Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: rule.current ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.2); Accessible.name: rule.current ? "On now" : "Not now" } }
+                                        QQC2.ComboBox {
+                                            readonly property var values: ["times", "monitor", "battery"]
+                                            model: app.s.battery === "no" ? ["Between", "With a second screen"] : ["Between", "With a monitor", "On battery"]
+                                            implicitWidth: 190
+                                            currentIndex: rule.timed ? 0 : values.indexOf(rule.modelData.when)
+                                            onActivated: i => app.setRule(rule.index, { when: i === 0 ? "18:00-23:00" : values[i] })
+                                        }
+                                        component RuleTime: QQC2.SpinBox {       // in steps of a quarter of an hour
+                                            property int part
+                                            visible: rule.timed; implicitWidth: 100; from: 0; to: 95; wrap: true
+                                            value: { var t = (rule.modelData.when.split("-")[part] || "0:0").split(":"); return Number(t[0]) * 4 + Math.floor(Number(t[1]) / 15) }
+                                            textFromValue: v => String(Math.floor(v / 4)).padStart(2, "0") + ":" + String(v % 4 * 15).padStart(2, "0")
+                                            onValueModified: ruleApply.restart()
+                                        }
+                                        RuleTime { id: fromAt; part: 0 }
+                                        QQC2.Label { visible: rule.timed; text: "and"; height: 32; verticalAlignment: Text.AlignVCenter }
+                                        RuleTime { id: toAt; part: 1 }
+                                        Timer {
+                                            id: ruleApply; interval: 900
+                                            onTriggered: if (fromAt.value !== toAt.value) app.setRule(rule.index, { when: fromAt.textFromValue(fromAt.value) + "-" + toAt.textFromValue(toAt.value) })
+                                        }
+                                        QQC2.ComboBox {
+                                            implicitWidth: 140
+                                            model: app.looks.map(l => l.name)
+                                            currentIndex: app.looks.findIndex(l => l.name.toLowerCase() === rule.modelData.look.toLowerCase())
+                                            displayText: currentIndex < 0 ? rule.modelData.look + " (gone)" : currentText
+                                            onActivated: i => app.setRule(rule.index, { look: app.looks[i].name })
                                         }
                                         QQC2.ToolButton {
-                                            id: bin
-                                            visible: !card.modelData.ready && (card.hovered || hovered)
-                                            anchors { right: parent.right; bottom: parent.bottom; margins: 4 }
-                                            width: 28; height: 28
-                                            Accessible.name: "Delete " + card.modelData.name
-                                            QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Delete"
-                                            onClicked: { app.dropping = card.modelData.name; dropLook.open() }
+                                            visible: rule.index > 0; implicitWidth: 28; implicitHeight: 28
+                                            Accessible.name: "Move up"; QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Move up"
+                                            onClicked: { var l = app.rules.slice(); l.splice(rule.index - 1, 0, l.splice(rule.index, 1)[0]); app.setRules(l) }
+                                            DotGlyph { anchors.centerIn: parent; rows: app.glyphs.up; dot: 2.1 }
+                                        }
+                                        QQC2.ToolButton {
+                                            implicitWidth: 28; implicitHeight: 28
+                                            Accessible.name: "Remove"; QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Remove"
+                                            onClicked: app.setRules(app.rules.filter((r, n) => n !== rule.index))
                                             DotGlyph { anchors.centerIn: parent; rows: app.glyphs.bin; dot: 2.1 }
                                         }
                                     }
                                 }
-                            }
-                        }
-                        Setting {
-                            visible: app.s["look.before"] === "yes"
-                            name: "Go back"
-                            about: "To how everything was before the last look you picked."
-                            QQC2.Button { text: "Undo"; enabled: app.busy === 0; onClicked: app.look("undo") }
-                        }
-                        Heading { text: "SAVE YOURS" }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 6
-                            QQC2.Label { text: "Save how everything looks now" }
-                            RowLayout {
-                                QQC2.TextField { id: lookName; placeholderText: "Work"; maximumLength: 40; implicitWidth: 220; onAccepted: if (keep.enabled) keep.clicked() }
                                 QQC2.Button {
-                                    id: keep
-                                    readonly property bool again: app.looks.some(l => !l.ready && l.name.toLowerCase() === lookName.text.trim().toLowerCase())
-                                    text: again ? "Replace" : "Save"
-                                    enabled: app.loaded && app.busy === 0 && lookName.text.trim() !== ""
-                                    onClicked: app.look("save", lookName.text, () => lookName.text = "")
+                                    text: "Add a time or place"; enabled: app.loaded && app.busy === 0 && app.looks.length > 0 && app.rules.length < 12
+                                    onClicked: app.setRules(app.rules.concat([{ when: "18:00-23:00", look: app.looks[app.looks.length - 1].name }]))
                                 }
                             }
                         }
-                        Heading { text: "BY ITSELF" }
-                        Hint {
-                            text: "Looks can switch by themselves. The highest one that applies is used, and when none does, everything goes back to how it was. "
-                                + "Anything you change yourself in the meantime stays."
-                        }
-                        Repeater {
-                            model: app.rules
-                            RowLayout {
-                                id: rule
-                                required property var modelData
-                                required property int index
-                                readonly property bool timed: modelData.when.indexOf(":") > 0
-                                readonly property bool current: !!app.ruleOn && app.ruleOn.when === modelData.when && app.ruleOn.look === modelData.look
-                                Layout.fillWidth: true; spacing: 8; enabled: app.busy === 0
-                                Rectangle { width: 8; height: 8; radius: 4; color: rule.current ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.2); Accessible.name: rule.current ? "On now" : "Not now" }
-                                QQC2.ComboBox {
-                                    readonly property var values: ["times", "monitor", "battery"]
-                                    model: app.s.battery === "no" ? ["Between", "With a second screen"] : ["Between", "With a monitor", "On battery"]
-                                    implicitWidth: 190
-                                    currentIndex: rule.timed ? 0 : values.indexOf(rule.modelData.when)
-                                    onActivated: i => app.setRule(rule.index, { when: i === 0 ? "18:00-23:00" : values[i] })
-                                }
-                                component RuleTime: QQC2.SpinBox {       // in steps of a quarter of an hour
-                                    property int part
-                                    visible: rule.timed; implicitWidth: 100; from: 0; to: 95; wrap: true
-                                    value: { var t = (rule.modelData.when.split("-")[part] || "0:0").split(":"); return Number(t[0]) * 4 + Math.floor(Number(t[1]) / 15) }
-                                    textFromValue: v => String(Math.floor(v / 4)).padStart(2, "0") + ":" + String(v % 4 * 15).padStart(2, "0")
-                                    onValueModified: ruleApply.restart()
-                                }
-                                RuleTime { id: fromAt; part: 0 }
-                                QQC2.Label { visible: rule.timed; text: "and" }
-                                RuleTime { id: toAt; part: 1 }
-                                Timer {
-                                    id: ruleApply; interval: 900
-                                    onTriggered: if (fromAt.value !== toAt.value) app.setRule(rule.index, { when: fromAt.textFromValue(fromAt.value) + "-" + toAt.textFromValue(toAt.value) })
-                                }
-                                QQC2.ComboBox {
-                                    Layout.fillWidth: true; Layout.minimumWidth: 110
-                                    model: app.looks.map(l => l.name)
-                                    currentIndex: app.looks.findIndex(l => l.name.toLowerCase() === rule.modelData.look.toLowerCase())
-                                    displayText: currentIndex < 0 ? rule.modelData.look + " (gone)" : currentText
-                                    onActivated: i => app.setRule(rule.index, { look: app.looks[i].name })
-                                }
-                                QQC2.ToolButton {
-                                    visible: rule.index > 0; implicitWidth: 28; implicitHeight: 28
-                                    Accessible.name: "Move up"; QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Move up"
-                                    onClicked: { var l = app.rules.slice(); l.splice(rule.index - 1, 0, l.splice(rule.index, 1)[0]); app.setRules(l) }
-                                    DotGlyph { anchors.centerIn: parent; rows: app.glyphs.up; dot: 2.1 }
-                                }
-                                QQC2.ToolButton {
-                                    implicitWidth: 28; implicitHeight: 28
-                                    Accessible.name: "Remove"; QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: "Remove"
-                                    onClicked: app.setRules(app.rules.filter((r, n) => n !== rule.index))
-                                    DotGlyph { anchors.centerIn: parent; rows: app.glyphs.bin; dot: 2.1 }
-                                }
-                            }
-                        }
-                        QQC2.Button {
-                            text: "Add a time or place"; enabled: app.loaded && app.busy === 0 && app.looks.length > 0 && app.rules.length < 12
-                            onClicked: app.setRules(app.rules.concat([{ when: "18:00-23:00", look: app.looks[app.looks.length - 1].name }]))
-                        }
-                        Heading { text: "SHARE" }
-                        Setting {
-                            name: "Your looks are small files"
-                            about: "Send one to somebody, or add one you were given. A look can only change the settings above, nothing else on your computer."
-                            RowLayout {
-                                DotButton {
-                                    label: "Add…"; glyph: app.glyphs.down; enabled: app.busy === 0
-                                    onClicked: app.run("kdialog --title 'Add a look' --getopenfilename \"$HOME\" 'Dotware looks (*.json)'", (code, out) => {
-                                        if (code === 0 && out.trim()) app.look("import", out.trim(), name => app.message = "Added: " + name) })
-                                }
-                                DotButton {
-                                    label: "Open folder"; glyph: app.glyphs.folder
-                                    onClicked: app.run('d="${XDG_CONFIG_HOME:-$HOME/.config}/framework-dots/looks"; mkdir -p "$d"; xdg-open "$d" >/dev/null 2>&1 &')
-                                }
-                            }
-                        }
-                    }
-
-                    // ---------------- Power ----------------
-                    Page {
-                        title: "Power"
-                        Hint { text: "Pick how Dotware treats your battery. Each mode sets the few things that cost power; you can still change any of them on the other pages." }
-                        Repeater {
-                            model: [["laptop", "Laptop", "Easy on the battery. The wallpaper runs at 20 frames a second and stops on battery, and the glow updates twice a second once settled."],
-                                    ["pc", "PC", "Smoothest, for a computer that's always plugged in. The wallpaper runs at 60 frames a second and never stops for the battery, and the glow updates 8 times a second."],
-                                    ["auto", "Auto", "Laptop on battery, PC when plugged in. It switches by itself a few seconds after the charger goes in or out."]]
-                            QQC2.AbstractButton {
-                                id: pm
-                                required property var modelData
-                                readonly property bool current: app.s["power.auto"] === "on" ? modelData[0] === "auto" : app.s.power === modelData[0]
-                                visible: modelData[0] !== "auto" || app.s.battery !== "no"
-                                Layout.fillWidth: true; implicitHeight: pmCol.implicitHeight + 28
-                                enabled: app.loaded && app.busy === 0
-                                hoverEnabled: true
-                                onClicked: if (!current) app.set("power", modelData[0])
-                                background: Rectangle {
-                                    radius: 6
-                                    color: pm.current ? Qt.rgba(app.accent.r, app.accent.g, app.accent.b, 0.14) : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, pm.hovered ? 0.07 : 0.04)
-                                    border.width: 1; border.color: pm.current ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.14)
-                                }
-                                contentItem: RowLayout {
-                                    spacing: 14
-                                    Rectangle {
-                                        Layout.leftMargin: 14; Layout.alignment: Qt.AlignVCenter
-                                        width: 14; height: 14; radius: 7; color: "transparent"; border.width: 2; border.color: pm.current ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.4)
-                                        Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: 3; color: app.accent; visible: pm.current }
+                        Section {
+                            title: "Share"
+                            Setting {
+                                name: "Your looks are small files"
+                                about: "Send one to somebody, or add one you were given. A look can only change the settings above, nothing else on your computer."
+                                RowLayout {
+                                    DotButton {
+                                        label: "Add…"; glyph: app.glyphs.down; enabled: app.busy === 0
+                                        onClicked: app.run("kdialog --title 'Add a look' --getopenfilename \"$HOME\" 'Dotware looks (*.json)'", (code, out) => {
+                                            if (code === 0 && out.trim()) app.look("import", out.trim(), name => app.message = "Added: " + name) })
                                     }
-                                    ColumnLayout {
-                                        id: pmCol
-                                        Layout.fillWidth: true; Layout.rightMargin: 14; spacing: 4
-                                        QQC2.Label { text: pm.modelData[1]; font.bold: true }
-                                        QQC2.Label { text: pm.modelData[2]; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 12 }
+                                    DotButton {
+                                        label: "Open folder"; glyph: app.glyphs.folder
+                                        onClicked: app.run('d="${XDG_CONFIG_HOME:-$HOME/.config}/framework-dots/looks"; mkdir -p "$d"; xdg-open "$d" >/dev/null 2>&1 &')
                                     }
                                 }
                             }
                         }
-                        Hint {
-                            visible: app.loaded && app.s.power === "custom" && app.s["power.auto"] !== "on"
-                            text: "Your settings are a mix of both right now (you changed some yourself). Pick one to set them all."
-                        }
-                        Hint {
-                            visible: app.loaded && app.s.battery === "no" && app.s.power !== "pc"
-                            text: "This computer has no battery, so PC mode suits it."
-                        }
-                        Setting {
-                            visible: app.loaded && app.s.battery !== "no"
-                            name: "60 Hz on battery"
-                            about: "The built-in screen drops to 60 Hz when you unplug and goes back to its fastest when you plug in. Saves about half a watt (half an hour a charge on a Framework 13)."
-                            Toggle { key: "hz60" }
-                        }
-                        Heading { text: "BATTERY"; visible: app.loaded && (app.s.charge || "none") !== "none" }
-                        Setting {
-                            visible: app.loaded && (app.s.charge || "none") !== "none"
-                            name: "Stop charging at"
-                            about: app.s.charge === "firmware" ? "A Framework laptop keeps this in its firmware setup: press F2 while it starts, then <b>Advanced</b> → <b>Battery Charge Limit</b>. It holds even while the laptop is off."
-                                 : app.s.charge === "setup" ? "This needs a one-time setup with your password: Updates → Extras → Battery charge limit."
-                                 : "Keeping the battery below full when you're mostly plugged in helps it last for years. The battery pop-up has an 80% switch too."
-                            QQC2.ComboBox {
-                                visible: app.s.charge !== "firmware"
-                                readonly property var values: ["100", "90", "80", "70", "60"]
-                                model: ["No limit", "90%", "80%", "70%", "60%"]; implicitWidth: 220
-                                currentIndex: values.indexOf(String(app.s.charge))
-                                displayText: currentIndex < 0 ? (app.s.charge === "setup" ? "Needs setup" : app.s.charge + "%") : currentText
-                                enabled: app.loaded && app.busy === 0 && app.s.charge !== "setup"
-                                onActivated: i => app.set("charge", values[i] === "100" ? "off" : values[i])
-                            }
-                        }
-                        Heading { text: "WHAT USES POWER" }
-                        Steps { lines: [
-                            "<b>The moving wallpaper</b> is the biggest: about 3 W on a Framework 13 while it's showing. It pauses by itself behind windows that cover the desktop.",
-                            "<b>The window glow</b> is about half a watt. Switch it off on the Windows page.",
-                            "<b>Move with the beat</b> listens to the music while it plays (Desktop page).",
-                            "<b>Pulse to music</b> redraws the glow on every beat while music plays, up to about 1 W (Windows page)."
-                        ] }
-                    }
-
-                    // ---------------- Windows ----------------
-                    Page {
-                        title: "Windows"
-                        Heading { text: "WINDOW GLOW" }
-                        Setting {
-                            name: "Glow around the window you're using"
-                            about: "A band of dots in your accent colour. It flies over when you switch windows, follows a window you drag, and fills up while the Focus Timer runs. About half a watt."
-                            Toggle { key: "glow" }
-                        }
-                        Setting {
-                            name: "Updates per second"
-                            about: "How often the settled glow redraws its ripple. Fewer save battery; it still moves smoothly when it flies or follows a window."
-                            enabled: app.on("glow")
-                            QQC2.SpinBox {
-                                from: 1; to: 10; editable: true
-                                value: Number(app.s["glow.fps"] || 2)
-                                enabled: app.loaded && app.busy === 0
-                                onValueModified: glowFpsApply.restart()
-                                Timer { id: glowFpsApply; interval: 600; onTriggered: app.set("glow.fps", parent.value) }
-                            }
-                        }
-                        Setting {
-                            name: "Pulse to music"
-                            about: "While music plays, the band swells with each beat. It listens to the sound going to your speakers, on this computer only. Costs up to about 1 W while music plays."
-                            enabled: app.on("glow")
-                            QQC2.ComboBox {
-                                readonly property var values: ["off", "on", "ac"]
-                                model: ["Off", "On", "Only when plugged in"]; implicitWidth: 220
-                                currentIndex: Math.max(0, values.indexOf(app.s["glow.beat"] || "off"))
-                                enabled: app.loaded && app.busy === 0
-                                onActivated: i => app.set("glow.beat", values[i])
-                            }
-                        }
-                        Setting {
-                            name: "Gaps between tiled windows"
-                            about: "For windows you tile with Super + arrow keys, so the glow has room. Tiles you set up yourself with Super+Shift+T keep their own padding."
-                            Toggle { key: "gaps" }
-                        }
-                        Setting {
-                            name: "Gap size"
-                            about: "In pixels."
-                            enabled: app.on("gaps")
-                            QQC2.SpinBox {
-                                from: 0; to: 40; editable: true
-                                value: Number(app.s.gap || 10)
-                                enabled: app.loaded && app.busy === 0
-                                onValueModified: gapApply.restart()
-                                Timer { id: gapApply; interval: 600; onTriggered: app.set("gap", parent.value) }
-                            }
-                        }
-                        Heading { text: "ANIMATIONS" }
-                        Hint { text: "Switch one off and KDE's own animation takes its place." }
-                        Setting { name: "Windows form from dots and dissolve"; about: "When they open and close."; Toggle { key: "fx.dissolve" } }
-                        Setting { name: "Minimize pours into the dock"; Toggle { key: "fx.minimize" } }
-                        Setting { name: "Maximize breaks into dots"; about: "While a window grows or shrinks."; Toggle { key: "fx.maximize" } }
-                        Setting { name: "Dot Wipe between desktops"; about: "The old windows sweep away as dots and the new ones form behind."; Toggle { key: "fx.desktops" } }
-                        Heading { text: "LOOK" }
-                        Setting { name: "Dotted Alt+Tab cards"; about: "Off: KDE's own switcher."; Toggle { key: "alttab" } }
-                        Setting { name: "Dotted title bars"; about: "Close, maximise and minimise fill red, green and yellow on hover, in GTK 4 apps and browsers too. Off: KDE's Breeze."; Toggle { key: "titlebars" } }
-                        Heading { text: "IN PLASMA'S SETTINGS" }
-                        PlasmaPage { name: "Alt+Tab"; about: "Other switchers and their options."; kcmName: "kcm_kwintabbox" }
-                        PlasmaPage { name: "Title bars"; about: "Other window decorations, border size, and which buttons."; kcmName: "kcm_kwindecoration" }
-                        PlasmaPage { name: "Other effects"; about: "Every desktop effect, including the ones above."; kcmName: "kcm_kwin_effects" }
                     }
 
                     // ---------------- Colours ----------------
                     Page {
                         title: "Colours"
-                        Heading { text: "ACCENT COLOUR" }
-                        Hint { text: "Recolours the icons, widgets, windows, terminal looks, wallpapers and Floorp theme. Open apps like Floorp and btop need reopening." }
-                        Flow {
-                            Layout.fillWidth: true; Layout.topMargin: 6; spacing: 10
-                            Repeater {
-                                model: [["orange", "#f3531a"], ["red", "#ff3b3b"], ["pink", "#ff4fa3"], ["purple", "#a970ff"], ["blue", "#4c8dff"],
-                                        ["cyan", "#22d3ee"], ["green", "#39d353"], ["lime", "#39ff14"], ["yellow", "#ffd60a"], ["white", "#f2f2f2"]]
-                                QQC2.AbstractButton {
-                                    id: sw
-                                    required property var modelData
-                                    readonly property bool current: String(app.s.accent || "").toLowerCase() === modelData[1]
-                                    width: 54; height: 62; enabled: app.busy === 0
-                                    hoverEnabled: true
-                                    onClicked: app.set("accent", modelData[0])
-                                    QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: modelData[0]
-                                    contentItem: Column {
-                                        spacing: 4
-                                        Rectangle {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            width: 40; height: 40; radius: 20; color: sw.modelData[1]
-                                            border.width: sw.current ? 3 : sw.hovered ? 1 : 0; border.color: app.ink
+                        Section {
+                            title: "Accent colour"
+                            about: "Recolours the icons, widgets, windows, terminal looks, wallpapers and Floorp theme. Reopen apps like Floorp and btop to see it."
+                            Block {
+                                words: "colour color orange red pink purple blue cyan green lime yellow white"
+                                Flow {
+                                    Layout.fillWidth: true; spacing: 10
+                                    Repeater {
+                                        model: [["orange", "#f3531a"], ["red", "#ff3b3b"], ["pink", "#ff4fa3"], ["purple", "#a970ff"], ["blue", "#4c8dff"],
+                                                ["cyan", "#22d3ee"], ["green", "#39d353"], ["lime", "#39ff14"], ["yellow", "#ffd60a"], ["white", "#f2f2f2"]]
+                                        QQC2.AbstractButton {
+                                            id: sw
+                                            required property var modelData
+                                            readonly property bool current: String(app.s.accent || "").toLowerCase() === modelData[1]
+                                            width: 54; height: 62; enabled: app.busy === 0
+                                            hoverEnabled: true
+                                            onClicked: app.set("accent", modelData[0])
+                                            QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: modelData[0]
+                                            contentItem: Column {
+                                                spacing: 4
+                                                Rectangle {
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    width: 40; height: 40; radius: 20; color: sw.modelData[1]
+                                                    border.width: sw.current ? 3 : sw.hovered ? 1 : 0; border.color: app.ink
+                                                }
+                                                QQC2.Label { anchors.horizontalCenter: parent.horizontalCenter; text: sw.modelData[0]; font.pixelSize: 10; opacity: sw.current ? 1 : 0.6 }
+                                            }
                                         }
-                                        QQC2.Label { anchors.horizontalCenter: parent.horizontalCenter; text: sw.modelData[0]; font.pixelSize: 10; opacity: sw.current ? 1 : 0.6 }
                                     }
                                 }
                             }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 6
-                            QQC2.Label { text: "Any other colour" }
-                            QQC2.Label { text: "Type it as #rrggbb, or pick it from a colour window. Very dark colours are lightened so you can see them on black."; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6; font.pixelSize: 12 }
-                            RowLayout {
-                                Layout.topMargin: 2
-                                QQC2.TextField {
-                                    id: hex; placeholderText: "#39ff14"; implicitWidth: 110
-                                    text: app.s.accent || ""
-                                    validator: RegularExpressionValidator { regularExpression: /#?[0-9a-fA-F]{0,6}/ }
-                                    onAccepted: apply.clicked()
-                                }
-                                QQC2.Button {
-                                    id: apply; text: "Use"; enabled: app.busy === 0 && /^#?[0-9a-fA-F]{6}$/.test(hex.text)
-                                    onClicked: app.set("accent", hex.text.charAt(0) === "#" ? hex.text : "#" + hex.text)
-                                }
-                                DotButton {
-                                    label: "Pick…"; glyph: app.glyphs.picker; enabled: app.busy === 0
-                                    onClicked: app.run("kdialog --title 'Accent colour' --getcolor --default '" + (app.s.accent || "#f3531a") + "'", (code, out) => {
-                                        var h = out.trim(); if (code === 0 && /^#[0-9a-fA-F]{6}$/.test(h)) app.set("accent", h) })
-                                }
-                                QQC2.Button { text: "Reset"; enabled: app.busy === 0; onClicked: app.set("accent", "reset") }
-                            }
-                        }
-                        Setting {
-                            name: "Match my wallpaper"
-                            about: "When your wallpaper is your own (a picture, video, web page or scene), the accent takes its main colour, and changes again whenever you change it. Dotware's own wallpapers keep the colour you have."
-                            Toggle { key: "accent.wallpaper" }
-                        }
-                        Heading { text: "LIGHT AND DARK" }
-                        Setting {
-                            name: "Mode"
-                            about: "The same as the Dark/Light button in the bell. Light mode is in beta."
-                            RowLayout {
-                                spacing: 0
-                                Repeater {
-                                    model: ["dark", "light"]
-                                    QQC2.Button {
-                                        required property string modelData
-                                        text: modelData === "dark" ? "Dark" : "Light"
-                                        checkable: true; checked: app.s.mode === modelData
-                                        enabled: app.busy === 0
-                                        onClicked: { checked = Qt.binding(() => app.s.mode === modelData); if (app.s.mode !== modelData) app.set("mode", modelData) }
-                                    }
-                                }
-                            }
-                        }
-                        Setting {
-                            id: auto
-                            visible: app.loaded && (app.s["mode.auto"] || "none") !== "none"
-                            readonly property string now: app.s["mode.auto"] || "off"
-                            readonly property bool timed: now.indexOf("-") > 0
-                            name: "Switch by itself"
-                            about: (now === "sun" ? "Light from sunrise and dark from sunset, for the city your clock shows the weather of (or where Plasma thinks you are)." : timed ? "Light between these times, and dark the rest of the day." : "Light by day and dark by night.")
-                                   + (now === "off" ? "" : " Plasma does the switching, once you've paused for a few seconds. Night Light uses the same times. Picking Dark or Light yourself turns this off.")
-                            QQC2.ComboBox {
-                                readonly property var values: ["off", "sun", "07:00-19:00"]
-                                model: ["Off", "At sunrise and sunset", "At set times"]; implicitWidth: 220
-                                currentIndex: auto.timed ? 2 : Math.max(0, values.indexOf(auto.now))
-                                enabled: app.busy === 0
-                                onActivated: i => app.set("mode.auto", values[i])
-                            }
-                        }
-                        Setting {
-                            visible: auto.visible && auto.timed
-                            name: "Light from, dark from"
-                            RowLayout {
-                                component Clock: QQC2.SpinBox {      // in steps of a quarter of an hour
-                                    property int part
-                                    implicitWidth: 110; from: 1 + part; to: 94 + part
-                                    value: { var t = (auto.now.split("-")[part] || "0:0").split(":"); return Number(t[0]) * 4 + Math.floor(Number(t[1]) / 15) }
-                                    textFromValue: v => String(Math.floor(v / 4)).padStart(2, "0") + ":" + String(v % 4 * 15).padStart(2, "0")
-                                    enabled: app.busy === 0
-                                    // light stays before dark. (Not as each other's from and to: those cut a time that loads before the other one has)
-                                    onValueModified: { while (dayAt.value >= nightAt.value) part ? increase() : decrease(); timesApply.restart() }
-                                }
-                                Clock { id: dayAt; part: 0 }
-                                Clock { id: nightAt; part: 1 }
-                                Timer { id: timesApply; interval: 900; onTriggered: app.set("mode.auto", dayAt.textFromValue(dayAt.value) + "-" + dayAt.textFromValue(nightAt.value)) }
-                            }
-                        }
-                        Heading { text: "APPS THAT MATCH"; visible: matchHint.visible }
-                        Hint { id: matchHint; visible: apps.shown > 0; text: "On: the app follows Dotware's accent colour and light or dark. Off: Dotware leaves its colours alone, and yours are back." }
-                        Repeater {
-                            id: apps
-                            readonly property int shown: model.filter(a => app.s["match." + a[0]] !== undefined).length
-                            model: [["kitty", "kitty"], ["ghostty", "Ghostty"], ["konsole", "Konsole", "The \"Framework Dots\" profile."], ["alacritty", "Alacritty"], ["fish", "fish", "Its colours and the Dotware prompt."],
-                                    ["btop", "btop"], ["bat", "bat"], ["delta", "delta", "Its whole Dotware file."], ["lazygit", "lazygit", "Its whole Dotware file."], ["eza", "eza"], ["micro", "micro"], ["nvim", "Neovim"],
-                                    ["floorp", "Floorp and Firefox", "The whole browser theme. Restart the browser to see it."]]
                             Setting {
-                                required property var modelData
-                                visible: app.s["match." + modelData[0]] !== undefined
-                                name: modelData[1]; about: modelData[2] || ""
-                                Toggle { key: "match." + parent.parent.modelData[0] }
+                                name: "Any other colour"
+                                about: "Type it as #rrggbb, or pick it from a colour window. Very dark colours are lightened so you can see them on black."
+                                RowLayout {
+                                    Layout.topMargin: 2
+                                    QQC2.TextField {
+                                        id: hex; placeholderText: "#39ff14"; implicitWidth: 110
+                                        text: app.s.accent || ""
+                                        validator: RegularExpressionValidator { regularExpression: /#?[0-9a-fA-F]{0,6}/ }
+                                        onAccepted: apply.clicked()
+                                    }
+                                    QQC2.Button {
+                                        id: apply; text: "Use"; enabled: app.busy === 0 && /^#?[0-9a-fA-F]{6}$/.test(hex.text)
+                                        onClicked: app.set("accent", hex.text.charAt(0) === "#" ? hex.text : "#" + hex.text)
+                                    }
+                                    DotButton {
+                                        label: "Pick…"; glyph: app.glyphs.picker; enabled: app.busy === 0
+                                        onClicked: app.run("kdialog --title 'Accent colour' --getcolor --default '" + (app.s.accent || "#f3531a") + "'", (code, out) => {
+                                            var h = out.trim(); if (code === 0 && /^#[0-9a-fA-F]{6}$/.test(h)) app.set("accent", h) })
+                                    }
+                                    QQC2.Button { text: "Reset"; enabled: app.busy === 0; onClicked: app.set("accent", "reset") }
+                                }
+                            }
+                            Setting {
+                                name: "Match my wallpaper"
+                                about: "With your own picture, video, web page or scene, the accent takes a colour that stands out in it and follows when it changes. Black-and-white ones and Dotware's own leave your colour alone."
+                                Toggle { key: "accent.wallpaper" }
                             }
                         }
-                        Heading { text: "IN PLASMA'S SETTINGS" }
-                        PlasmaPage { name: "Global Theme"; about: "Dotware and Dotware Light are here too (leave the layout option unticked)."; kcmName: "kcm_lookandfeel" }
-                        PlasmaPage { name: "Fonts"; about: "Space Mono everywhere, as set by the installer."; kcmName: "kcm_fonts" }
-                        PlasmaPage { name: "Icons"; about: "Nothing Dots."; kcmName: "kcm_icons" }
-                        PlasmaPage { name: "Pointer"; about: "The dotted pointer."; kcmName: "kcm_cursortheme" }
+                        Section {
+                            title: "Light and dark"
+                            Setting {
+                                name: "Mode"
+                                about: "The same as the Dark/Light button in the bell. Light mode is in beta."
+                                Choice {
+                                    names: ["Dark", "Light"]; current: ["dark", "light"].indexOf(app.s.mode)
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("mode", ["dark", "light"][i])
+                                }
+                            }
+                            Setting {
+                                id: auto
+                                shown: app.loaded && (app.s["mode.auto"] || "none") !== "none"
+                                readonly property string now: app.s["mode.auto"] || "off"
+                                readonly property bool timed: now.indexOf("-") > 0
+                                name: "Switch by itself"
+                                about: "<b>With the sun</b>: light from sunrise, dark from sunset, for the city your clock shows the weather of (or where Plasma thinks you are). <b>Set times</b>: light between two times you pick. Plasma switches once you've paused a few seconds, and Night Light uses the same times."
+                                info: now === "off" ? "" : "Picking Dark or Light yourself turns this off."
+                                Choice {
+                                    names: ["Off", "With the sun", "Set times"]
+                                    current: auto.timed ? 2 : Math.max(0, ["off", "sun"].indexOf(auto.now))
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("mode.auto", ["off", "sun", "07:00-19:00"][i])
+                                }
+                            }
+                            Setting {
+                                shown: auto.shown && auto.timed
+                                name: "Light from, dark from"
+                                RowLayout {
+                                    component Clock: QQC2.SpinBox {      // in steps of a quarter of an hour
+                                        property int part
+                                        implicitWidth: 110; from: 1 + part; to: 94 + part
+                                        value: { var t = (auto.now.split("-")[part] || "0:0").split(":"); return Number(t[0]) * 4 + Math.floor(Number(t[1]) / 15) }
+                                        textFromValue: v => String(Math.floor(v / 4)).padStart(2, "0") + ":" + String(v % 4 * 15).padStart(2, "0")
+                                        enabled: app.busy === 0
+                                        // light stays before dark. (Not as each other's from and to: those cut a time that loads before the other one has)
+                                        onValueModified: { while (dayAt.value >= nightAt.value) part ? increase() : decrease(); timesApply.restart() }
+                                    }
+                                    Clock { id: dayAt; part: 0 }
+                                    Clock { id: nightAt; part: 1 }
+                                    Timer { id: timesApply; interval: 900; onTriggered: app.set("mode.auto", dayAt.textFromValue(dayAt.value) + "-" + dayAt.textFromValue(nightAt.value)) }
+                                }
+                            }
+                        }
+                        Section {
+                            title: "Apps that match"
+                            about: "On: the app follows Dotware's accent colour and light or dark. Off: Dotware leaves its colours alone, and yours are back."
+                            Repeater {
+                                model: [["kitty", "kitty"], ["ghostty", "Ghostty"], ["konsole", "Konsole", "The \"Framework Dots\" profile."], ["alacritty", "Alacritty"], ["fish", "fish", "Its colours and the Dotware prompt."],
+                                        ["btop", "btop"], ["bat", "bat"], ["delta", "delta", "Its whole Dotware file."], ["lazygit", "lazygit", "Its whole Dotware file."], ["eza", "eza"], ["micro", "micro"], ["nvim", "Neovim"],
+                                        ["floorp", "Floorp and Firefox", "The whole browser theme. Restart the browser to see it."]]
+                                Setting {
+                                    required property var modelData
+                                    shown: app.s["match." + modelData[0]] !== undefined
+                                    name: modelData[1]; about: modelData[2] || ""
+                                    Toggle { key: "match." + parent.parent.modelData[0] }
+                                }
+                            }
+                        }
+                        Section {
+                            title: "In Plasma's settings"
+                            PlasmaPage { name: "Global Theme"; about: "Dotware and Dotware Light are here too (leave the layout option unticked)."; kcmName: "kcm_lookandfeel" }
+                            PlasmaPage { name: "Fonts"; about: "Space Mono everywhere, as set by the installer."; kcmName: "kcm_fonts" }
+                            PlasmaPage { name: "Icons"; about: "Nothing Dots."; kcmName: "kcm_icons" }
+                            PlasmaPage { name: "Pointer"; about: "The dotted pointer."; kcmName: "kcm_cursortheme" }
+                        }
                     }
 
-                    // ---------------- Desktop ----------------
+                    // ---------------- Wallpaper ----------------
                     Page {
-                        title: "Desktop"
-                        Heading { text: "SIZE" }
-                        Setting {
-                            name: "Everything on screen"
-                            about: "Raises KDE's display scaling a step or two: the bar, widgets, pop-ups and your apps."
-                            QQC2.ComboBox {
-                                readonly property var values: ["normal", "large", "larger"]
-                                model: ["Normal", "Large", "Larger"]; implicitWidth: 220
-                                currentIndex: Math.max(0, values.indexOf(app.s.size || "normal"))
-                                enabled: app.loaded && app.busy === 0
-                                onActivated: i => app.set("size", values[i])
-                            }
-                        }
-                        Heading { text: "WALLPAPER" }
-                        Setting {
-                            visible: app.screensNow.length > 1; name: "Screen"
-                            about: app.wallScreen >= 0 ? "What you choose below is for this screen only."
-                                 : app.s["screens.differ"] === "on" ? "Your screens have different wallpapers now. What you choose below goes to all of them." : "Pick one to give it a wallpaper of its own."
-                            QQC2.ComboBox {
-                                model: ["All screens"].concat(app.screensNow.map(c => c.name)); implicitWidth: 220
-                                currentIndex: 1 + app.screensNow.findIndex(c => c.n === app.wallScreen); enabled: app.busy === 0
-                                onActivated: i => { app.wallScreen = i < 1 ? -1 : app.screensNow[i - 1].n; app.refresh() }
-                            }
-                        }
-                        Setting {
-                            name: "Wallpaper"
-                            about: app.s.wallpaper === "other" ? "Something else is on the desktop now." : app.wallScreen >= 0 ? "" : "On every screen."
-                            QQC2.ComboBox {
-                                readonly property var values: ["dots", "video", "web", "scene", "picture"]
-                                model: ["Moving dots", "My video", "Web page", "Scene", "Black hole picture"]; implicitWidth: 220
-                                currentIndex: values.indexOf(app.s.wallpaper)
-                                displayText: currentIndex < 0 ? "Choose…" : currentText
-                                enabled: app.busy === 0
-                                onActivated: i => {
-                                    var has = app.filmKeys[values[i]]
-                                    if (!has || app.s[has]) app.setFilm("wallpaper", values[i])
-                                    else { currentIndex = Qt.binding(() => values.indexOf(app.s.wallpaper)); app.pickFilm(values[i]) }       // none yet: choose one first
+                        id: wallPage
+                        title: "Wallpaper"
+                        Group {
+                            id: hero
+                            shown: app.loaded && app.hit("wallpaper preview change favourite next settings " + (app.s["wp.Title"] || ""))
+                            readonly property bool live: shown
+                            readonly property string file: app.film ? app.s["wp.Preview"] || "" : ""
+                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life" })
+                            readonly property int cost: app.webPage ? Number(app.s["wp.WebCost"] || -1) : -1
+                            spacing: 8
+                            GridLayout {
+                                Layout.fillWidth: true; columnSpacing: 18; rowSpacing: 10
+                                columns: width >= 420 ? 2 : 1
+                                Rectangle {
+                                    Layout.preferredWidth: parent.columns === 2 ? Math.round(parent.width * 0.52) : parent.width
+                                    Layout.preferredHeight: Math.round(Layout.preferredWidth * 0.6)
+                                    radius: 8; color: "#0c0c0c"
+                                    Image {
+                                        id: shot
+                                        anchors.fill: parent; source: app.link(hero.file); sourceSize.width: 720
+                                        fillMode: Image.PreserveAspectCrop; asynchronous: true; clip: true
+                                        Accessible.role: Accessible.Graphic; Accessible.name: "Preview of the wallpaper"
+                                    }
+                                    // no picture of its own: a still in dots, in your accent colour
+                                    LookPicture {
+                                        anchors.fill: parent; visible: shot.status !== Image.Ready
+                                        set: ({ wallpaper: app.film ? app.s.wallpaper : "dots", mode: "dark", accent: String(app.accent), "wp.Pattern": app.s.wallpaper === "dots" ? app.s["wp.Pattern"] || "blackhole" : "blackhole" })
+                                    }
                                 }
-                            }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
-                            visible: app.film
-                            Setting {
-                                name: app.scene ? "Scene" : app.webPage ? "Web page" : "Video"; about: app.plain(app.s["wp.Title"] || "")
-                                Row {
-                                    spacing: 8
-                                    DotButton { visible: app.optRows.length > 0; label: "Settings"; onClicked: optBox.open() }
-                                    DotButton { label: "Change"; glyph: app.glyphs.folder; enabled: app.busy === 0; onClicked: app.pickFilm(app.s.wallpaper) }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 4
+                                    QQC2.Label {
+                                        Layout.fillWidth: true; Layout.preferredWidth: 1; font.pixelSize: 17; font.bold: true; textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                                        text: app.film ? app.s["wp.Title"] || app.shownFile.split("/").pop()
+                                            : app.s.wallpaper === "dots" ? hero.patterns[app.s["wp.Pattern"] || "blackhole"] || "Moving dots"
+                                            : app.s.wallpaper === "picture" ? "Black hole picture" : app.s.wallpaper === "other" ? "Not one of Dotware's" : ""
+                                    }
+                                    QQC2.Label {
+                                        Layout.fillWidth: true; Layout.preferredWidth: 1; wrapMode: Text.Wrap; opacity: 0.65; Layout.bottomMargin: 8
+                                        text: (({ dots: "Moving dots", video: "Video", web: "Web page", scene: "Scene", picture: "Picture", other: "Something else" })[app.s.wallpaper] || "")
+                                              + (app.screensNow.length < 2 ? "" : app.wallScreen >= 0 ? ", on this screen" : app.s["screens.differ"] === "on" ? ", on this screen (they differ)" : ", on every screen")
+                                    }
+                                    Flow {
+                                        Layout.fillWidth: true; spacing: 8
+                                        DotButton { visible: app.film; label: "Change"; glyph: app.glyphs.folder; enabled: app.busy === 0; onClicked: app.pickFilm(app.s.wallpaper) }
+                                        DotButton {
+                                            readonly property bool lit: app.isFav(app.shownFile)
+                                            visible: app.film && app.s.shuffle !== undefined && app.shownFile !== ""
+                                            label: "Favourite"; glyph: app.glyphs.star; glyphColor: lit ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.45)
+                                            Accessible.name: lit ? "Remove from favourites" : "Add to favourites"
+                                            QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: Accessible.name
+                                            onClicked: app.toggleFav({ kind: app.s.wallpaper, title: app.s["wp.Title"] || app.shownFile.split("/").pop(), file: app.shownFile, preview: app.s["wp.Preview"] || "" })
+                                        }
+                                        DotButton { visible: app.film && app.s.shuffle !== undefined; label: "Next"; enabled: app.busy === 0 && app.favCount >= 2; onClicked: app.shuffleNext() }
+                                        DotButton { visible: app.film && app.optRows.length > 0; label: "Settings"; onClicked: optBox.open() }
+                                    }
                                 }
                             }
                             QQC2.Label {
-                                visible: (app.s["wp.VideoError"] || "") !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.bad
+                                visible: app.film && (app.s["wp.VideoError"] || "") !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.bad
                                 text: app.s["wp.VideoError"] === "missing" ? "That file isn't there any more, so the dots are showing. It comes back by itself if the file does."
                                     : app.webPage ? "This " + app.filmName + " can't be shown, so the dots are showing. Try another one." : "This video can't be played, so the dots are showing. The file may be damaged, or have only sound. Try another one."
                             }
                             RowLayout {
-                                visible: app.s.paused === "on" && !app.s["wp.VideoError"]; Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
+                                visible: app.film && app.s.paused === "on" && !app.s["wp.VideoError"]; Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
                                 QQC2.Label {
                                     Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.warn
                                     text: "Paused, because you're on battery. It plays again when you plug in."
@@ -1137,56 +1330,78 @@ QQC2.ApplicationWindow {
                                 Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.warn
                                 text: "This page isn't showing anything yet. " + (app.optRows.length > 0 ? "Some start with every part switched off: open Settings and turn one on. Others wait for music." : "It may be waiting for music, or need the internet.")
                             }
-                            Setting {
-                                name: "Look"; about: "Drawn in dots, it matches the rest of the theme."
-                                QQC2.ComboBox {
-                                    readonly property var values: ["plain", "dots"]
-                                    model: ["As it is", "Drawn in dots"]; implicitWidth: 220
-                                    currentIndex: Math.max(0, values.indexOf(app.s["wp.VideoLook"])); enabled: app.busy === 0
-                                    onActivated: i => app.set("wp.VideoLook", values[i])
-                                }
-                            }
-                            Setting {
-                                name: "Dot colours"; visible: app.s["wp.VideoLook"] === "dots"
-                                QQC2.ComboBox {
-                                    readonly property var values: ["accent", "own"]
-                                    model: ["Your accent colour", "The " + app.filmName + "'s own"]; implicitWidth: 220
-                                    currentIndex: Math.max(0, values.indexOf(app.s["wp.VideoColour"])); enabled: app.busy === 0
-                                    onActivated: i => app.set("wp.VideoColour", values[i])
-                                }
-                            }
-                            Setting { name: "Sound"; about: "Plays the " + app.filmName + "'s own sound, if it has any."; Toggle { key: app.webPage ? "wp.WebSound" : "wp.VideoSound" } }
-                            Setting {
-                                visible: app.webPage && !app.scene; name: "Use the internet"
-                                about: "Off, the page only gets its own files. Some need this to look right. Turn it on only for pages you trust: it's someone else's code, running on your computer."
-                                Toggle { key: "wp.WebOnline" }
-                            }
-                            Setting {
-                                visible: app.webPage; name: "Frames per second"
-                                readonly property int cost: Number(app.s["wp.WebCost"] || -1)
-                                about: cost < 0 ? "Fewer save battery. What this " + app.filmName + " costs shows here after about a minute."
-                                     : cost < 15 ? "Fewer save battery. This " + app.filmName + " is light: about " + cost + "% of one processor core."
-                                     : cost < 50 ? "Fewer save battery. This " + app.filmName + " uses about " + cost + "% of one processor core."
-                                     : "<b>This " + app.filmName + " is heavy: about " + cost + "% of one processor core.</b> It will drain the battery and may spin up the fan. Fewer frames can help."
-                                QQC2.SpinBox {
-                                    from: 10; to: 60; stepSize: 5; editable: true
-                                    value: Number(app.s["wp.WebFps"] || 30); enabled: app.busy === 0
-                                    onValueModified: webFpsApply.restart()
-                                    Timer { id: webFpsApply; interval: 600; onTriggered: app.set("wp.WebFps", parent.value) }
-                                }
-                            }
-                            Setting { name: "Pause on battery"; about: (app.webPage ? (app.scene ? "Scenes" : "Web pages") + " can use a lot of power." : "Videos use more power than the dots.") + " They always pause behind windows that cover the desktop, and while the screen is locked."; Toggle { key: app.webPage ? "wp.WebPauseBattery" : "wp.VideoPauseBattery" } }
-                            Setting {
-                                visible: app.webPage && app.s["wp.WebPauseBattery"] === "off"; name: "Fewer frames on battery"
-                                about: "At most 15 a second while unplugged. The cost shown above is measured while plugged in."
-                                Toggle { key: "wp.WebSlowBattery" }
+                            QQC2.Label {
+                                visible: hero.cost >= 50; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.warn; textFormat: Text.StyledText
+                                text: "<b>This " + app.filmName + " is heavy: about " + hero.cost + "% of one processor core.</b> It will drain the battery and may spin up the fan. Fewer frames can help."
                             }
                         }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
-                            visible: app.s.wallpaper === "dots" || app.film
+                        Section {
+                            title: "Wallpaper"
                             Setting {
-                                name: "Pattern"; visible: app.s.wallpaper === "dots"
+                                shown: app.screensNow.length > 1; name: "Screen"
+                                about: "Pick one screen to give it a wallpaper of its own."
+                                info: app.wallScreen >= 0 ? "What you choose below is for this screen only."
+                                    : app.s["screens.differ"] === "on" ? "Your screens have different wallpapers now. What you choose below goes to all of them." : ""
+                                QQC2.ComboBox {
+                                    model: ["All screens"].concat(app.screensNow.map(c => c.name)); implicitWidth: 220
+                                    currentIndex: 1 + app.screensNow.findIndex(c => c.n === app.wallScreen); enabled: app.busy === 0
+                                    onActivated: i => { app.wallScreen = i < 1 ? -1 : app.screensNow[i - 1].n; app.refresh() }
+                                }
+                            }
+                            Setting {
+                                name: "Kind of wallpaper"; also: "wallpaper moving dots video web page scene black hole picture"
+                                warn: app.s.wallpaper === "other" ? "Something else is on the desktop now." : ""
+                                QQC2.ComboBox {
+                                    readonly property var values: ["dots", "video", "web", "scene", "picture"]
+                                    model: ["Moving dots", "My video", "Web page", "Scene", "Black hole picture"]; implicitWidth: 220
+                                    currentIndex: values.indexOf(app.s.wallpaper)
+                                    displayText: currentIndex < 0 ? "Choose…" : currentText
+                                    enabled: app.busy === 0
+                                    onActivated: i => {
+                                        var has = app.filmKeys[values[i]]
+                                        if (!has || app.s[has]) app.setFilm("wallpaper", values[i])
+                                        else { currentIndex = Qt.binding(() => values.indexOf(app.s.wallpaper)); app.pickFilm(values[i]) }       // none yet: choose one first
+                                    }
+                                }
+                            }
+                        }
+                        Section {
+                            title: "Shuffle"
+                            Setting {
+                                id: shuf
+                                readonly property bool enough: app.favCount >= 2
+                                shown: app.s.shuffle !== undefined && (app.film || app.favs.length > 0 || app.s.shuffle !== "off")
+                                name: "Change by itself"; also: "shuffle favourites"
+                                about: "Goes through your favourites in random order, each once before one repeats." + (app.screensNow.length > 1 ? " On every screen." : "")
+                                info: (enough ? "" : app.favCount === 1 ? "You have one favourite. Star one more to shuffle between them." : "Star at least two wallpapers first, to shuffle between them.")
+                                      + (app.s.shuffle !== "off" && !app.film ? " It waits while the dots or a picture are on the desktop." : "")
+                                QQC2.ComboBox {
+                                    readonly property var values: ["off", "30min", "hour", "day"]
+                                    model: ["Off", "Every 30 minutes", "Every hour", "Every day"]; implicitWidth: 210
+                                    Accessible.name: "Shuffle"
+                                    currentIndex: Math.max(0, values.indexOf(app.s.shuffle))
+                                    enabled: app.busy === 0 && (shuf.enough || app.s.shuffle !== "off")
+                                    onActivated: i => app.set("shuffle", values[i])
+                                }
+                            }
+                            Setting {
+                                shown: app.s.shuffle !== undefined && app.favs.length > 0
+                                name: "Favourites"; info: app.favCount + " saved"
+                                DotButton { label: "Show"; glyph: app.glyphs.star; Accessible.name: "Favourites"; onClicked: app.pickFilm("fav") }
+                            }
+                            Setting {
+                                shown: app.loaded && app.s["wallpaper.modes"] !== undefined
+                                name: "Day and night"
+                                about: "Light mode and dark mode each keep their own wallpaper. What you choose while in one belongs to it."
+                                Toggle { key: "wallpaper.modes" }
+                            }
+                        }
+                        Section {
+                            title: "Picture"
+                            shown: app.s.wallpaper === "dots" || app.film
+                            about: app.film ? "Look, brightness, sound and the like are remembered for this " + app.filmName + " only." : ""
+                            Setting {
+                                shown: app.s.wallpaper === "dots"; name: "Pattern"
                                 QQC2.ComboBox {
                                     id: pat
                                     readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life"]
@@ -1197,7 +1412,78 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                name: "Frames per second"; visible: app.s.wallpaper === "dots"; about: "Fewer save battery."
+                                shown: app.film; name: "Look"; about: "Drawn in dots, it matches the rest of the theme."
+                                Choice {
+                                    names: ["As it is", "Drawn in dots"]; current: Math.max(0, ["plain", "dots"].indexOf(app.s["wp.VideoLook"]))
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.VideoLook", ["plain", "dots"][i])
+                                }
+                            }
+                            Setting {
+                                shown: app.film && app.s["wp.VideoLook"] === "dots"; name: "Dot colours"
+                                Choice {
+                                    names: ["Your accent", "Its own"]; current: Math.max(0, ["accent", "own"].indexOf(app.s["wp.VideoColour"]))
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.VideoColour", ["accent", "own"][i])
+                                }
+                            }
+                            Setting {
+                                shown: app.film && !app.webPage; name: "Fit"; about: "For a video that isn't your screen's shape: fill the screen, show all of it, or stretch."
+                                Choice {
+                                    names: ["Fill", "Show all", "Stretch"]; current: Math.max(0, ["fill", "fit", "stretch"].indexOf(app.s["wp.VideoFit"]))
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.VideoFit", ["fill", "fit", "stretch"][i])
+                                }
+                            }
+                            Setting {
+                                shown: app.film && !app.webPage && (app.s["wp.VideoFit"] || "fill") === "fill"; name: "Keep"; about: "The part that stays when the edges are cut off."
+                                QQC2.ComboBox {
+                                    readonly property var values: ["middle", "top", "bottom", "left", "right"]
+                                    model: ["Middle", "Top", "Bottom", "Left", "Right"]; implicitWidth: 160
+                                    currentIndex: Math.max(0, values.indexOf(app.s["wp.VideoKeep"])); enabled: app.busy === 0
+                                    onActivated: i => app.set("wp.VideoKeep", values[i])
+                                }
+                            }
+                            Setting {
+                                shown: !app.webPage; name: "Speed"; info: Math.round(sp.value) + "%"
+                                QQC2.Slider {
+                                    id: sp; from: 25; to: 200; stepSize: 5; implicitWidth: 220
+                                    value: Number(app.s["wp.Speed"] || 100); enabled: app.busy === 0
+                                    onPressedChanged: if (!pressed) app.set("wp.Speed", Math.round(value))
+                                }
+                            }
+                            Setting {
+                                name: "Brightness"; info: Math.round(br.value) + "%"
+                                QQC2.Slider {
+                                    id: br; from: 40; to: app.film && app.s["wp.VideoLook"] !== "dots" ? 100 : 250; stepSize: 5; implicitWidth: 220
+                                    value: Number(app.s["wp.Brightness"] || 100); enabled: app.busy === 0
+                                    onPressedChanged: if (!pressed) app.set("wp.Brightness", Math.round(value))
+                                }
+                            }
+                            Setting { shown: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
+                        }
+                        Section {
+                            title: "Sound and music"
+                            shown: app.s.wallpaper === "dots" || app.film
+                            Setting { shown: app.film; name: "Sound"; about: "Plays the " + app.filmName + "'s own sound, if it has any."; Toggle { key: app.webPage ? "wp.WebSound" : "wp.VideoSound" } }
+                            Setting { shown: app.s.wallpaper === "dots" || app.webPage; name: "Move with the beat"; about: app.webPage ? "Lets " + app.filmName + "s made for it hear how loud the music is." : "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
+                            Setting {
+                                shown: app.webPage; name: "Show the song playing"
+                                readonly property bool shut: !app.scene && app.s["wp.WebOnline"] === "on"
+                                about: "Tells " + app.filmName + "s made for it the title, artist and cover."
+                                warn: shut ? "Not while this page may use the internet: it could pass on what you listen to." : ""
+                                Toggle { key: "wp.WebSong"; enabled: !parent.parent.shut && app.busy === 0 }
+                            }
+                            Setting { name: "Lyrics"; about: "The playing song's words, drawn on the wallpaper beside the boards. More in the wallpaper's own settings (right-click the desktop)."; Toggle { key: "wp.Lyrics" } }
+                        }
+                        Section {
+                            title: "Battery and games"; fold: true
+                            shown: app.s.wallpaper === "dots" || app.film
+                            now: app.s.wallpaper === "dots" ? (app.s["wp.Fps"] || 20) + " frames" + (app.on("wp.PauseBattery") ? ", pauses on battery" : "")
+                               : !app.webPage ? (app.on("wp.VideoPauseBattery") ? "Pauses on battery" : "Plays on battery")
+                               : (app.s["wp.WebFps"] || 30) + " frames" + (app.on("wp.WebPauseBattery") ? ", pauses on battery" : app.on("wp.WebSlowBattery") ? ", 15 on battery" : "")
+                            Setting {
+                                shown: app.s.wallpaper === "dots"; name: "Frames per second"; about: "Fewer save battery."
                                 QQC2.SpinBox {
                                     from: 10; to: 60; stepSize: 5; editable: true
                                     value: Number(app.s["wp.Fps"] || 20); enabled: app.busy === 0
@@ -1206,227 +1492,529 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                name: "Speed"; visible: !app.webPage; about: Math.round(sp.value) + "%"
-                                QQC2.Slider {
-                                    id: sp; from: 25; to: 200; stepSize: 5; implicitWidth: 220
-                                    value: Number(app.s["wp.Speed"] || 100); enabled: app.busy === 0
-                                    onPressedChanged: if (!pressed) app.set("wp.Speed", Math.round(value))
+                                shown: app.webPage; name: "Frames per second"
+                                readonly property int cost: Number(app.s["wp.WebCost"] || -1)
+                                about: "Fewer save battery."
+                                info: cost < 0 ? "What this " + app.filmName + " costs shows here after about a minute."
+                                    : cost < 15 ? "This " + app.filmName + " is light: about " + cost + "% of one processor core."
+                                    : cost < 50 ? "This " + app.filmName + " uses about " + cost + "% of one processor core." : ""
+                                warn: cost >= 50 ? "Heavy: about " + cost + "% of one processor core." : ""
+                                QQC2.SpinBox {
+                                    from: 10; to: 60; stepSize: 5; editable: true
+                                    value: Number(app.s["wp.WebFps"] || 30); enabled: app.busy === 0
+                                    onValueModified: webFpsApply.restart()
+                                    Timer { id: webFpsApply; interval: 600; onTriggered: app.set("wp.WebFps", parent.value) }
+                                }
+                            }
+                            Setting { shown: app.s.wallpaper === "dots"; name: "Pause on battery"; about: "It always pauses behind windows that cover the desktop."; Toggle { key: "wp.PauseBattery" } }
+                            Setting { shown: app.film; name: "Pause on battery"; about: (app.webPage ? (app.scene ? "Scenes" : "Web pages") + " can use a lot of power." : "Videos use more power than the dots.") + " They always pause behind windows that cover the desktop, and while the screen is locked."; Toggle { key: app.webPage ? "wp.WebPauseBattery" : "wp.VideoPauseBattery" } }
+                            Setting {
+                                shown: app.webPage && app.s["wp.WebPauseBattery"] === "off"; name: "Fewer frames on battery"
+                                about: "At most 15 a second while unplugged. The cost shown above is measured while plugged in."
+                                Toggle { key: "wp.WebSlowBattery" }
+                            }
+                            Setting { name: "Pause while a game is full screen"; about: "On every screen, so the game gets the power. Turn it off to keep another screen's wallpaper playing."; Toggle { key: "wp.PauseGame" } }
+                        }
+                        Section {
+                            title: "Mouse and internet"; fold: true
+                            shown: app.webPage
+                            now: "Mouse " + (app.on("wp.ReactPointer") ? "on" : "off") + (app.scene ? "" : ", internet " + (app.on("wp.WebOnline") ? "on" : "off"))
+                            Setting { name: "Follow the mouse"; about: "Tells the " + app.filmName + " where your pointer is over the desktop, for the ones made to react to it. Clicks on empty desktop reach it too."; Toggle { key: "wp.ReactPointer" } }
+                            Setting {
+                                shown: !app.scene; name: "Use the internet"
+                                about: "Off, the page only gets its own files. Some need this to look right."
+                                warn: "Only turn this on for pages you trust: it's someone else's code, running on your computer."
+                                Toggle { key: "wp.WebOnline" }
+                            }
+                        }
+                    }
+
+                    // ---------------- Windows ----------------
+                    Page {
+                        title: "Windows"
+                        Section {
+                            title: "Size"
+                            Setting {
+                                name: "Everything on screen"
+                                about: "Raises KDE's display scaling a step or two: the bar, widgets, pop-ups and your apps."
+                                Choice {
+                                    names: ["Normal", "Large", "Larger"]; current: Math.max(0, ["normal", "large", "larger"].indexOf(app.s.size || "normal"))
+                                    enabled: app.loaded && app.busy === 0
+                                    onPicked: i => app.set("size", ["normal", "large", "larger"][i])
+                                }
+                            }
+                        }
+                        Section {
+                            title: "Window glow"
+                            Setting {
+                                name: "Glow around the window you're using"
+                                about: "A band of dots in your accent colour. It flies over when you switch windows, follows a window you drag, and fills up while the Focus Timer runs. About half a watt."
+                                Toggle { key: "glow" }
+                            }
+                            Setting {
+                                name: "Updates per second"
+                                about: "How often the settled glow redraws its ripple. Fewer save battery; it still moves smoothly when it flies or follows a window."
+                                enabled: app.on("glow")
+                                QQC2.SpinBox {
+                                    from: 1; to: 10; editable: true
+                                    value: Number(app.s["glow.fps"] || 2)
+                                    enabled: app.loaded && app.busy === 0
+                                    onValueModified: glowFpsApply.restart()
+                                    Timer { id: glowFpsApply; interval: 600; onTriggered: app.set("glow.fps", parent.value) }
                                 }
                             }
                             Setting {
-                                name: "Brightness"; about: Math.round(br.value) + "%"
-                                QQC2.Slider {
-                                    id: br; from: 40; to: app.film && app.s["wp.VideoLook"] !== "dots" ? 100 : 250; stepSize: 5; implicitWidth: 220
-                                    value: Number(app.s["wp.Brightness"] || 100); enabled: app.busy === 0
-                                    onPressedChanged: if (!pressed) app.set("wp.Brightness", Math.round(value))
+                                name: "Pulse to music"
+                                about: "While music plays, the band swells with each beat. It listens to the sound going to your speakers, on this computer only. Costs up to about 1 W."
+                                enabled: app.on("glow")
+                                Choice {
+                                    names: ["Off", "On", "Plugged in"]; current: Math.max(0, ["off", "on", "ac"].indexOf(app.s["glow.beat"] || "off"))
+                                    enabled: app.loaded && app.busy === 0
+                                    onPicked: i => app.set("glow.beat", ["off", "on", "ac"][i])
                                 }
                             }
-                            Setting { visible: app.s.wallpaper === "dots"; name: "Pause on battery"; about: "It always pauses behind windows that cover the desktop."; Toggle { key: "wp.PauseBattery" } }
-                            Setting { visible: app.webPage; name: "Follow the mouse"; about: "Tells the " + app.filmName + " where your pointer is over the desktop, for the ones made to react to it. Clicks on empty desktop reach it too."; Toggle { key: "wp.ReactPointer" } }
-                            Setting { visible: app.s.wallpaper === "dots" || app.webPage; name: "Move with the beat"; about: app.webPage ? "Lets " + app.filmName + "s made for it hear how loud the music is." : "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
+                        }
+                        Section {
+                            title: "Gaps"
                             Setting {
-                                visible: app.webPage; name: "Show the song playing"
-                                readonly property bool shut: !app.scene && app.s["wp.WebOnline"] === "on"
-                                about: shut ? "Not while this page may use the internet: it could pass on what you listen to." : "Tells " + app.filmName + "s made for it the title, artist and cover."
-                                Toggle { key: "wp.WebSong"; enabled: !parent.parent.shut && app.busy === 0 }
+                                name: "Gaps between tiled windows"
+                                about: "For windows you tile with Super + arrow keys, so the glow has room. Tiles you set up yourself with Super+Shift+T keep their own padding."
+                                Toggle { key: "gaps" }
                             }
-                            Setting { name: "Lyrics"; about: "The playing song's words, drawn on the wallpaper beside the boards. More options are in the wallpaper's own settings (right-click the desktop)."; Toggle { key: "wp.Lyrics" } }
-                            Setting { visible: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
-                        }
-                        Heading { text: "WIDGETS" }
-                        Setting {
-                            name: "Board style"
-                            about: app.s.boards === "none" ? "There are no Dot Boards on the desktop." : (app.s.boards === "mixed" ? "Your boards have different styles now. " : "") + "Bare is only the lit dots, Paper is dark dots on a light card, and Round makes circles (notes and the visualiser stay cards). For one board, right-click it and choose <b>Configure</b>."
-                            enabled: app.loaded && app.s.boards !== "none"
-                            QQC2.ComboBox {
-                                readonly property var values: ["card", "bare", "paper", "round"]
-                                model: ["Card", "Bare", "Paper", "Round"]
-                                currentIndex: values.indexOf(app.s.boards || "card")
-                                displayText: currentIndex < 0 ? "Mixed" : currentText
-                                enabled: app.busy === 0
-                                onActivated: i => app.set("boards", values[i])
+                            Setting {
+                                name: "Gap size"
+                                about: "In pixels."
+                                enabled: app.on("gaps")
+                                QQC2.SpinBox {
+                                    from: 0; to: 40; editable: true
+                                    value: Number(app.s.gap || 10)
+                                    enabled: app.loaded && app.busy === 0
+                                    onValueModified: gapApply.restart()
+                                    Timer { id: gapApply; interval: 600; onTriggered: app.set("gap", parent.value) }
+                                }
                             }
                         }
-                        WChoice { wkey: "w.dotweather.layout"; name: "Weather board"; about: "Its layout. Clicking the board shows the days ahead."; values: ["classic", "hours", "strip", "range", "scene", "week", "words", "tiles"]; names: ["Classic", "Hours", "Strip", "Range", "Scene", "Week", "Words", "Tiles"] }
-                        WChoice { wkey: "w.dotnotes.layout"; name: "Notes board"; about: "Its layout. Plain is just your text, with nothing to tick."; values: ["list", "receipt", "sticky", "garden", "plain"]; names: ["Checklist", "Receipt", "Sticky notes", "Garden", "Plain"] }
-                        WChoice { wkey: "w.dotsystem.layout"; name: "System board"; about: "Its layout. City and Chip draw your own processor."; values: ["city", "numbers", "dials", "chip", "small"]; names: ["City", "Numbers", "Dials", "Chip", "Small"] }
-                        WChoice { wkey: "w.dotphone.layout"; name: "Phone board"; about: "Its layout. Split has one big Ring button."; values: ["classic", "phone", "dial", "list", "split"]; names: ["Classic", "Phone", "Dial", "List", "Split"] }
-                        Setting {
-                            name: "Dense dots on every board"
-                            about: app.s.dense === "none" ? "There are no Dot Boards on the desktop." : app.s.dense === "mixed" ? "On some boards now. Four times the dots: finer dots, digits and letters." : "Four times the dots: finer dots, digits and letters."
-                            enabled: app.s.dense !== "none"
-                            Toggle { key: "dense" }
+                        Section {
+                            title: "Animations"
+                            about: "Switch one off and KDE's own animation takes its place."
+                            Setting { name: "Windows form from dots and dissolve"; about: "When they open and close."; Toggle { key: "fx.dissolve" } }
+                            Setting { name: "Minimize pours into the dock"; Toggle { key: "fx.minimize" } }
+                            Setting { name: "Maximize breaks into dots"; about: "While a window grows or shrinks."; Toggle { key: "fx.maximize" } }
+                            Setting { name: "Dot Wipe between desktops"; about: "The old windows sweep away as dots and the new ones form behind."; Toggle { key: "fx.desktops" } }
                         }
-                        Setting {
-                            name: "Dense dots in the bar"
-                            about: app.s["dense.bar"] === "mixed" ? "On in some widgets now. Finer meters, graphs and covers in the bar and its pop-ups." : "Finer meters, graphs and covers in the bar and its pop-ups."
-                            visible: app.loaded && app.s["dense.bar"] !== undefined && app.s["dense.bar"] !== "none"
-                            Toggle { key: "dense.bar" }
+                        Section {
+                            title: "Title bars and Alt+Tab"
+                            Setting { name: "Dotted Alt+Tab cards"; about: "Off: KDE's own switcher."; Toggle { key: "alttab" } }
+                            Setting { name: "Dotted title bars"; about: "Close, maximise and minimise fill red, green and yellow on hover, in GTK 4 apps and browsers too. Off: KDE's Breeze."; Toggle { key: "titlebars" } }
                         }
-                        Setting { name: "Dim other windows during focus rounds"; about: "The windows you're not using fade a little while a Focus Timer round runs, so the one you're working in stands out."; Toggle { key: "focusdim" } }
-                        Setting { name: "Quiet during focus rounds"; about: "The Focus Timer turns on Do Not Disturb while a focus round runs, and off again for the break."; Toggle { key: "quiet" } }
-                        Setting { name: "KDE's own bell in the tray"; about: "The Dotware bell does the same and more. Pop-ups appear either way."; Toggle { key: "bell" } }
-                        Steps { lines: [
-                            "<b>Add one:</b> right-click the desktop, <b>Add Widgets</b>, and search for <b>Dot</b>.",
-                            "<b>Move them:</b> right-click the desktop and choose <b>Enter Edit Mode</b>.",
-                            "<b>Each widget's own options:</b> right-click the widget and choose <b>Configure</b>."
-                        ] }
-                        Heading { text: "DOT SEARCH" }
-                        Setting {
-                            name: "Typing on the desktop opens Dot Search"
-                            about: "Instead of KRunner, which stays installed. Alt+Space opens Dot Search either way."
-                            Toggle { key: "search" }
+                        Section {
+                            title: "In Plasma's settings"
+                            PlasmaPage { name: "Alt+Tab"; about: "Other switchers and their options."; kcmName: "kcm_kwintabbox" }
+                            PlasmaPage { name: "Title bars"; about: "Other window decorations, border size, and which buttons."; kcmName: "kcm_kwindecoration" }
+                            PlasmaPage { name: "Other effects"; about: "Every desktop effect, including the ones above."; kcmName: "kcm_kwin_effects" }
                         }
-                        Setting {
-                            name: "Learns what you open"
-                            about: "What you open after typing something comes first the next time you type the same start. It stays on this computer and fades over a few weeks."
-                            QQC2.Button {
-                                text: "Forget it all"
-                                onClicked: app.run('python3 "$HOME/.local/bin/framework-dots-picks" forget', code => app.message = code === 0 ? "Dot Search forgot what you've opened." : "That didn't work.")
-                            }
-                        }
-                        Setting {
-                            name: "Slack channels and people"
-                            about: "One per line: a name, then the link from Slack's <b>Copy link</b>."
-                            DotButton {
-                                label: "Edit list"; glyph: app.glyphs.edit
-                                onClicked: app.run('f="${XDG_CONFIG_HOME:-$HOME/.config}/framework-dots/slack-links"; mkdir -p "$(dirname "$f")"; [ -e "$f" ] || printf "# name  link from Slack (Copy link)\\n" > "$f"; xdg-open "$f" >/dev/null 2>&1 &')
-                            }
-                        }
-                        Setting {
-                            name: "Phone contacts from a .vcf file"
-                            about: "For when KDE Connect can't sync them. Export them from your phone and put the file in this folder."
-                            DotButton {
-                                label: "Open folder"; glyph: app.glyphs.folder
-                                onClicked: app.run('d="$HOME/.local/share/framework-dots/contacts"; mkdir -p "$d"; xdg-open "$d" >/dev/null 2>&1 &')
-                            }
-                        }
-                        Heading { text: "WHAT DOT SEARCH DOES"; visible: app.loaded && app.s["w.dotlauncher.searchClip"] !== undefined }
-                        WSetting { wkey: "w.dotlauncher.searchFiles"; name: "All your files"; about: "Any file or folder in your home, by name. <tt>pic beach</tt>, <tt>pdf invoice</tt> or <tt>folder music</tt> shows only that kind, <tt>yesterday</tt> or <tt>pdf last month</tt> what changed then." }
-                        WSetting { wkey: "w.dotlauncher.searchInside"; name: "Inside files"; about: "<tt>in: poster</tt> finds notes, PDFs and documents with that word in them. Keys and password files are never opened." }
-                        WSetting { wkey: "w.dotlauncher.searchClip"; name: "Clipboard"; about: "<tt>clip</tt> lists what you've copied lately." }
-                        WSetting { wkey: "w.dotlauncher.searchMoney"; name: "Money"; about: "<tt>10 usd in eur</tt>. The only one that goes online: it fetches the European Central Bank's daily rates when you type money." }
-                        WSetting { wkey: "w.dotlauncher.searchAnswers"; name: "Quick answers"; about: "<tt>ip</tt>, <tt>disk</tt>, <tt>uptime</tt>, <tt>battery</tt>, <tt>memory</tt>, <tt>cpu</tt>, <tt>version</tt>, <tt>wifi</tt>." }
-                        WSetting { wkey: "w.dotlauncher.searchQuit"; name: "Quit programs"; about: "<tt>quit firefox</tt> asks it to close." }
-                        WSetting { wkey: "w.dotlauncher.searchWindows"; name: "Open windows"; about: "<tt>win</tt> lists the windows on every desktop." }
-                        WSetting { wkey: "w.dotlauncher.searchTimers"; name: "Timers"; about: "<tt>timer 10m tea</tt>, <tt>focus</tt>, <tt>stopwatch</tt> on the Focus Timer." }
-                        WSetting { wkey: "w.dotlauncher.searchLooks"; name: "Looks"; about: "<tt>look night</tt> switches to a look you saved." }
-                        WSetting { wkey: "w.dotlauncher.searchQuiet"; name: "Do Not Disturb"; about: "<tt>quiet 1h</tt>, <tt>quiet until 3pm</tt>." }
-                        WSetting { wkey: "w.dotlauncher.searchContacts"; name: "Phone contacts"; about: "<tt>call</tt> and <tt>text</tt>, through KDE Connect." }
-                        WSetting { wkey: "w.dotlauncher.searchHistory"; name: "Last searches"; about: "The Up arrow brings back what you searched for, before you type. Kept on this computer." }
-                        WSetting { wkey: "w.dotlauncher.appsEmpty"; name: "Apps before you type"; about: "The ones you use most, in a row." }
-                        WSetting { wkey: "w.dotlauncher.preview"; name: "Preview"; about: "The picture, the first lines of a file or what's in a folder, beside the results. Keys, password files and hidden files are never opened." }
-                        WSetting { wkey: "w.dotlauncher.recentEmpty"; name: "Recent files before you type"; about: "The latest files and folders, when Dot Search opens." }
-                        WChoice { wkey: "w.dotlauncher.siteRows"; values: [0, 1, 2, 3]; name: "Site searches under the results"; about: "YouTube, Amazon, GitHub… Their keywords (<tt>yt lofi</tt>) work either way." }
                     }
 
                     // ---------------- Bar ----------------
                     Page {
                         title: "Bar"
-                        Hint { text: "What the pop-ups in the bar show. Anything a pop-up or a widget's own <b>Configure</b> already changes stays there. A section shows only when its widget is on a bar or the desktop." }
-                        Heading { text: "APP MENU"; visible: app.loaded && app.s.appmenu !== undefined }
-                        WChoice { wkey: "appmenu"; name: "Menu"; about: "What the first button in the bar and the Super key open. KDE's own is always there to go back to."; values: ["dot", "kde"]; names: ["Dot Menu", "KDE's own"] }
-                        WChoice { wkey: "w.dotmenu.layout"; name: "Layout"; about: "Rail has the categories down the side, Search first your recent apps, and Index every app from A to Z."; values: ["rail", "search", "index", "lists", "small"]; names: ["Rail", "Search first", "Index", "Two lists", "Small"] }
-                        WSetting { wkey: "w.dotmenu.showUser"; name: "Your picture and name"; about: "Who's logged in. Clicking it opens your account settings." }
-                        WSetting { wkey: "w.dotmenu.showRecent"; name: "Recent apps"; about: "In Rail and Search first." }
-                        Heading { text: "BATTERY"; visible: app.loaded && app.s["w.dotbatterypercent.showGraph"] !== undefined }
-                        WChoice { wkey: "w.dotbatterypercent.layout"; name: "Pop-up layout"; about: "Dial leaves out the graph. Small has only the charge and the buttons."; values: ["tiles", "cell", "dial", "small"]; names: ["Tiles", "Cell", "Dial", "Small"] }
-                        WSetting { wkey: "w.dotbatterypercent.showGraph"; name: "Charge graph"; about: "The last 24 hours." }
-                        WSetting { wkey: "w.dotbatterypercent.showWeek"; name: "This week"; about: "Your average draw on battery, and how long a charge lasts at it." }
-                        WSetting { wkey: "w.dotbatterypercent.showSleep"; name: "Last sleep"; about: "What the last sleep cost." }
-                        WSetting { wkey: "w.dotbatterypercent.showBusiest"; name: "Busiest now"; about: "What's using the processor; click it for more." }
-                        WChoice { wkey: "w.dotbatterypercent.busiestCount"; values: [3, 5, 8]; name: "How many busiest"; about: "When you open the list."; enabled: app.on("w.dotbatterypercent.showBusiest") }
-                        WSetting { wkey: "w.dotbatterypercent.showHealth"; name: "Health and cycles"; about: "What a full charge still holds, and how many you've used." }
-                        WSetting { wkey: "w.dotbatterypercent.warnGlow"; name: "Low battery glow"; about: "The window glow pulses red once when the battery runs low." }
-                        WChoice { wkey: "w.dotbatterypercent.warnLevel"; values: [5, 10, 15, 20]; unit: "%"; name: "Low battery at"; about: "For the glow." ; enabled: app.on("w.dotbatterypercent.warnGlow") }
-                        WSetting { wkey: "w.dotbatterypercent.trackSleep"; name: "Measure what sleeping costs"; about: "Notes the battery every 30 seconds to work out each sleep's cost, for <b>Last sleep</b> and the Doctor." }
-                        Heading { text: "CLOCK AND WEATHER"; visible: app.loaded && (app.s.temps || "none") !== "none" }
-                        Setting {
-                            name: "Temperatures"
-                            about: "In the clock's pop-up and on the weather board. With both, the pop-up shows them side by side and the board takes turns."
-                            visible: app.loaded && (app.s.temps || "none") !== "none"
-                            QQC2.ComboBox {
-                                readonly property var values: ["c", "f", "both"]
-                                model: ["°C", "°F", "Both"]
-                                currentIndex: values.indexOf(app.s.temps)
-                                displayText: currentIndex < 0 ? "Mixed" : currentText
-                                enabled: app.busy === 0
-                                onActivated: i => app.set("temps", values[i])
+                        about: "What the pop-ups in the bar show. Anything a pop-up or a widget's own <b>Configure</b> already changes stays there. A widget's section shows when it is on a bar or the desktop."
+                        Section {
+                            title: "The whole bar"
+                            Setting {
+                                name: "Dense dots in the bar"
+                                about: "Finer meters, graphs and covers in the bar and its pop-ups."
+                                info: app.s["dense.bar"] === "mixed" ? "On in some widgets now." : ""
+                                shown: app.loaded && app.s["dense.bar"] !== undefined && app.s["dense.bar"] !== "none"
+                                Toggle { key: "dense.bar" }
                             }
                         }
-                        Setting {
-                            name: "Clock"
-                            about: "12 or 24 hours, in the bar, the widgets, the pop-ups and Dot Search. <b>Same as KDE</b> follows Plasma's <b>Region &amp; Language</b>."
-                            visible: app.loaded && (app.s.clock || "none") !== "none"
-                            QQC2.ComboBox {
-                                readonly property var values: ["auto", "12", "24"]
-                                model: ["Same as KDE", "12-hour", "24-hour"]
-                                currentIndex: values.indexOf(app.s.clock)
-                                displayText: currentIndex < 0 ? "Mixed" : currentText
-                                enabled: app.busy === 0
-                                onActivated: i => app.set("clock", values[i])
+                        Section {
+                            title: "App menu"; fold: true
+                            now: app.s.appmenu === "kde" ? "KDE's own" : app.s.appmenu === undefined ? "" : "Dot Menu" + app.nameOf("w.dotmenu.layout", { rail: "Rail", search: "Search first", index: "Index", lists: "Two lists", small: "Small" }, ", ")
+                            WChoice { wkey: "appmenu"; name: "Menu"; about: "What the first button in the bar and the Super key open. KDE's own is always there to go back to."; values: ["dot", "kde"]; names: ["Dot Menu", "KDE's own"] }
+                            WChoice { wkey: "w.dotmenu.layout"; name: "Layout"; about: "Rail has the categories down the side, Search first your recent apps, and Index every app from A to Z."; values: ["rail", "search", "index", "lists", "small"]; names: ["Rail", "Search first", "Index", "Two lists", "Small"] }
+                            WSetting { wkey: "w.dotmenu.showUser"; name: "Your picture and name"; about: "Who's logged in. Clicking it opens your account settings." }
+                            WSetting { wkey: "w.dotmenu.showRecent"; name: "Recent apps"; about: "In Rail and Search first." }
+                        }
+                        Section {
+                            title: "Battery"; fold: true
+                            now: app.nameOf("w.dotbatterypercent.layout", { tiles: "Tiles", cell: "Cell", dial: "Dial", small: "Small" }, "")
+                            WChoice { wkey: "w.dotbatterypercent.layout"; name: "Pop-up layout"; about: "Dial leaves out the graph. Small has only the charge and the buttons."; values: ["tiles", "cell", "dial", "small"]; names: ["Tiles", "Cell", "Dial", "Small"] }
+                            WSetting { wkey: "w.dotbatterypercent.showGraph"; name: "Charge graph"; about: "The last 24 hours." }
+                            WSetting { wkey: "w.dotbatterypercent.showWeek"; name: "This week"; about: "Your average draw on battery, and how long a charge lasts at it." }
+                            WSetting { wkey: "w.dotbatterypercent.showSleep"; name: "Last sleep"; about: "What the last sleep cost." }
+                            WSetting { wkey: "w.dotbatterypercent.showBusiest"; name: "Busiest now"; about: "What's using the processor; click it for more." }
+                            WChoice { wkey: "w.dotbatterypercent.busiestCount"; values: [3, 5, 8]; name: "How many busiest"; about: "When you open the list."; enabled: app.on("w.dotbatterypercent.showBusiest") }
+                            WSetting { wkey: "w.dotbatterypercent.showHealth"; name: "Health and cycles"; about: "What a full charge still holds, and how many you've used." }
+                            WSetting { wkey: "w.dotbatterypercent.warnGlow"; name: "Low battery glow"; about: "The window glow pulses red once when the battery runs low." }
+                            WChoice { wkey: "w.dotbatterypercent.warnLevel"; values: [5, 10, 15, 20]; unit: "%"; name: "Low battery at"; about: "For the glow." ; enabled: app.on("w.dotbatterypercent.warnGlow") }
+                            WSetting { wkey: "w.dotbatterypercent.trackSleep"; name: "Measure what sleeping costs"; about: "Notes the battery every 30 seconds to work out each sleep's cost, for <b>Last sleep</b> and the Doctor." }
+                        }
+                        Section {
+                            title: "Clock and weather"; fold: true
+                            now: [({ c: "°C", f: "°F", both: "°C and °F" })[app.s.temps], ({ auto: "KDE's clock", "12": "12-hour", "24": "24-hour" })[app.s.clock]].filter(x => x).join(", ")
+                            Setting {
+                                name: "Temperatures"
+                                about: "In the clock's pop-up and on the weather board. With both, the pop-up shows them side by side and the board takes turns."
+                                shown: app.loaded && (app.s.temps || "none") !== "none"
+                                info: app.s.temps === "mixed" ? "Mixed" : ""
+                                Choice {
+                                    names: ["°C", "°F", "Both"]; current: ["c", "f", "both"].indexOf(app.s.temps)
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("temps", ["c", "f", "both"][i])
+                                }
+                            }
+                            Setting {
+                                name: "Clock"
+                                about: "12 or 24 hours, in the bar, the widgets, the pop-ups and Dot Search. <b>Same as KDE</b> follows Plasma's <b>Region &amp; Language</b>."
+                                shown: app.loaded && (app.s.clock || "none") !== "none"
+                                info: app.s.clock === "mixed" ? "Mixed" : ""
+                                Choice {
+                                    names: ["Same as KDE", "12-hour", "24-hour"]; current: ["auto", "12", "24"].indexOf(app.s.clock)
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("clock", ["auto", "12", "24"][i])
+                                }
+                            }
+                            WSetting { wkey: "w.dotclock.showDate"; name: "Date in the bar"; about: "Next to the time. The date's look comes from Plasma's <b>Region &amp; Language</b>." }
+                            WSetting { wkey: "w.dotclock.showSun"; name: "The sun's path"; about: "In the pop-up: sunrise, sunset and where the sun is now." }
+                            WSetting { wkey: "w.dotclock.showHours"; name: "Next 12 hours"; about: "In the pop-up: the temperature and the chance of rain." }
+                            WSetting { wkey: "w.dotclock.showDays"; name: "Seven-day forecast"; about: "In the pop-up." }
+                            WSetting { wkey: "w.dotclock.showWind"; name: "Wind"; about: "Speed and direction, in the pop-up." }
+                            WSetting { wkey: "w.dotclock.showHumidity"; name: "Humidity"; about: "In the pop-up." }
+                            WSetting { wkey: "w.dotclock.showUv"; name: "UV"; about: "Today's highest, in the pop-up." }
+                            WSetting { wkey: "w.dotclock.showPressure"; name: "Air pressure"; about: "In the pop-up." }
+                        }
+                        Section {
+                            title: "Focus timer"; fold: true
+                            now: app.s["w.dottimer.focusMid"] !== undefined ? app.s["w.dottimer.focusMid"] + " minute rounds" : app.on("quiet") ? "Quiet in rounds" : ""
+                            WChoice { wkey: "w.dottimer.layout"; name: "Pop-up layout"; about: "Big time and Small leave out the picture. Small also leaves out the week."; values: ["candle", "dial", "hourglass", "big", "small"]; names: ["Candle", "Dial", "Hourglass", "Big time", "Small"] }
+                            WNumber { wkey: "w.dottimer.focusShort"; name: "Short round" }
+                            WNumber { wkey: "w.dottimer.focusMid"; name: "Usual round"; about: "The one it starts with." }
+                            WNumber { wkey: "w.dottimer.focusLong"; name: "Long round" }
+                            WNumber { wkey: "w.dottimer.breakMin"; to: 60; name: "Break" }
+                            WSetting { wkey: "w.dottimer.showWeek"; name: "The week's rounds"; about: "How many you finished each day, and your streak." }
+                            Setting { name: "Dim other windows during focus rounds"; about: "The windows you're not using fade a little while a Focus Timer round runs, so the one you're working in stands out."; Toggle { key: "focusdim" } }
+                            Setting { name: "Quiet during focus rounds"; about: "The Focus Timer turns on Do Not Disturb while a focus round runs, and off again for the break."; Toggle { key: "quiet" } }
+                        }
+                        Section {
+                            title: "Wi-Fi"; fold: true
+                            now: app.count(["w.dotnetwork.showBand", "w.dotnetwork.showVpn"]) + " on"
+                            WSetting { wkey: "w.dotnetwork.showBand"; name: "Band switch"; about: "2.4, 5 or 6 GHz, when your network has more than one." }
+                            WSetting { wkey: "w.dotnetwork.showVpn"; name: "VPN name"; about: "At the top while one is connected." }
+                        }
+                        Section {
+                            title: "Notification center"; fold: true
+                            now: app.s["w.dotcenter.tileWifi"] !== undefined ? app.count(["w.dotcenter.tileWifi", "w.dotcenter.tileBluetooth", "w.dotcenter.tileQuiet", "w.dotcenter.tileNight", "w.dotcenter.tileDark"]) + " buttons" : ""
+                            WSetting { wkey: "w.dotcenter.tileWifi"; name: "Wi-Fi button" }
+                            WSetting { wkey: "w.dotcenter.tileBluetooth"; name: "Bluetooth button" }
+                            WSetting { wkey: "w.dotcenter.tileQuiet"; name: "Quiet button"; about: "Do Not Disturb." }
+                            WSetting { wkey: "w.dotcenter.tileNight"; name: "Night button"; about: "Night Light." }
+                            WSetting { wkey: "w.dotcenter.tileDark"; name: "Dark button"; about: "Light and dark mode." }
+                            Setting { name: "KDE's own bell in the tray"; about: "The Dotware bell does the same and more. Pop-ups appear either way."; Toggle { key: "bell" } }
+                        }
+                        Section {
+                            title: "System monitor"; fold: true
+                            now: app.nameOf("w.dotsysmon.layout", { tiles: "Tiles", dials: "Dials", chip: "Chip", skyline: "Skyline", small: "Small" }, "")
+                            WChoice { wkey: "w.dotsysmon.layout"; name: "Pop-up layout"; about: "Chip draws your own processor, with a block for each core. Small keeps to the main numbers."; values: ["tiles", "dials", "chip", "skyline", "small"]; names: ["Tiles", "Dials", "Chip", "Skyline", "Small"] }
+                            WSetting { wkey: "w.dotsysmon.showCpu"; name: "Processor" }
+                            WSetting { wkey: "w.dotsysmon.showCores"; name: "Each core"; about: "In Tiles, Chip and Skyline." }
+                            WSetting { wkey: "w.dotsysmon.showMemory"; name: "Memory" }
+                            WSetting { wkey: "w.dotsysmon.showGpu"; name: "Graphics" }
+                            WSetting { wkey: "w.dotsysmon.showDisk"; name: "Disk" }
+                            WSetting { wkey: "w.dotsysmon.showStats"; name: "Network, power, fan and uptime" }
+                            WSetting { wkey: "w.dotsysmon.showBusiest"; name: "Busiest" }
+                        }
+                    }
+
+                    // ---------------- Widgets ----------------
+                    Page {
+                        title: "Widgets"
+                        Section {
+                            title: "Every board"
+                            Setting {
+                                name: "Board style"
+                                about: "Bare is only the lit dots, Paper is dark dots on a light card, and Round makes circles (notes and the visualiser stay cards). For one board, right-click it and choose <b>Configure</b>."
+                                info: app.s.boards === "none" ? "There are no Dot Boards on the desktop." : app.s.boards === "mixed" ? "Your boards have different styles now." : ""
+                                enabled: app.loaded && app.s.boards !== "none"
+                                QQC2.ComboBox {
+                                    readonly property var values: ["card", "bare", "paper", "round"]
+                                    model: ["Card", "Bare", "Paper", "Round"]; implicitWidth: 160
+                                    currentIndex: values.indexOf(app.s.boards || "card")
+                                    displayText: currentIndex < 0 ? "Mixed" : currentText
+                                    enabled: app.busy === 0
+                                    onActivated: i => app.set("boards", values[i])
+                                }
+                            }
+                            Setting {
+                                name: "Dense dots on every board"
+                                about: "Four times the dots: finer dots, digits and letters."
+                                info: app.s.dense === "none" ? "There are no Dot Boards on the desktop." : app.s.dense === "mixed" ? "On some boards now." : ""
+                                enabled: app.s.dense !== "none"
+                                Toggle { key: "dense" }
                             }
                         }
-                        WSetting { wkey: "w.dotclock.showDate"; name: "Date in the bar"; about: "Next to the time. The date's look comes from Plasma's <b>Region &amp; Language</b>." }
-                        WSetting { wkey: "w.dotclock.showSun"; name: "The sun's path"; about: "In the pop-up: sunrise, sunset and where the sun is now." }
-                        WSetting { wkey: "w.dotclock.showHours"; name: "Next 12 hours"; about: "In the pop-up: the temperature and the chance of rain." }
-                        WSetting { wkey: "w.dotclock.showDays"; name: "Seven-day forecast"; about: "In the pop-up." }
-                        WSetting { wkey: "w.dotclock.showWind"; name: "Wind"; about: "Speed and direction, in the pop-up." }
-                        WSetting { wkey: "w.dotclock.showHumidity"; name: "Humidity"; about: "In the pop-up." }
-                        WSetting { wkey: "w.dotclock.showUv"; name: "UV"; about: "Today's highest, in the pop-up." }
-                        WSetting { wkey: "w.dotclock.showPressure"; name: "Air pressure"; about: "In the pop-up." }
-                        Heading { text: "FOCUS TIMER"; visible: app.loaded && app.s["w.dottimer.focusMid"] !== undefined }
-                        WChoice { wkey: "w.dottimer.layout"; name: "Pop-up layout"; about: "Big time and Small leave out the picture. Small also leaves out the week."; values: ["candle", "dial", "hourglass", "big", "small"]; names: ["Candle", "Dial", "Hourglass", "Big time", "Small"] }
-                        WNumber { wkey: "w.dottimer.focusShort"; name: "Short round" }
-                        WNumber { wkey: "w.dottimer.focusMid"; name: "Usual round"; about: "The one it starts with." }
-                        WNumber { wkey: "w.dottimer.focusLong"; name: "Long round" }
-                        WNumber { wkey: "w.dottimer.breakMin"; to: 60; name: "Break" }
-                        WSetting { wkey: "w.dottimer.showWeek"; name: "The week's rounds"; about: "How many you finished each day, and your streak." }
-                        Heading { text: "WI-FI"; visible: app.loaded && app.s["w.dotnetwork.showBand"] !== undefined }
-                        WSetting { wkey: "w.dotnetwork.showBand"; name: "Band switch"; about: "2.4, 5 or 6 GHz, when your network has more than one." }
-                        WSetting { wkey: "w.dotnetwork.showVpn"; name: "VPN name"; about: "At the top while one is connected." }
-                        Heading { text: "NOTIFICATION CENTER"; visible: app.loaded && app.s["w.dotcenter.tileWifi"] !== undefined }
-                        WSetting { wkey: "w.dotcenter.tileWifi"; name: "Wi-Fi button" }
-                        WSetting { wkey: "w.dotcenter.tileBluetooth"; name: "Bluetooth button" }
-                        WSetting { wkey: "w.dotcenter.tileQuiet"; name: "Quiet button"; about: "Do Not Disturb." }
-                        WSetting { wkey: "w.dotcenter.tileNight"; name: "Night button"; about: "Night Light." }
-                        WSetting { wkey: "w.dotcenter.tileDark"; name: "Dark button"; about: "Light and dark mode." }
-                        Heading { text: "SYSTEM MONITOR"; visible: app.loaded && app.s["w.dotsysmon.showCpu"] !== undefined }
-                        WChoice { wkey: "w.dotsysmon.layout"; name: "Pop-up layout"; about: "Chip draws your own processor, with a block for each core. Small keeps to the main numbers."; values: ["tiles", "dials", "chip", "skyline", "small"]; names: ["Tiles", "Dials", "Chip", "Skyline", "Small"] }
-                        WSetting { wkey: "w.dotsysmon.showCpu"; name: "Processor" }
-                        WSetting { wkey: "w.dotsysmon.showCores"; name: "Each core"; about: "In Tiles, Chip and Skyline." }
-                        WSetting { wkey: "w.dotsysmon.showMemory"; name: "Memory" }
-                        WSetting { wkey: "w.dotsysmon.showGpu"; name: "Graphics" }
-                        WSetting { wkey: "w.dotsysmon.showDisk"; name: "Disk" }
-                        WSetting { wkey: "w.dotsysmon.showStats"; name: "Network, power, fan and uptime" }
-                        WSetting { wkey: "w.dotsysmon.showBusiest"; name: "Busiest" }
+                        Section {
+                            title: "Layouts"
+                            WChoice { wkey: "w.dotweather.layout"; name: "Weather board"; about: "Its layout. Clicking the board shows the days ahead."; values: ["classic", "hours", "strip", "range", "scene", "week", "words", "tiles"]; names: ["Classic", "Hours", "Strip", "Range", "Scene", "Week", "Words", "Tiles"] }
+                            WChoice { wkey: "w.dotnotes.layout"; name: "Notes board"; about: "Its layout. Plain is just your text, with nothing to tick."; values: ["list", "receipt", "sticky", "garden", "plain"]; names: ["Checklist", "Receipt", "Sticky notes", "Garden", "Plain"] }
+                            WChoice { wkey: "w.dotsystem.layout"; name: "System board"; about: "Its layout. City and Chip draw your own processor."; values: ["city", "numbers", "dials", "chip", "small"]; names: ["City", "Numbers", "Dials", "Chip", "Small"] }
+                            WChoice { wkey: "w.dotphone.layout"; name: "Phone board"; about: "Its layout. Split has one big Ring button."; values: ["classic", "phone", "dial", "list", "split"]; names: ["Classic", "Phone", "Dial", "List", "Split"] }
+                        }
+                        Section {
+                            title: "Adding and moving them"
+                            Block {
+                                words: "add widgets move edit mode configure options"
+                                Steps { lines: [
+                                    "<b>Add one:</b> right-click the desktop, <b>Add Widgets</b>, and search for <b>Dot</b>.",
+                                    "<b>Move them:</b> right-click the desktop and choose <b>Enter Edit Mode</b>.",
+                                    "<b>Each widget's own options:</b> right-click the widget and choose <b>Configure</b>."
+                                ] }
+                            }
+                        }
+                    }
+
+                    // ---------------- Dot Search ----------------
+                    Page {
+                        title: "Dot Search"
+                        Section {
+                            title: "Opening it"
+                            Setting {
+                                name: "Typing on the desktop opens Dot Search"
+                                about: "Instead of KRunner, which stays installed. Alt+Space opens Dot Search either way."
+                                Toggle { key: "search" }
+                            }
+                            Setting {
+                                name: "Learns what you open"
+                                about: "What you open after typing something comes first the next time you type the same start. It stays on this computer and fades over a few weeks."
+                                QQC2.Button {
+                                    text: "Forget it all"
+                                    onClicked: app.run('python3 "$HOME/.local/bin/framework-dots-picks" forget', code => app.message = code === 0 ? "Dot Search forgot what you've opened." : "That didn't work.")
+                                }
+                            }
+                        }
+                        Section {
+                            title: "What it finds"
+                            WSetting { wkey: "w.dotlauncher.searchFiles"; name: "All your files"; about: "Any file or folder in your home, by name. <tt>pic beach</tt>, <tt>pdf invoice</tt> or <tt>folder music</tt> shows only that kind, <tt>yesterday</tt> or <tt>pdf last month</tt> what changed then." }
+                            WSetting { wkey: "w.dotlauncher.searchInside"; name: "Inside files"; about: "<tt>in: poster</tt> finds notes, PDFs and documents with that word in them. Keys and password files are never opened." }
+                            WSetting { wkey: "w.dotlauncher.searchClip"; name: "Clipboard"; about: "<tt>clip</tt> lists what you've copied lately." }
+                            WSetting { wkey: "w.dotlauncher.searchMoney"; name: "Money"; about: "<tt>10 usd in eur</tt>. The only one that goes online: it fetches the European Central Bank's daily rates when you type money." }
+                            WSetting { wkey: "w.dotlauncher.searchAnswers"; name: "Quick answers"; about: "<tt>ip</tt>, <tt>disk</tt>, <tt>uptime</tt>, <tt>battery</tt>, <tt>memory</tt>, <tt>cpu</tt>, <tt>version</tt>, <tt>wifi</tt>." }
+                            WSetting { wkey: "w.dotlauncher.searchQuit"; name: "Quit programs"; about: "<tt>quit firefox</tt> asks it to close." }
+                            WSetting { wkey: "w.dotlauncher.searchWindows"; name: "Open windows"; about: "<tt>win</tt> lists the windows on every desktop." }
+                            WSetting { wkey: "w.dotlauncher.searchTimers"; name: "Timers"; about: "<tt>timer 10m tea</tt>, <tt>focus</tt>, <tt>stopwatch</tt> on the Focus Timer." }
+                            WSetting { wkey: "w.dotlauncher.searchLooks"; name: "Looks"; about: "<tt>look night</tt> switches to a look you saved." }
+                            WSetting { wkey: "w.dotlauncher.searchWalls"; name: "Wallpapers"; about: "<tt>wallpaper</tt> lists your favourites and Wallpaper Engine's; <tt>next wallpaper</tt> changes to another favourite." }
+                            WSetting { wkey: "w.dotlauncher.searchQuiet"; name: "Do Not Disturb"; about: "<tt>quiet 1h</tt>, <tt>quiet until 3pm</tt>." }
+                            WSetting { wkey: "w.dotlauncher.searchContacts"; name: "Phone contacts"; about: "<tt>call</tt> and <tt>text</tt>, through KDE Connect." }
+                            WSetting { wkey: "w.dotlauncher.searchHistory"; name: "Last searches"; about: "The Up arrow brings back what you searched for, before you type. Kept on this computer." }
+                            WSetting { wkey: "w.dotlauncher.appsEmpty"; name: "Apps before you type"; about: "The ones you use most, in a row." }
+                            WSetting { wkey: "w.dotlauncher.preview"; name: "Preview"; about: "The picture, the first lines of a file or what's in a folder, beside the results. Keys, password files and hidden files are never opened." }
+                            WSetting { wkey: "w.dotlauncher.recentEmpty"; name: "Recent files before you type"; about: "The latest files and folders, when Dot Search opens." }
+                            WChoice { wkey: "w.dotlauncher.siteRows"; values: [0, 1, 2, 3]; name: "Site searches under the results"; about: "YouTube, Amazon, GitHub… Their keywords (<tt>yt lofi</tt>) work either way." }
+                        }
+                        Section {
+                            title: "Links and contacts"
+                            Setting {
+                                name: "Slack channels and people"
+                                about: "One per line: a name, then the link from Slack's <b>Copy link</b>."
+                                DotButton {
+                                    label: "Edit list"; glyph: app.glyphs.edit
+                                    onClicked: app.run('f="${XDG_CONFIG_HOME:-$HOME/.config}/framework-dots/slack-links"; mkdir -p "$(dirname "$f")"; [ -e "$f" ] || printf "# name  link from Slack (Copy link)\\n" > "$f"; xdg-open "$f" >/dev/null 2>&1 &')
+                                }
+                            }
+                            Setting {
+                                name: "Phone contacts from a .vcf file"
+                                about: "For when KDE Connect can't sync them. Export them from your phone and put the file in this folder."
+                                DotButton {
+                                    label: "Open folder"; glyph: app.glyphs.folder
+                                    onClicked: app.run('d="$HOME/.local/share/framework-dots/contacts"; mkdir -p "$d"; xdg-open "$d" >/dev/null 2>&1 &')
+                                }
+                            }
+                        }
+                    }
+
+                    // ---------------- Power ----------------
+                    Page {
+                        title: "Power"
+                        Section {
+                            title: "Battery"
+                            Setting {
+                                id: pm
+                                readonly property var values: app.s.battery !== "no" ? ["laptop", "pc", "auto"] : ["laptop", "pc"]
+                                name: "Power mode"; also: "laptop pc auto"
+                                about: "Each mode sets the few things that cost power; you can still change any of them on the other pages.<br><b>Laptop</b>: easy on the battery. The wallpaper runs at 20 frames a second and stops on battery; the settled glow updates twice a second.<br><b>PC</b>: smoothest, for a computer that's always plugged in. 60 frames a second, never stops for the battery; glow 8 times a second.<br><b>Auto</b>: Laptop on battery, PC when plugged in, a few seconds after the charger goes in or out."
+                                info: !app.loaded ? "" : app.s.power === "custom" && app.s["power.auto"] !== "on" ? "A mix right now (you changed some yourself). Pick one to set them all."
+                                    : app.s.battery === "no" && app.s.power !== "pc" ? "This computer has no battery, so PC mode suits it." : ""
+                                Choice {
+                                    names: pm.values.map(v => ({ laptop: "Laptop", pc: "PC", auto: "Auto" })[v])
+                                    current: pm.values.indexOf(app.s["power.auto"] === "on" ? "auto" : app.s.power)
+                                    enabled: app.loaded && app.busy === 0
+                                    onPicked: i => app.set("power", pm.values[i])
+                                }
+                            }
+                            Setting {
+                                shown: app.loaded && app.s.battery !== "no"
+                                name: "60 Hz on battery"
+                                about: "The built-in screen drops to 60 Hz when you unplug and goes back to its fastest when you plug in. Saves about half a watt (half an hour a charge on a Framework 13)."
+                                Toggle { key: "hz60" }
+                            }
+                            Setting {
+                                shown: app.loaded && (app.s.charge || "none") !== "none"
+                                name: "Stop charging at"
+                                about: app.s.charge === "firmware" || app.s.charge === "setup" ? "" : "Staying below full when you're mostly plugged in helps the battery last for years. The battery pop-up has an 80% switch too."
+                                info: app.s.charge === "firmware" ? "A Framework laptop keeps this in its firmware setup: press F2 while it starts, then <b>Advanced</b> → <b>Battery Charge Limit</b>. It holds even while the laptop is off."
+                                    : app.s.charge === "setup" ? "This needs a one-time setup with your password: Updates → Extras → Battery charge limit." : ""
+                                QQC2.ComboBox {
+                                    visible: app.s.charge !== "firmware"
+                                    readonly property var values: ["100", "90", "80", "70", "60"]
+                                    model: ["No limit", "90%", "80%", "70%", "60%"]; implicitWidth: 220
+                                    currentIndex: values.indexOf(String(app.s.charge))
+                                    displayText: currentIndex < 0 ? (app.s.charge === "setup" ? "Needs setup" : app.s.charge + "%") : currentText
+                                    enabled: app.loaded && app.busy === 0 && app.s.charge !== "setup"
+                                    onActivated: i => app.set("charge", values[i] === "100" ? "off" : values[i])
+                                }
+                            }
+                            Setting {
+                                name: "What uses power"
+                                about: "<b>The moving wallpaper</b> is the biggest: about 3 W on a Framework 13 while it's showing. It pauses behind windows that cover the desktop.<br><b>The window glow</b> is about half a watt (Windows page).<br><b>Move with the beat</b> listens to the music while it plays (Wallpaper page).<br><b>Pulse to music</b> redraws the glow on every beat, up to about 1 W (Windows page)."
+                            }
+                        }
+                    }
+
+                    // ---------------- Touchpad ----------------
+                    Page {
+                        title: "Touchpad"
+                        shown: (app.s.touchpad || "none") !== "none"
+                        Section {
+                            title: "Haptic touchpad"
+                            about: "The touchpad forgets these when it loses power, so Dotware sets them again after you log in and after the laptop wakes."
+                            Setting {
+                                shown: app.s.touchpad === "setup"
+                                name: "Needs a one-time setup"
+                                info: "Your password once, for a udev rule that lets you change the touchpad's feel without it."
+                                DotButton {
+                                    label: app.xState === "installing" ? "Setting up…" : "Set up"; glyph: app.glyphs.down
+                                    enabled: app.xState !== "installing"
+                                    onClicked: app.installExtras(["touchpad"])
+                                }
+                            }
+                            Setting {
+                                name: "Click force"
+                                about: "How hard you press for a click."
+                                info: app.loaded && !app.s["touchpad.click"] ? "Touchpad's own" : ""
+                                Choice {
+                                    names: ["Light", "Medium", "Firm"]; current: Number(app.s["touchpad.click"] || 0) - 1
+                                    enabled: app.loaded && app.busy === 0 && app.s.touchpad === "ok"
+                                    onPicked: i => app.set("touchpad.click", i + 1)
+                                }
+                            }
+                            Setting {
+                                name: "Haptic strength"
+                                about: "The click you feel."
+                                info: !app.s["touchpad.haptic"] ? "Touchpad's own until you move it." : hap.value === 0 ? "Off: no click you can feel" : Math.round(hap.value) + "%"
+                                QQC2.Slider {
+                                    id: hap; from: 0; to: 100; stepSize: 5; implicitWidth: 220
+                                    value: Number(app.s["touchpad.haptic"] || 50)
+                                    enabled: app.loaded && app.busy === 0 && app.s.touchpad === "ok"
+                                    onPressedChanged: if (!pressed) app.set("touchpad.haptic", Math.round(value))
+                                }
+                            }
+                        }
+                        Section {
+                            title: "In Plasma's settings"
+                            PlasmaPage { name: "Pointer speed, tap to click and scrolling"; kcmName: "kcm_touchpad" }
+                        }
+                    }
+
+                    // ---------------- Shortcuts ----------------
+                    Page {
+                        title: "Shortcuts"
+                        Section {
+                            title: "Dotware keys"
+                            about: "The keyboard icon in the top bar lists the rest."
+                            Repeater {
+                                model: [["Super", "App menu"], ["Alt+Space", "Dot Search"], ["Super+T", "Terminal"], ["Super+Shift+T", "Edit tiles (KDE's, moved)"],
+                                        ["Super+H", "Dictation"], ["Super + arrows", "Tile the window (with gaps)"], ["Super+Alt+arrows", "Jump to the window that way"],
+                                        ["Alt+Tab", "Switch windows"], ["Alt+`", "Windows of the same app"]]
+                                Setting {
+                                    required property var modelData
+                                    name: modelData[1]; also: modelData[0]
+                                    Rectangle {
+                                        implicitHeight: 24; implicitWidth: keyText.implicitWidth + 16; radius: 4
+                                        color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.07); border.width: 1; border.color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.18)
+                                        QQC2.Label { id: keyText; anchors.centerIn: parent; text: parent.parent.parent.modelData[0]; font.pixelSize: 12 }
+                                    }
+                                }
+                            }
+                            PlasmaPage { name: "Change any of them"; about: "KDE calls Super \"Meta\" there."; kcmName: "kcm_keys" }
+                        }
+                    }
+
+                    // ---------------- Terminal ----------------
+                    Page {
+                        title: "Terminal"
+                        Section {
+                            title: "Fastfetch"
+                            about: "The system summary that fastfetch shows when you open a terminal."
+                            Setting {
+                                shown: app.s.fastfetch !== "edited" && app.s.fastfetch !== "none" && app.s["fastfetch.styles"] === "yes"
+                                name: "Design"
+                                about: "<b>Dots</b>: big logo and the full list. <b>Minimal</b>: no logo, a short dotted list."
+                                Choice {
+                                    names: ["Dots", "Minimal"]; current: ["dots", "minimal"].indexOf(app.s.fastfetch)
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("fastfetch", ["dots", "minimal"][i])
+                                }
+                            }
+                            Setting {
+                                name: "Logo"; also: "framework tuxedo system76 thinkpad"
+                                about: "Your system's own, or a dotted one of your laptop's brand. It keeps its own colours until you pick an accent colour."
+                                QQC2.ComboBox {
+                                    readonly property var values: ["os", "framework", "tuxedo", "system76", "thinkpad"]
+                                    model: ["Your system", "Framework", "TUXEDO", "System76", "ThinkPad"]; implicitWidth: 160
+                                    currentIndex: values.indexOf(app.s["fastfetch.logo"])
+                                    enabled: app.busy === 0 && app.s.fastfetch === "dots"
+                                    onActivated: i => app.set("fastfetch.logo", values[i])
+                                }
+                            }
+                            Note {
+                                shown: app.loaded && (app.s.fastfetch === "edited" || app.s.fastfetch === "none" || app.s["fastfetch.styles"] !== "yes")
+                                text: app.s.fastfetch === "edited" ? "Your fastfetch config has your own changes, so it's left alone."
+                                    : "The terminal looks aren't installed. Run the installer again and say yes to them."
+                            }
+                        }
+                        Section {
+                            title: "Terminals"
+                            Setting { name: "Colours"; about: "Ghostty, kitty, Konsole, Alacritty, btop, bat, delta, lazygit and the fish prompt follow the accent colour and light/dark mode by themselves. To keep your own colours in one, see Colours → Apps that match." }
+                            Setting { name: "Super+T opens a terminal"; about: "Ghostty if you have it, then kitty, otherwise Konsole." }
+                            PlasmaPage { name: "Change which terminal or key"; about: "Search for the terminal's name in Shortcuts."; kcmName: "kcm_keys" }
+                        }
                     }
 
                     // ---------------- Dictation ----------------
                     Page {
                         title: "Dictation"
-                        Heading { text: "DICTATION" }
-                        Hint { text: "Press <b>Super+H</b> anywhere and talk. Tap it to start and again to finish, or hold it while you talk. Speech is turned into text on this computer; nothing is sent online." }
-                        Hint {
-                            visible: app.loaded && app.s.dict === "yes" && app.s["dict.whisper"] !== "yes"
-                            opacity: 1; color: app.accentText
-                            text: "It needs the <b>whisper-cpp</b> package (and <b>ydotool</b>). On Arch and CachyOS: sudo pacman -S whisper-cpp"
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
-                            visible: app.s.dict === "yes"
+                        Section {
+                            title: "Dictation"
+                            about: "Press <b>Super+H</b> anywhere and talk. Tap it to start and again to finish, or hold it while you talk. Speech is turned into text on this computer; nothing is sent online."
+                            Note {
+                                shown: app.loaded && app.s.dict === "yes" && app.s["dict.whisper"] !== "yes"
+                                color: app.accentText
+                                text: "It needs the <b>whisper-cpp</b> package (and <b>ydotool</b>). On Arch and CachyOS: sudo pacman -S whisper-cpp"
+                            }
+                            Note { shown: app.loaded && app.s.dict !== "yes"; text: "Dictation isn't installed. Run the installer again to add it." }
                             Setting {
-                                name: "Mode"
+                                shown: app.s.dict === "yes"; name: "Mode"; also: "accurate live"
                                 about: "<b>Accurate</b> reads it all once you finish: best with names, accents and other languages. <b>Live</b> writes as you talk, in English, with a smaller model."
-                                QQC2.ComboBox {
-                                    model: ["Accurate", "Live"]; implicitWidth: 150
-                                    currentIndex: app.s["dict.mode"] === "live" ? 1 : 0
+                                Choice {
+                                    names: ["Accurate", "Live"]; current: app.s["dict.mode"] === "live" ? 1 : 0
                                     enabled: app.busy === 0
-                                    onActivated: i => app.set("dict.mode", ["accurate", "live"][i])
+                                    onPicked: i => app.set("dict.mode", ["accurate", "live"][i])
                                 }
                             }
                             Setting {
-                                name: "Language"
+                                shown: app.s.dict === "yes"; name: "Language"
                                 about: "Detected by itself, or pick one. Live mode is always English."
                                 QQC2.ComboBox {
                                     id: lang
@@ -1440,286 +2028,189 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                name: "Stay cool"
+                                shown: app.s.dict === "yes"; name: "Stay cool"
                                 about: "Power-saver mode while it works: about half the speed, but hardly any heat."
                                 QQC2.Switch {
                                     checked: app.s["dict.cool"] === "yes"; enabled: app.busy === 0
                                     onToggled: app.set("dict.cool", checked ? "yes" : "no")
                                 }
                             }
-                            ColumnLayout {
-                                Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
-                                visible: app.s["dict.fanaccess"] !== "none"           // only on a Framework laptop
-                                Heading { text: "FAN" }
-                                Hint { text: "On a Framework laptop the fan can start while you talk, so it's already moving when the CPU gets hot. Afterwards the laptop's own fan curve takes over again." }
-                                Setting {
-                                    visible: app.s["dict.fanaccess"] === "no"
-                                    name: "Let dictation set the fan"
-                                    about: app.xState === "installing" ? "Waiting for your password…"
-                                         : app.xState === "error" ? app.xMsg
-                                         : "Asks for your password once. It only gives your account access to the fan speed."
-                                    DotButton { label: "Allow"; glyph: app.glyphs.key; enabled: app.xState !== "installing"; onClicked: app.installExtras(["fan"]) }
-                                }
-                                Setting {
-                                    name: "Start the fan while listening"
-                                    enabled: app.s["dict.fanaccess"] === "yes"
-                                    QQC2.Switch {
-                                        checked: app.s["dict.fan"] !== "no"; enabled: app.busy === 0 && parent.parent.enabled
-                                        onToggled: app.set("dict.fan", checked ? "40" : "no")
-                                    }
-                                }
-                                Setting {
-                                    name: "Fan speed"
-                                    about: "In percent."
-                                    enabled: app.s["dict.fanaccess"] === "yes" && app.s["dict.fan"] !== "no"
-                                    QQC2.SpinBox {
-                                        from: 20; to: 100; stepSize: 10; editable: true
-                                        value: app.s["dict.fan"] === "no" ? 40 : Number(app.s["dict.fan"] || 40)
-                                        enabled: app.busy === 0 && parent.parent.enabled
-                                        onValueModified: fanApply.restart()
-                                        Timer { id: fanApply; interval: 600; onTriggered: app.set("dict.fan", parent.value) }
-                                    }
+                        }
+                        Section {
+                            title: "Fan"
+                            shown: app.s.dict === "yes" && app.s["dict.fanaccess"] !== "none"           // only on a Framework laptop
+                            about: "On a Framework laptop the fan can start while you talk, so it's already moving when the CPU gets hot. Afterwards the laptop's own fan curve takes over again."
+                            Setting {
+                                shown: app.s["dict.fanaccess"] === "no"
+                                name: "Let dictation set the fan"
+                                about: "Asks for your password once. It only gives your account access to the fan speed."
+                                info: app.xState === "installing" ? "Waiting for your password…" : ""
+                                warn: app.xState === "error" ? app.xMsg : ""
+                                DotButton { label: "Allow"; glyph: app.glyphs.key; enabled: app.xState !== "installing"; onClicked: app.installExtras(["fan"]) }
+                            }
+                            Setting {
+                                name: "Start the fan while listening"
+                                enabled: app.s["dict.fanaccess"] === "yes"
+                                QQC2.Switch {
+                                    checked: app.s["dict.fan"] !== "no"; enabled: app.busy === 0 && parent.parent.enabled
+                                    onToggled: app.set("dict.fan", checked ? "40" : "no")
                                 }
                             }
-                            Heading { text: "SHORTCUT" }
+                            Setting {
+                                name: "Fan speed"
+                                about: "In percent."
+                                enabled: app.s["dict.fanaccess"] === "yes" && app.s["dict.fan"] !== "no"
+                                QQC2.SpinBox {
+                                    from: 20; to: 100; stepSize: 10; editable: true
+                                    value: app.s["dict.fan"] === "no" ? 40 : Number(app.s["dict.fan"] || 40)
+                                    enabled: app.busy === 0 && parent.parent.enabled
+                                    onValueModified: fanApply.restart()
+                                    Timer { id: fanApply; interval: 600; onTriggered: app.set("dict.fan", parent.value) }
+                                }
+                            }
+                        }
+                        Section {
+                            title: "Shortcut"
+                            shown: app.s.dict === "yes"
                             PlasmaPage { name: "Change Super+H"; about: "Under <b>Dotware</b> (KDE calls Super \"Meta\" there)."; kcmName: "kcm_keys" }
                         }
-                        Hint { visible: app.loaded && app.s.dict !== "yes"; text: "Dictation isn't installed. Run the installer again to add it." }
                     }
 
-                    // ---------------- Terminal ----------------
-                    Page {
-                        title: "Terminal"
-                        Heading { text: "FASTFETCH" }
-                        Hint { text: "The system summary that fastfetch shows when you open a terminal." }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            visible: app.s.fastfetch !== "edited" && app.s.fastfetch !== "none" && app.s["fastfetch.styles"] === "yes"
-                            Repeater {
-                                model: [["dots", "Dots", "Big logo and the full list."],
-                                        ["minimal", "Minimal", "No logo, a short dotted list."]]
-                                QQC2.RadioButton {
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    text: modelData[1] + "  ·  " + modelData[2]
-                                    checked: app.s.fastfetch === modelData[0]
-                                    enabled: app.busy === 0
-                                    onClicked: app.set("fastfetch", modelData[0])
-                                }
-                            }
-                        }
-                        Heading { text: "LOGO" }
-                        Hint { text: "Your system's own, or a dotted one of your laptop's brand. It keeps its own colours until you pick an accent colour." }
-                        Flow {
-                            Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing
-                            Repeater {
-                                model: [["os", "Your system"], ["framework", "Framework"], ["tuxedo", "TUXEDO"], ["system76", "System76"], ["thinkpad", "ThinkPad"]]
-                                QQC2.RadioButton {
-                                    required property var modelData
-                                    text: modelData[1]
-                                    checked: app.s["fastfetch.logo"] === modelData[0]
-                                    enabled: app.busy === 0 && app.s.fastfetch === "dots"
-                                    onClicked: app.set("fastfetch.logo", modelData[0])
-                                }
-                            }
-                        }
-                        Hint {
-                            visible: app.loaded && (app.s.fastfetch === "edited" || app.s.fastfetch === "none" || app.s["fastfetch.styles"] !== "yes")
-                            text: app.s.fastfetch === "edited" ? "Your fastfetch config has your own changes, so it's left alone."
-                                : "The terminal looks aren't installed. Run the installer again and say yes to them."
-                        }
-                        Heading { text: "COLOURS" }
-                        Hint { text: "Ghostty, kitty, Konsole, Alacritty, btop, bat, delta, lazygit and the fish prompt follow the accent colour and light/dark mode by themselves. To keep your own colours in one, see Colours → Apps that match." }
-                        Heading { text: "SUPER+T" }
-                        Hint { text: "Opens a terminal: Ghostty if you have it, then kitty, otherwise Konsole." }
-                        PlasmaPage { name: "Change which terminal or key"; about: "Search for the terminal's name in Shortcuts."; kcmName: "kcm_keys" }
-                    }
-
-                    // ---------------- Shortcuts ----------------
-                    Page {
-                        title: "Shortcuts"
-                        Heading { text: "DOTWARE KEYS" }
-                        GridLayout {
-                            columns: 2; columnSpacing: 24; rowSpacing: 8; Layout.fillWidth: true; Layout.topMargin: 4
-                            Repeater {
-                                model: [["Super", "App menu"], ["Alt+Space", "Dot Search"], ["Super+T", "Terminal"], ["Super+Shift+T", "Edit tiles (KDE's, moved)"],
-                                        ["Super+H", "Dictation"], ["Super + arrows", "Tile the window (with gaps)"], ["Super+Alt+arrows", "Jump to the window that way"],
-                                        ["Alt+Tab", "Switch windows"], ["Alt+`", "Windows of the same app"]]
-                                delegate: Item {
-                                    required property var modelData
-                                    Layout.columnSpan: 2; Layout.fillWidth: true; implicitHeight: 26
-                                    Rectangle {
-                                        id: key; height: 24; width: keyText.implicitWidth + 16; radius: 4
-                                        color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.07); border.width: 1; border.color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.18)
-                                        QQC2.Label { id: keyText; anchors.centerIn: parent; text: modelData[0]; font.pixelSize: 12 }
-                                    }
-                                    QQC2.Label { x: 190; anchors.verticalCenter: key.verticalCenter; text: modelData[1] }
-                                }
-                            }
-                        }
-                        Hint { text: "The keyboard icon in the top bar lists the rest." }
-                        PlasmaPage { name: "Change any of them"; about: "KDE calls Super \"Meta\" there."; kcmName: "kcm_keys" }
-                    }
-                    // ---------------- Touchpad ----------------
-                    Page {
-                        title: "Touchpad"
-                        Heading { text: "HAPTIC TOUCHPAD" }
-                        Setting {
-                            visible: app.s.touchpad === "setup"
-                            name: "Needs a one-time setup"
-                            about: "Your password once, for a udev rule that lets you change the touchpad's feel without it."
-                            DotButton {
-                                label: app.xState === "installing" ? "Setting up…" : "Set up"; glyph: app.glyphs.down
-                                enabled: app.xState !== "installing"
-                                onClicked: app.installExtras(["touchpad"])
-                            }
-                        }
-                        Setting {
-                            name: "Click force"
-                            about: "How hard you press for a click."
-                            QQC2.ComboBox {
-                                model: ["Light", "Medium", "Firm"]; implicitWidth: 220
-                                currentIndex: Number(app.s["touchpad.click"] || 0) - 1
-                                displayText: currentIndex < 0 ? "Touchpad's own" : currentText
-                                enabled: app.loaded && app.busy === 0 && app.s.touchpad === "ok"
-                                onActivated: i => app.set("touchpad.click", i + 1)
-                            }
-                        }
-                        Setting {
-                            name: "Haptic strength"
-                            about: !app.s["touchpad.haptic"] ? "The click you feel. Touchpad's own until you move it."
-                                 : hap.value === 0 ? "Off: no click you can feel" : Math.round(hap.value) + "%"
-                            QQC2.Slider {
-                                id: hap; from: 0; to: 100; stepSize: 5; implicitWidth: 220
-                                value: Number(app.s["touchpad.haptic"] || 50)
-                                enabled: app.loaded && app.busy === 0 && app.s.touchpad === "ok"
-                                onPressedChanged: if (!pressed) app.set("touchpad.haptic", Math.round(value))
-                            }
-                        }
-                        Hint { text: "The touchpad forgets these when it loses power, so Dotware sets them again after you log in and after the laptop wakes." }
-                        Heading { text: "IN PLASMA'S SETTINGS" }
-                        PlasmaPage { name: "Pointer speed, tap to click and scrolling"; kcmName: "kcm_touchpad" }
-                    }
                     // ---------------- Updates ----------------
                     Page {
                         title: "Updates"
-                        Setting {
-                            name: "New here?"; about: "A minute's look round: Dot Search, looks, the bar, dictation and the desktop."
-                            QQC2.Button { text: "Take the tour"; onClicked: app.run("setsid " + app.tool + " tour >/dev/null 2>&1 &") }
-                        }
-                        Hint { text: "Dotware updates from GitHub. Updating keeps everything you chose here, and doesn't need a log out." }
-                        Setting {
-                            name: app.updState === "checking" ? "Looking for a newer version…"
-                                : app.updState === "updating" ? "Updating…"
-                                : !app.upd.latest ? "Not checked yet"
-                                : app.upd.installed === "unknown" ? "A version is available"
-                                : app.updNewer ? "A newer version is available" : "You have the newest version"
-                            about: app.updState === "updating" ? "About a minute. The bar may blink while it reloads; this window reopens when it's done."
-                                 : app.updState === "error" ? app.updError
-                                 : !app.upd.latest ? ""
-                                 : app.upd.installed === "unknown" ? "This copy doesn't say which version it is, so updating once makes sure. Newest: " + app.upd.title
-                                 : app.updNewer ? "Newest: " + app.upd.title + " (" + String(app.upd.date || "").slice(0, 10) + ")"
-                                 : "Installed " + String(app.upd.date || "").slice(0, 10) + ": " + app.upd.title
-                            RowLayout {
-                                spacing: 8
-                                QQC2.BusyIndicator { running: visible; visible: app.updState === "checking" || app.updState === "updating"; implicitWidth: 28; implicitHeight: 28 }
-                                QQC2.Button { text: "Check again"; enabled: app.updState !== "checking" && app.updState !== "updating"; visible: !app.updNewer || app.updState === "updating"; onClicked: app.checkUpdates() }
-                                DotButton {
-                                    label: "Update now"; glyph: app.glyphs.down
-                                    visible: app.updNewer && app.updState !== "updating"
-                                    enabled: app.updState === "" || app.updState === "error"
-                                    onClicked: app.updateNow()
+                        Section {
+                            Setting {
+                                name: "New here?"; about: "A minute's look round: Dot Search, looks, the bar, dictation and the desktop."
+                                QQC2.Button { text: "Take the tour"; onClicked: app.run("setsid " + app.tool + " tour >/dev/null 2>&1 &") }
+                            }
+                            Setting {
+                                name: app.updState === "checking" ? "Looking for a newer version…"
+                                    : app.updState === "updating" ? "Updating…"
+                                    : !app.upd.latest ? "Not checked yet"
+                                    : app.upd.installed === "unknown" ? "A version is available"
+                                    : app.updNewer ? "A newer version is available" : "You have the newest version"
+                                also: "update version github"
+                                about: "Dotware updates from GitHub. Updating keeps everything you chose here, and doesn't need a log out. Or from a terminal: <tt>framework-dots-settings update now</tt>. What changed is on the project's GitHub page."
+                                info: app.updState === "updating" ? "About a minute. The bar may blink while it reloads; this window reopens when it's done."
+                                     : app.updState === "error" || !app.upd.latest ? ""
+                                     : app.upd.installed === "unknown" ? "This copy doesn't say which version it is, so updating once makes sure. Newest: " + app.upd.title
+                                     : app.updNewer ? "Newest: " + app.upd.title + " (" + String(app.upd.date || "").slice(0, 10) + ")"
+                                     : "Installed " + String(app.upd.date || "").slice(0, 10) + ": " + app.upd.title
+                                warn: app.updState === "error" ? app.updError : ""
+                                RowLayout {
+                                    spacing: 8
+                                    QQC2.BusyIndicator { running: visible; visible: app.updState === "checking" || app.updState === "updating"; implicitWidth: 28; implicitHeight: 28 }
+                                    QQC2.Button { text: "Check again"; enabled: app.updState !== "checking" && app.updState !== "updating"; visible: !app.updNewer || app.updState === "updating"; onClicked: app.checkUpdates() }
+                                    DotButton {
+                                        label: "Update now"; glyph: app.glyphs.down
+                                        visible: app.updNewer && app.updState !== "updating"
+                                        enabled: app.updState === "" || app.updState === "error"
+                                        onClicked: app.updateNow()
+                                    }
                                 }
                             }
-                        }
-                        Hint { text: "Or from a terminal: <tt>framework-dots-settings update now</tt>. What changed is on the project's GitHub page."; textFormat: Text.StyledText }
-                        Setting { name: "Check everything after updating"; about: "The Doctor looks once the update is done, and tells you only if something needs a look."; Toggle { key: "doctor.notify" } }
-                        Setting {
-                            name: "Use this setup on another computer"; about: "Copies one command that installs Dotware there with the choices you have here. Your city and the extras that need a password aren't in it."
-                            DotButton { label: "Copy command"; glyph: app.glyphs.copy
-                                onClicked: app.run(app.tool + " setup", (code, out, err) => { if (code !== 0 || !out.trim()) { app.message = err.trim() || "Couldn't make the command."; return }
-                                    clip.text = out.trim(); clip.selectAll(); clip.copy(); app.message = "Copied. Paste it into a terminal on the other computer." }) }
-                        }
-                        Setting {
-                            name: "Remove Dotware"; about: "Opens a window that shows what goes and what comes back. Nothing happens until you say so there."
-                            QQC2.Button { text: "Remove…"; onClicked: app.run(app.tool + " remove", (code, out, err) => { if (code !== 0) app.message = err.trim() }) }
-                        }
-                        Heading { text: "EXTRAS" }
-                        Hint {
-                            text: app.xMissing.length ? "These need your password once. Tick the ones you want, then Install."
-                                : "Everything extra is installed: dictation, typing, the glass Dolphin and the dotted title bars."
-                        }
-                        Repeater {
-                            model: app.xMissing
-                            delegate: Setting {
-                                required property string modelData
-                                name: (app.xText[modelData] || [modelData])[0]
-                                about: (app.xText[modelData] || ["", ""])[1]
-                                QQC2.CheckBox {
-                                    checked: app.xPick[modelData] !== false; enabled: app.xState !== "installing"
-                                    onToggled: { var o = Object.assign({}, app.xPick); o[modelData] = checked; app.xPick = o }
-                                }
+                            Setting { name: "Check everything after updating"; about: "The Doctor looks once the update is done, and tells you only if something needs a look."; Toggle { key: "doctor.notify" } }
+                            Setting {
+                                name: "Use this setup on another computer"; about: "Copies one command that installs Dotware there with the choices you have here. Your city and the extras that need a password aren't in it."
+                                DotButton { label: "Copy command"; glyph: app.glyphs.copy
+                                    onClicked: app.run(app.tool + " setup", (code, out, err) => { if (code !== 0 || !out.trim()) { app.message = err.trim() || "Couldn't make the command."; return }
+                                        clip.text = out.trim(); clip.selectAll(); clip.copy(); app.message = "Copied. Paste it into a terminal on the other computer." }) }
+                            }
+                            Setting {
+                                name: "Remove Dotware"; about: "Opens a window that shows what goes and what comes back. Nothing happens until you say so there."
+                                QQC2.Button { text: "Remove…"; onClicked: app.run(app.tool + " remove", (code, out, err) => { if (code !== 0) app.message = err.trim() }) }
                             }
                         }
-                        Setting {
-                            visible: app.xMissing.length > 0 || app.xState !== ""
-                            name: app.xState === "installing" ? "Installing…" : app.xState === "error" ? "That didn't finish" : app.xState === "done" ? "Done" : ""
-                            about: app.xState === "installing" ? "KDE asks for your password; packages can take a minute." : app.xMsg
-                            RowLayout {
-                                spacing: 8
-                                QQC2.BusyIndicator { running: visible; visible: app.xState === "installing"; implicitWidth: 28; implicitHeight: 28 }
-                                DotButton {
-                                    label: "Install"; glyph: app.glyphs.down
-                                    visible: app.xMissing.length > 0
-                                    enabled: app.xState !== "installing" && app.xMissing.some(k => app.xPick[k] !== false)
-                                    onClicked: app.installExtras()
+                        Section {
+                            title: "Extras"
+                            Note {
+                                text: app.xMissing.length ? "These need your password once. Tick the ones you want, then Install."
+                                    : "Everything extra is installed: dictation, typing, the glass Dolphin and the dotted title bars."
+                            }
+                            Repeater {
+                                model: app.xMissing
+                                delegate: Setting {
+                                    required property string modelData
+                                    name: (app.xText[modelData] || [modelData])[0]
+                                    about: (app.xText[modelData] || ["", ""])[1]
+                                    QQC2.CheckBox {
+                                        checked: app.xPick[modelData] !== false; enabled: app.xState !== "installing"
+                                        onToggled: { var o = Object.assign({}, app.xPick); o[modelData] = checked; app.xPick = o }
+                                    }
+                                }
+                            }
+                            Setting {
+                                shown: app.xMissing.length > 0 || app.xState !== ""
+                                name: app.xState === "installing" ? "Installing…" : app.xState === "error" ? "That didn't finish" : app.xState === "done" ? "Done" : ""
+                                also: "install extras"
+                                info: app.xState === "installing" ? "KDE asks for your password; packages can take a minute." : app.xMsg
+                                RowLayout {
+                                    spacing: 8
+                                    QQC2.BusyIndicator { running: visible; visible: app.xState === "installing"; implicitWidth: 28; implicitHeight: 28 }
+                                    DotButton {
+                                        label: "Install"; glyph: app.glyphs.down
+                                        visible: app.xMissing.length > 0
+                                        enabled: app.xState !== "installing" && app.xMissing.some(k => app.xPick[k] !== false)
+                                        onClicked: app.installExtras()
+                                    }
                                 }
                             }
                         }
                     }
+
                     // ---------------- Doctor ----------------
                     Page {
                         title: "Doctor"
-                        Hint { text: "Checks that every part of Dotware is installed and running. It only looks; nothing changes unless you press a fix." }
-                        RowLayout {
-                            spacing: 8
-                            QQC2.Button { text: app.checking ? "Checking…" : "Check again"; enabled: !app.checking; onClicked: app.checkHealth() }
-                            DotButton {
-                                label: "Copy report"; glyph: app.glyphs.copy
-                                enabled: !app.checking
-                                onClicked: app.run(app.tool + " doctor --report", (code, out) => { clip.text = out; clip.selectAll(); clip.copy(); app.message = "Copied the report. Paste it into a bug report on GitHub." })
-                            }
-                            QQC2.BusyIndicator { running: app.checking; visible: app.checking; implicitWidth: 28; implicitHeight: 28 }
-                        }
-                        Repeater {
-                            model: app.health
-                            delegate: RowLayout {
-                                required property var modelData
-                                readonly property string status: modelData[0]
-                                Layout.fillWidth: true; spacing: 12
-                                Layout.leftMargin: modelData[1] === "" ? 22 : 0          // a detail under the check before it
-                                Rectangle {
-                                    width: 9; height: 9; radius: 4.5; Layout.alignment: Qt.AlignTop; Layout.topMargin: 5
-                                    color: app.healthColour[status] || Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.3)
-                                    visible: modelData[1] !== ""
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true; spacing: 1
-                                    QQC2.Label { visible: modelData[1] !== ""; text: modelData[1]; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                    QQC2.Label { text: modelData[2]; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 12; textFormat: Text.PlainText }
-                                }
-                                QQC2.Button {
-                                    readonly property string fix: modelData[3] || ""
-                                    visible: fix !== "" && status !== "ok"
-                                    text: fix === "reinstall" ? "Reinstall" : fix === "plasma" ? "Start Plasma" : fix === "extras" ? "Open" : fix.indexOf("unit:") === 0 ? "Restart" : "Fix"
-                                    onClicked: app.healthFix(fix)
+                        about: "Checks that every part of Dotware is installed and running. It only looks; nothing changes unless you press a fix."
+                        Section {
+                            Block {
+                                words: "doctor check again copy report"
+                                RowLayout {
+                                    spacing: 8
+                                    QQC2.Button { text: app.checking ? "Checking…" : "Check again"; enabled: !app.checking; onClicked: app.checkHealth() }
+                                    DotButton {
+                                        label: "Copy report"; glyph: app.glyphs.copy
+                                        enabled: !app.checking
+                                        onClicked: app.run(app.tool + " doctor --report", (code, out) => { clip.text = out; clip.selectAll(); clip.copy(); app.message = "Copied the report. Paste it into a bug report on GitHub." })
+                                    }
+                                    QQC2.BusyIndicator { running: app.checking; visible: app.checking; implicitWidth: 28; implicitHeight: 28 }
                                 }
                             }
-                        }
-                        Hint {
-                            visible: !app.checking && app.health.length > 0
-                            text: app.health.some(h => h[0] === "bad" || h[0] === "warn") ? "Stuck? Press <b>Copy report</b> and paste it into an issue on the project's GitHub page."
-                                : "Everything looks right."
+                            Repeater {
+                                model: app.health
+                                delegate: Block {
+                                    id: found
+                                    required property var modelData
+                                    readonly property string status: modelData[0]
+                                    words: "doctor check " + modelData[1] + " " + modelData[2]
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 12
+                                        Layout.leftMargin: found.modelData[1] === "" ? 22 : 0          // a detail under the check before it
+                                        Rectangle {
+                                            width: 9; height: 9; radius: 4.5; Layout.alignment: Qt.AlignTop; Layout.topMargin: 5
+                                            color: app.healthColour[found.status] || Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.3)
+                                            visible: found.modelData[1] !== ""
+                                        }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true; spacing: 1
+                                            QQC2.Label { visible: found.modelData[1] !== ""; text: found.modelData[1]; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                            QQC2.Label { text: found.modelData[2]; Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 12; textFormat: Text.PlainText }
+                                        }
+                                        QQC2.Button {
+                                            readonly property string fix: found.modelData[3] || ""
+                                            visible: fix !== "" && found.status !== "ok"
+                                            text: fix === "reinstall" ? "Reinstall" : fix === "plasma" ? "Start Plasma" : fix === "extras" ? "Open" : fix.indexOf("unit:") === 0 ? "Restart" : "Fix"
+                                            onClicked: app.healthFix(fix)
+                                        }
+                                    }
+                                }
+                            }
+                            Note {
+                                shown: !app.checking && app.health.length > 0
+                                text: app.health.some(h => h[0] === "bad" || h[0] === "warn") ? "Stuck? Press <b>Copy report</b> and paste it into an issue on the project's GitHub page."
+                                    : "Everything looks right."
+                            }
                         }
                     }
                 }
@@ -1727,18 +2218,29 @@ QQC2.ApplicationWindow {
         }
     }
 
-    // one section's page
+    // one page
     component Page: Item {
         id: pg
         property string title
+        property string about
+        property bool shown: true
+        readonly property bool isPage: true
+        readonly property bool live: shown && app.anyLive(col.children)
         default property alias content: col.data
-        implicitHeight: col.implicitHeight + Kirigami.Units.largeSpacing * 5
+        visible: app.query === "" ? app.pages[app.page] === title : live
+        Layout.fillWidth: true
+        implicitHeight: col.implicitHeight + (app.query === "" ? Kirigami.Units.largeSpacing * 5 : 0)
         ColumnLayout {
             id: col
-            x: Kirigami.Units.largeSpacing * 3; y: Kirigami.Units.largeSpacing * 2
+            x: Kirigami.Units.largeSpacing * 3; y: app.query === "" ? Kirigami.Units.largeSpacing * 2 : 0
             width: Math.min(720, pg.width - Kirigami.Units.largeSpacing * 6)
             spacing: Kirigami.Units.largeSpacing
-            QQC2.Label { text: pg.title; font.pixelSize: 22; font.bold: true }
+            RowLayout {
+                visible: app.query === ""; spacing: 10
+                QQC2.Label { text: pg.title; font.pixelSize: 22; font.bold: true }
+                Help { id: pageMore; visible: pg.about !== ""; about: pg.title }
+            }
+            Small { visible: app.query === "" && pageMore.checked && pg.about !== ""; text: pg.about; opacity: 0.65 }
         }
     }
 }

@@ -6,7 +6,8 @@
   framework-dots-wallaccent show     print the colour it would pick, and from which picture
 
 Plain pictures count, and the videos, web pages and scenes you show with Dotware: a video by a typical frame, a page or scene by its
-maker's preview picture (a page without one is left alone). So are Dotware's own moving and still wallpapers, and slideshows.
+maker's preview picture, or without one by what the wallpaper saw on it. Dotware's own wallpapers are left alone, and so is the
+colour you have when the picture has none to take (black and white).
 """
 import glob, json, math, os, re, shutil, subprocess, sys, tempfile
 from urllib.parse import quote, unquote, urlparse
@@ -23,7 +24,9 @@ OURS = ("dot-matrix-blackhole", "dot-matrix-blackhole-light", "framework-logo-do
 SCRIPT = """var d = desktopForScreen(0); if (d) { print("P=" + d.wallpaperPlugin + "\\n"); d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; print("I=" + d.readConfig("Image", "") + "\\n");
   d.currentConfigGroup = ["Wallpaper", "framework.dots.wallpaper", "General"]; var f = "";
   if (!String(d.readConfig("VideoError") || "")) ["Scene", "Web", "Video"].forEach(function (k) { if (!f && String(d.readConfig("Show" + k)) == "true") f = String(d.readConfig(k) || "") });
-  print("F=" + f + "\\n") }"""
+  print("F=" + f + "\\n"); print("S=" + d.readConfig("Seen", "") + "\\n") }"""
+PAGES = (".html", ".htm", ".pkg", ".json")
+SEEN = []        # a page's colours as the wallpaper saw them (Web.qml), for one with no picture from its maker
 
 def ask_plasma():
     """The main screen's wallpaper plugin and its file, from Plasma itself (its config file is saved a few seconds late)."""
@@ -38,6 +41,8 @@ def ask_plasma():
     p, i, f = (re.search(k + r'=([^\n"]*)', out) for k in "PIF")
     plugin = p.group(1) if p else None
     i = f if plugin == "framework.dots.wallpaper" else i
+    seen, _, of = (re.search(r'S=([^\n"]*)', out) or ["", ""])[1].partition("|")
+    if i and of == i.group(1): SEEN[:] = [(c, float(s)) for c, s in re.findall(r"#([0-9a-fA-F]{6})/([\d.]+)", seen)]
     return plugin, (i.group(1) if i else "")
 
 def preview(film):
@@ -57,7 +62,8 @@ def picture():
     if img.startswith("file:"): img = unquote(urlparse(img).path)
     if plugin == "framework.dots.wallpaper":
         if not os.path.isfile(img): return None
-        return preview(img) if img.lower().endswith((".html", ".htm", ".pkg", ".json")) else img
+        if img.lower().endswith(PAGES): return preview(img) or (img if SEEN else None)
+        return img
     if os.path.isdir(img):                       # a wallpaper package: its biggest picture
         files = [f for f in glob.glob(img.rstrip("/") + "/contents/images/*") if os.path.isfile(f)]
         if not files: return None
@@ -67,6 +73,7 @@ def picture():
 
 def colours(img):
     """its main colours; for something that moves, those of a typical frame (the first is often black)"""
+    if img.lower().endswith(PAGES): return SEEN
     if os.path.splitext(img)[1].lower() in STILL: return colours_of(img)
     with tempfile.TemporaryDirectory() as d:
         shot = d + "/frame.png"
@@ -104,37 +111,49 @@ def hexof(c): return "#" + "".join("%02x" % round(unlin(v) * 255) for v in c)
 
 def pick(cols):
     """The accent: the most colourful of the picture's main colours (weighted by how much of it there is), made bright
-    and vivid enough to read on black. A grey or black-and-white picture gets white."""
+    and vivid enough to read on black. None if it's all nearly black, white or grey."""
     best, score = None, 0
     for h, share in cols:
         L, C, H = oklch(h)
-        sc = C * math.sqrt(share) * (0.4 if L < 0.12 else 1)       # near-black shades hardly count
+        if L < 0.2 or L > 0.95 or C < 0.045: continue
+        sc = C * math.sqrt(share)
         if sc > score: best, score = (L, C, H), sc
-    if not best or best[1] < 0.035: return "#f2f2f2"
+    if not best: return None
     L, C, H = best
     L, C = max(0.66, min(0.80, L + 0.25)), max(C, 0.15)
     while C > 0.02 and not fits(rgb_of(L, C, H)): C -= 0.005          # pull it back inside what a screen can show
     return hexof(rgb_of(L, C, H))
 
+def alike(a, b):
+    """so close that repainting the whole desktop wouldn't be worth it"""
+    (L, C, H), (M, D, I) = oklch(a[1:]), oklch(b[1:])
+    return math.dist((L, C * math.cos(H), C * math.sin(H)), (M, D * math.cos(I), D * math.sin(I))) < 0.05
+
 def main():
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
     if arg in ("-h", "--help", "help"): print(__doc__.strip()); return 0
     if arg != "show" and (not os.path.exists(FLAG) or open(FLAG).read().strip() != "on"): return 0
-    img = picture()
     if arg == "show":
+        img = picture()
         if not img: print("The wallpaper isn't a picture, or something with one, so there's nothing to match."); return 0
-        print(pick(colours(img)), img); return 0
-    if not img: return 0
-    stamp = "%s|%d" % (img, os.path.getmtime(img))
-    if arg != "now":
-        try:
-            if open(LAST).read().strip() == stamp: return 0
-        except OSError: pass
-    cols = colours(img)
-    if not cols: return 1
-    os.makedirs(os.path.dirname(LAST), exist_ok=True); open(LAST, "w").write(stamp + "\n")
-    colour = pick(cols)
-    return subprocess.call([HOME + "/.local/bin/framework-dots-settings", "set", "accent", colour])
+        print(pick(colours(img)) or "no colour to take", img); return 0
+    for _ in range(3):        # another may have been chosen while this ran, which the watcher wouldn't tell us
+        img = picture()
+        if not img: return 0
+        stamp = "%s|%d" % (img, os.path.getmtime(img))
+        if arg != "now":
+            try:
+                if open(LAST).read().strip() == stamp: return 0
+            except OSError: pass
+        cols = colours(img)
+        if not cols: return 1
+        os.makedirs(os.path.dirname(LAST), exist_ok=True); open(LAST, "w").write(stamp + "\n")
+        colour, arg = pick(cols), ""
+        if not colour: continue
+        now = subprocess.run([HOME + "/.local/bin/framework-dots-accent", "show"], capture_output=True, encoding="utf-8", errors="replace").stdout.strip()
+        if re.fullmatch("#[0-9a-fA-F]{6}", now) and alike(colour, now): continue
+        if subprocess.call([HOME + "/.local/bin/framework-dots-settings", "set", "accent", colour]): return 1
+    return 0
 
 if __name__ == "__main__":
     sys.exit(main())

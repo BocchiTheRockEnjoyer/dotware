@@ -57,10 +57,15 @@ WallpaperItem {
 
     Loader {
         id: cover
-        active: root.cfg.PauseCovered || root.cfg.HearMusic
+        active: root.cfg.PauseCovered || root.cfg.HearMusic || root.cfg.PauseGame
         source: "Covered.qml"
-        onLoaded: item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
+        onLoaded: {
+            item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
+            item.games = Qt.binding(() => root.cfg.PauseGame)
+        }
     }
+    // a game full screen, on whichever screen: rest, so it gets the power
+    readonly property bool gaming: !!(cover.item && cover.item.game)
     // on battery: what's showing either stops, or (a web page or scene) draws fewer frames
     readonly property bool pauses: root.wantVideo ? (root.web ? root.cfg.WebPauseBattery : root.cfg.VideoPauseBattery) : root.cfg.PauseBattery
     Loader { id: power; active: root.pauses || (root.web && root.cfg.WebSlowBattery); source: "Battery.qml" }
@@ -74,7 +79,7 @@ WallpaperItem {
     // Hearing the music (dunes, and the disc once the dive is wanted): only while it plays and at least half of the desktop can be seen, so the sound
     // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
     readonly property bool hearing: root.cfg.HearMusic && (root.pattern === "dunes" || root.pattern === "jet" || root.pattern === "life" || (root.pattern === "dive" && dots.diveWant)) && root.visible && !!(musicWatch.item && musicWatch.item.playing)
-        && (!cover.item || cover.item.seen >= 0.5) && !(root.pauses && root.onBattery)
+        && (!cover.item || cover.item.seen >= 0.5) && !root.gaming && !(root.pauses && root.onBattery)
     Loader { id: ears; active: !root.video && root.cfg.HearMusic && ["dunes", "dive", "jet", "life"].indexOf(root.pattern) >= 0; source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
     Connections { target: ears.item; function onHit(strength) { dots.burst(strength) } }
     // The pointer. On Plasma's desktop the icon and widget layers sit above the wallpaper and take mouse presses, and Qt
@@ -151,7 +156,7 @@ WallpaperItem {
         : edge.containsMouse ? Qt.point(edge.mouseX, edge.mouseY)
         : root.mapFromItem(listenerIn, listener.point.position.x, listener.point.position.y)
 
-    readonly property bool awake: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !(root.pauses && root.onBattery)
+    readonly property bool awake: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !root.gaming && !(root.pauses && root.onBattery)
 
     // a video on a drive that wasn't ready at login: look again for a few minutes
     Timer {
@@ -168,6 +173,7 @@ WallpaperItem {
         active: root.wantVideo; opacity: root.video ? 1 : 0        // not visible: false, or a scene being tried again never gets to draw
         source: "Video.qml"
         onLoaded: {
+            item.coloured.connect(list => root.note("Seen", list + "|" + item.page))      // for framework-dots-wallaccent
             item.file = Qt.binding(() => root.web ? "" : root.link(root.cfg.Video))
             item.playing = Qt.binding(() => root.video && root.awake && !(lock.item && lock.item.locked))
             item.web = Qt.binding(() => root.web)
@@ -179,13 +185,15 @@ WallpaperItem {
             item.fps = Qt.binding(() => Math.max(10, Math.min(60, root.cfg.WebFps)))
             item.songs = Qt.binding(() => root.web && root.cfg.WebSong && (root.scene || !root.cfg.WebOnline))     // never a page that can go online
             item.slow = Qt.binding(() => root.web && root.cfg.WebSlowBattery && !root.cfg.WebPauseBattery && root.onBattery)
-            item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5))
+            item.hearing = Qt.binding(() => root.web && root.cfg.HearMusic && !!(musicWatch.item && musicWatch.item.playing) && (!cover.item || cover.item.seen >= 0.5) && !root.gaming)
             item.sound = Qt.binding(() => root.web ? root.cfg.WebSound : root.cfg.VideoSound)
             item.rate = Qt.binding(() => root.cfg.Speed / 100)
             item.gain = Qt.binding(() => root.cfg.Brightness / 100)
             item.dotted = Qt.binding(() => root.dottedVideo)
             item.own = Qt.binding(() => root.cfg.VideoColour === "own")
             item.accent = Qt.binding(() => scheme.accent)
+            item.fit = Qt.binding(() => root.cfg.VideoFit)
+            item.keep = Qt.binding(() => root.cfg.VideoKeep)
             item.hotColor = Qt.binding(() => dots.hotColor)
             item.background = Qt.binding(() => dots.background)
             item.lightness = Qt.binding(() => root.mode)

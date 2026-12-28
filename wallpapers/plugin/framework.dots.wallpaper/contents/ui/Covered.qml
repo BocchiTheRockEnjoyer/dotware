@@ -1,6 +1,7 @@
 import QtQuick
 import org.kde.taskmanager as TaskManager
 import org.kde.kwindowsystem
+import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.workspace.dbus as DBus
 
 // Whether this screen's desktop is hidden: by a maximised or full-screen window, or by windows side by side
@@ -37,8 +38,62 @@ Item {
         onDataChanged: later.restart()
         onCountChanged: later.restart()
     }
+    // A game full screen on any screen (this one or not): see lookForGame
+    property bool games: false           // asked for
+    readonly property bool game: games && _game && !KWindowSystem.showingDesktop && !passing
+    property bool _game: false
+    onGamesChanged: later.restart()
+    Loader {
+        id: everywhere
+        active: cv.games
+        sourceComponent: TaskManager.TasksModel {
+            groupMode: TaskManager.TasksModel.GroupDisabled
+            filterByVirtualDesktop: true
+            virtualDesktop: desktopInfo.currentDesktop
+            filterByActivity: true
+            activity: activityInfo.currentActivity
+            filterMinimized: true
+            onDataChanged: later.restart()
+            onCountChanged: later.restart()
+        }
+        onLoaded: later.restart()
+    }
+    // Games go by their window's name (Steam's Proton, gamescope, Wine, and the usual endings of Linux game programs), or
+    // by their launcher saying Category Game. A browser or video player in full screen is neither.
+    property var launchers: ({})         // launcher file -> is it a game's
+    P5Support.DataSource {
+        id: desktopFile
+        engine: "executable"
+        property var asked: ({})
+        onNewData: (cmd, data) => { disconnectSource(cmd); cv.launchers[asked[cmd]] = String(data.stdout).indexOf("game") === 0; later.restart() }
+        function ask(name) {
+            var cmd = "n='" + name.replace(/'/g, "'\\''") + "'; IFS=:; for d in ${XDG_DATA_HOME:-$HOME/.local/share} ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do "
+                + "f=\"$d/applications/$n\"; [ -f \"$f\" ] && { grep -qE '^Categories=(.*;)?Game(;|$)' \"$f\" && echo game; break; }; done"
+            asked[cmd] = name; connectSource(cmd)
+        }
+    }
+    function isGame(app, launcher) {
+        if (/^steam_app_|^gamescope$|\.(exe|x86|x86_64)$/i.test(app)) return true
+        var m = /^(?:applications:|file:.*\/)([^\/?]+\.desktop)/.exec(launcher)
+        if (!m) return false
+        var name = decodeURIComponent(m[1])
+        if (launchers[name] === undefined) desktopFile.ask(name)
+        return launchers[name] === true
+    }
+    function lookForGame() {
+        var all = everywhere.item
+        for (var i = 0; all && i < all.count; i++) {
+            function get(name) { return all.data(all.makeModelIndex(i), TaskManager.AbstractTasksModel[name]) }
+            if (get("IsWindow") !== true || get("IsMinimized") === true) continue
+            var g = get("Geometry"), s = get("ScreenGeometry")
+            // full screen, or a borderless window over the whole screen
+            var full = get("IsFullScreen") === true || !!(g && s && s.width > 0 && g.x <= s.x && g.y <= s.y && g.x + g.width >= s.x + s.width && g.y + g.height >= s.y + s.height)
+            if (full && isGame(String(get("AppId") || ""), String(get("LauncherUrlWithoutIcon") || ""))) { _game = true; return }
+        }
+        _game = false
+    }
     // Windows move in many small steps: look again once they've settled
-    Timer { id: later; interval: 300; onTriggered: cv.check() }
+    Timer { id: later; interval: 300; onTriggered: { cv.check(); cv.lookForGame() } }
     onScreenChanged: later.restart()
     Component.onCompleted: later.restart()
 

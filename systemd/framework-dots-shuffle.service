@@ -1,0 +1,6 @@
+[Unit]
+Description=Change to another favourite wallpaper, when shuffle says it is time
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/framework-dots-settings shuffle tick

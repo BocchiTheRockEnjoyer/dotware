@@ -12,6 +12,9 @@ Item {
     property bool sound: false
     property real rate: 1
     property bool shouldPlay: false
+    property string fit: "fill"
+    property string keep: "middle"
+    property color bars: "black"
     property bool firstFrame: true
     readonly property alias mediaStatus: player.mediaStatus
     readonly property bool failed: player.error !== MediaPlayer.NoError || player.mediaStatus === MediaPlayer.InvalidMedia
@@ -28,10 +31,18 @@ Item {
     function updatePlaybackState() { if (shouldPlay) player.play(); else player.pause() }
     onShouldPlayChanged: if (!firstFrame) updatePlaybackState()
 
+    clip: true
+    Rectangle { anchors.fill: parent; color: root.bars; visible: root.fit === "fit" }
     VideoOutput {
         id: videoOutput
-        anchors.fill: parent
-        fillMode: VideoOutput.PreserveAspectCrop
+        fillMode: root.fit === "fit" ? VideoOutput.PreserveAspectFit : root.fit === "stretch" ? VideoOutput.Stretch : VideoOutput.PreserveAspectCrop
+        // Filling and keeping a side: as big as the whole video at that scale, and moved so that side stays in view
+        readonly property bool moved: root.fit === "fill" && root.keep !== "middle" && sourceRect.width > 0 && sourceRect.height > 0
+        readonly property real scaled: moved ? Math.max(root.width / sourceRect.width, root.height / sourceRect.height) : 0
+        width: moved ? sourceRect.width * scaled : root.width
+        height: moved ? sourceRect.height * scaled : root.height
+        x: (root.width - width) * (root.keep === "left" ? 0 : root.keep === "right" ? 1 : 0.5)
+        y: (root.height - height) * (root.keep === "top" ? 0 : root.keep === "bottom" ? 1 : 0.5)
     }
     AudioOutput { id: audioOutput; volume: root.opacity * root.fade }
     MediaPlayer {

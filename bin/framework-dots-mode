@@ -20,12 +20,17 @@ update() {
   kp="${XDG_DATA_HOME:-$HOME/.local/share}/konsole/Framework Dots.profile"; ks=FrameworkDots; [ "$l" = 0 ] || ks=FrameworkDotsLight
   if ! off konsole && [ -f "$kp" ] && ! grep -qx "ColorScheme=$ks" "$kp"; then sed -i --follow-symlinks "s/^ColorScheme=FrameworkDots\(Light\)\?$/ColorScheme=$ks/" "$kp"; fi
 }
+# day and night wallpapers (Dot Settings): swaps them when the mode has changed, and does nothing otherwise
+wallpapers() {
+  [ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/framework-dots/wallpaper-modes.json" ] || "$HOME/.local/bin/framework-dots-settings" modes-tick >/dev/null 2>&1 || true
+}
 # KDE writes its settings in several steps, so keep checking until the file has been quiet for 3 seconds
 quiet=0; seen=
+update; wallpapers
 while [ "$quiet" -lt 3 ]; do
   update
   sleep 1
   now=$(stat -c '%i %y' "$conf" 2>/dev/null)
   if [ "$now" = "$seen" ]; then quiet=$((quiet + 1)); else quiet=0; seen=$now; fi
 done
-update
+update; wallpapers

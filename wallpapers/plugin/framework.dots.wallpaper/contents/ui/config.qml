@@ -36,6 +36,9 @@ Kirigami.FormLayout {
     property alias cfg_Video: video.text; property string cfg_VideoDefault
     property string cfg_VideoLook; property string cfg_VideoLookDefault
     property string cfg_VideoColour; property string cfg_VideoColourDefault
+    property string cfg_VideoFit; property string cfg_VideoFitDefault
+    property string cfg_VideoKeep; property string cfg_VideoKeepDefault
+    property alias cfg_PauseGame: pauseGame.checked; property bool cfg_PauseGameDefault
     property alias cfg_VideoSound: videoSound.checked; property bool cfg_VideoSoundDefault
     property alias cfg_VideoPauseBattery: videoBattery.checked; property bool cfg_VideoPauseBatteryDefault
 
@@ -70,12 +73,13 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: showWeb; onToggled: if (checked) showVideo.checked = showScene.checked = false; Kirigami.FormData.label: "Web page:"; text: "Show a web page instead of the moving dots" }
     RowLayout {
         visible: showWeb.checked
-        QQC2.TextField { id: webPage; placeholderText: "Choose a page (.html)"; Layout.preferredWidth: Kirigami.Units.gridUnit * 16 }
+        QQC2.TextField { id: webPage; onTextEdited: webOnline.checked = false; placeholderText: "Choose a page (.html)"; Layout.preferredWidth: Kirigami.Units.gridUnit * 16 }
         QQC2.Button { icon.name: "document-open"; text: "Choose…"; onClicked: pickPage.open() }
         FileDialog {
             id: pickPage
             nameFilters: ["Web pages (*.html *.htm)"]
-            onAccepted: webPage.text = decodeURIComponent(String(selectedFile).replace(/^file:\/\//, ""))
+            // another page starts offline: tick the box again if you trust this one too
+            onAccepted: { var was = webPage.text; webPage.text = decodeURIComponent(String(selectedFile).replace(/^file:\/\//, "")); if (webPage.text !== was) webOnline.checked = false }
         }
     }
     QQC2.CheckBox { id: showScene; onToggled: if (checked) showVideo.checked = showWeb.checked = false; Kirigami.FormData.label: "Scene:"; text: "Show a Wallpaper Engine scene instead of the moving dots" }
@@ -109,6 +113,20 @@ Kirigami.FormLayout {
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoColour))
         onActivated: page.cfg_VideoColour = currentValue
     }
+    QQC2.ComboBox {
+        visible: showVideo.checked; Kirigami.FormData.label: "Fit:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "Fill the screen", value: "fill" }, { text: "Show all of it", value: "fit" }, { text: "Stretch", value: "stretch" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoFit))
+        onActivated: page.cfg_VideoFit = currentValue
+    }
+    QQC2.ComboBox {
+        visible: showVideo.checked && page.cfg_VideoFit === "fill"; Kirigami.FormData.label: "Keep:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "Middle", value: "middle" }, { text: "Top", value: "top" }, { text: "Bottom", value: "bottom" }, { text: "Left", value: "left" }, { text: "Right", value: "right" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoKeep))
+        onActivated: page.cfg_VideoKeep = currentValue
+    }
     QQC2.CheckBox { id: videoSound; visible: showVideo.checked; text: "Play its sound" }
     QQC2.CheckBox { id: videoBattery; visible: showVideo.checked; text: "Pause it on battery" }
     QQC2.ComboBox {
@@ -128,6 +146,7 @@ Kirigami.FormLayout {
     QQC2.SpinBox { id: fps; visible: !page.film; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
     QQC2.CheckBox { id: covered; Kirigami.FormData.label: "Pause:"; text: "When windows cover the desktop (maximised, full screen or side by side)" }
     QQC2.CheckBox { id: battery; visible: !page.film; text: "On battery" }
+    QQC2.CheckBox { id: pauseGame; text: "Pause while a game is full screen" }
     QQC2.CheckBox { id: autoTall; visible: !page.film; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
     QQC2.CheckBox { id: sky; visible: !page.film; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
     QQC2.CheckBox { id: hear; visible: !page.film; Kirigami.FormData.label: "Music:"; text: "Move with the beat: Dunes, the disc, the jet and Life (listens only while music plays and you can see the desktop)" }
