@@ -402,6 +402,7 @@ if [ "$rmrules" = 1 ]; then
   "${sudo_cmd[@]}" sh -c "rm -f $rules; udevadm control --reload" && echo "Took out the udev rules." || echo "The udev rules stay (no password). To take them out:  sudo rm$rules"
 elif [ -n "$rules" ]; then echo "The udev rules stay. To take them out:  sudo rm$rules"; fi
 pk=""; [ ! -s "$state/extras-installed" ] || pk="$(sort -u "$state/extras-installed" | tr '\n' ' ')"
+nix=""; [ ! -s "$state/extras/nixos" ] || nix=1
 fc-cache -f "$S/fonts" 2>/dev/null
 rm -rf "$HOME/.cache/claude-usage"
 rm -f "$HOME"/.cache/plasma_theme_*.kcache "$HOME/.cache/ksvg-elements"
@@ -411,4 +412,5 @@ if [ -z "${FD_TEST:-}" ]; then busctl --user call org.kde.KWin /KWin org.kde.KWi
 echo
 echo "Dotware is removed. Log out and back in to finish."
 [ -z "$pk" ] || echo "These packages were installed for it and are still there (other apps may use them): $pk"
+[ -z "$nix" ] || echo "The extras are in your NixOS configuration: take dotware.nix out of it and rebuild."
 echo "Backups were kept in ~/.local/share/framework-dots-backup-… (safe to delete)."

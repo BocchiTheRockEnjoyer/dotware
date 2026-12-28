@@ -2,6 +2,7 @@
 # Dotware: the few extras that need your password. The installer runs it with sudo and Dot Settings with KDE's password
 # prompt, for only what you ticked. It never touches anything else.
 #   system-extras.sh --check                 (as yourself) prints which extras this computer is missing
+#   system-extras.sh --nix ITEM ...         (as yourself, on NixOS) prints a file for your configuration that sets them up
 #   system-extras.sh --user NAME ITEM ...    (as root) sets them up. ITEM is one of:
 #       dictation   installs whisper-cpp, ydotool and wl-clipboard (dictation's speech-to-text, and what types the words)
 #       typing      lets programs in your desktop session type through /dev/uinput (one udev rule)
@@ -29,6 +30,8 @@ do_() { if [ -n "$dry" ]; then echo "would run: $*"; else "$@"; fi; }
 pm=""; for p in pacman dnf zypper apt-get; do if command -v "$p" >/dev/null 2>&1; then pm=$p; break; fi; done
 # Fedora Atomic (Kinoite, Bazzite): /usr is read-only, so packages are layered with rpm-ostree, which is left to you
 [ ! -e "${FD_OSTREE:-/run/ostree-booted}" ] || ! command -v rpm-ostree >/dev/null 2>&1 || pm=rpm-ostree
+# NixOS: packages and rules are part of your configuration, which --nix writes a file for
+[ ! -e "${FD_NIXOS:-/etc/NIXOS}" ] || pm=nix
 batpath() { local b; for b in /sys/class/power_supply/*; do [ "$(cat "$b/type" 2>/dev/null)" = Battery ] && echo "$b" && return; done; }
 framework() { [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ] && modinfo cros_charge_control >/dev/null 2>&1; }
 tpnode() { local u; for u in /sys/class/hidraw/hidraw*/device/uevent; do grep -qs 'PIXA3854' "$u" && echo "/dev/$(basename "$(dirname "$(dirname "$u")")")" && return; done; }
@@ -51,12 +54,37 @@ if [ "${1:-}" = --check ]; then
     ! framework || { [ ! -e "$chmod_conf" ] && [ ! -e "$chrule" ]; } || m="$m charge"      # an older version's setting to take out
   fi
   if [ -n "$pm" ]; then
-    k=""; for d in /usr/lib/qt6/plugins /usr/lib64/qt6/plugins /usr/lib/*-linux-gnu/qt6/plugins; do [ -e "$d/styles/libkvantum.so" ] && k=1; done
-    [ -n "$k" ] || m="$m glass"
-    [ -n "$(find /usr/lib /usr/lib64 -name 'org.kde.kwin.aurorae.so' 2>/dev/null | head -1)" ] || m="$m titlebars"
+    . "$here/common.sh"
+    qt_plugin styles/libkvantum.so || m="$m glass"
+    qt_plugin '*/org.kde.kwin.aurorae.so' || m="$m titlebars"
     command -v fastfetch >/dev/null || m="$m fastfetch"
   fi
   echo "${m# }"; exit 0
+fi
+
+# ---- the file for NixOS (as yourself) ----
+# A file of its own, because a configuration can't set systemPackages twice in one.
+# The rules go in a file numbered 70, as here: services.udev.extraRules makes it 99, too late for "uaccess" to do anything.
+if [ "${1:-}" = --nix ]; then
+  shift; p="" r="" g="$(id -gn)"
+  for x in "$@"; do case "$x" in
+    dictation) p="$p whisper-cpp ydotool wl-clipboard" ;; glass) p="$p kdePackages.qtstyleplugin-kvantum" ;; titlebars) p="$p kdePackages.aurorae" ;;
+    speakers) p="$p easyeffects" ;; fastfetch) p="$p fastfetch" ;;
+    typing) r="$r
+      KERNEL==\"uinput\", SUBSYSTEM==\"misc\", TAG+=\"uaccess\", OPTIONS+=\"static_node=uinput\"" ;;
+    touchpad) r="$r
+      SUBSYSTEM==\"hidraw\", KERNELS==\"i2c-PIXA3854:00\", TAG+=\"uaccess\"" ;;
+    fan) r="$r
+      ACTION==\"add|change\", SUBSYSTEM==\"hwmon\", ATTR{name}==\"cros_ec\", RUN+=\"/bin/sh -c 'chgrp $g /sys%p/pwm1 /sys%p/pwm1_enable && chmod g+w /sys%p/pwm1 /sys%p/pwm1_enable'\"" ;;
+    charge) framework || r="$r
+      ACTION==\"add|change\", SUBSYSTEM==\"power_supply\", ATTR{type}==\"Battery\", RUN+=\"/bin/sh -c 'chgrp $g /sys%p/charge_control_end_threshold /sys%p/charge_control_start_threshold; chmod g+w /sys%p/charge_control_end_threshold /sys%p/charge_control_start_threshold'\"" ;;
+    *) echo "Unknown: $x" >&2; exit 2 ;;
+  esac; done
+  printf '# Dotware extras, written by Dot Settings\n{ pkgs, ... }:\n{\n'
+  [ -z "$p" ] || echo "  environment.systemPackages = with pkgs; [$p ];"
+  case " $* " in *" typing "*) echo '  boot.kernelModules = [ "uinput" ];' ;; esac
+  [ -z "$r" ] || printf "  services.udev.packages = [ (pkgs.writeTextFile {\n    name = \"dotware-rules\";\n    destination = \"/etc/udev/rules.d/70-dotware.rules\";\n    text = ''%s\n    '';\n  }) ];\n" "$r"
+  echo "}"; exit 0
 fi
 
 [ "$(id -u)" = 0 ] || [ -n "$dry" ] || { echo "Run it with sudo, or from Dot Settings."; exit 1; }
@@ -68,6 +96,7 @@ if [ "${1:-}" = --remove-rules ]; then
   echo "Removed the udev rules."; exit 0
 fi
 
+if [ "$pm" = nix ]; then echo "On NixOS these go in your configuration: Dot Settings, Updates, Extras writes the lines."; exit 1; fi
 user="" want=""
 while [ $# -gt 0 ]; do
   case "$1" in

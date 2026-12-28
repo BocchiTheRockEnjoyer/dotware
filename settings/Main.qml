@@ -170,11 +170,19 @@ QQC2.ApplicationWindow {
     function installExtras(list) {
         var items = list || xMissing.filter(k => xPick[k] !== false)
         if (!items.length) return
+        if (s.nixos === "yes") { nixExtras(items); return }
         xState = "installing"; xMsg = ""
         run(tool + " extras install " + items.join(" "), (code, out, err) => {
             xState = code === 0 ? "done" : "error"
             xMsg = code === 0 ? "Done." : (err.trim() || "That didn't work.")
             checkExtras(); refresh()
+        })
+    }
+
+    function nixExtras(items) {
+        run(tool + " extras nix " + items.join(" "), (code, out, err) => {
+            if (code !== 0) { message = err.trim() || "That didn't work."; return }
+            nixText.text = out.trim(); nixBox.open()
         })
     }
 
@@ -833,6 +841,30 @@ QQC2.ApplicationWindow {
                     onClicked: { clip.text = (whatText.text.trim() ? whatText.text.trim() + "\n\n" : "") + reportText.text; clip.selectAll(); clip.copy(); app.message = "Copied."; reportBox.close() }
                 }
                 DotButton { id: cancelReport; label: "Cancel"; onClicked: reportBox.close(); KeyNavigation.tab: whatText }
+            }
+        }
+    }
+    QQC2.Dialog {
+        id: nixBox
+        anchors.centerIn: parent; width: Math.min(app.width - 60, 700); height: Math.min(app.height - 40, 600)
+        modal: true; padding: 14
+        title: "Extras on NixOS"
+        contentItem: ColumnLayout {
+            spacing: 10
+            QQC2.Label {
+                Layout.fillWidth: true; wrapMode: Text.Wrap
+                text: "1. Save this as <b>dotware.nix</b> beside your configuration.nix (usually in /etc/nixos). It replaces an earlier one.<br>2. Add <b>./dotware.nix</b> to the <b>imports</b> list in configuration.nix.<br>3. Run <b>sudo nixos-rebuild switch</b>, restart, and open this page again: Dotware switches on what you added."
+            }
+            QQC2.ScrollView {
+                Layout.fillWidth: true; Layout.fillHeight: true
+                QQC2.TextArea { id: nixText; readOnly: true; wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; font.family: "monospace"; font.pixelSize: 11; Accessible.name: "dotware.nix" }
+            }
+            QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 12; text: "With flakes, put it in your flake's folder and run git add on it, or Nix won't see it." }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 8
+                Item { Layout.fillWidth: true }
+                DotButton { label: "Copy"; glyph: app.glyphs.copy; onClicked: { clip.text = nixText.text + "\n"; clip.selectAll(); clip.copy(); app.message = "Copied. Paste it into dotware.nix."; } }
+                DotButton { label: "Close"; onClicked: nixBox.close() }
             }
         }
     }
@@ -2589,7 +2621,7 @@ QQC2.ApplicationWindow {
                         Section {
                             title: "Extras"
                             Note {
-                                text: app.xMissing.length ? "These need your password once. Tick the ones you want, then Install."
+                                text: app.xMissing.length ? app.s.nixos === "yes" ? "On NixOS these go in your configuration. Tick the ones you want, and Dotware writes the file for you." : "These need your password once. Tick the ones you want, then Install."
                                     : "Everything extra is installed: dictation, typing, the glass Dolphin and the dotted title bars."
                             }
                             Repeater {
@@ -2613,7 +2645,8 @@ QQC2.ApplicationWindow {
                                     spacing: 8
                                     QQC2.BusyIndicator { running: visible; visible: app.xState === "installing"; implicitWidth: 28; implicitHeight: 28 }
                                     DotButton {
-                                        label: "Install"; glyph: app.glyphs.down
+                                        readonly property bool nix: app.s.nixos === "yes"
+                                        label: nix ? "Write the file" : "Install"; glyph: nix ? app.glyphs.edit : app.glyphs.down
                                         visible: app.xMissing.length > 0
                                         enabled: app.xState !== "installing" && app.xMissing.some(k => app.xPick[k] !== false)
                                         onClicked: app.installExtras()
