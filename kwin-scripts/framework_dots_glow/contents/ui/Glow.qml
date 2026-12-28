@@ -399,7 +399,7 @@ Item {
         if (!was) {
             if (win) { rectB = v(rel); rectA = rectB }
             if (spread > 0) { spreadTarget = 0; fadeIn.stop(); fx.opacity = 1; layer.show() }      // swarm back
-            else if (win && justSwitched()) { fadeIn.stop(); fx.opacity = 1; layer.show(); screenSwarm() }   // a new desktop
+            else if (win && justSwitched()) { fadeIn.stop(); fx.opacity = 1; screenSwarm(); layer.show() }   // a new desktop (showing draws at once: the band would flash first)
             else { fx.opacity = 0; layer.show(); fadeIn.restart() }
         }
     }
