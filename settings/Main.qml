@@ -1420,9 +1420,9 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                shown: app.film && app.s["wp.VideoLook"] === "dots"; name: "Dot colours"
+                                shown: app.film && app.s["wp.VideoLook"] === "dots"; name: "Dot colours"; about: "The wallpaper's: every dot takes the colour of the picture where it sits."
                                 Choice {
-                                    names: ["Your accent", "Its own"]; current: Math.max(0, ["accent", "own"].indexOf(app.s["wp.VideoColour"]))
+                                    names: ["Your accent", "The wallpaper's"]; current: Math.max(0, ["accent", "own"].indexOf(app.s["wp.VideoColour"]))
                                     enabled: app.busy === 0
                                     onPicked: i => app.set("wp.VideoColour", ["accent", "own"][i])
                                 }

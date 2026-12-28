@@ -33,10 +33,11 @@ Item {
     }
     Connections { target: Workspace; function onWindowActivated() { root.pick() } }
     Connections { target: root.win; function onMinimizedChanged() { root.pick() } function onClosed() { root.win = null } }
-    // While a window is dragged or resized the glow steps aside: KWin draws its own layers on the thread that moves
-    // windows, and redrawing the glow on every mouse movement would make the drag jerky. So the band breaks up where the
-    // window was, its dots hopping off outward, and when you let go they swarm back in round the window's new spot.
-    readonly property bool dragging: !!win && (win.move || win.resize)
+    // While a window is dragged the glow steps aside: KWin draws its own layers on the thread that moves windows, and
+    // redrawing the glow on every mouse movement would make the drag jerky. So the band breaks up where the window was,
+    // its dots hopping off outward, and when you let go they swarm back in round the window's new spot.
+    // While it is resized the plain band just stays on its edge: hundreds of loose dots trailing after it made resizing lag.
+    readonly property bool dragging: !!win && win.move
     onDraggingChanged: place()
 
     readonly property rect area: Workspace.virtualScreenGeometry
