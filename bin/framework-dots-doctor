@@ -67,7 +67,7 @@ wallpaper() {
 # how busy the desktop keeps the graphics chip, over two seconds. Linux counts it for each program (fdinfo), so this is
 # Plasma alone: the wallpaper and widgets, not your games or browser
 graphics() {
-  local pid; pid="$(pgrep -u "$(id -u)" -xo plasmashell)" || return 0
+  local pid; pid="$(pgrep -u "$(id -u)" -xo "$shell_re")" || return 0
   python3 -I - "$pid" 2>/dev/null <<'PY'
 import glob, os, re, sys, time
 def family(top):

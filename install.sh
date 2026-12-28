@@ -943,7 +943,7 @@ autostart $C/autostart/easyeffects-service.desktop"
   fi
   { cat "$state/speakers" 2>/dev/null || true; echo "$rec"; } | sort -u > "$state/speakers.new"; mv "$state/speakers.new" "$state/speakers"
   if [ -z "${FD_TEST:-}" ] && [ "$al" != kept ] && [ "$al" != before ] && [ -n "$al" ]; then
-    if pgrep -u "$(id -u)" -x easyeffects >/dev/null; then easyeffects -l "$pname" >/dev/null 2>&1 || true
+    if pgrep -u "$(id -u)" -x '\.?easyeffects(-wr[a-z]*)?' >/dev/null; then easyeffects -l "$pname" >/dev/null 2>&1 || true
     else case "$ee" in */.var/app/*) setsid flatpak run com.github.wwmm.easyeffects --service-mode --hide-window >/dev/null 2>&1 & ;; *) setsid easyeffects --service-mode --hide-window >/dev/null 2>&1 & ;; esac; fi
   fi
 fi
