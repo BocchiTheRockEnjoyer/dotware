@@ -282,6 +282,7 @@ Everything not listed here works the same as on Arch.
 | Fedora KDE | MP4 videos are an extra. There's no package for dictation's speech program, so Dot Settings builds it |
 | Bazzite | Extras finish after a restart. Dictation's speech program is built, as on Fedora |
 | Kubuntu 26.04 | Nothing |
+| openSUSE Tumbleweed | MP4 videos are an extra. There's no package for dictation's speech program, so Dot Settings builds it |
 | Debian 13 | It has no packages for dictation's speech program and `ydotool`, so Dot Settings builds both. The volume pop-up stays KDE's own |
 
 To build dictation's speech program, tick it in **Dot Settings** → **Updates** → **Extras**. It takes a few minutes, needs the internet, and

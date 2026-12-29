@@ -6,7 +6,7 @@
 #   system-extras.sh --build                (as yourself) builds dictation's programs from their makers' code, where there's no package
 #   system-extras.sh --user NAME ITEM ...    (as root) sets them up. ITEM is one of:
 #       dictation   installs whisper-cpp, ydotool and wl-clipboard (dictation's speech-to-text, and what types the words)
-#       speech      (Fedora, Debian) installs what --build needs: a compiler and cmake
+#       speech      (Fedora, Debian, openSUSE) installs what --build needs: a compiler and cmake
 #       typing      lets programs in your desktop session type through /dev/uinput (one udev rule)
 #       fan         lets dictation start a Framework laptop's fan (one udev rule, see framework-dots-fan-access)
 #       glass       installs Kvantum, for the glass Dolphin
@@ -56,7 +56,7 @@ if [ "${1:-}" = --check ]; then
     d="" s=""
     command -v wl-copy >/dev/null || d=1
     command -v ydotool >/dev/null || case "$pm" in apt-get) if apt-cache show ydotool >/dev/null 2>&1; then d=1; else s=1; fi ;; *) d=1 ;; esac
-    command -v whisper-cli >/dev/null || case "$pm" in dnf|rpm-ostree) s=1 ;; apt-get) if apt-cache show whisper.cpp >/dev/null 2>&1; then d=1; else s=1; fi ;; *) d=1 ;; esac
+    command -v whisper-cli >/dev/null || case "$pm" in dnf|rpm-ostree) s=1 ;; apt-get) if apt-cache show whisper.cpp >/dev/null 2>&1; then d=1; else s=1; fi ;; zypper) if zypper -q se -x whisper-cpp >/dev/null 2>&1; then d=1; else s=1; fi ;; *) d=1 ;; esac
     m="$m${d:+ dictation}${s:+ speech}"
   fi
   [ ! -e /dev/uinput ] || [ -w /dev/uinput ] || m="$m typing"
@@ -194,7 +194,7 @@ if has mp4; then
   if case "$pm" in dnf) do_ dnf -y swap noopenh264 openh264 ;; zypper) do_ zypper -n install --from repo-openh264 --allow-vendor-change ${h:-libopenh264-8} ;; *) false ;; esac; then echo "FDX installed openh264"; else echo "The packages didn't install for MP4 videos (see above)."; fi
 fi
 if has speech; then      # (the building itself is --build's, as yourself)
-  case "$pm" in dnf) pkgs=" cmake gcc-c++ make" ;; apt-get) pkgs=" cmake g++ make" ;; esac
+  case "$pm" in dnf|zypper) pkgs=" cmake gcc-c++ make" ;; apt-get) pkgs=" cmake g++ make" ;; esac
 fi
 if has dictation || has speech || has glass || has titlebars || has speakers || has fastfetch || has qml || has beat; then
   if [ -z "$pm" ]; then echo "No package manager this knows (pacman, dnf, zypper or apt), so no packages were installed."
