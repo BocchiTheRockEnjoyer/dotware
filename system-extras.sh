@@ -15,6 +15,8 @@
 #                   desktop session's user may use the touchpad's raw device, like a game controller's)
 #       speakers    installs EasyEffects and the LSP plugins it uses, for the Framework Laptop 13 Pro speaker preset
 #       fastfetch   installs fastfetch, which shows your computer's details in the terminal
+#       beat        installs Qt WebSockets, which the wallpaper and the window glow hear the music through
+#       qml         installs Qt's qml program, which opens Dot Settings, when nothing here can
 #       mp4         (Fedora only) swaps Fedora's empty stand-in for the MP4 (H.264) decoder for the real one, from Fedora's own
 #                   repository of Cisco's, so MP4 videos play as wallpapers
 #       web         (NixOS only; elsewhere they're ordinary packages) adds Qt WebEngine for web page and scene wallpapers, and
@@ -63,6 +65,8 @@ if [ "${1:-}" = --check ]; then
     qt_plugin styles/libkvantum.so || m="$m glass"
     qt_plugin '*/org.kde.kwin.aurorae.so' || m="$m titlebars"
     command -v fastfetch >/dev/null || m="$m fastfetch"
+    [ -n "$(find_qml)" ] || m="$m qml"
+    qt_plugin ../qml/QtWebSockets || m="$m beat"
     [ "$pm" != nix ] || { command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null && qt_plugin ../qml/QtWebEngine; } || m="$m web"
     [ "$pm" != dnf ] || ! rpm -q noopenh264 >/dev/null 2>&1 || m="$m mp4"
   fi
@@ -76,7 +80,7 @@ if [ "${1:-}" = --nix ]; then
   shift; p="" r="" g="$(id -gn)"
   for x in "$@"; do case "$x" in
     dictation) p="$p whisper-cpp ydotool wl-clipboard" ;; glass) p="$p kdePackages.qtstyleplugin-kvantum" ;; titlebars) p="$p kdePackages.aurorae" ;;
-    speakers) p="$p easyeffects" ;; fastfetch) p="$p fastfetch" ;;
+    speakers) p="$p easyeffects" ;; fastfetch) p="$p fastfetch" ;; qml) p="$p kdePackages.qtdeclarative" ;; beat) p="$p kdePackages.qtwebsockets" ;;
     web) p="$p kdePackages.qtwebengine ffmpeg" ;;
     typing) r="$r
       KERNEL==\"uinput\", SUBSYSTEM==\"misc\", TAG+=\"uaccess\", OPTIONS+=\"static_node=uinput\"" ;;
@@ -109,7 +113,7 @@ user="" want=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --user) user="${2:-}"; shift ;;
-    dictation|typing|fan|glass|titlebars|charge|speakers|touchpad|fastfetch|mp4) want="$want $1" ;;
+    dictation|typing|fan|glass|titlebars|charge|speakers|touchpad|fastfetch|mp4|qml|beat) want="$want $1" ;;
     *) echo "Unknown: $1"; exit 2 ;;
   esac
   shift
@@ -131,6 +135,8 @@ cands() {
     *:aurorae) echo "aurorae kwin-aurorae aurorae6" ;;      # aurorae6: openSUSE
     *:easyeffects) echo "easyeffects" ;;
     *:fastfetch) echo "fastfetch" ;;
+    apt-get:beat) echo "qml6-module-qtwebsockets" ;; dnf:beat|rpm-ostree:beat) echo "qt6-qtwebsockets" ;; zypper:beat) echo "qt6-websockets-imports" ;; *:beat) echo "qt6-websockets" ;;
+    apt-get:qml) echo "qml-qt6" ;; zypper:qml) echo "qt6-declarative-tools" ;; pacman:qml) echo "qt6-declarative" ;; *:qml) echo "qt6-qtdeclarative-devel" ;;
     *:lsp) echo "lsp-plugins-lv2 lsp-plugins" ;;
   esac
 }
@@ -147,12 +153,14 @@ add() { local c; for c in $(cands "$1"); do if avail "$c"; then pkgs="$pkgs $c";
 if has mp4 && [ "$pm" = dnf ]; then
   if do_ dnf -y swap noopenh264 openh264; then echo "FDX installed openh264"; else echo "The packages didn't install for MP4 videos (see above)."; fi
 fi
-if has dictation || has glass || has titlebars || has speakers || has fastfetch; then
+if has dictation || has glass || has titlebars || has speakers || has fastfetch || has qml || has beat; then
   if [ -z "$pm" ]; then echo "No package manager this knows (pacman, dnf, zypper or apt), so no packages were installed."
   else
     if has dictation; then command -v whisper-cli >/dev/null || if whisper; then add whisper whisper.cpp; else nocli=1; fi; command -v ydotool >/dev/null || add ydotool ydotool; command -v wl-copy >/dev/null || add clipboard wl-clipboard; fi
     if has glass; then add kvantum Kvantum; fi
     if has titlebars; then add aurorae Aurorae; fi
+    if has beat; then add beat "Qt WebSockets"; fi
+    if has qml; then add qml "Qt's qml program"; fi
     if has fastfetch; then add fastfetch fastfetch; fi
     if has speakers; then
       command -v easyeffects >/dev/null || add easyeffects EasyEffects

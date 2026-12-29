@@ -323,11 +323,11 @@ if [ -z "$kitty" ]; then kitty=n; if command -v kitty >/dev/null && [ ! -e "$C/k
 [ -n "$chromium" ] || chromium=y; [ -n "$cprofiles" ] || chromium=n
 [ -n "$claude" ] || claude=y; [ "$claude_ok" = 1 ] || claude=n
 [ -n "$speakers" ] || speakers=y; [ "$fwpro" = 1 ] || speakers=n
-x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n x_fastfetch=n x_mp4=n
+x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n x_fastfetch=n x_mp4=n x_qml=n x_beat=n
 for x in $missing; do if [ "$extras" != n ]; then eval "x_$x=y"; else eval "x_$x=n"; fi; done
 # without EasyEffects, the speaker preset moves to the password list (it installs EasyEffects first)
 if [ "$speakers" = y ] && [ -z "$ee" ]; then speakers=n; [ "$extras" = n ] || x_speakers=y; fi
-if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n x_fastfetch=n x_mp4=n; fi
+if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n x_fastfetch=n x_mp4=n x_qml=n x_beat=n; fi
 
 # The new bar can't go where a panel you're keeping is: it takes the other edge, or stays off if both are taken. Says so in $moved.
 barwant="$barat" moved=""
@@ -454,6 +454,8 @@ choices() {
           titlebars) line x_titlebars "Dotted title bars: install KDE's Aurorae engine" "$x_titlebars" ;;
           charge) line x_charge "Battery charge limit: stop charging at 80% from the battery pop-up (a udev rule)" "$x_charge" ;;
           fastfetch) if [ "$term" = y ] || [ -n "$gdir" ]; then line x_fastfetch "fastfetch: install it, to show your computer's details in the terminal" "$x_fastfetch"; fi ;;
+          beat) line x_beat "Moves to your music: install Qt WebSockets, which the wallpaper and glow hear it through" "$x_beat" ;;
+          qml) line x_qml "Dot Settings: install Qt's qml program, which opens its window" "$x_qml" ;;
           mp4) line x_mp4 "MP4 videos as wallpapers: the decoder Fedora leaves out" "$x_mp4" ;;
           touchpad) line x_touchpad "Haptic touchpad: set its click force and haptic strength in Dot Settings (a udev rule)" "$x_touchpad" ;;
         esac
@@ -570,7 +572,7 @@ fi
 [ "$dock" = y ] || [ "$has_dock" = 1 ] || dsearch=n
 
 # ---- the extras that need a password: before the files, so the checks below find what they installed ----
-xtra=""; for x in dictation typing fan glass titlebars charge speakers touchpad fastfetch mp4; do v="x_$x"; [ "${!v}" != y ] || xtra="$xtra $x"; done
+xtra=""; for x in dictation typing fan glass titlebars charge speakers touchpad fastfetch mp4 qml beat; do v="x_$x"; [ "${!v}" != y ] || xtra="$xtra $x"; done
 if [ -n "$xtra" ]; then
   echo "Setting up the extras you picked ($(echo $xtra | sed 's/ /, /g')). This asks for your password once."
   step 4 "Setting up the extras: enter your password when KDE asks"

@@ -12,7 +12,7 @@ function height(layout) { return layout === "small" ? 40 : 108 }
 function draw(layout, put, d) {
     var fine = DotFont.fine, small = DotFont.small, now = d.now
     var has = function (m) { return d.show.indexOf(m) >= 0 }, hot = function (m) { return m !== "net" && now[m] >= 85 }
-    var short = { cpu: "CPU", mem: "MEM", temp: "TEMP", gpu: "GPU", net: "NET" }, long = { cpu: "CPU", mem: "MEMORY", temp: "TEMP", gpu: "GRAPHICS", net: "NETWORK" }
+    var brief = { cpu: "CPU", mem: "MEM", temp: "TEMP", gpu: "GPU", net: "NET" }, reach = { cpu: "CPU", mem: "MEMORY", temp: "TEMP", gpu: "GRAPHICS", net: "NETWORK" }
     function say(m) { return m === "net" ? d.rate(now.down) : now[m] < 0 ? "-" : Math.round(now[m]) + (m === "temp" ? "°" : "%") }
     function box(x, y, w, h, s) { for (var a = 0; a < w; a++) for (var b = 0; b < h; b++) put(x + a, y + b, s) }
     function wide(t, k) { return DotFont.width(fine, t, k) }
@@ -38,7 +38,7 @@ function draw(layout, put, d) {
     if (layout === "small") {                   // one line: the first three
         d.show.slice(0, 3).forEach(function (m, i) {
             var x = 6 + i * 48
-            text(short[m], x, 5, 3)
+            text(brief[m], x, 5, 3)
             if (m === "net") text(say(m), x, 19, 1); else { figure(say(m), x, 15, 2, hot(m) ? 4 : 1); bar(x, 33, 40, 2, m) }
         })
     } else if (layout === "numbers") {          // big figures over thin bars; the network takes a free place, or the line below
@@ -47,7 +47,7 @@ function draw(layout, put, d) {
         var rows = Math.ceil(four.length / 2), step = below ? 44 : 50, top = below ? 6 : Math.round((108 - (rows * step - 12)) / 2)
         four.forEach(function (m, i) {
             var x = 6 + i % 2 * 72, y = top + Math.floor(i / 2) * step
-            text(long[m], x, y, 3)
+            text(reach[m], x, y, 3)
             if (m === "net") { text(say(m), x, y + 11, 1, 2); text(d.rate(now.up) + " UP", x, y + 31, 3) }
             else { figure(say(m), x, y + 11, 3, hot(m) ? 4 : 1); bar(x, y + 35, 64, 3, m) }
         })
@@ -63,9 +63,9 @@ function draw(layout, put, d) {
                 put(cx + x, cy + y, a >= v ? 5 : hot(m) ? 4 : a > v - 0.035 ? 2 : 1)
             }
             var k = t.length > 2 ? 2 : 3
-            figure(t, Math.round(cx - size(t, k) / 2) + 1, cy - 12 + (3 - k) * 3, k, hot(m) ? 4 : 1); middle(short[m], cx + 1, cy + 15, 3)
+            figure(t, Math.round(cx - size(t, k) / 2) + 1, cy - 12 + (3 - k) * 3, k, hot(m) ? 4 : 1); middle(brief[m], cx + 1, cy + 15, 3)
         })
-        rest.forEach(function (m, i) { var x = W * (i + 0.5) / rest.length; middle(short[m], x, rings.length ? 82 : 42, 3); middle(say(m), x, rings.length ? 93 : 55, hot(m) ? 4 : 1) })
+        rest.forEach(function (m, i) { var x = W * (i + 0.5) / rest.length; middle(brief[m], x, rings.length ? 82 : 42, 3); middle(say(m), x, rings.length ? 93 : 55, hot(m) ? 4 : 1) })
     } else if (layout === "chip") {             // the processor from above: a block for each core, the fast ones larger
         var lines = part(["mem", "gpu", "net"]), plan = d.cores.length ? Cores.arrange(d.cores, 50) : { cells: [], h: 50 }, h = Math.max(30, Math.round(plan.h) + 8)
         var y0 = 41 - Math.floor(h / 2) + (lines.length ? 0 : 13), i, q
@@ -87,7 +87,7 @@ function draw(layout, put, d) {
         })
         lines.forEach(function (m, i) {
             var y = lines.length === 3 ? 79 + i * 10 : lines.length === 2 ? 83 + i * 13 : 89
-            text(short[m], 6, y, 3)
+            text(brief[m], 6, y, 3)
             if (m === "net") { text(say(m), 28, y, 1); right(d.rate(now.up) + " UP", 142, y, 3) } else { bar(28, y + 1, 88, 5, m); right(say(m), 142, y, hot(m) ? 4 : 1) }
         })
     } else city()
@@ -100,7 +100,7 @@ function draw(layout, put, d) {
         ;[[48, 6], [54, 20], [62, 11], [72, 24], [76, 5], [84, 15], [44, 27]].forEach(function (s) { put(s[0], s[1], 3) })
         var first = has("temp") ? "temp" : d.show[0], more = part(["cpu", "mem", "gpu"]).filter(function (m) { return m !== first }).slice(0, 2)
         if (first === "net") text(say("net"), 6, 6, 1); else if (first) figure(say(first), 6, 6, 2, hot(first) ? 4 : 1)
-        more.forEach(function (m, i) { right(m === "cpu" ? say(m) + " BUSY" : short[m] + " " + say(m), 142, 6 + 11 * i, hot(m) ? 4 : 3) })
+        more.forEach(function (m, i) { right(m === "cpu" ? say(m) + " BUSY" : brief[m] + " " + say(m), 142, 6 + 11 * i, hot(m) ? 4 : 3) })
         var step = n ? Math.floor((W - 3) / n) : 0, x0 = Math.floor((W - n * step + 1) / 2), w = step - 1, cols = Math.floor((w - 2) / 2)
         for (i = 0; i < n; i++) {
             var u = loads[Math.floor(i / each)], h = tops[i % 16], x = x0 + i * step, y = 96 - h, lit = u >= 60 ? 2 : 1

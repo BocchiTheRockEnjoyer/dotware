@@ -44,6 +44,10 @@ P
     # only whether it can be read: the rest needs Plasma's own parts
     while read -r f; do grep -E '\[syntax' <<< "$("$lint" "$f" 2>&1)" && fail "$f"; done < <(files -name '*.qml')
   else echo "(qmllint isn't here, so the .qml files weren't read)"; fi
+  # names that Qt 6.10 and older (Kubuntu 26.04, Debian 13) keep for the language, where newer Qt lets them through
+  local kept='(abstract|boolean|byte|char|double|final|float|goto|int|long|native|short|synchronized|throws|transient|volatile)'
+  files \( -name '*.qml' -o -name '*.js' \) -not -path '*/webwallgl/*' | tr '\n' '\0' \
+    | xargs -0 grep -nE "\b(var|let|const|function|property [A-Za-z]+) $kept\b|, $kept = |[(,] *$kept *(=>|\) *=>)" | grep -vE '^[^:]*:[0-9]+: *//' && fail "names older Qt can't have"
   bash sources/check-copies.sh || fail "shared copies"
 }
 
