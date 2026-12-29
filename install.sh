@@ -872,7 +872,7 @@ if [ -n "$sys" ]; then
   printf '[Service]\nEnvironment=QML_IMPORT_PATH=%%h/.local/share/plasma-qml\n' > "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf"
 elif [ -e /etc/NIXOS ]; then echo "Skipping the dotted volume pop-up: NixOS always uses KDE's own."
 else
-  echo "Skipping the dotted volume pop-up: KDE keeps its files somewhere else on this system."
+  echo "Skipping the dotted volume pop-up: this system's Plasma has nowhere to put it (older than 6.4, or unusual)."
 fi
 # A web page or scene wallpaper with sound isn't a music player: without this it shows up as the song playing, and has your media keys
 mkdir -p "$C/systemd/user/plasma-plasmashell.service.d"
