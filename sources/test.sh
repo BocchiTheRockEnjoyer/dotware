@@ -28,7 +28,18 @@ def check(read, f):
     global bad
     try: read(open(f, encoding="utf-8").read())
     except Exception as e: bad = 1; print("%s: %s" % (f, e))
-for f in sorted(set(open(sys.argv[1]).read().split("\n")) - {""}): check(ast.parse, f)
+def script(text):
+    """readable, and no top-level name used for two things (the later one would quietly win everywhere)"""
+    seen = set()
+    for n in ast.parse(text).body:
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)): names, own = {n.name}, set()
+        elif isinstance(n, ast.Assign):
+            names = {y.id for x in n.targets for y in ast.walk(x) if isinstance(y, ast.Name) and isinstance(y.ctx, ast.Store)}
+            own = {y.id for y in ast.walk(n.value) if isinstance(y, ast.Name)}
+        else: continue
+        if names & seen - own: raise ValueError("line %d: %s already means something else" % (n.lineno, ", ".join(names & seen - own)))
+        seen |= names
+for f in sorted(set(open(sys.argv[1]).read().split("\n")) - {""}): check(script, f)
 for top, dirs, names in os.walk("."):
     dirs[:] = [d for d in dirs if d != ".git"]
     for n in names:
