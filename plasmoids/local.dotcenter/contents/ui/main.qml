@@ -56,7 +56,7 @@ PlasmoidItem {
                 spacing: 8
                 Loader { id: wifi; source: "Wifi.qml"; visible: false }
                 Loader { id: bt; source: "Bluetooth.qml"; visible: false }
-                Loader { id: night; source: "NightLight.qml"; visible: false; onLoaded: item.setup.connect(() => { root.expanded = false; sh.run("kcmshell6 kcm_nightlight") }) }
+                Loader { id: night; source: "NightLight.qml"; visible: false; onStatusChanged: if (status === Loader.Error && String(source).endsWith("NightLight.qml")) source = "NightLightAsk.qml"; onLoaded: item.setup.connect(() => { root.expanded = false; sh.run("kcmshell6 kcm_nightlight") }) }
                 Tile { visible: Plasmoid.configuration.tileWifi && !!wifi.item && wifi.item.available; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Wi-Fi"; active: !!wifi.item && wifi.item.active; onClicked: wifi.item.toggle()
                     glyph: ["...........", "...#####...", ".##.....##.", "#.........#", "...#####...", "..#.....#..", "...........", "....###....", "...........", ".....#.....", "..........."] }
                 Tile { visible: Plasmoid.configuration.tileBluetooth && !!bt.item && bt.item.available; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Bluetooth"; active: !!bt.item && bt.item.active; onClicked: bt.item.toggle()

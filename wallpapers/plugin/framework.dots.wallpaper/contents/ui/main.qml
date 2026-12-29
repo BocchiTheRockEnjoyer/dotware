@@ -204,7 +204,7 @@ WallpaperItem {
     Timer { interval: 600000; running: root.video; onTriggered: again.tries = 0 }
     readonly property string showing: thing(now)
     onShowingChanged: again.tries = 0
-    Loader { id: lock; source: "Lock.qml"; onStatusChanged: if (status === Loader.Error && String(source).endsWith("/Lock.qml")) source = "LockAsk.qml" }        // always: a video can start while the screen is locked
+    Loader { id: lock; source: "Lock.qml"; onStatusChanged: if (status === Loader.Error && String(source).endsWith("Lock.qml")) source = "LockAsk.qml" }        // always: a video can start while the screen is locked
     // shuffle "when the video ends" (ShuffleEnd is its minimum in minutes, 0 when off; not on the lock screen). A video that
     // can't be played counts as a page does, so that shuffle doesn't stop at it.
     Loader {
