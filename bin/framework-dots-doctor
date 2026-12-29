@@ -120,7 +120,9 @@ checks() {
   say info "Dotware" "${v:-version unknown}"
   os="$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")"
   plasma="$(plasmashell --version 2>/dev/null | awk '{print $2}')"
-  say info "System" "$os, Plasma ${plasma:-unknown}, Qt $(qtp --qt-version || echo unknown), ${XDG_SESSION_TYPE:-unknown session}"
+  qtv="$(qtp --qt-version)"      # Debian and Ubuntu come without qtpaths: the library's file name says it too
+  [ -n "$qtv" ] || for q in /usr/lib/libQt6Core.so.6.* /usr/lib64/libQt6Core.so.6.* /usr/lib/*-linux-gnu/libQt6Core.so.6.*; do [ ! -e "$q" ] || qtv="${q##*.so.}"; done
+  say info "System" "$os, Plasma ${plasma:-unknown}, Qt ${qtv:-unknown}, ${XDG_SESSION_TYPE:-unknown session}"
   gpu
 
   # ---- Plasma and KWin running ----
