@@ -486,7 +486,7 @@ finish() {      # however this ends, the window hears about it; then wait until 
   done
   wait "$gpid" 2>/dev/null || true
   if grep -qs '^tour' "$gdir/answer"; then setsid "$HOME/.local/bin/framework-dots-settings" tour >/dev/null 2>&1 < /dev/null &
-  elif [ "$code" = 0 ] && [ -n "${news3:-}" ] && [ -d "$state/original" ]; then news_open; fi      # (not after "undo")
+  elif [ "$code" = 0 ] && [ -n "${newsdue:-}" ] && [ -d "$state/original" ]; then news_open; fi      # (not after "undo")
   window_gone; exit "$code"
 }
 window() {      # shows the choices and reads the answer into them; fails if the window can't open
@@ -609,8 +609,8 @@ ln -sfn "$S/fonts" "$state/fonts"; ln -sfn "$S/plasma/wallpapers" "$state/wallpa
 # for Dot Settings: the password extras, and what the glass Dolphin needs once Kvantum is there
 cp "$here/system-extras.sh" "$state/system-extras.sh"; mkdir -p "$state/extras"; cp "$here/kvantum/dolphin" "$here/kvantum/plasma-dolphin-kvantum.conf" "$state/extras/"
 fresh=""
-# "What's new in 3.0" opens once, after updating to it. news-3: this computer has had its turn (a first install gets the tour instead)
-news3=""; [ ! -d "$state/original" ] || [ -e "$state/news-3" ] || news3=y
+# what's new is told once, after an update; a first install gets the tour instead. (news-3: how 3.0 noted that it was told)
+newsdue=""; [ ! -d "$state/original" ] || newsdue=y
 if [ ! -d "$state/original" ]; then
   fresh=y
   : > "$state/news-3"
@@ -1212,14 +1212,11 @@ fi
 # the tray moved: the bar shows the new order once it restarts
 if [ -n "${trayrestart:-}" ]; then again=1; shell_do restart || true; fi
 if [ -n "${again:-}" ] && shell_ready; then sleep 2; fi      # the command below asks Plasma what's there
-# The one time after updating to 3.0: what's new. Its turn is used up whether it opens or not (the Updates page has it too)
-if [ -n "$news3" ]; then
-  : > "$state/news-3"
-  if [ "$ready" != 1 ] || [ "${FD_TOUR:-}" = no ] || [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then news3=""; fi
-fi
+# What's new, if this version has any (framework-dots-settings, news_due). Not without a desktop: then it's told after the next update
+if [ -n "$fresh" ]; then settings news seen; elif [ "$ready" != 1 ] || [ "${FD_TOUR:-}" = no ] || [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then newsdue=""; fi
 # (a few seconds on, so it's in front of Dot Settings when that reopens after its own update)
-news_open() { setsid sh -c 'sleep 4; exec "$0" news' "$HOME/.local/bin/framework-dots-settings" >/dev/null 2>&1 < /dev/null & }
-[ -n "$gdir" ] || [ -z "$news3" ] || news_open        # from the installer's window: once that's closed
+news_open() { setsid sh -c 'sleep 4; exec "$0" news due' "$HOME/.local/bin/framework-dots-settings" >/dev/null 2>&1 < /dev/null & }
+[ -n "$gdir" ] || [ -z "$newsdue" ] || news_open        # from the installer's window: once that's closed
 # the first time, a short look round (Dot Settings → Updates has it too)
 if [ -z "$gdir" ] && [ -n "$fresh" ] && [ "$ready" = 1 ] && [ "${FD_TOUR:-}" != no ]; then setsid "$HOME/.local/bin/framework-dots-settings" tour >/dev/null 2>&1 < /dev/null & fi
 echo

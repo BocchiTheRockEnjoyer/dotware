@@ -61,7 +61,33 @@ P
   files \( -name '*.qml' -o -name '*.js' \) -not -path '*/webwallgl/*' | tr '\n' '\0' \
     | xargs -0 grep -nE "\b(var|let|const|function|property [A-Za-z]+) $kept\b|, $kept = |[(,] *$kept *(=>|\) *=>)" | grep -vE '^[^:]*:[0-9]+: *//' && fail "names older Qt can't have"
   bash sources/check-copies.sh || fail "shared copies"
+  news
   safe
+}
+
+# what's new: every entry can be shown, and a branch named after a version (feature/3.1) has news for that version
+news() {
+  local want; want="$(sed -nE 's,^feature/([0-9]+(\.[0-9]+)+)$,\1,p' <<< "${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-$(git branch --show-current 2>/dev/null)}}")"
+  python3 -I - "$want" <<'P' || fail "settings/news.json"
+import json, re, sys
+want, bad, old = sys.argv[1], [], None
+pages = re.search(r"settings open \[([^\]]+)\]", open("bin/framework-dots-settings", encoding="utf-8").read())[1].replace('"', "").split("|")
+if len(pages) < 10: bad.append("couldn't read the names of Dot Settings' pages")
+all = json.load(open("settings/news.json", encoding="utf-8"))
+for v in all:
+    n = v["version"]; at = tuple(map(int, n.split(".")))
+    if old and at >= old: bad.append(n + " isn't older than the one above it")
+    old = at
+    if ("pages" in v) == ("fixes" in v): bad.append(n + ' needs either "pages" or "fixes"')
+    if not isinstance(v.get("fixes", ""), str): bad.append(n + ': "fixes" is one sentence')
+    for p in v.get("pages", []):
+        if not (p["title"] and p["text"] and p["items"]): bad.append(n + " has an empty page")
+        for title, text, where in p["items"]:
+            if where not in pages: bad.append('%s: "%s" goes to a page that isn\'t there: %s' % (n, title, where))
+if want and all[0]["version"] != want: bad.append("this is %s, and the newest news is for %s: add an entry" % (want, all[0]["version"]))
+print("\n".join(bad)) if bad else None
+sys.exit(bool(bad))
+P
 }
 
 # things that would be unsafe, looked for by how they're written. It can't replace reading the code

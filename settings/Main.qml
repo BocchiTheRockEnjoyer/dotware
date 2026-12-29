@@ -2757,8 +2757,8 @@ QQC2.ApplicationWindow {
                         title: "Updates"
                         Section {
                             Setting {
-                                name: "New here?"; about: "A minute's look round: Dot Search, looks, the bar, dictation and the desktop. <b>What's new</b> shows what came with 3.0."
-                                also: "what's new 3.0"
+                                name: "New here?"; about: "A minute's look round: Dot Search, looks, the bar, dictation and the desktop. <b>What's new</b> shows what came with the last big update."
+                                also: "what's new features"
                                 Row {
                                     spacing: 8
                                     QQC2.Button { text: "What's new"; onClicked: app.run("setsid " + app.tool + " news >/dev/null 2>&1 &") }
@@ -2805,6 +2805,7 @@ QQC2.ApplicationWindow {
                                 about: "New things before everyone else gets them. They've been tested less, so something may break; <b>Go back</b> undoes an update."
                                 Toggle { key: "early" }
                             }
+                            Setting { name: "Tell me what's new"; also: "news features pop-up popup window notification"; about: "Once after an update: a window when there are new features, a notification when it's only fixes. Never over a game or a video in full screen."; Toggle { key: "news" } }
                             Setting { name: "Check everything after updating"; about: "The Doctor looks once the update is done, and tells you only if something needs a look."; Toggle { key: "doctor.notify" } }
                             Setting {
                                 name: "Use this setup on another computer"; about: "Copies one command that installs Dotware there with the choices you have here. Your city and the extras that need a password aren't in it."

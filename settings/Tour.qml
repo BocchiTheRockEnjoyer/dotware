@@ -1,6 +1,6 @@
 // A short look round Dotware, one thing a page. The installer opens it after the first install, and Dot Settings has a
 // button for it (or: framework-dots-settings tour). It changes nothing by itself; only picking a look does.
-// With "news" (framework-dots-settings news) it's what's new in 3.0 instead: the installer opens that once after updating.
+// With "news [VERSION]" (framework-dots-settings news) it's what's new since that version instead, which opens once after updating.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -36,6 +36,7 @@ QQC2.ApplicationWindow {
     function run(cmd, cb) { sh.cbs[cmd] = cb || null; sh.connectSource(cmd) }
     Component.onCompleted: {
         Qt.application.domain = "dots.framework"; Qt.application.name = "Dot Settings"      // its name in the dock (see Main.qml)
+        if (news) return readNews()
         visible = true
         run(tool + " look json", (code, out) => { try { looks = JSON.parse(out).filter(l => l.ready) } catch (e) {} })
         run('[ -e "${XDG_DATA_HOME:-$HOME/.local/share}/framework-dots/alt-space" ]', code => altSpace = code === 0)
@@ -44,21 +45,15 @@ QQC2.ApplicationWindow {
 
     // each page: its picture, its title, what it says, and rows of [what to press, what it does]
     readonly property var pages: news ? fresh : tour
-    // what's new: rows of [title, what it is, the Dot Settings page it's on]
-    readonly property var fresh: [
-        { art: "news", title: "New in 3.0: wallpapers", text: "Your desktop can show much more than dots.", rows: [], items: [
-            ["Videos, web pages and scenes", "Drop a video or web page on Dot Settings, or pick from your list. Scenes are Wallpaper Engine's, from your own Steam copy.", "Wallpaper"],
-            ["Playlists and shuffle", "Favourites in groups that take turns, each breaking into dots as the next appears. Super+Shift+W can show the next one; turn it on under Shuffle.", "Wallpaper"],
-            ["One for each screen", "With two screens or more, each can have its own wallpaper and settings.", "Wallpaper"],
-            ["Day and night", "Light and dark mode can each keep their own wallpaper.", "Wallpaper"]] },
-        { art: "news", title: "Looks and looking after it", text: "Keeping your setup, and finding out what's wrong.", rows: [], items: [
-            ["Looks remember the wallpaper", "A saved look brings back the very video, page or scene, with its settings. A shared one names a Workshop wallpaper.", "Looks"],
-            ["Back up and move", "Settings, looks and favourites in one file, for another computer or a reinstall.", "Updates"],
-            ["Doctor", "Says why a wallpaper won't play, and how hard the wallpaper and widgets work the graphics chip.", "Doctor"]] },
-        { art: "news", title: "Dot Settings", text: "Easier to find your way round, and room for more.", rows: [], items: [
-            ["A new layout", "Pages down the left in four groups, with a search box over them.", "Looks"],
-            ["Smaller size", "Fits more on the screen: bar, widgets and apps. It's under Windows, Size.", "Windows"]] }
-    ]
+    // what's new: pages from news.json, with items of [title, what it is, the Dot Settings page it's on]
+    property var fresh: [{ art: "news", title: "What's new", text: "", rows: [], items: [] }]
+    function readNews() {
+        var since = Qt.application.arguments[Qt.application.arguments.indexOf("news") + 1] || ""
+        run(tool + " news json " + (/^[0-9.]+$/.test(since) ? since : ""), (code, out) => {
+            try { var p = JSON.parse(out).map(p => ({ art: "news", title: p.title, text: p.text, rows: [], items: p.items })); if (p.length) fresh = p } catch (e) {}
+            visible = true
+        })
+    }
     readonly property var tour: [
         { art: "hole", title: "Welcome to Dotware", text: "Your desktop is made of dots now. This takes about a minute and shows you what isn't obvious at first sight.",
           rows: [["Next", "or the → key goes on, ← goes back"], ["Esc", "leaves; the tour stays in Dot Settings, under Updates"]] },

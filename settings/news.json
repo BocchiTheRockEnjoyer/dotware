@@ -1,0 +1,26 @@
+[
+  { "version": "3.1", "pages": [
+    { "title": "New in 3.1: wallpapers", "text": "More to do with videos, and new things that can move.", "items": [
+      ["Moving GIFs and WebPs", "They work as wallpapers now, just like videos.", "Wallpaper"],
+      ["Colour", "Contrast, saturation, warmth and blur for videos, web pages and scenes. Each one remembers its own.", "Wallpaper"],
+      ["Shuffle when the video ends", "The next wallpaper comes when a video is over, instead of after a set time.", "Wallpaper"],
+      ["Part to play, same loudness", "Pick where a video starts and ends. Videos with sound can all play about equally loud.", "Wallpaper"]] },
+    { "title": "New in 3.1: updates", "text": "New things sooner, and an easy way back.", "items": [
+      ["Go back a version", "If an update breaks something, one click puts back the version you had.", "Updates"],
+      ["Early versions", "Get new things before everyone else. They've been tested less, so it's off unless you want it.", "Updates"],
+      ["Dictation on more distros", "Where there's no package for the speech program, Dot Settings builds it for you: tick it under Extras.", "Updates"],
+      ["What's new", "This window comes up once after an update that adds something. You can switch that off.", "Updates"]] } ] },
+  { "version": "3.0", "pages": [
+    { "title": "New in 3.0: wallpapers", "text": "Your desktop can show much more than dots.", "items": [
+      ["Videos, web pages and scenes", "Drop a video or web page on Dot Settings, or pick from your list. Scenes are Wallpaper Engine's, from your own Steam copy.", "Wallpaper"],
+      ["Playlists and shuffle", "Favourites in groups that take turns, each breaking into dots as the next appears. Super+Shift+W can show the next one; turn it on under Shuffle.", "Wallpaper"],
+      ["One for each screen", "With two screens or more, each can have its own wallpaper and settings.", "Wallpaper"],
+      ["Day and night", "Light and dark mode can each keep their own wallpaper.", "Wallpaper"]] },
+    { "title": "New in 3.0: looks and help", "text": "Keeping your setup, and finding out what's wrong.", "items": [
+      ["Looks remember the wallpaper", "A saved look brings back the very video, page or scene, with its settings. A shared one names a Workshop wallpaper.", "Looks"],
+      ["Back up and move", "Settings, looks and favourites in one file, for another computer or a reinstall.", "Updates"],
+      ["Doctor", "Says why a wallpaper won't play, and how hard the wallpaper and widgets work the graphics chip.", "Doctor"]] },
+    { "title": "New in 3.0: Dot Settings", "text": "Easier to find your way round, and room for more.", "items": [
+      ["A new layout", "Pages down the left in four groups, with a search box over them.", "Looks"],
+      ["Smaller size", "Fits more on the screen: bar, widgets and apps. It's under Windows, Size.", "Windows"]] } ] }
+]
