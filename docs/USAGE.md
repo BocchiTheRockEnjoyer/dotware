@@ -240,3 +240,17 @@ picture with no colour to take, the accent stays as it was.
 
 It pauses when windows cover the desktop. Prefer a still picture? Pick `dot-matrix-blackhole.png` from
 **Pictures → Wallpapers** (there's a light one too).
+
+## On your distro
+
+Everything not listed here works the same as on Arch.
+
+| Distro | What's different |
+|---|---|
+| NixOS | Extras can't be installed by a program there, so **Dot Settings** → **Updates** → **Extras** writes a file for your configuration. Import it, rebuild, and it switches the rest on. The volume pop-up stays KDE's own |
+| Fedora KDE | MP4 videos are an extra. Dictation needs `whisper-cli`, which Fedora has no package for |
+| Bazzite | Extras finish after a restart. Dictation needs `whisper-cli`, as on Fedora |
+| Kubuntu 26.04 | Nothing |
+| Debian 13 | It has no packages for `whisper-cli` and `ydotool`, so dictation needs both built by hand. The volume pop-up stays KDE's own, and the control centre has no night light button |
+
+`whisper-cli` comes from [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Built it yourself? Put it in `~/.local/bin`.

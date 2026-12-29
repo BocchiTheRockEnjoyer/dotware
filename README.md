@@ -169,12 +169,13 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 
 | Distro | Works? |
 |---|---|
-| CachyOS | Yes: made and tested on it |
-| Arch, EndeavourOS, Manjaro, Garuda, Fedora KDE 40+, openSUSE Tumbleweed, KDE neon, Kubuntu 25.04+ | Should work |
+| CachyOS | Yes: made and used on it |
+| NixOS, Fedora KDE, Bazzite, Kubuntu 26.04, Debian 13 | Yes: tried on each in a virtual machine. A few extras are missing on some: [what's different](docs/USAGE.md#on-your-distro) |
+| Arch, EndeavourOS, Manjaro, Garuda, openSUSE Tumbleweed, KDE neon | Should work |
 | Debian 12, Ubuntu/Kubuntu 24.04 | No: still Plasma 5 |
 
-It's been tested on one computer: a Framework Laptop 13 Pro (Intel Arc graphics, 2880x1920 at 200%) with Plasma 6.8.4 on Wayland, and
-in a hidden Plasma session with two screens and at 1920x1200.
+The only real computer it's been tested on is a Framework Laptop 13 Pro (Intel Arc graphics, 2880x1920 at 200%) with Plasma 6.8.4 on
+Wayland. The virtual machines had Plasma 6.3 to 6.8, but no graphics chip, so window animations weren't tried there.
 
 <details>
 <summary><b>What does it change?</b></summary>
@@ -255,17 +256,19 @@ Things the installer can do with your password, if your computer is missing them
   [firmware's own limit](docs/USAGE.md#the-bar-and-desktop)
 - **Haptic touchpad:** a rule that lets Dot Settings set the touchpad's click force and haptic strength
 - **fastfetch:** installs it, for the terminal looks
+- **What some distros leave out:** Qt's `qml` program, MP4 videos on Fedora, and the part that lets widgets move with your music
 - **Framework 13 Pro speakers:** installs EasyEffects, for the speaker preset (see [audio](audio/README.md))
 
 </details>
 
 ## Help out
 
-So far it's only been tested on one laptop. If you run Dotware on **NVIDIA or AMD graphics, X11, or another distro**, please
+So far it's only been tested on one real laptop. If you run Dotware on **NVIDIA or AMD graphics, X11, or another distro**, please
 [open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose) and say how it went, even if everything worked.
 
 ## Credits and license
 
+- NixOS support was started by [SakamotoMrX](https://github.com/SakamotoMrX)
 - Design inspired by [Nothing](https://nothing.tech)'s dot-matrix style
 - The lyrics board and dunes wallpaper are inspired by [seg6](https://github.com/seg6)'s
   [folio shell](https://github.com/seg6/dotfiles). The code here is our own.
