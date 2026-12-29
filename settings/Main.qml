@@ -159,6 +159,7 @@ QQC2.ApplicationWindow {
         titlebars: ["Dotted title bars", "Installs KDE's Aurorae engine, and switches the dotted title bars on."],
         charge: ["Battery charge limit", "A udev rule, so the battery pop-up can stop charging at 80%. On a Framework laptop, also a kernel option that turns on the kernel's standard charge limit."],
         speakers: ["EasyEffects", "Installs EasyEffects, for speaker presets."],
+        mp4: ["MP4 videos", "Swaps in Cisco's MP4 (H.264) decoder, from Fedora's own repository. Fedora leaves it out, so most videos can't play as wallpapers."],
         web: ["Web page and scene wallpapers", "Adds Qt WebEngine, which plays them, and ffmpeg, for pictures of your videos."],
         fastfetch: ["fastfetch", "Installs the program that shows your computer's details in the terminal."],
         touchpad: ["Haptic touchpad", "A udev rule, so Dot Settings can set the touchpad's click force and haptic strength."]
@@ -1721,7 +1722,9 @@ QQC2.ApplicationWindow {
                             QQC2.Label {
                                 visible: app.film && (app.s["wp.VideoError"] || "") !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: app.healthColour.bad
                                 text: app.s["wp.VideoError"] === "missing" ? "That file isn't there any more, so the dots are showing. It comes back by itself if the file does."
-                                    : app.webPage ? "This " + app.filmName + " can't be shown, so the dots are showing. Try another one." : "This video can't be played, so the dots are showing. The file may be damaged, or have only sound. Try another one."
+                                    : app.webPage ? "This " + app.filmName + " can't be shown, so the dots are showing. Try another one."
+                                    : app.xMissing.indexOf("mp4") >= 0 ? "This video can't be played, so the dots are showing. Fedora leaves out what MP4 videos need: Updates, Extras adds it."
+                                    : "This video can't be played, so the dots are showing. The file may be damaged, or have only sound. Try another one."
                             }
                             RowLayout {
                                 visible: app.film && app.s.paused === "on" && !app.s["wp.VideoError"]; Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing

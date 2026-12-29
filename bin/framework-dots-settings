@@ -2652,7 +2652,7 @@ def remove():
 
 
 # ---- the extras that need your password (system-extras.sh) ----
-EXTRAS, HELPER = ("dictation", "typing", "fan", "glass", "titlebars", "charge", "speakers", "touchpad", "fastfetch", "web"), STATE + "/system-extras.sh"
+EXTRAS, HELPER = ("dictation", "typing", "fan", "glass", "titlebars", "charge", "speakers", "touchpad", "fastfetch", "mp4", "web"), STATE + "/system-extras.sh"
 
 def glass():
     """the glass Dolphin, once Kvantum is installed: Dolphin's own wrapper, and our Kvantum style if you haven't picked one"""
@@ -2720,6 +2720,7 @@ def extras_on(items):
             except Fail as e: print(e, file=sys.stderr)
         elif x == "dictation": units("restart", "framework-dots-dictate.service")
         elif x == "touchpad": touchpad_apply()
+        elif x == "mp4": units("try-restart", "plasma-plasmashell.service")      # (it has the stand-in loaded)
 
 
 def screen_at(x, y):

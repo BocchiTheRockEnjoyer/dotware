@@ -15,6 +15,8 @@
 #                   desktop session's user may use the touchpad's raw device, like a game controller's)
 #       speakers    installs EasyEffects and the LSP plugins it uses, for the Framework Laptop 13 Pro speaker preset
 #       fastfetch   installs fastfetch, which shows your computer's details in the terminal
+#       mp4         (Fedora only) swaps Fedora's empty stand-in for the MP4 (H.264) decoder for the real one, from Fedora's own
+#                   repository of Cisco's, so MP4 videos play as wallpapers
 #       web         (NixOS only; elsewhere they're ordinary packages) adds Qt WebEngine for web page and scene wallpapers, and
 #                   ffmpeg for pictures of your videos
 #   system-extras.sh --remove-rules          (as root) takes the udev rules (and an older version's kernel option) out again. Packages stay: other apps may use them.
@@ -44,7 +46,8 @@ if [ "${1:-}" = --check ]; then
   if [ -n "${FD_EXTRAS_MISSING+x}" ]; then echo "$FD_EXTRAS_MISSING"; exit 0; fi
   m=""
   if [ -n "$pm" ]; then
-    { command -v whisper-cli >/dev/null && command -v ydotool >/dev/null && command -v wl-copy >/dev/null; } || m="$m dictation"
+    # (Fedora has no package with whisper-cli, so there it's done once the other two are in)
+    { { command -v whisper-cli >/dev/null || [ "$pm" = dnf ] || [ "$pm" = rpm-ostree ]; } && command -v ydotool >/dev/null && command -v wl-copy >/dev/null; } || m="$m dictation"
   fi
   [ ! -e /dev/uinput ] || [ -w /dev/uinput ] || m="$m typing"
   f="$(fanpath)"; [ -z "$f" ] || [ -w "$f/pwm1" ] || m="$m fan"
@@ -61,6 +64,7 @@ if [ "${1:-}" = --check ]; then
     qt_plugin '*/org.kde.kwin.aurorae.so' || m="$m titlebars"
     command -v fastfetch >/dev/null || m="$m fastfetch"
     [ "$pm" != nix ] || { command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null && qt_plugin ../qml/QtWebEngine; } || m="$m web"
+    [ "$pm" != dnf ] || ! rpm -q noopenh264 >/dev/null 2>&1 || m="$m mp4"
   fi
   echo "${m# }"; exit 0
 fi
@@ -105,7 +109,7 @@ user="" want=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --user) user="${2:-}"; shift ;;
-    dictation|typing|fan|glass|titlebars|charge|speakers|touchpad|fastfetch) want="$want $1" ;;
+    dictation|typing|fan|glass|titlebars|charge|speakers|touchpad|fastfetch|mp4) want="$want $1" ;;
     *) echo "Unknown: $1"; exit 2 ;;
   esac
   shift
@@ -136,12 +140,17 @@ avail() {
     pacman) pacman -Si "$1" ;; dnf) dnf -q info "$1" ;; zypper) zypper -q se -x "$1" ;; apt-get) apt-cache show "$1" ;;
   esac >/dev/null 2>&1
 }
-pkgs="" none=""
+pkgs="" none="" nocli=""
+# Fedora's whisper-cpp has the library only, not the program dictation runs, and brings 6 GB for AMD's graphics chips with it
+whisper() { case "$pm" in rpm-ostree) false ;; dnf) dnf -q repoquery -l whisper-cpp 2>/dev/null | grep -q '/bin/whisper-cli$' ;; *) true ;; esac; }
 add() { local c; for c in $(cands "$1"); do if avail "$c"; then pkgs="$pkgs $c"; return; fi; done; none="$none $2"; }
+if has mp4 && [ "$pm" = dnf ]; then
+  if do_ dnf -y swap noopenh264 openh264; then echo "FDX installed openh264"; else echo "The packages didn't install for MP4 videos (see above)."; fi
+fi
 if has dictation || has glass || has titlebars || has speakers || has fastfetch; then
   if [ -z "$pm" ]; then echo "No package manager this knows (pacman, dnf, zypper or apt), so no packages were installed."
   else
-    if has dictation; then command -v whisper-cli >/dev/null || add whisper whisper.cpp; command -v ydotool >/dev/null || add ydotool ydotool; command -v wl-copy >/dev/null || add clipboard wl-clipboard; fi
+    if has dictation; then command -v whisper-cli >/dev/null || if whisper; then add whisper whisper.cpp; else nocli=1; fi; command -v ydotool >/dev/null || add ydotool ydotool; command -v wl-copy >/dev/null || add clipboard wl-clipboard; fi
     if has glass; then add kvantum Kvantum; fi
     if has titlebars; then add aurorae Aurorae; fi
     if has fastfetch; then add fastfetch fastfetch; fi
@@ -150,6 +159,7 @@ if has dictation || has glass || has titlebars || has speakers || has fastfetch;
       [ -n "$(ls -d /usr/lib/lv2/lsp-plugins*.lv2 /usr/lib64/lv2/lsp-plugins*.lv2 /usr/lib/*-linux-gnu/lv2/lsp-plugins*.lv2 2>/dev/null)" ] || add lsp "LSP plugins"
     fi
     [ -z "$none" ] || echo "Not available from this system's packages:$none. Everything else goes ahead."
+    [ -z "$nocli" ] || echo "Dictation also needs whisper-cli, which this system doesn't have as a package: build it from github.com/ggml-org/whisper.cpp and put it in ~/.local/bin."
     if [ -n "$pkgs" ] && [ "$pm" = rpm-ostree ]; then
       echo "This system is read-only, so packages weren't installed. To add them, run:  rpm-ostree install$pkgs  and restart."
     elif [ -n "$pkgs" ]; then
@@ -160,8 +170,6 @@ if has dictation || has glass || has titlebars || has speakers || has fastfetch;
         zypper) do_ zypper -n install $pkgs ;;
         apt-get) do_ apt-get install -y $pkgs ;;
       esac && echo "FDX installed$pkgs" || echo "The packages didn't install (see above)."
-      # Fedora's whisper-cpp has the library only, not the program dictation runs
-      ! has dictation || [ -n "$dry" ] || command -v whisper-cli >/dev/null || echo "Dictation also needs whisper-cli, which this system's whisper.cpp package doesn't include: build it from github.com/ggml-org/whisper.cpp and put it in ~/.local/bin."
     fi
   fi
 fi
