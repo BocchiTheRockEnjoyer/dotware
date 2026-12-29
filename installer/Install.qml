@@ -109,7 +109,7 @@ Window {
     Timer { id: cityWait; interval: 900; onTriggered: app.askCity() }
     Timer { interval: 400; repeat: true; running: app.place === "wait"; onTriggered: app.get("place", t => { var p = t.trim().split("\t"); if (p[0] === app.placeOf && app.place === "wait") app.place = p[1] || "" }) }
     // what's worth reading afterwards: not each step, only what it added, kept or couldn't do
-    function notes() { return log.split("\n").filter(l => /^(Added|Kept|Skipping|Left your|Couldn't|The extras weren't|EasyEffects isn't|The bar and dock may|The taskbar took|Alt\+Space|Claude Code now|Took|Put your|These packages|Nothing had been|The udev rules|.*(title bar))/.test(l)).join("\n") }
+    function notes() { return log.split("\n").filter(l => /^(Added|Kept|Skipping|Left your|Couldn't|The extras weren't|The packages didn't|Not available from|Dictation also needs|This system is read-only|EasyEffects isn't|The bar and dock may|The taskbar took|Alt\+Space|Claude Code now|Took|Put your|These packages|Nothing had been|The udev rules|.*(title bar))/.test(l)).join("\n") }
     function leave(how) { put("answer", how, Qt.quit) }
     Timer {
         interval: 350; repeat: true; running: app.phase === "working"
@@ -225,6 +225,7 @@ Window {
         x_titlebars: { name: "Dotted title bars", about: "Installs KDE's Aurorae, which draws them.", pic: "titlebars" },
         x_charge: { name: "Battery charge limit", about: "Stops charging at 80%, so the battery ages slower. The switch is in the battery pop-up.", pic: "charge" },
         x_touchpad: { name: "Touchpad feel", about: "Set how hard you press and how strong the click feels, in Dot Settings.", pic: "touchpad" },
+        x_mp4: { name: "MP4 videos", about: "Fedora leaves out what most videos need to play as a wallpaper. This adds it, from Fedora's own repository.", pic: "pat-dunes" },
         x_speakers: { name: "Clearer speakers", about: "Installs EasyEffects, with a preset made for this laptop's speakers.", pic: "speakers" }
     })
     readonly property var missing: ["fastfetch", "fish", "btop", "cava", "bat", "delta", "lazygit", "fzf", "eza", "micro", "nvim"].filter(n => (info.programs || "").split(" ").indexOf(n) < 0)

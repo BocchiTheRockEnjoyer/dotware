@@ -1,14 +1,49 @@
 #!/usr/bin/env bash
-# Dotware: Qt 6's qml program on NixOS, which has one with Plasma but not among your programs. Plasma's own start-up program
-# names the one it was built with and every folder its parts are in, so both are read from there.
-#   framework-dots-qml --there     says whether there is one      framework-dots-qml ARGUMENTS     runs it
+# Dotware: opens its windows on a system without Qt 6's qml program (install.sh, Dot Settings and the wallpaper colours use qml
+# itself when it's there).
+#   framework-dots-qml --there     says whether this can      framework-dots-qml FILE.qml -- ARGUMENTS     opens it
 shell="$(readlink -f "$(command -v plasmashell)")"
-case "$shell" in /nix/store/*) ;; *) exit 127 ;; esac
-parts() { grep -aoE "/nix/store/[a-z0-9]{32}-[^/:'\" ]+/lib/qt-6/$1" "$shell" | awk '!had[$0]++' | paste -sd: -; }
-qml="$(grep -aoE "/nix/store/[a-z0-9]{32}-qtdeclarative-6[^/:'\" ]*" "$shell" | head -1)/bin/qml"
-[ -x "$qml" ] || exit 127
-[ "${1:-}" != --there ] || exit 0
-NIXPKGS_QT6_QML_IMPORT_PATH="$(parts qml)${NIXPKGS_QT6_QML_IMPORT_PATH:+:$NIXPKGS_QT6_QML_IMPORT_PATH}"
-QT_PLUGIN_PATH="$(parts plugins)${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
-export NIXPKGS_QT6_QML_IMPORT_PATH QT_PLUGIN_PATH
-exec "$qml" "$@"
+case "$shell" in /nix/store/*)
+  # NixOS has a qml program with Plasma, but not among your programs. Plasma's own start-up program names the one it was
+  # built with and every folder its parts are in, so both are read from there.
+  parts() { grep -aoE "/nix/store/[a-z0-9]{32}-[^/:'\" ]+/lib/qt-6/$1" "$shell" | awk '!had[$0]++' | paste -sd: -; }
+  qml="$(grep -aoE "/nix/store/[a-z0-9]{32}-qtdeclarative-6[^/:'\" ]*" "$shell" | head -1)/bin/qml"
+  if [ -x "$qml" ]; then
+    [ "${1:-}" != --there ] || exit 0
+    NIXPKGS_QT6_QML_IMPORT_PATH="$(parts qml)${NIXPKGS_QT6_QML_IMPORT_PATH:+:$NIXPKGS_QT6_QML_IMPORT_PATH}"
+    QT_PLUGIN_PATH="$(parts plugins)${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+    export NIXPKGS_QT6_QML_IMPORT_PATH QT_PLUGIN_PATH
+    exec "$qml" "$@"
+  fi ;;
+esac
+# Fedora KDE has qml only in a package for developers, but comes with Qt for Python, which can do the same. Only the system's
+# own is asked (-I, and /usr/bin first): one from pip brings a Qt of its own, without KDE's parts.
+py=/usr/bin/python3; [ -x "$py" ] || exit 127
+if [ "${1:-}" = --there ]; then exec "$py" -Ic 'import importlib.util as u, sys; sys.exit(not any(u.find_spec(m) for m in ("PySide6", "PyQt6")))' 2>/dev/null; fi
+exec "$py" -Ic '
+import signal, sys
+try:
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlApplicationEngine
+    from PySide6.QtQuick import QQuickItem, QQuickWindow
+    from PySide6.QtWidgets import QApplication
+except ImportError:
+    from PyQt6.QtCore import QUrl
+    from PyQt6.QtQml import QQmlApplicationEngine
+    from PyQt6.QtQuick import QQuickItem, QQuickWindow
+    from PyQt6.QtWidgets import QApplication
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+app = QApplication(["qml", *sys.argv[1:]])
+app.setApplicationName("Qml Runtime")
+# the name a window has with qml, which is how KDE finds its icon: its domain backwards, then the name of the program
+app.organizationDomainChanged.connect(lambda: app.setDesktopFileName(".".join(reversed(app.organizationDomain().split("."))) + ".qml"))
+engine = QQmlApplicationEngine()
+engine.load(QUrl.fromLocalFile(sys.argv[1]))
+if not engine.rootObjects(): sys.exit(1)
+root = engine.rootObjects()[0]
+if isinstance(root, QQuickItem):          # no window of its own: it gets one, as from qml
+    window = QQuickWindow(); window.resize(max(1, int(root.width())), max(1, int(root.height())))
+    root.setParentItem(window.contentItem()); window.show()
+code = app.exec()
+del engine
+sys.exit(code)' "$@"
