@@ -174,8 +174,13 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 | Arch, EndeavourOS, Manjaro, Garuda, KDE neon | Should work |
 | Debian 12, Ubuntu/Kubuntu 24.04 | No: still Plasma 5 |
 
-The only real computer it's been tested on is a Framework Laptop 13 Pro (Intel Arc graphics, 2880x1920 at 200%) with Plasma 6.8.4 on
-Wayland. The virtual machines had Plasma 6.3 to 6.8, but no graphics chip, so window animations weren't tried there.
+**Real computers it runs on:**
+
+- **Intel graphics:** a Framework Laptop 13 Pro (Intel Arc, 2880x1920 at 200%) with Plasma 6.8.4 on Wayland. Dotware is made and tested on this one.
+- **AMD graphics:** an older Radeon card, used every day just before 3.0. The live wallpapers came after that, so they haven't been tried on AMD yet.
+- **NVIDIA graphics:** nobody has told us yet.
+
+The virtual machines had Plasma 6.3 to 6.8. Window animations were tried on some of them, with the Framework's Intel graphics.
 
 <details>
 <summary><b>What does it change?</b></summary>
@@ -263,7 +268,7 @@ Things the installer can do with your password, if your computer is missing them
 
 ## Help out
 
-So far it's only been tested on one real laptop. If you run Dotware on **NVIDIA or AMD graphics, X11, or another distro**, please
+So far we only know of two real computers it runs on. If you run Dotware on **NVIDIA graphics, a newer AMD card, X11, or another distro**, please
 [open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose) and say how it went, even if everything worked.
 
 ## Credits and license
