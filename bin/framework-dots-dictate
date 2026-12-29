@@ -26,6 +26,7 @@ MODELS = os.path.join(DATA, "framework-dots", "whisper")
 MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"
 DEFAULTS = {"mode": "accurate", "language": "auto", "cool": "no", "fan": "40",
             "model": "ggml-large-v3-turbo-q5_0.bin", "live_model": "ggml-small.en-q5_1.bin"}
+os.environ["PATH"] = os.environ.get("PATH", "/usr/bin") + ":" + os.path.join(HOME, ".local/bin")      # (where Dot Settings puts a whisper-cli it built)
 RATE = 16000
 CHUNK = 1600                     # bytes read at a time: 50 ms
 ACTION = ["framework-dots-dictate", "dictate", "Dotware", "Dictate (tap to start and stop, or hold while you talk)"]
@@ -262,7 +263,7 @@ class Dictate:
             notify("Dictation needs Wayland", "It can't type in an X11 session. Log out and choose Plasma (Wayland).")
             return False
         if not shutil.which("whisper-cli"):
-            notify("Dictation needs whisper.cpp", "Install whisper.cpp, then try again. It has to provide whisper-cli, which Fedora's whisper-cpp package doesn't.")
+            notify("Dictation needs whisper.cpp", "Dot Settings can add it: Updates, Extras.")
             return False
         for tool, package in (("wl-copy", "wl-clipboard"), ("pw-record", "PipeWire's tools (pipewire or pipewire-utils)")):
             if not shutil.which(tool):

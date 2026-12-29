@@ -244,7 +244,7 @@ programs="fastfetch fish btop cava bat delta lazygit fzf eza micro nvim"
 here_now="$(for x in $programs; do if command -v "$x" >/dev/null || { [ "$x" = bat ] && command -v batcat >/dev/null; }; then echo "$x"; fi; done | paste -sd' ' -)"
 # the apps in the menu, for the new dock
 apps=""; [ "$has_dock$dock" != 0n ] && [ "$has_dock" = 0 ] && apps="$(python3 -I "$here/installer/apps.py" ${pins//,/ } 2>/dev/null || true)"
-missing="$(bash "$here/system-extras.sh" --check 2>/dev/null || true)"
+missing="$(bash "$here/system-extras.sh" --check 2>/dev/null || true)"; missing=" $missing "; missing="${missing/ speech / }"; missing="${missing# }"; missing="${missing% }"      # (building takes minutes: that one is in Dot Settings)
 nixos=""; if [ -e "${FD_NIXOS:-/etc/NIXOS}" ]; then nixos="$missing" missing="" extras=n; fi      # Dot Settings writes a file for your configuration instead
 # Framework Laptop 13 Pro: a tuned EasyEffects preset for its side-firing speakers (audio/README.md)
 fwpro=0

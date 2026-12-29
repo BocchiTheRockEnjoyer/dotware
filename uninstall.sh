@@ -411,6 +411,8 @@ fc-cache -f "$S/fonts" 2>/dev/null
 rm -rf "$HOME/.cache/claude-usage"
 rm -f "$HOME"/.cache/plasma_theme_*.kcache "$HOME/.cache/ksvg-elements"
 [ -z "$orig" ] || [ "$orig" != "$state/original" ] || cp -a "$orig" "$bak/original-settings"
+# dictation's programs, if Dot Settings built them here and they're still those
+[ ! -s "$state/built" ] || while read -r sum f; do [ "$(sha256sum "$HOME/.local/bin/$f" 2>/dev/null | cut -d' ' -f1)" != "$sum" ] || rm -f "$HOME/.local/bin/$f"; done < "$state/built"
 rm -rf "$state"
 if [ -z "${FD_TEST:-}" ]; then busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1; systemctl --user daemon-reload 2>/dev/null; step 92 "Restarting the taskbar"; shell_do restart; shell_ready || true; fi
 echo

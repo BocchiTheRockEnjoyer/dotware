@@ -3,8 +3,10 @@
 # prompt, for only what you ticked. It never touches anything else.
 #   system-extras.sh --check                 (as yourself) prints which extras this computer is missing
 #   system-extras.sh --nix ITEM ...         (as yourself, on NixOS) prints a file for your configuration that sets them up
+#   system-extras.sh --build                (as yourself) builds dictation's programs from their makers' code, where there's no package
 #   system-extras.sh --user NAME ITEM ...    (as root) sets them up. ITEM is one of:
 #       dictation   installs whisper-cpp, ydotool and wl-clipboard (dictation's speech-to-text, and what types the words)
+#       speech      (Fedora, Debian) installs what --build needs: a compiler and cmake
 #       typing      lets programs in your desktop session type through /dev/uinput (one udev rule)
 #       fan         lets dictation start a Framework laptop's fan (one udev rule, see framework-dots-fan-access)
 #       glass       installs Kvantum, for the glass Dolphin
@@ -24,6 +26,7 @@
 #   system-extras.sh --remove-rules          (as root) takes the udev rules (and an older version's kernel option) out again. Packages stay: other apps may use them.
 # FD_EXTRAS_DRY=1 prints what it would do instead of doing it; FD_EXTRAS_MISSING="a b" pretends those are missing (tests).
 set -u
+PATH="$PATH:${HOME:-/root}/.local/bin"      # (where --build puts them)
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fanrule=/etc/udev/rules.d/70-framework-dots-fan.rules
 inrule=/etc/udev/rules.d/70-framework-dots-uinput.rules
@@ -48,8 +51,12 @@ if [ "${1:-}" = --check ]; then
   if [ -n "${FD_EXTRAS_MISSING+x}" ]; then echo "$FD_EXTRAS_MISSING"; exit 0; fi
   m=""
   if [ -n "$pm" ]; then
-    # (Fedora has no package with whisper-cli, so there it's done once the other two are in)
-    { { command -v whisper-cli >/dev/null || [ "$pm" = dnf ] || [ "$pm" = rpm-ostree ]; } && command -v ydotool >/dev/null && command -v wl-copy >/dev/null; } || m="$m dictation"
+    # what has no package here is built instead
+    d="" s=""
+    command -v wl-copy >/dev/null || d=1
+    command -v ydotool >/dev/null || case "$pm" in apt-get) if apt-cache show ydotool >/dev/null 2>&1; then d=1; else s=1; fi ;; *) d=1 ;; esac
+    command -v whisper-cli >/dev/null || case "$pm" in dnf|rpm-ostree) s=1 ;; apt-get) if apt-cache show whisper.cpp >/dev/null 2>&1; then d=1; else s=1; fi ;; *) d=1 ;; esac
+    m="$m${d:+ dictation}${s:+ speech}"
   fi
   [ ! -e /dev/uinput ] || [ -w /dev/uinput ] || m="$m typing"
   f="$(fanpath)"; [ -z "$f" ] || [ -w "$f/pwm1" ] || m="$m fan"
@@ -99,6 +106,36 @@ if [ "${1:-}" = --nix ]; then
   echo "}"; exit 0
 fi
 
+# ---- dictation's programs, built here (as yourself) ----
+# One fixed version of each, from its maker's own repository. Fedora Atomic has no compiler, and layering one takes a restart, so
+# there it's done in a container of the same Fedora, which is thrown away.
+if [ "${1:-}" = --build ]; then
+  set -e; state="$HOME/.local/share/framework-dots"; cache="${XDG_CACHE_HOME:-$HOME/.cache}"; mkdir -p "$cache" "$HOME/.local/bin"
+  rm -rf "$cache"/dotware-build.*; work="$(mktemp -d "$cache/dotware-build.XXXXXX")"; trap 'rm -rf "$work"' EXIT
+  src() { mkdir "$work/$1"; curl -fsSL --connect-timeout 20 --max-time 900 "https://github.com/$2/archive/$3.tar.gz" | tar -xz -C "$work/$1" --strip-components=1; }
+  printf 'set -e; cd "$(dirname "$0")"\n' > "$work/make.sh"; made=""
+  if ! command -v whisper-cli >/dev/null; then
+    echo "Downloading whisper.cpp 1.9.6 ..."; src whisper ggml-org/whisper.cpp 96ec4d9823e9d0211944172da35f9f29134af990; made=" whisper-cli"
+    echo 'cmake -S whisper -B whisper/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
+nice cmake --build whisper/build --target whisper-cli -j "$(nproc)"; cp whisper/build/bin/whisper-cli .' >> "$work/make.sh"
+  fi
+  if ! command -v ydotool >/dev/null && [ "$pm" = apt-get ]; then
+    echo "Downloading ydotool 1.0.4 ..."; src ydo ReimuNotMoe/ydotool 57ba7d0af525e82da2de0e275d169477f293b197; made="$made ydotool ydotoold"
+    printf '%s\n' "cc -O2 -std=gnu99 -DVERSION='\"1.0.4\"' -o ydotool ydo/Client/*.c; cc -O2 -std=gnu99 -DVERSION='\"1.0.4\"' -o ydotoold ydo/Daemon/ydotoold.c" >> "$work/make.sh"
+  fi
+  [ -n "$made" ] || { echo "Nothing to build: it's all here."; exit 0; }
+  echo "Building$made ..."
+  if [ "$pm" = rpm-ostree ]; then
+    command -v podman >/dev/null || { echo "This needs podman."; exit 1; }
+    image="registry.fedoraproject.org/fedora:$(. /etc/os-release; echo "$VERSION_ID" | cut -d. -f1)"; had=1; podman image exists "$image" || had=""
+    podman run --rm -v "$work:/w:Z" "$image" sh -c 'dnf -y install cmake gcc-c++ make && bash /w/make.sh' || { [ -n "$had" ] || podman rmi "$image" >/dev/null 2>&1; exit 1; }
+    [ -n "$had" ] || podman rmi "$image" >/dev/null 2>&1 || true
+  else bash "$work/make.sh"; fi
+  for x in $made; do case "$x" in ydotoold) [ -s "$work/$x" ] ;; whisper-cli) "$work/$x" --help >/dev/null 2>&1 ;; *) "$work/$x" help >/dev/null 2>&1 || [ $? -lt 126 ] ;; esac || { echo "$x was built, but doesn't run."; exit 1; }; done
+  for x in $made; do install -m 755 "$work/$x" "$HOME/.local/bin/$x"; (cd "$HOME/.local/bin" && sha256sum "$x") >> "$state/built"; done
+  echo "Built$made."; exit 0
+fi
+
 [ "$(id -u)" = 0 ] || [ -n "$dry" ] || { echo "Run it with sudo, or from Dot Settings."; exit 1; }
 
 if [ "${1:-}" = --remove-rules ]; then
@@ -113,7 +150,7 @@ user="" want=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --user) user="${2:-}"; shift ;;
-    dictation|typing|fan|glass|titlebars|charge|speakers|touchpad|fastfetch|mp4|qml|beat) want="$want $1" ;;
+    dictation|speech|typing|fan|glass|titlebars|charge|speakers|touchpad|fastfetch|mp4|qml|beat) want="$want $1" ;;
     *) echo "Unknown: $1"; exit 2 ;;
   esac
   shift
@@ -154,10 +191,13 @@ add() { local c; for c in $(cands "$1"); do if avail "$c"; then pkgs="$pkgs $c";
 if has mp4 && [ "$pm" = dnf ]; then
   if do_ dnf -y swap noopenh264 openh264; then echo "FDX installed openh264"; else echo "The packages didn't install for MP4 videos (see above)."; fi
 fi
-if has dictation || has glass || has titlebars || has speakers || has fastfetch || has qml || has beat; then
+if has speech; then      # (the building itself is --build's, as yourself)
+  case "$pm" in dnf) pkgs=" cmake gcc-c++ make" ;; apt-get) pkgs=" cmake g++ make" ;; esac
+fi
+if has dictation || has speech || has glass || has titlebars || has speakers || has fastfetch || has qml || has beat; then
   if [ -z "$pm" ]; then echo "No package manager this knows (pacman, dnf, zypper or apt), so no packages were installed."
   else
-    if has dictation; then command -v whisper-cli >/dev/null || if whisper; then add whisper whisper.cpp; else nocli=1; fi; command -v ydotool >/dev/null || add ydotool ydotool; command -v wl-copy >/dev/null || add clipboard wl-clipboard; fi
+    if has dictation; then command -v whisper-cli >/dev/null || has speech || if whisper; then add whisper whisper.cpp; else nocli=1; fi; command -v ydotool >/dev/null || has speech || add ydotool ydotool; command -v wl-copy >/dev/null || add clipboard wl-clipboard; fi
     if has glass; then add kvantum Kvantum; fi
     if has titlebars; then add aurorae Aurorae; fi
     if has beat; then add beat "Qt WebSockets"; fi
@@ -168,7 +208,7 @@ if has dictation || has glass || has titlebars || has speakers || has fastfetch 
       [ -n "$(ls -d /usr/lib/lv2/lsp-plugins*.lv2 /usr/lib64/lv2/lsp-plugins*.lv2 /usr/lib/*-linux-gnu/lv2/lsp-plugins*.lv2 2>/dev/null)" ] || add lsp "LSP plugins"
     fi
     [ -z "$none" ] || echo "Not available from this system's packages:$none. Everything else goes ahead."
-    [ -z "$nocli" ] || echo "Dictation also needs whisper-cli, which this system doesn't have as a package: build it from github.com/ggml-org/whisper.cpp and put it in ~/.local/bin."
+    [ -z "$nocli" ] || echo "Dictation also needs whisper-cli, which this system doesn't have as a package: Dot Settings can build it for you, in Updates under Extras."
     if [ -n "$pkgs" ] && [ "$pm" = rpm-ostree ]; then
       echo "Installing:$pkgs"
       if do_ rpm-ostree install -y --idempotent --allow-inactive $pkgs; then echo "FDX installed$pkgs"; echo "FDX restart"; echo "Restart the computer to finish the extras."

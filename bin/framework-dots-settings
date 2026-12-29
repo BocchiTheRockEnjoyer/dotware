@@ -2915,7 +2915,8 @@ def remove():
 
 
 # ---- the extras that need your password (system-extras.sh) ----
-EXTRAS, HELPER = ("dictation", "typing", "fan", "glass", "titlebars", "charge", "speakers", "touchpad", "fastfetch", "beat", "qml", "mp4", "web"), STATE + "/system-extras.sh"
+os.environ["PATH"] = os.environ.get("PATH", "/usr/bin") + ":" + BIN.rstrip("/")      # (what speech_build makes is there; not every distro looks)
+EXTRAS, HELPER = ("dictation", "speech", "typing", "fan", "glass", "titlebars", "charge", "speakers", "touchpad", "fastfetch", "beat", "qml", "mp4", "web"), STATE + "/system-extras.sh"
 
 def glass():
     """the glass Dolphin, once Kvantum is installed: Dolphin's own wrapper, and our Kvantum style if you haven't picked one"""
@@ -2962,6 +2963,23 @@ def extras_install(items):
         if x not in EXTRAS: print("Unknown extra: " + x, file=sys.stderr); return 2
     if not items: return 0
     if not has(HELPER): raise Fail("Update Dotware first: this copy doesn't have the extras helper.")
+    log, tools = [], all(map(shutil.which, ("cmake", "c++", "make"))) or has("/run/ostree-booted")
+    if items != ["speech"] or not tools: log = extras_root(items)
+    for l in log:
+        if not l.startswith("FDX"): print(l)
+    if "speech" in items: speech_build()
+    if "FDX restart" in log:
+        had, waiting = nixed()
+        write(NIXED, (" ".join(had) or "-") + "\n" + " ".join(x for x in EXTRAS if x in waiting + items) + "\n")
+    else: extras_on(items)
+    return 0
+
+def speech_build():
+    """whisper-cli (and ydotool), built here where the distro has no package"""
+    with open(STATE + "/build.log", "w") as log: r = subprocess.call(["bash", HELPER, "--build"], stdin=DEVNULL, stdout=log, stderr=log)
+    if r: raise Fail("The speech program couldn't be built, so dictation doesn't work yet: ~/.local/share/framework-dots/build.log says why.")
+
+def extras_root(items):
     ask = (os.environ.get("FD_PKEXEC") or "pkexec").split()
     try: r = subprocess.run([*ask, shutil.which("bash"), HELPER, "--user", out("id", "-un"), *items], stdin=DEVNULL, stdout=PIPE, stderr=subprocess.STDOUT)
     except OSError: raise Fail("No password was given, so nothing changed.")
@@ -2970,13 +2988,7 @@ def extras_install(items):
     packages = [p for l in log if l.startswith("FDX installed ") for p in l[14:].split()]
     if packages:
         with open(STATE + "/extras-installed", "a") as f: f.write("\n".join(packages) + "\n")
-    for l in log:
-        if not l.startswith("FDX"): print(l)
-    if "FDX restart" in log:
-        had, waiting = nixed()
-        write(NIXED, (" ".join(had) or "-") + "\n" + " ".join(x for x in EXTRAS if x in waiting + items) + "\n")
-    else: extras_on(items)
-    return 0
+    return log
 
 def extras_on(items):
     for x in items:
@@ -2984,7 +2996,7 @@ def extras_on(items):
         elif x == "titlebars" and not has(STATE + "/off.titlebars"):
             try: change("titlebars", "on")
             except Fail as e: print(e, file=sys.stderr)
-        elif x == "dictation": units("restart", "framework-dots-dictate.service")
+        elif x in ("dictation", "speech"): units("restart", "framework-dots-dictate.service")
         elif x == "touchpad": touchpad_apply()
         elif x == "mp4": units("try-restart", "plasma-plasmashell.service")      # (it has the stand-in loaded)
 

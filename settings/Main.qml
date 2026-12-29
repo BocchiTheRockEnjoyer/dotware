@@ -157,6 +157,7 @@ QQC2.ApplicationWindow {
     property string xMsg: ""
     readonly property var xText: ({
         dictation: ["Dictation", "Installs whisper-cpp, ydotool and wl-clipboard, for Super+H. The first use downloads about 570 MB."],
+        speech: ["Dictation's speech program", "Your distro has no package for <b>whisper.cpp</b>, so this builds it here from its makers' code. It takes a few minutes and the computer gets busy."],
         typing: ["Let dictation type", "A udev rule, so ydotool can type the words into the window you're using."],
         fan: ["Let dictation start the fan", "A udev rule that gives your account this Framework laptop's fan speed, and nothing else."],
         glass: ["Glass Dolphin", "Installs Kvantum, for Dolphin's frosted-glass sidebar and toolbar."],
@@ -2666,7 +2667,7 @@ QQC2.ApplicationWindow {
                             Note {
                                 shown: app.loaded && app.s.dict === "yes" && app.s["dict.whisper"] !== "yes"
                                 color: app.accentText
-                                text: "It needs <b>whisper.cpp</b> and <b>ydotool</b>. <b>Updates</b> can install them, under Extras."
+                                text: "It needs <b>whisper.cpp</b> and <b>ydotool</b>. <b>Updates</b> can add them, under Extras."
                             }
                             Note { shown: app.loaded && app.s.dict !== "yes"; text: "Dictation isn't installed. Run the installer again to add it." }
                             Setting {
@@ -2852,7 +2853,7 @@ QQC2.ApplicationWindow {
                                 shown: app.xMissing.length > 0 || app.xState !== ""
                                 name: app.xState === "installing" ? "Installing…" : app.xState === "error" ? "That didn't finish" : app.xState === "done" ? "Done" : ""
                                 also: "install extras"
-                                info: app.xState === "installing" ? "KDE asks for your password; packages can take a minute." : app.xMsg
+                                info: app.xState === "installing" ? app.xPick.speech !== false && app.xMissing.indexOf("speech") >= 0 ? "KDE may ask for your password. Building the speech program takes a few minutes; leave this window open." : "KDE asks for your password; packages can take a minute." : app.xMsg
                                 RowLayout {
                                     spacing: 8
                                     QQC2.BusyIndicator { running: visible; visible: app.xState === "installing"; implicitWidth: 28; implicitHeight: 28 }

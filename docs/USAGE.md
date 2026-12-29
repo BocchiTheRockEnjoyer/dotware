@@ -279,9 +279,10 @@ Everything not listed here works the same as on Arch.
 | Distro | What's different |
 |---|---|
 | NixOS | Extras can't be installed by a program there, so **Dot Settings** → **Updates** → **Extras** writes a file for your configuration. Import it, rebuild, and it switches the rest on. The volume pop-up stays KDE's own |
-| Fedora KDE | MP4 videos are an extra. Dictation needs `whisper-cli`, which Fedora has no package for |
-| Bazzite | Extras finish after a restart. Dictation needs `whisper-cli`, as on Fedora |
+| Fedora KDE | MP4 videos are an extra. There's no package for dictation's speech program, so Dot Settings builds it |
+| Bazzite | Extras finish after a restart. Dictation's speech program is built, as on Fedora |
 | Kubuntu 26.04 | Nothing |
-| Debian 13 | It has no packages for `whisper-cli` and `ydotool`, so dictation needs both built by hand. The volume pop-up stays KDE's own |
+| Debian 13 | It has no packages for dictation's speech program and `ydotool`, so Dot Settings builds both. The volume pop-up stays KDE's own |
 
-`whisper-cli` comes from [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Built it yourself? Put it in `~/.local/bin`.
+To build dictation's speech program, tick it in **Dot Settings** → **Updates** → **Extras**. It takes a few minutes, needs the internet, and
+comes from [whisper.cpp](https://github.com/ggml-org/whisper.cpp)'s own code. Uninstalling Dotware removes it again.
