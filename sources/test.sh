@@ -60,6 +60,20 @@ P
   files \( -name '*.qml' -o -name '*.js' \) -not -path '*/webwallgl/*' | tr '\n' '\0' \
     | xargs -0 grep -nE "\b(var|let|const|function|property [A-Za-z]+) $kept\b|, $kept = |[(,] *$kept *(=>|\) *=>)" | grep -vE '^[^:]*:[0-9]+: *//' && fail "names older Qt can't have"
   bash sources/check-copies.sh || fail "shared copies"
+  safe
+}
+
+# things that would be unsafe, looked for by how they're written. It can't replace reading the code
+safe() {
+  local ours=(-rnIE --exclude-dir=.git --exclude-dir=webwallgl --exclude=test.sh)
+  no() { local what="$1" found; shift; found="$(grep "${ours[@]}" "$@" | cut -c1-200)"; [ -z "$found" ] || { echo "$found"; fail "$what"; }; }
+  no "a password or key in the code" 'gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{30,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY' .
+  no "Python that runs text as a command" 'shell=True|os\.system\(|os\.popen\(|(^|[^.A-Za-z_])eval\(|pickle\.load' bin installer sources wallpapers --include='*.py' --include='framework-dots-*'
+  no "a server other computers could reach" '(ListenStream=|bind\(\(")(0\.0\.0\.0|\[?::|\*|[0-9]+$|")' bin systemd wallpapers
+  no "a download that isn't encrypted, or doesn't check who it's from" "curl [^|;]*(http://|--insecure| -[a-zA-Z]*k )|wget " bin install.sh system-extras.sh get.sh plasmoids settings wallpapers
+  no "an album cover's address read as a pattern (curl needs -g)" 'curl -[a-fh-zA-Z]* .*q\(url\)' plasmoids wallpapers
+  no "GitHub steps that could change under us (name a commit, not a version)" 'uses: [^#]*@(v[0-9]|main|master)' .github
+  f="$(find . -path ./.git -prune -o ! -type l -perm /6002 -print)"; [ -z "$f" ] || fail "files anyone may change, or that run as somebody else: $f"
 }
 
 install() {

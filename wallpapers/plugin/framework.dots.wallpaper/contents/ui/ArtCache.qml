@@ -19,7 +19,8 @@ Item {
         source = ""
         var key = Qt.md5(url), f = dir + "/" + key
         runner.wanted[key] = url
-        runner.connectSource("mkdir -p " + q(dir) + " && { [ -s " + q(f) + " ] || { curl -sfL --max-time 15 -o " + q(f + ".part") + "$$ " + q(url) + " && mv " + q(f + ".part") + "$$ " + q(f) + "; }; }; rm -f " + q(f + ".part") + "$$"
+        // (the address comes from whatever is playing, a website too: -g, or curl would fetch every one of "[1-9999].jpg")
+        runner.connectSource("mkdir -p " + q(dir) + " && { [ -s " + q(f) + " ] || { curl -gsfL --proto =http,https --max-filesize 20000000 --max-time 15 -o " + q(f + ".part") + "$$ " + q(url) + " && mv " + q(f + ".part") + "$$ " + q(f) + "; }; }; rm -f " + q(f + ".part") + "$$"
             + "; touch -c " + q(f) + " 2>/dev/null; find " + q(dir) + " -type f -mtime +30 -delete 2>/dev/null; [ -s " + q(f) + " ] # " + key)
     }
     P5Support.DataSource {

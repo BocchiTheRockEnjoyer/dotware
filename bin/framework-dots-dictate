@@ -13,7 +13,7 @@
 # Settings, optional, in ~/.config/framework-dots/dictate:
 #   mode=accurate|live   language=auto (or en, de, ...)   fan=40 (its speed in percent, or no to leave it alone)
 #   cool=yes (power-saver while whisper works: about half the speed, but hardly any heat)   model= / live_model=
-import array, glob, json, math, os, shutil, signal, subprocess, tempfile, threading, time, wave
+import array, glob, hashlib, json, math, os, shutil, signal, subprocess, tempfile, threading, time, wave
 try: import gi
 except ImportError: raise SystemExit(print("Dictation needs PyGObject (python3-gi)."))     # (leaves happily: no restarting over and over)
 gi.require_version("Gio", "2.0")
@@ -23,7 +23,10 @@ HOME = os.path.expanduser("~")
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "framework-dots", "dictate")
 MODELS = os.path.join(DATA, "framework-dots", "whisper")
-MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"
+MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/"
+# what the two it picks itself have to be (one you name yourself is taken as it comes)
+MODEL_SUMS = {"ggml-large-v3-turbo-q5_0.bin": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+              "ggml-small.en-q5_1.bin": "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30"}
 DEFAULTS = {"mode": "accurate", "language": "auto", "cool": "no", "fan": "40",
             "model": "ggml-large-v3-turbo-q5_0.bin", "live_model": "ggml-small.en-q5_1.bin"}
 RATE = 16000
@@ -290,6 +293,9 @@ class Dictate:
                         os.remove(old)
                 ok = subprocess.run(["curl", "-fsSL", "--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "60",
                                      "-o", part, MODEL_URL + name]).returncode == 0
+                if ok and name in MODEL_SUMS:
+                    with open(part, "rb") as f:
+                        ok = hashlib.file_digest(f, "sha256").hexdigest() == MODEL_SUMS[name]
                 if ok:
                     os.replace(part, path)
             except OSError:
@@ -484,7 +490,10 @@ class Dictate:
 
     def ensure_ydotool(self):
         sock = os.environ.get("YDOTOOL_SOCKET") or os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), ".ydotool_socket")
-        ready = lambda: os.path.exists(sock) or os.access("/tmp/.ydotool_socket", os.W_OK)     # (a root daemon's isn't ours to use)
+        def ready():
+            if os.path.exists(sock): return True
+            try: return os.stat("/tmp/.ydotool_socket").st_uid in (0, os.getuid()) and os.access("/tmp/.ydotool_socket", os.W_OK)      # (never another user's: it would get your words)
+            except OSError: return False
         if not ready():
             own = subprocess.run(["systemctl", "--user", "start", "ydotool.service"], stderr=subprocess.DEVNULL).returncode != 0
             if own:        # Fedora's service is a system one, so there's none of yours to start: run the daemon as you
