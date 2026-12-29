@@ -255,6 +255,9 @@ class Dictate:
         return os.path.join(MODELS, os.path.basename(settings()[key]))
 
     def ready(self, key):
+        if os.environ.get("XDG_SESSION_TYPE") == "x11":      # (wl-copy, and so the typing, is Wayland's)
+            notify("Dictation needs Wayland", "It can't type in an X11 session. Log out and choose Plasma (Wayland).")
+            return False
         if not shutil.which("whisper-cli"):
             notify("Dictation needs whisper.cpp", "Install whisper.cpp, then try again. It has to provide whisper-cli, which Fedora's whisper-cpp package doesn't.")
             return False
