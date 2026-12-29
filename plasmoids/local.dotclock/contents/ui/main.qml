@@ -132,7 +132,7 @@ PlasmoidItem {
         body = body.charAt(0).toUpperCase() + body.slice(1)
         var icon = r.snow ? "weather-snow" : "weather-showers", words = " '" + title + "' '" + body.replace(/'/g, "") + "'"
         fetcher.connectSource("if command -v notify-send >/dev/null; then notify-send -a Weather -i " + icon + words + "; else "       // (Debian and Ubuntu don't always have it)
-            + "busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Notify 'susssasa{sv}i' Weather 0 " + icon + words + " 0 0 -1; fi # rain" + Date.now())
+            + "busctl --user call -- org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Notify 'susssasa{sv}i' Weather 0 " + icon + words + " 0 0 -1; fi # rain" + Date.now())
     }
     readonly property bool rainSoon: !!rain && rain.end > now.getTime() && Plasmoid.configuration.rainAlert
     toolTipMainText: Qt.formatDate(now, Qt.locale(), Locale.LongFormat)
