@@ -135,6 +135,7 @@ PlasmoidItem {
             + "busctl --user call -- org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Notify 'susssasa{sv}i' Weather 0 " + icon + words + " 0 0 -1; fi # rain" + Date.now())
     }
     readonly property bool rainSoon: !!rain && rain.end > now.getTime() && Plasmoid.configuration.rainAlert
+    toolTipTextFormat: Text.PlainText
     toolTipMainText: Qt.formatDate(now, Qt.locale(), Locale.LongFormat)
     toolTipSubText: cur ? place + "  " + degrees(cur.temperature_2m) : ""
 
