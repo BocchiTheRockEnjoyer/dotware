@@ -19,7 +19,7 @@
 #       fastfetch   installs fastfetch, which shows your computer's details in the terminal
 #       beat        installs Qt WebSockets, which the wallpaper and the window glow hear the music through
 #       qml         installs Qt's qml program, which opens Dot Settings, when nothing here can
-#       mp4         (Fedora only) swaps Fedora's empty stand-in for the MP4 (H.264) decoder for the real one, from Fedora's own
+#       mp4         (Fedora and openSUSE) swaps their empty stand-in for the MP4 (H.264) decoder for the real one, from their own
 #                   repository of Cisco's, so MP4 videos play as wallpapers
 #       web         (NixOS only; elsewhere they're ordinary packages) adds Qt WebEngine for web page and scene wallpapers, and
 #                   ffmpeg for pictures of your videos
@@ -41,6 +41,7 @@ pm=""; for p in pacman dnf zypper apt-get; do if command -v "$p" >/dev/null 2>&1
 [ ! -e "${FD_OSTREE:-/run/ostree-booted}" ] || ! command -v rpm-ostree >/dev/null 2>&1 || pm=rpm-ostree
 # NixOS: packages and rules are part of your configuration, which --nix writes a file for
 [ ! -e "${FD_NIXOS:-/etc/NIXOS}" ] || pm=nix
+noh264() { rpm -qa --qf "%{NAME} %{VERSION}\n" noopenh264 "libopenh264-*" 2>/dev/null | sed -n "/noopenh264/s/ .*//p" | grep -v -e -devel -e 32bit; }      # the package that is the stand-in
 batpath() { local b; for b in /sys/class/power_supply/*; do [ "$(cat "$b/type" 2>/dev/null)" = Battery ] && echo "$b" && return; done; }
 framework() { [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = Framework ] && modinfo cros_charge_control >/dev/null 2>&1; }
 tpnode() { local u; for u in /sys/class/hidraw/hidraw*/device/uevent; do grep -qs 'PIXA3854' "$u" && echo "/dev/$(basename "$(dirname "$(dirname "$u")")")" && return; done; }
@@ -75,7 +76,7 @@ if [ "${1:-}" = --check ]; then
     [ -n "$(find_qml)" ] || m="$m qml"
     qt_plugin ../qml/QtWebSockets || m="$m beat"
     [ "$pm" != nix ] || { command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null && qt_plugin ../qml/QtWebEngine; } || m="$m web"
-    [ "$pm" != dnf ] || ! rpm -q noopenh264 >/dev/null 2>&1 || m="$m mp4"
+    case "$pm" in dnf|zypper) [ -z "$(noh264)" ] || m="$m mp4" ;; esac
   fi
   echo "${m# }"; exit 0
 fi
@@ -188,8 +189,9 @@ pkgs="" none="" nocli=""
 # Fedora's whisper-cpp has the library only, not the program dictation runs, and brings 6 GB for AMD's graphics chips with it
 whisper() { case "$pm" in rpm-ostree) false ;; dnf) dnf -q repoquery -l whisper-cpp 2>/dev/null | grep -q '/bin/whisper-cli$' ;; *) true ;; esac; }
 add() { local c; for c in $(cands "$1"); do if avail "$c"; then pkgs="$pkgs $c"; return; fi; done; none="$none $2"; }
-if has mp4 && [ "$pm" = dnf ]; then
-  if do_ dnf -y swap noopenh264 openh264; then echo "FDX installed openh264"; else echo "The packages didn't install for MP4 videos (see above)."; fi
+if has mp4; then
+  h="$(noh264)"
+  if case "$pm" in dnf) do_ dnf -y swap noopenh264 openh264 ;; zypper) do_ zypper -n install --from repo-openh264 --allow-vendor-change ${h:-libopenh264-8} ;; *) false ;; esac; then echo "FDX installed openh264"; else echo "The packages didn't install for MP4 videos (see above)."; fi
 fi
 if has speech; then      # (the building itself is --build's, as yourself)
   case "$pm" in dnf) pkgs=" cmake gcc-c++ make" ;; apt-get) pkgs=" cmake g++ make" ;; esac

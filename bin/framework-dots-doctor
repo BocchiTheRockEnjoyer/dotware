@@ -46,8 +46,8 @@ wallpaper() {
     elif [ "$err" = missing ]; then err="The $what's file isn't there any more. Choose another, or put it back (Steam may have removed it)."
     elif [ "$err" = failed ] && [ "$kind" = video ] && ! qt plugins/multimedia/libffmpegmediaplugin.so; then
       err="The video can't be played. Qt's FFmpeg part isn't installed, which most videos need. The package is usually $(pkg ffmpeg)."
-    elif [ "$err" = failed ] && [ "$kind" = video ] && rpm -q noopenh264 >/dev/null 2>&1; then
-      say warn "Wallpaper" "${where}The video can't be played. Fedora leaves out what MP4 videos need; Updates → Extras adds it." extras; bad=1; continue
+    elif [ "$err" = failed ] && [ "$kind" = video ] && [ -n "$(rpm -qa 2>/dev/null | grep noopenh264)" ]; then
+      say warn "Wallpaper" "${where}The video can't be played. Your distro leaves out what MP4 videos need; Updates → Extras adds it." extras; bad=1; continue
     elif [ "$err" = failed ]; then err="The $what can't be shown, so the dots are. Its file may be damaged: try another one."
     elif grep -qx 'wp.WebBlank=on' <<< "$got" && ! grep -qx 'paused=on' <<< "$got"; then
       say info "Wallpaper" "${where}The $what isn't showing anything yet. It may be waiting for music, need a part switched on in its settings, or need the internet."; bad=1; continue      # (often fine, so no warning)
