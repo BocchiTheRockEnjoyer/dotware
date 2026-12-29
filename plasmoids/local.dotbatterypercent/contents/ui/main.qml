@@ -509,7 +509,8 @@ PlasmoidItem {
         // after the password prompt: look again a few times
         Timer { id: setupCheck; interval: 4000; repeat: true; property int n: 0; onTriggered: { if (++n > 8 || root.charge !== "setup") { stop(); n = 0 } later.restart() } }
 
-        Loader { id: col; x: (view.width - width) / 2; y: (view.height - height) / 2; width: view.wide; sourceComponent: ({ tiles: tiles, cell: cell, dial: dial, small: small })[view.look] }
+        Loader { id: col; x: (view.width - width) / 2; y: (view.height - height) / 2; width: view.wide; sourceComponent: root.bat && !root.present ? noBattery : ({ tiles: tiles, cell: cell, dial: dial, small: small })[view.look] }
+        Component { id: noBattery; PC.Label { text: "This computer has no battery."; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; opacity: 0.7 } }
 
         // The percent, how it's doing and the time, over a thin line: the top of Tiles and Small
         component Head: ColumnLayout {
