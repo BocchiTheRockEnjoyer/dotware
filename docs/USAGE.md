@@ -132,8 +132,8 @@ allowed the internet again. From a terminal: `framework-dots-settings backup sav
 Press **Super+H** anywhere and talk. Tap to start and stop, or hold while you talk. The words are typed where your cursor
 is. It runs on your computer with [whisper.cpp](https://github.com/ggml-org/whisper.cpp), so nothing is sent online.
 
-- The first time, it downloads a speech model (about 550 MB).
-- For words as you speak, click the microphone in the tray and choose **Live** (English only, a bit less accurate).
+- The first time, it downloads a speech model (about 570 MB).
+- For words as you speak, click the microphone in the tray and choose **Live** (English only, a bit less accurate; its own model is about 190 MB).
 - On a Framework laptop it can start the fan while you talk: tick it on the installer's page, or press **Allow** in
   **Dot Settings** → **Dictation**.
 

@@ -279,7 +279,7 @@ class Dictate:
             notify("Still downloading the speech model", "Dictation works once it's done.")
             return
         self.downloading.add(name)
-        notify("Downloading a speech model", f"{name}, once. Dictation works when it's done.")
+        notify("Downloading a speech model", ("About 190 MB" if "small" in name else "About 570 MB") + ", only this once. Dictation works when it's done.")
 
         def run():
             ok, part = False, f"{path}.part{os.getpid()}"         # its own file, so two downloads can't mix
