@@ -14,7 +14,8 @@
 #   mode=accurate|live   language=auto (or en, de, ...)   fan=40 (its speed in percent, or no to leave it alone)
 #   cool=yes (power-saver while whisper works: about half the speed, but hardly any heat)   model= / live_model=
 import array, glob, json, math, os, shutil, signal, subprocess, tempfile, threading, time, wave
-import gi
+try: import gi
+except ImportError: raise SystemExit(print("Dictation needs PyGObject (python3-gi)."))     # (leaves happily: no restarting over and over)
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib
 
