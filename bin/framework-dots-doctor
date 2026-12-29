@@ -167,8 +167,7 @@ checks() {
     on=$((on + 1))
     [ "$(kwin /Scripting org.kde.kwin.Scripting isScriptLoaded s "$x")" = true ] || off="$off ${x#framework_dots_}"
   done
-  if [ "${off# }" = gaps ]; then say warn "Window scripts" "Switched on but not running: gaps." "script:gaps"
-  elif [ -n "$off" ]; then say warn "Window scripts" "Switched on but not running:$off. Log out and in to start them (the glow can't start in a running session)."
+  if [ -n "$off" ]; then say warn "Window scripts" "Switched on but not running:$off." "scripts"
   else say ok "Window scripts" "$on switched on, all running"; fi
 
   # ---- the dotted volume pop-up still matches this Plasma (a Plasma update can leave it behind) ----

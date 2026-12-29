@@ -1041,20 +1041,8 @@ done
 [ "$size" = "$was_size" ] || settings set size "$size" >/dev/null
 fx unloadEffect framework_dots_focusdim; fx loadEffect framework_dots_focusdim
 for x in glow gaps swipe; do busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s framework_dots_$x >/dev/null 2>&1 || true; done
-# (KWin takes a moment to let go of one, and its first start after new files can pass them by: so look, and ask again. Not too
-# soon, as a busy computer needs a few seconds to start them.)
-waiting() {
-  local x
-  for x in glow gaps swipe; do
-    [ "$(now kwinrc Plugins framework_dots_${x}Enabled || true)" != true ] || case "$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting isScriptLoaded s framework_dots_$x 2>/dev/null)" in *true) ;; *) return 0 ;; esac
-  done
-  return 1
-}
-sleep 0.5
-for y in 1 2 3 4; do
-  busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting start >/dev/null 2>&1 || true
-  for z in 1 2 3 4 5 6 7 8 9 10; do sleep 0.4; waiting || break 2; done
-done
+sleep 0.5      # (KWin takes a moment to let go of one)
+settings scripts-start >/dev/null 2>&1 || true
 rm -f "$HOME"/.cache/plasma_theme_breeze-rounded-dock* "$HOME/.cache/ksvg-elements"
 systemctl --user daemon-reload 2>/dev/null || true
 unit framework-dots-mode.service && systemctl --user enable --now framework-dots-mode.path framework-dots-mode.service >/dev/null 2>&1 || true
