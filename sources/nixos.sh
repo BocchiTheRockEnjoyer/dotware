@@ -7,7 +7,7 @@ dir="$(mktemp -d)"; cp "$1" "$dir/dotware.nix"
 cat > "$dir/configuration.nix" <<'N'
 { pkgs, ... }: {
   imports = [ ./dotware.nix ];
-  fileSystems."/".device = "/dev/vda"; boot.loader.grub.enable = false; system.stateVersion = "26.05";
+  fileSystems."/" = { device = "/dev/vda"; fsType = "ext4"; }; boot.loader.grub.enable = false; system.stateVersion = "26.05";
   services.desktopManager.plasma6.enable = true;
   environment.systemPackages = [ pkgs.hello ];      # yours and ours have to go together
 }
