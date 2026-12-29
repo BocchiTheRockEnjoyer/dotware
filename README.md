@@ -177,7 +177,8 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 **Real computers it runs on:**
 
 - **Intel graphics:** a Framework Laptop 13 Pro (Intel Arc, 2880x1920 at 200%) with Plasma 6.8.4 on Wayland. Dotware is made and tested on this one.
-- **AMD graphics:** an older Radeon card, used every day just before 3.0. The live wallpapers came after that, so they haven't been tried on AMD yet.
+- **AMD graphics:** a Radeon RX 570 (4 GB), with an Intel Core i3-7100 and 24 GB of memory, on NixOS with Plasma 6.8.4 on Wayland. Used every
+  day just before 3.0. The live wallpapers came after that, so they haven't been tried on AMD yet.
 - **NVIDIA graphics:** nobody has told us yet.
 
 The virtual machines had Plasma 6.3 to 6.8. Window animations were tried on some of them, with the Framework's Intel graphics.
