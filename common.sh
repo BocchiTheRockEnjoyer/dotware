@@ -79,6 +79,14 @@ now() { ini "$C/$1" "$2" "$3" || ini "$C/kdedefaults/$1" "$2" "$3"; }
 matches() { [ ! -e "$state/match.off/$1" ]; }
 
 # ---- talking to Plasma and KWin ----
+# "6.8.4", from the Plasma that's running. (On Kubuntu 26.04 "plasmashell --version" crashes without a screen, and Ubuntu then
+# tells people that an application crashed: so it's only started where nothing else can say.)
+plasma_version() {
+  local v; v="$(busctl --user --auto-start=no get-property org.kde.plasmashell /MainApplication org.qtproject.Qt.QCoreApplication applicationVersion 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1)"
+  if [ -z "$v" ] && [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then v="$(plasmashell --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1)"; fi
+  [ -n "$v" ] || v="$(QT_QPA_PLATFORM=offscreen plasmashell --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1)"
+  echo "$v"
+}
 # Up to Plasma 6.3 or so the tray keeps its lists in a part of its own inside the widget: inner(tray) is where they are
 # shellcheck disable=SC2034  # for the installer and the uninstaller
 INNER='function inner(t) { t.currentConfigGroup = []; var n = Number(t.readConfig("SystrayContainmentId")), c = n > 0 && desktopById(n) || t; c.currentConfigGroup = ["General"]; return c }'
