@@ -1650,7 +1650,9 @@ def night(group, key, value):
     quiet("kwriteconfig6", "--notify", "--file", "knighttimerc", "--group", group, "--key", key, *(["--", str(value)] if value != "" else ["--delete"]))      # -- : a longitude can start with a minus
 
 def auto_here():
-    return any(glob.glob(d + "/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so") for d in ("/usr/lib", "/usr/lib64", "/usr/lib/*-linux-gnu"))
+    more = os.environ.get("QT_PLUGIN_PATH", "").split(":") + ["/run/current-system/sw/lib/qt-6/plugins"]      # NixOS
+    return any(glob.glob(d + "/kf6/kded/lookandfeelautoswitcher.so") for d in
+               ["/usr/lib/qt6/plugins", "/usr/lib64/qt6/plugins", "/usr/lib/*-linux-gnu/qt6/plugins"] + [d for d in more if d])
 
 def shift(t, way):
     """a time of day as it's kept (way -1), or as it's meant (way 1): Plasma switches halfway through Night Light's fade
