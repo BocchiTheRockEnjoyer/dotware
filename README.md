@@ -170,8 +170,8 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 | Distro | Works? |
 |---|---|
 | CachyOS | Yes: made and used on it |
-| NixOS, Fedora KDE, Bazzite, Kubuntu 26.04, Debian 13 | Yes: tried on each in a virtual machine. A few extras are missing on some: [what's different](docs/USAGE.md#on-your-distro) |
-| Arch, EndeavourOS, Manjaro, Garuda, openSUSE Tumbleweed, KDE neon | Should work |
+| NixOS, Fedora KDE, Bazzite, openSUSE Tumbleweed, Kubuntu 26.04, Debian 13 | Yes: tried on each in a virtual machine. A few extras are missing on some: [what's different](docs/USAGE.md#on-your-distro) |
+| Arch, EndeavourOS, Manjaro, Garuda, KDE neon | Should work |
 | Debian 12, Ubuntu/Kubuntu 24.04 | No: still Plasma 5 |
 
 The only real computer it's been tested on is a Framework Laptop 13 Pro (Intel Arc graphics, 2880x1920 at 200%) with Plasma 6.8.4 on

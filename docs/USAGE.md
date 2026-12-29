@@ -251,6 +251,7 @@ Everything not listed here works the same as on Arch.
 | Fedora KDE | MP4 videos are an extra. Dictation needs `whisper-cli`, which Fedora has no package for |
 | Bazzite | Extras finish after a restart. Dictation needs `whisper-cli`, as on Fedora |
 | Kubuntu 26.04 | Nothing |
+| openSUSE Tumbleweed | MP4 videos are an extra. Dictation needs `whisper-cli`, which openSUSE has no package for |
 | Debian 13 | It has no packages for `whisper-cli` and `ydotool`, so dictation needs both built by hand. The volume pop-up stays KDE's own |
 
 `whisper-cli` comes from [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Built it yourself? Put it in `~/.local/bin`.

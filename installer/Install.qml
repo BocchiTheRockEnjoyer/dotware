@@ -227,7 +227,7 @@ Window {
         x_touchpad: { name: "Touchpad feel", about: "Set how hard you press and how strong the click feels, in Dot Settings.", pic: "touchpad" },
         x_beat: { name: "Hear your music", about: "Installs Qt WebSockets, which the wallpaper and the window glow need to move to it.", pic: "pat-swirl" },
         x_qml: { name: "Dot Settings' window", about: "Installs Qt's qml program, which opens it.", pic: "windows" },
-        x_mp4: { name: "MP4 videos", about: "Fedora leaves out what most videos need to play as a wallpaper. This adds it, from Fedora's own repository.", pic: "pat-dunes" },
+        x_mp4: { name: "MP4 videos", about: "Your distro leaves out what most videos need to play as a wallpaper. This adds it, from its own repository.", pic: "pat-dunes" },
         x_speakers: { name: "Clearer speakers", about: "Installs EasyEffects, with a preset made for this laptop's speakers.", pic: "speakers" }
     })
     readonly property var missing: ["fastfetch", "fish", "btop", "cava", "bat", "delta", "lazygit", "fzf", "eza", "micro", "nvim"].filter(n => (info.programs || "").split(" ").indexOf(n) < 0)

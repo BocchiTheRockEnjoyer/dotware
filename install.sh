@@ -457,7 +457,7 @@ choices() {
           fastfetch) if [ "$term" = y ] || [ -n "$gdir" ]; then line x_fastfetch "fastfetch: install it, to show your computer's details in the terminal" "$x_fastfetch"; fi ;;
           beat) line x_beat "Moves to your music: install Qt WebSockets, which the wallpaper and glow hear it through" "$x_beat" ;;
           qml) line x_qml "Dot Settings: install Qt's qml program, which opens its window" "$x_qml" ;;
-          mp4) line x_mp4 "MP4 videos as wallpapers: the decoder Fedora leaves out" "$x_mp4" ;;
+          mp4) line x_mp4 "MP4 videos as wallpapers: the decoder your distro leaves out" "$x_mp4" ;;
           touchpad) line x_touchpad "Haptic touchpad: set its click force and haptic strength in Dot Settings (a udev rule)" "$x_touchpad" ;;
         esac
       done
