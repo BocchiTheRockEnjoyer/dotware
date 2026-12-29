@@ -159,7 +159,7 @@ QQC2.ApplicationWindow {
         titlebars: ["Dotted title bars", "Installs KDE's Aurorae engine, and switches the dotted title bars on."],
         charge: ["Battery charge limit", "A udev rule, so the battery pop-up can stop charging at 80%. On a Framework laptop, also a kernel option that turns on the kernel's standard charge limit."],
         speakers: ["EasyEffects", "Installs EasyEffects, for speaker presets."],
-        beat: ["Hear your music", "Installs Qt WebSockets, which the wallpaper and the window glow need to move to the music."],
+        beat: ["Hear your music", "Installs Qt WebSockets, which the wallpaper and the window glow need to move to the music. On Fedora it comes with a lot of developer files."],
         qml: ["Dot Settings' window", "Installs Qt's qml program, which opens it."],
         mp4: ["MP4 videos", "Swaps in Cisco's MP4 (H.264) decoder, from Fedora's own repository. Fedora leaves it out, so most videos can't play as wallpapers."],
         web: ["Web page and scene wallpapers", "Adds Qt WebEngine, which plays them, and ffmpeg, for pictures of your videos."],
@@ -178,7 +178,7 @@ QQC2.ApplicationWindow {
         xState = "installing"; xMsg = ""
         run(tool + " extras install " + items.join(" "), (code, out, err) => {
             xState = code === 0 ? "done" : "error"
-            xMsg = code === 0 ? "Done." : (err.trim() || "That didn't work.")
+            xMsg = code === 0 ? (out.indexOf("Restart the computer") >= 0 ? "Restart the computer to finish." : "Done.") : (err.trim() || "That didn't work.")
             checkExtras(); refresh()
         })
     }

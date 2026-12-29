@@ -109,7 +109,7 @@ Window {
     Timer { id: cityWait; interval: 900; onTriggered: app.askCity() }
     Timer { interval: 400; repeat: true; running: app.place === "wait"; onTriggered: app.get("place", t => { var p = t.trim().split("\t"); if (p[0] === app.placeOf && app.place === "wait") app.place = p[1] || "" }) }
     // what's worth reading afterwards: not each step, only what it added, kept or couldn't do
-    function notes() { return log.split("\n").filter(l => /^(Added|Kept|Skipping|Left your|Couldn't|The extras weren't|The packages didn't|Not available from|Dictation also needs|This system is read-only|EasyEffects isn't|The bar and dock may|The taskbar took|Alt\+Space|Claude Code now|Took|Put your|These packages|Nothing had been|The udev rules|.*(title bar))/.test(l)).join("\n") }
+    function notes() { return log.split("\n").filter(l => /^(Added|Kept|Skipping|Left your|Couldn't|The extras weren't|The packages didn't|Not available from|Dictation also needs|Restart the computer|EasyEffects isn't|The bar and dock may|The taskbar took|Alt\+Space|Claude Code now|Took|Put your|These packages|Nothing had been|The udev rules|.*(title bar))/.test(l)).join("\n") }
     function leave(how) { put("answer", how, Qt.quit) }
     Timer {
         interval: 350; repeat: true; running: app.phase === "working"

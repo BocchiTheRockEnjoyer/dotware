@@ -34,7 +34,7 @@ dry="${FD_EXTRAS_DRY:-}"
 do_() { if [ -n "$dry" ]; then echo "would run: $*"; else "$@"; fi; }
 
 pm=""; for p in pacman dnf zypper apt-get; do if command -v "$p" >/dev/null 2>&1; then pm=$p; break; fi; done
-# Fedora Atomic (Kinoite, Bazzite): /usr is read-only, so packages are layered with rpm-ostree, which is left to you
+# Fedora Atomic (Kinoite, Bazzite): /usr is read-only, so packages are layered with rpm-ostree, and are there after a restart
 [ ! -e "${FD_OSTREE:-/run/ostree-booted}" ] || ! command -v rpm-ostree >/dev/null 2>&1 || pm=rpm-ostree
 # NixOS: packages and rules are part of your configuration, which --nix writes a file for
 [ ! -e "${FD_NIXOS:-/etc/NIXOS}" ] || pm=nix
@@ -135,8 +135,9 @@ cands() {
     *:aurorae) echo "aurorae kwin-aurorae aurorae6" ;;      # aurorae6: openSUSE
     *:easyeffects) echo "easyeffects" ;;
     *:fastfetch) echo "fastfetch" ;;
-    apt-get:beat) echo "qml6-module-qtwebsockets" ;; dnf:beat|rpm-ostree:beat) echo "qt6-qtwebsockets" ;; zypper:beat) echo "qt6-websockets-imports" ;; *:beat) echo "qt6-websockets" ;;
-    apt-get:qml) echo "qml-qt6" ;; zypper:qml) echo "qt6-declarative-tools" ;; pacman:qml) echo "qt6-declarative" ;; *:qml) echo "qt6-qtdeclarative-devel" ;;
+    apt-get:beat) echo "qml6-module-qtwebsockets" ;; dnf:beat|rpm-ostree:beat) echo "qt6-qtwebsockets-devel" ;;      # (Fedora has the part for QML in there)
+    zypper:beat) echo "qt6-websockets-imports" ;; *:beat) echo "qt6-websockets" ;;
+    apt-get:qml) echo "qml-qt6" ;; zypper:qml) echo "qt6-declarative-tools" ;; pacman:qml) echo "qt6-declarative" ;; *:qml) echo "python3-pyqt6" ;;      # (Fedora: a fifth of what its qml comes with, see framework-dots-qml)
     *:lsp) echo "lsp-plugins-lv2 lsp-plugins" ;;
   esac
 }
@@ -169,7 +170,9 @@ if has dictation || has glass || has titlebars || has speakers || has fastfetch 
     [ -z "$none" ] || echo "Not available from this system's packages:$none. Everything else goes ahead."
     [ -z "$nocli" ] || echo "Dictation also needs whisper-cli, which this system doesn't have as a package: build it from github.com/ggml-org/whisper.cpp and put it in ~/.local/bin."
     if [ -n "$pkgs" ] && [ "$pm" = rpm-ostree ]; then
-      echo "This system is read-only, so packages weren't installed. To add them, run:  rpm-ostree install$pkgs  and restart."
+      echo "Installing:$pkgs"
+      if do_ rpm-ostree install -y --idempotent --allow-inactive $pkgs; then echo "FDX installed$pkgs"; echo "FDX restart"; echo "Restart the computer to finish the extras."
+      else echo "The packages didn't install (see above)."; fi
     elif [ -n "$pkgs" ]; then
       echo "Installing:$pkgs"
       case "$pm" in

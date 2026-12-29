@@ -406,7 +406,7 @@ if [ "$rmrules" = 1 ]; then
   "${sudo_cmd[@]}" sh -c "rm -f $rules; udevadm control --reload" && echo "Took out the udev rules." || echo "The udev rules stay (no password). To take them out:  sudo rm$rules"
 elif [ -n "$rules" ]; then echo "The udev rules stay. To take them out:  sudo rm$rules"; fi
 pk=""; [ ! -s "$state/extras-installed" ] || pk="$(sort -u "$state/extras-installed" | tr '\n' ' ')"
-nix=""; [ ! -s "$state/extras/nixos" ] || nix=1
+nix=""; [ ! -s "$state/extras/waiting" ] || [ ! -e /etc/NIXOS ] || nix=1
 fc-cache -f "$S/fonts" 2>/dev/null
 rm -rf "$HOME/.cache/claude-usage"
 rm -f "$HOME"/.cache/plasma_theme_*.kcache "$HOME/.cache/ksvg-elements"

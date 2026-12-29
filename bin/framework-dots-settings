@@ -2821,7 +2821,7 @@ def glass():
         write(theme, "[General]\ntheme=FrameworkDots\n"); mark(STATE + "/kvantum", True)
     units("daemon-reload")
 
-NIXED = STATE + "/extras/nixos"        # the extras you've had a file written for, and which of them are still to be switched on
+NIXED = STATE + "/extras/waiting"      # NixOS: the extras you've had a file written for. Then, there and on Fedora Atomic, which are still to be switched on
 
 def nixos(): return has(os.environ.get("FD_NIXOS") or "/etc/NIXOS")
 
@@ -2843,8 +2843,8 @@ def extras_check():
     missing = out("bash", HELPER, "--check") if has(HELPER) else ""
     had, waiting = nixed()
     ready = [x for x in waiting if x not in missing.split()]
-    if ready and nixos():        # your rebuild has put them in
-        write(NIXED, " ".join(had) + "\n" + " ".join(x for x in waiting if x not in ready) + "\n")
+    if ready:        # your rebuild or restart has put them in
+        write(NIXED, (" ".join(had) or "-") + "\n" + " ".join(x for x in waiting if x not in ready) + "\n")
         with contextlib.redirect_stdout(sys.stderr): extras_on(ready)
     print("extras.missing=" + missing)
 
@@ -2864,7 +2864,10 @@ def extras_install(items):
         with open(STATE + "/extras-installed", "a") as f: f.write("\n".join(packages) + "\n")
     for l in log:
         if not l.startswith("FDX"): print(l)
-    extras_on(items)
+    if "FDX restart" in log:
+        had, waiting = nixed()
+        write(NIXED, (" ".join(had) or "-") + "\n" + " ".join(x for x in EXTRAS if x in waiting + items) + "\n")
+    else: extras_on(items)
     return 0
 
 def extras_on(items):
