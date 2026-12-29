@@ -674,8 +674,8 @@ def wallpaper_ours():
     if not any(l.startswith("n=") for l in r): raise Fail("Plasma didn't answer.")
 
 SCENES = ("scene.pkg", "gifscene.pkg", "scene.json", "gifscene.json")   # (gifscene: ones made from an animated picture)
-MOVING = (".gif", ".webp")        # moving pictures: a kind of video to everything here, but with no sound (AnimPlayer.qml)
-VIDEOS = (".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".wmv", *MOVING)
+GIFS = (".gif", ".webp")        # moving pictures: a kind of video to everything here, but with no sound (AnimPlayer.qml)
+VIDEOS = (".mp4", ".m4v", ".webm", ".mkv", ".mov", ".avi", ".wmv", *GIFS)
 def qt_pkg(module):
     """the package that brings a Qt part, by this system's name for it"""
     ids = " ".join(re.findall(r'^ID(?:_LIKE)?="?([^"\n]*)', read("/etc/os-release") or "", re.M))
@@ -822,7 +822,7 @@ def video_check(path):
     path = os.path.expanduser(path)
     if not path.isprintable() or not path.lower().endswith(VIDEOS): raise Fail("That isn't a video file (%s)." % " ".join(VIDEOS))
     if not os.path.isabs(path) or not os.path.isfile(path): raise Fail("That video isn't there any more.")
-    if not path.lower().endswith(MOVING): qt_has("QtMultimedia", "Videos need Qt Multimedia (the %s package).")
+    if not path.lower().endswith(GIFS): qt_has("QtMultimedia", "Videos need Qt Multimedia (the %s package).")
     else:
         moving_info(path)
         if path.lower().endswith(".webp"): webp_has()
@@ -977,7 +977,7 @@ def heavy():
     if not isinstance(kept, dict): kept = {}
     stamps = {}
     for f in [v["file"] for v in engine_list("video", VIDEOS)] + [f for f in mine_read() if kind_of(f) == "video"] + [f["file"] for f in favs_read() if f["kind"] == "video"]:
-        if not probe and not f.lower().endswith(MOVING): continue
+        if not probe and not f.lower().endswith(GIFS): continue
         try: s = os.stat(f); stamps[f] = [s.st_mtime_ns, s.st_size]
         except (OSError, ValueError): pass
     def known(f):
@@ -986,13 +986,13 @@ def heavy():
     new = [f for f in stamps if not known(f)]
     import concurrent.futures          # (here: it takes longer to load than most commands take to run)
     def size_of(f):
-        if not f.lower().endswith(MOVING): return video_size(f)
+        if not f.lower().endswith(GIFS): return video_size(f)
         try: return moving_info(f)
         except Fail: return [0, 0, 0]
     with concurrent.futures.ThreadPoolExecutor(4) as pool: sizes = dict(zip(new, pool.map(size_of, new)))
     now = {f: stamps[f] + sizes[f] if f in sizes else kept[f] for f in stamps}
     if now != kept: os.makedirs(STATE, exist_ok=True); write(PROBED, json.dumps(now) + "\n")
-    print(json.dumps({f: "%d \u00d7 %d, %d frames a second" % (w, h, round(r)) for f, (_, _, w, h, r) in now.items() if w * h * r >= (HEAVY_MOVING if f.lower().endswith(MOVING) else HEAVY)}))
+    print(json.dumps({f: "%d \u00d7 %d, %d frames a second" % (w, h, round(r)) for f, (_, _, w, h, r) in now.items() if w * h * r >= (HEAVY_MOVING if f.lower().endswith(GIFS) else HEAVY)}))
 
 # ---- same loudness ----
 # Each video with sound is measured once (EBU R128) and kept until the file changes. TARGET is about where videos sit
@@ -1028,7 +1028,7 @@ def loud_read():
 
 def loudness(path):
     """{"gain": dB towards TARGET, "peak": dBTP}, or {}"""
-    if path.lower().endswith(MOVING) or not shutil.which("ffmpeg"): return {}       # (no sound to measure)
+    if path.lower().endswith(GIFS) or not shutil.which("ffmpeg"): return {}       # (no sound to measure)
     path = os.path.realpath(path)
     try: s = os.stat(path)
     except (OSError, ValueError): return {}
@@ -1174,7 +1174,7 @@ def favs_there(): return [f for f in favs_read() if os.path.isfile(f["file"])]
 
 def fav_preview(path):
     """the maker's picture, one out of the video, or a moving picture itself (it shows its first frame)"""
-    if path.lower().endswith(MOVING): return maker_preview(path) or (path if os.path.isfile(path) else "")
+    if path.lower().endswith(GIFS): return maker_preview(path) or (path if os.path.isfile(path) else "")
     return maker_preview(path) or (thumb(path) if kind_of(path) == "video" else "")
 
 def maker_preview(path):
@@ -1214,7 +1214,7 @@ def dropped(name):
             path = os.path.realpath(os.path.join(folder, file))
         except (OSError, ValueError, LookupError, TypeError, AttributeError, RecursionError): raise Fail("That folder isn't a Wallpaper Engine wallpaper.")
         if not path.startswith(folder + "/"): raise Fail("That folder's project.json names a file outside it.")
-    if path.lower().endswith(PICTURES) and not path.lower().endswith(MOVING): raise Fail("Pictures aren't supported here. Right-click the desktop to set one.")
+    if path.lower().endswith(PICTURES) and not path.lower().endswith(GIFS): raise Fail("Pictures aren't supported here. Right-click the desktop to set one.")
     kind = kind_of(path)
     if not kind: raise Fail("That can't be a wallpaper. Use a video, a moving GIF or WebP, a web page (.html) or a Wallpaper Engine scene.")
     return kind, CHECKS[kind](path)
