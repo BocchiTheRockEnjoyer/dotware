@@ -33,6 +33,10 @@ QQC2.ApplicationWindow {
     property string updState: ""        // "", "checking", "updating", "error"
     property string updError: ""
     readonly property bool updNewer: !!upd.latest && upd.latest !== upd.installed
+    readonly property bool updLeave: updNewer && upd.onearly === "on" && upd.early !== "on"      // on an early version, with them switched off
+    readonly property bool updBusy: updState === "checking" || updState === "updating" || updState === "back"
+    readonly property string early: s.early || ""
+    onEarlyChanged: if (upd.latest && !updBusy) checkUpdates()
     function checkUpdates() {
         updState = "checking"; updError = ""
         run(tool + " update check", (code, out, err) => {
@@ -40,10 +44,10 @@ QQC2.ApplicationWindow {
             upd = o; updState = code === 0 ? "" : "error"; updError = code === 0 ? "" : (err.trim() || "Couldn't reach GitHub.")
         })
     }
-    function updateNow() {
-        updState = "updating"; updError = ""
-        run(tool + " update now", (code, out, err) => {
-            if (code !== 0) { updState = "error"; updError = err.trim() || "The update didn't finish."; return }
+    function updateNow(back) {
+        updState = back ? "back" : "updating"; updError = ""
+        run(tool + (back ? " update back" : " update now"), (code, out, err) => {
+            if (code !== 0) { updState = "error"; updError = err.trim() || (back ? "Going back didn't finish." : "The update didn't finish."); return }
             // the new version may bring a new Dot Settings: open that one on this page
             run("setsid " + tool + " open --replace Updates >/dev/null 2>&1 &", () => reopened.start())
         })
@@ -2753,28 +2757,42 @@ QQC2.ApplicationWindow {
                             Setting {
                                 name: app.updState === "checking" ? "Looking for a newer version…"
                                     : app.updState === "updating" ? "Updating…"
+                                    : app.updState === "back" ? "Going back…"
                                     : !app.upd.latest ? "Not checked yet"
                                     : app.upd.installed === "unknown" ? "A version is available"
-                                    : app.updNewer ? "A newer version is available" : "You have the newest version"
+                                    : app.updLeave ? "You have an early version"
+                                    : app.updNewer ? (app.upd.early === "on" ? "An early version is available" : "A newer version is available") : "You have the newest version"
                                 also: "update version github"
                                 about: "Dotware updates from GitHub. Updating keeps everything you chose here, and doesn't need a log out. Or from a terminal: <tt>framework-dots-settings update now</tt>. What changed is on the project's GitHub page."
-                                info: app.updState === "updating" ? "About a minute. The bar may blink while it reloads; this window reopens when it's done."
+                                info: app.updState === "updating" || app.updState === "back" ? "About a minute. The bar may blink while it reloads; this window reopens when it's done."
                                      : app.updState === "error" || !app.upd.latest ? ""
                                      : app.upd.installed === "unknown" ? "This copy doesn't say which version it is, so updating once makes sure. Newest: " + app.upd.title
+                                     : app.updLeave ? "The one everyone has: " + app.upd.title + ". Switching puts that one here."
                                      : app.updNewer ? "Newest: " + app.upd.title + " (" + String(app.upd.date || "").slice(0, 10) + ")"
                                      : "Installed " + String(app.upd.date || "").slice(0, 10) + ": " + app.upd.title
                                 warn: app.updState === "error" ? app.updError : ""
                                 RowLayout {
                                     spacing: 8
-                                    QQC2.BusyIndicator { running: visible; visible: app.updState === "checking" || app.updState === "updating"; implicitWidth: 28; implicitHeight: 28 }
-                                    QQC2.Button { text: "Check again"; enabled: app.updState !== "checking" && app.updState !== "updating"; visible: !app.updNewer || app.updState === "updating"; onClicked: app.checkUpdates() }
+                                    QQC2.BusyIndicator { running: visible; visible: app.updBusy; implicitWidth: 28; implicitHeight: 28 }
+                                    QQC2.Button { text: "Check again"; enabled: !app.updBusy; visible: !app.updNewer || app.updBusy; onClicked: app.checkUpdates() }
                                     DotButton {
-                                        label: "Update now"; glyph: app.glyphs.down
-                                        visible: app.updNewer && app.updState !== "updating"
+                                        label: app.updLeave ? "Switch" : "Update now"; glyph: app.glyphs.down
+                                        visible: app.updNewer && !app.updBusy
                                         enabled: app.updState === "" || app.updState === "error"
                                         onClicked: app.updateNow()
                                     }
                                 }
+                            }
+                            Setting {
+                                shown: !!app.s["update.before"]; name: "Go back a version"; also: "undo update previous older downgrade"
+                                about: "If an update broke something. It downloads the version you had before and puts it back. Your settings stay, but ones that version doesn't know yet may be forgotten."
+                                info: "The one installed on " + (app.s["update.before"] || "") + "."
+                                DotButton { label: "Go back"; enabled: !app.updBusy; onClicked: app.updateNow(true) }
+                            }
+                            Setting {
+                                name: "Early versions"; also: "beta preview test"
+                                about: "New things before everyone else gets them. They've been tested less, so something may break; <b>Go back</b> undoes an update."
+                                Toggle { key: "early" }
                             }
                             Setting { name: "Check everything after updating"; about: "The Doctor looks once the update is done, and tells you only if something needs a look."; Toggle { key: "doctor.notify" } }
                             Setting {

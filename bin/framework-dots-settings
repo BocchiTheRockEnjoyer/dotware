@@ -10,7 +10,7 @@ from a terminal:
   framework-dots-settings look save|use|delete NAME    look undo (back to before the last one)    look import FILE.json
   framework-dots-settings look save --no-name NAME    (a saved look names your Workshop wallpaper, for sharing; this doesn't)
   framework-dots-settings look rules [JSON]    the looks that switch by themselves (Dot Settings → Looks → By itself)
-  framework-dots-settings update check|now     look for a newer version on GitHub, or install it
+  framework-dots-settings update check|now|back    look for a newer version on GitHub, install it, or put back the one before
   framework-dots-settings setup                print the command that installs this same setup on another computer
   framework-dots-settings remove               open the uninstaller, which shows what it does first
   framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
@@ -77,6 +77,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       touchpad.click (light|medium|firm or 1-3)  touchpad.haptic (0-100 or off: the haptic touchpad's feel)
       match.APP (on|off: does that app follow Dotware's colours: kitty ghostty konsole alacritty fish btop bat delta lazygit eza micro nvim floorp)
       alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
+      early (on|off: updates from the early branch, before everyone else gets them)
       doctor.notify (on|off: a notification after updating if something needs a look)
       appmenu (dot|kde: which app menu is in the bar)
       w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
@@ -2016,6 +2017,7 @@ def get():
         "shuffle": shuffle_now(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)), "wallpaper.key": onoff(has(KEY_FILE)),
         "shuffle": shuffle_now(), "shuffle.min": shuffle_min(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)), "wallpaper.key": onoff(has(KEY_FILE)),
         "picker.sort": sort_now(),
+        "early": onoff(has(EARLY)), "update.before": (last_one() or ("", ""))[1],
         "doctor.notify": onoff(not has(STATE + "/off.doctor-notify")), "battery": "yes" if battery_here() else "no",
         "backup.before": "yes" if has(UNDO) else "no",
     }
@@ -2055,6 +2057,7 @@ KEYS = {
     "dict.cool": lambda v: conf_set(DICT, "cool", pick(v, "yes", "no")),
     "fastfetch": fastfetch, "fastfetch.logo": logo, "size": size,
     "picker.sort": lambda v: write(SORT, pick(v, *SORTS) + "\n"),
+    "early": lambda v: mark(EARLY, is_on(v)),
     "doctor.notify": lambda v: mark(STATE + "/off.doctor-notify", not is_on(v)),
     "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet", "life")),
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
@@ -2802,20 +2805,34 @@ def backup_undo():
 # ---- updates: the newest version on GitHub, against the one the installer noted ----
 REPO = os.environ.get("FD_REPO") or "BocchiTheRockEnjoyer/dotware"
 
+EARLY, EARLY_HAS, LAST_ONE = STATE + "/early", STATE + "/commit.early", STATE + "/commit.before"      # wanted; the early version that was installed; "sha date" of the one before
+def github(path): return json.loads(out("curl", "-fsSL", "--max-time", "20", "-H", "Accept: application/vnd.github+json", "https://api.github.com/repos/%s/%s" % (REPO, path)))
+
 def latest():
-    """the newest commit: its sha, date and title"""
+    """the newest commit: its sha, date, title, and whether it's an early one (the "early" branch, while that has more than main)"""
     try:
-        d = json.loads(out("curl", "-fsSL", "--max-time", "20", "-H", "Accept: application/vnd.github+json", "https://api.github.com/repos/%s/commits/main" % REPO))
-        return d["sha"], d["commit"]["committer"]["date"], d["commit"]["message"].splitlines()[0]
+        early = False
+        if has(EARLY):
+            try: early = github("compare/main...early")["status"] in ("ahead", "diverged")
+            except (ValueError, LookupError, TypeError): pass      # no early version now
+        d = github("commits/" + ("early" if early else "main"))
+        return d["sha"], d["commit"]["committer"]["date"], d["commit"]["message"].splitlines()[0], early
     except (ValueError, LookupError, TypeError): raise Fail("Couldn't reach GitHub.")
 
-def update_check():
-    sha, date, title = latest()
-    print("update.latest=%s\nupdate.date=%s\nupdate.title=%s\nupdate.installed=%s" % (sha, date, title, read(STATE + "/commit") or "unknown"))
+def last_one():
+    """(sha, the day it was installed) of the version before this one, or None"""
+    m = re.fullmatch(r"([0-9a-f]{40}) (\d{4}-\d\d-\d\d)", (read(LAST_ONE) or "").strip())
+    return m.groups() if m and m[1] != read(STATE + "/commit") else None
 
-def update_run():
+def update_check():
+    sha, date, title, early = latest()
+    now = read(STATE + "/commit") or "unknown"
+    print("update.latest=%s\nupdate.date=%s\nupdate.title=%s\nupdate.installed=%s\nupdate.early=%s\nupdate.onearly=%s" % (sha, date, title, now, onoff(early), onoff(read(EARLY_HAS) == now)))
+
+def update_run(back=False):
     """downloads that exact version and runs its installer, which keeps the Dot Settings choices"""
-    sha = latest()[0]
+    if back and not last_one(): raise Fail("There's no version to go back to yet: it's noted at the next update.")
+    sha, early = (last_one()[0], False) if back else (lambda l: (l[0], l[3]))(latest())
     if not re.fullmatch("[0-9a-f]{40,64}", sha): raise Fail("GitHub's answer made no sense. Nothing was changed.")
     with tempfile.TemporaryDirectory() as tmp:
         tar, theme = tmp + "/theme.tar.gz", tmp + "/theme"; os.mkdir(theme)
@@ -2824,7 +2841,9 @@ def update_run():
             raise Fail("The download failed. Nothing was changed.")
         with open(STATE + "/update.log", "w") as log:
             r = subprocess.call(["bash", theme + "/install.sh", "--yes"], env={**os.environ, "FD_COMMIT": sha}, stdin=DEVNULL, stdout=log, stderr=log)
-    if r: raise Fail("The update stopped partway: see ~/.local/share/framework-dots/update.log")
+    if r: raise Fail("%s stopped partway: see ~/.local/share/framework-dots/update.log" % ("Going back" if back else "The update"))
+    if early: write(EARLY_HAS, sha)
+    if back: mark(LAST_ONE, False)      # (the one it came from is what Update now offers)
     # once Plasma has settled, the Doctor looks everything over and speaks up only if something's wrong
     if not has(STATE + "/off.doctor-notify"): later("sh", "-c", 'sleep 30; exec "$0" --notify', BIN + "framework-dots-doctor")
     print("update.installed=" + sha)
@@ -3034,8 +3053,8 @@ def main(a):
     elif cmd == "look" and arg in ("list", "json", "undo", "save", "use", "delete", "import"): look(arg, " ".join(a[2:]))
     elif cmd == "look": print("Use: look list | save NAME | use NAME | delete NAME | undo | import FILE | rules [JSON]", file=sys.stderr); return 2
     elif cmd == "update" and arg == "check": update_check()
-    elif cmd == "update" and arg == "now": update_run()
-    elif cmd == "update": print("Use: update check | update now", file=sys.stderr); return 2
+    elif cmd == "update" and arg in ("now", "back"): update_run(arg == "back")
+    elif cmd == "update": print("Use: update check | update now | update back", file=sys.stderr); return 2
     elif cmd == "setup": print(setup_line())
     elif cmd == "remove": remove()
     elif cmd == "extras" and arg == "check": extras_check()

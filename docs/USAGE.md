@@ -263,6 +263,15 @@ picture with no colour to take, the accent stays as it was.
 It pauses when windows cover the desktop. Prefer a still picture? Pick `dot-matrix-blackhole.png` from
 **Pictures → Wallpapers** (there's a light one too).
 
+## Updates
+
+**Dot Settings** → **Updates** looks for a newer version and installs it. Your settings stay.
+
+- **Go back a version** puts back the one you had before the last update, in case something broke. Your
+  settings stay, but ones the older version doesn't know yet may be forgotten. From a terminal: `framework-dots-settings update back`
+- **Early versions** gets you new things before everyone else, when there are any. They've been tested less. Switch it off and **Updates**
+  offers the normal version again
+
 ## On your distro
 
 Everything not listed here works the same as on Arch.

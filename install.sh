@@ -1171,10 +1171,12 @@ elif [ -e "$state/desktop-search" ]; then settings set search off      # chosen 
 fi
 trap - ERR
 step 95 "Finishing up"
-# which version this is, for Dot Settings' update check (from the download, or from git)
+# which version this is, for Dot Settings' update check (from the download, or from git), and the one before it, to go back to
+was="$(cat "$state/commit" 2>/dev/null || true)" wason="$(date -r "$state/commit" +%F 2>/dev/null || true)"
 if [ -n "${FD_COMMIT:-}" ]; then echo "$FD_COMMIT" > "$state/commit"
 elif command -v git >/dev/null && git -C "$here" rev-parse HEAD >/dev/null 2>&1; then git -C "$here" rev-parse HEAD > "$state/commit"
 else rm -f "$state/commit"; fi
+if [[ "$was" =~ ^[0-9a-f]{40}$ ]] && [ "$was" != "$(cat "$state/commit" 2>/dev/null)" ]; then echo "$was $wason" > "$state/commit.before"; fi
 # What you had, if you said so: only now that ours is there, and kept for the uninstaller. The panel goes only from the bar's
 # screen. The new panels move to the screen you picked in the same go, as Plasma has to be stopped for all of it.
 if [ "$ready" = 1 ]; then
