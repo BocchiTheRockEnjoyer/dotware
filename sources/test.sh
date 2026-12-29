@@ -11,6 +11,7 @@ fail() { echo "FAILED: $*"; bad=1; }
 files() { find . -path ./.git -prune -o -type f "$@" -print; }
 
 code() {
+  git grep -nE '^(<<<<<<<|>>>>>>>|[|]{7}) ' 2>/dev/null && fail "clash marks left by Git"
   local f q lint="" list; list="$(mktemp)"
   while read -r f; do
     q="$(head -c 60 "$f" | head -1 | tr -d '\0')"
