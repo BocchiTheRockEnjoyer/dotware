@@ -97,6 +97,12 @@ def quiet(*cmd):
     try: return subprocess.call(cmd, stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)
     except OSError: return 127
 
+def notify(title, body):
+    """a notification from Dot Settings (Debian and Ubuntu don't always have notify-send)"""
+    if quiet("notify-send", "-a", "Dot Settings", title, body) == 127:
+        quiet("busctl", "--user", "call", "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
+              "Notify", "susssasa{sv}i", "Dot Settings", "0", "", title, body, "0", "0", "-1")
+
 def out(*cmd):
     """what a command prints, without the last newline ("" when it fails to start)"""
     try: return subprocess.run(cmd, stdin=DEVNULL, stdout=PIPE, stderr=DEVNULL).stdout.decode("utf-8", "replace").rstrip("\n")
@@ -1140,7 +1146,7 @@ def shuffle_key():
         try: fcntl.flock(one, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError: return
         try: shuffle_next()
-        except (Bad, Fail) as e: quiet("notify-send", "-a", "Dot Settings", "Next wallpaper", str(e))
+        except (Bad, Fail) as e: notify("Next wallpaper", str(e))
 
 # A small hidden app that KDE's shortcuts start, so the key can be changed on KDE's Shortcuts page too. The file is there while it's on.
 KEY_APP = "framework-dots-next-wallpaper.desktop"
@@ -2054,7 +2060,8 @@ def look_missing(shop, tell=False):
         for a, b in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")): why = why.replace(a, b)      # a notification reads markup
         cmd = ("sh", "-c", 'a=$(notify-send -a "Dot Settings" -A open="Workshop page" Looks "$1"); [ "$a" != open ] || exec xdg-open "$2"',
                "sh", why, SHOP_PAGE + shop["id"])
-        if quiet("systemd-run", "--user", "--collect", "--quiet", "--expand-environment=no", *cmd): later(*cmd)      # (a timer's own children end with it)
+        if not shutil.which("notify-send"): notify("Looks", why)      # (no button then)
+        elif quiet("systemd-run", "--user", "--collect", "--quiet", "--expand-environment=no", *cmd): later(*cmd)      # (a timer's own children end with it)
 
 def look_save(path, own=False, now=None, shop=None):
     now = now or get()
@@ -2109,7 +2116,7 @@ def look_use(d, undo=False, part=None, tell=False):
     if why:
         print(why, file=sys.stderr)
         # from Dot Search or by itself there's no window to say it in
-        if tell or os.fstat(2).st_rdev == os.stat(os.devnull).st_rdev: quiet("notify-send", "-a", "Dot Settings", "Looks", why)
+        if tell or os.fstat(2).st_rdev == os.stat(os.devnull).st_rdev: notify("Looks", why)
 
 def own_wall(name, d):
     """the wallpaper remembered for a look of yours, unless the file has since become another kind of look"""
@@ -2813,7 +2820,7 @@ def main(a):
     elif cmd in ("", "open", "tour", "news"):
         q = find_qml()
         if not q:
-            quiet("notify-send", "-a", "Dot Settings", "Dot Settings can't open", "It needs Qt's qml program (qt6-declarative).")
+            notify("Dot Settings can't open", "It needs Qt's qml program (qt6-declarative).")
             raise Fail("Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu).")
         # qml gives its windows Qt's logo; without that Wayland protocol KWin uses the menu entry's icon
         off = ",".join(filter(None, [os.environ.get("QT_WAYLAND_DISABLED_INTERFACES"), "xdg_toplevel_icon_manager_v1"]))

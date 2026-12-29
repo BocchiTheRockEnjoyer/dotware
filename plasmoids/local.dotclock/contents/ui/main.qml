@@ -130,7 +130,9 @@ PlasmoidItem {
         var body = (r.snow ? "snow" : r.heavy ? "heavy rain" : "light rain") + " from " + Qt.formatTime(new Date(r.start), root.hm)
                  + (r.open ? ", for over an hour." : reach >= 15 ? ", for about " + (reach >= 60 ? Math.floor(reach / 60) + " h" + (reach % 60 ? " " + reach % 60 + " min" : "") : reach + " min") + "." : ".")
         body = body.charAt(0).toUpperCase() + body.slice(1)
-        fetcher.connectSource("notify-send -a Weather -i " + (r.snow ? "weather-snow" : "weather-showers") + " '" + title + "' '" + body.replace(/'/g, "") + "' # rain" + Date.now())
+        var icon = r.snow ? "weather-snow" : "weather-showers", words = " '" + title + "' '" + body.replace(/'/g, "") + "'"
+        fetcher.connectSource("if command -v notify-send >/dev/null; then notify-send -a Weather -i " + icon + words + "; else "       // (Debian and Ubuntu don't always have it)
+            + "busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Notify 'susssasa{sv}i' Weather 0 " + icon + words + " 0 0 -1; fi # rain" + Date.now())
     }
     readonly property bool rainSoon: !!rain && rain.end > now.getTime() && Plasmoid.configuration.rainAlert
     toolTipMainText: Qt.formatDate(now, Qt.locale(), Locale.LongFormat)
