@@ -595,6 +595,22 @@ def hz60(v):
 # KDE's own animations that each of ours stands in for (KDE's default first): switching ours off hands the job back to it
 KDE_FX = {"dissolve": ("scale", "glide", "fade"), "minimize": ("squash", "magiclamp"), "maximize": ("maximize",), "desktops": ("slide", "fadedesktop")}
 
+def scripts_start():
+    """starts the window scripts that are switched on. Usually KWin finds them itself; one that's been running since before they were
+    installed may not until you log in again (Bazzite), and is then given the very file"""
+    on = [n for n in ("framework_dots_glow", "framework_dots_gaps", "framework_dots_swipe")
+          if has(S + "/kwin/scripts/" + n) and kr("Plugins", n + "Enabled", "false") == "true"]
+    off = lambda: [n for n in on if "true" not in out("busctl", "--user", "call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", n)]
+    kwin("/Scripting", "org.kde.kwin.Scripting", "start")
+    for _ in range(12):
+        if not off(): return
+        time.sleep(0.25)
+    for n in off():
+        at = S + "/kwin/scripts/" + n + "/contents/"
+        if has(at + "ui/main.qml"): kwin("/Scripting", "org.kde.kwin.Scripting", "loadDeclarativeScript", "ss", at + "ui/main.qml", n)
+        else: kwin("/Scripting", "org.kde.kwin.Scripting", "loadScript", "ss", at + "code/main.js", n)
+    kwin("/Scripting", "org.kde.kwin.Scripting", "start")
+
 def script(name, what):
     n = "framework_dots_" + name
     if not has(S + "/kwin/scripts/" + n): raise Fail("Dot %s isn't installed." % name.capitalize())
@@ -602,7 +618,7 @@ def script(name, what):
     if what != "reload": kw("Plugins", n + "Enabled", "true" if what == "on" else "false")
     if what != "on": kwin("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", n)
     if what == "reload": time.sleep(0.3)
-    if what != "off": kwin("/Scripting", "org.kde.kwin.Scripting", "start")
+    if what != "off": scripts_start()
 
 def script_option(name, key, value):
     kw("Script-framework_dots_" + name, key, value); script(name, "reload")
@@ -2817,6 +2833,7 @@ def main(a):
     # for the installer, which sets these two up the same way
     elif cmd == "gtk4-buttons" and arg in ("on", "off"): gtk4_buttons(arg == "on")
     elif cmd == "glass": glass()
+    elif cmd == "scripts-start": scripts_start()
     elif cmd == "match-clean": match_clean()
     elif cmd in ("", "open", "tour", "news"):
         q = find_qml()

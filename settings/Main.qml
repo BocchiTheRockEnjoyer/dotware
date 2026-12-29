@@ -138,7 +138,7 @@ QQC2.ApplicationWindow {
         else if (fix === "plasma") run("systemctl --user restart plasma-plasmashell", () => checkHealth())
         else if (fix.indexOf("unit:") === 0) run("systemctl --user restart '" + fix.slice(5).replace(/'/g, "") + "'", () => checkHealth())
         else if (fix.indexOf("fx:") === 0) run(fix.slice(3).split(",").filter(x => /^[a-z]+$/.test(x)).map(x => tool + " set fx." + x + " on").join("; ") || "true", () => checkHealth())
-        else if (fix === "script:gaps") run(tool + " set gaps on", () => checkHealth())
+        else if (fix === "scripts") run(tool + " scripts-start", () => checkHealth())
         else if (fix === "krunner") run("systemctl --user daemon-reload; systemctl --user try-restart plasma-krunner; true", () => checkHealth())
         else if (fix === "fonts") run("fc-cache -f \"$HOME/.local/share/fonts\"", () => checkHealth())
         else if (fix === "charge") run(tool + " charge-apply", () => checkHealth())
