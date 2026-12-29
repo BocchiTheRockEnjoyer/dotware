@@ -325,6 +325,7 @@ if [ -z "$kitty" ]; then kitty=n; if command -v kitty >/dev/null && [ ! -e "$C/k
 [ -n "$speakers" ] || speakers=y; [ "$fwpro" = 1 ] || speakers=n
 x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n x_fastfetch=n x_mp4=n x_qml=n x_beat=n
 for x in $missing; do if [ "$extras" != n ]; then eval "x_$x=y"; else eval "x_$x=n"; fi; done
+[ "$extras" = y ] || ! command -v dnf >/dev/null || x_beat=n      # Fedora has it only with a lot of developer files
 # without EasyEffects, the speaker preset moves to the password list (it installs EasyEffects first)
 if [ "$speakers" = y ] && [ -z "$ee" ]; then speakers=n; [ "$extras" = n ] || x_speakers=y; fi
 if [ "$yes" = 1 ] && [ "$extras" != y ]; then x_dictation=n x_typing=n x_fan=n x_glass=n x_titlebars=n x_charge=n x_speakers=n x_touchpad=n x_fastfetch=n x_mp4=n x_qml=n x_beat=n; fi
@@ -582,6 +583,8 @@ if [ -n "$xtra" ]; then
   if "${sudo_cmd[@]}" "$(command -v bash)" "$here/system-extras.sh" --user "$(id -un)" $xtra 2>&1 | tee "$xlog"; then
     # packages it installed, so the uninstaller can mention them (it leaves them: other apps may use them)
     sed -n 's/^FDX installed //p' "$xlog" | tr ' ' '\n' | grep . >> "$state/extras-installed" || true
+    # Fedora Atomic: they're there after a restart, and Dot Settings switches on what they unlock when it's next opened
+    if grep -qx 'FDX restart' "$xlog"; then mkdir -p "$state/extras"; printf -- '-\n%s\n' "${xtra# }" > "$state/extras/waiting"; fi
   else echo "The extras weren't set up (no password, or something failed). Dot Settings → Updates can do it later."; fi
   rm -f "$xlog"
   if [ "$x_speakers" = y ]; then ee="$(ee_dir)"; if [ -n "$ee" ]; then speakers=y; else echo "EasyEffects isn't there, so the speaker preset was skipped."; fi; fi
