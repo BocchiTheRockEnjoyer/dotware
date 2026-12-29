@@ -213,7 +213,7 @@ PlasmoidItem {
                 x: cover.x; y: cover.y; width: cover.width; height: width; radius: width / 2
                 color: look.dark ? Qt.rgba(0.047, 0.047, 0.047, 0.8) : Qt.rgba(0.89, 0.88, 0.86, 0.85)
             }
-            Marquee { visible: board.words; x: view.p * (root.round ? 6.5 : root.col0); y: view.p * (root.round ? 7.5 : 1.8); width: view.p * (root.round ? 18 : root.span); text: root.track || "Nothing playing"; color: root.track ? look.ink : look.dim; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pixelSize: view.p * (root.round ? 2.6 : 3.9) }
+            Marquee { visible: board.words; x: view.p * (root.round ? 6.5 : root.col0); y: view.p * (root.round ? 7.5 : 1.8); width: view.p * (root.round ? 18 : root.span); text: root.track || (root.round ? "No music" : "Nothing playing"); color: root.track ? look.ink : look.dim; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pixelSize: view.p * (root.round ? 2.6 : 3.9) }
             Marquee { visible: board.words; x: view.p * (root.round ? 6.5 : root.col0); y: view.p * (root.round ? 20.5 : 6.9); width: view.p * (root.round ? 18 : root.span); text: root.artist; color: look.dim; font.family: "Space Mono"; font.pixelSize: view.p * 2.1 }
             Row {
                 visible: board.words

@@ -102,6 +102,8 @@ if [ "${1:-}" = --nix ]; then
   esac; done
   printf '# Dotware extras, written by Dot Settings\n{ pkgs, ... }:\n{\n'
   [ -z "$p" ] || echo "  environment.systemPackages = with pkgs; [$p ];"
+  # so opening Dolphin finds the glass one in ~/.local/bin
+  case " $* " in *" glass "*) echo '  environment.localBinInPath = true;' ;; esac
   case " $* " in *" typing "*) echo '  boot.kernelModules = [ "uinput" ];' ;; esac
   [ -z "$r" ] || printf "  services.udev.packages = [ (pkgs.writeTextFile {\n    name = \"dotware-rules\";\n    destination = \"/etc/udev/rules.d/70-dotware.rules\";\n    text = ''%s\n    '';\n  }) ];\n" "$r"
   echo "}"; exit 0

@@ -41,7 +41,7 @@ PlasmoidItem {
     Timer {
         interval: Math.max(1, root.cfg.every) * 1000; repeat: true; running: true; triggeredOnStart: true
         onTriggered: {
-            root.now = { cpu: root.value(cpu), mem: root.value(mem), temp: root.value(temp), gpu: root.value(gpu), down: root.value(down), up: root.value(up) }
+            root.now = { cpu: root.value(cpu), mem: root.value(mem), temp: root.value(temp) || -1, gpu: root.value(gpu), down: root.value(down), up: root.value(up) }
             root.tick = (root.tick + 1) % 148
             root.build()
         }
