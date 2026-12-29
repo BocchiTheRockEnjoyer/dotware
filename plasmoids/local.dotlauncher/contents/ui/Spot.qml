@@ -322,7 +322,7 @@ Kicker.DashboardWindow {
     // what kind it is, or where: the folder for a file, the address for a bookmark...
     readonly property var kinds: ({ "APP": "App", "SETTING": "Setting", "OPEN NOW": "Open window", "TAB": "Browser tab", "MATHS": "Maths", "CONVERT": "Conversion", "COMMAND": "Command", "WEB": "Web", "SEARCH": "Web", "TIMER": "Timer", "QUIET": "Do Not Disturb", "LOOK": "Look" })
     function whereOf(r) {
-        if (r.lines && !page.side) return short(r.lines[0], 60)
+        if (r.lines && !page.side) return brief(r.lines[0], 60)
         if (r.more || r.colour) return r.sub
         if (r.at) return whenText(r.at)
         if (kinds[r.label]) return kinds[r.label]
@@ -469,15 +469,15 @@ Kicker.DashboardWindow {
     }
     // "clip", "clipboard" or "paste", then words to look for: the clipboard
     function clipMode(q) { var m = /^\s*(clip|clipboard|paste)(\s+(.*))?$/i.exec(q); return m ? (m[3] || "").trim() : null }
-    function short(t, n) { t = String(t).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "\u2026" : t }
+    function brief(t, n) { t = String(t).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "\u2026" : t }
     function findClips(q) {
         var words = q.toLowerCase().split(/\s+/).filter(function (w) { return w !== "" }), out = []
         for (var i = 0; i < clips.length && out.length < spot.most; i++) {
             var t = String(clips[i]), low = t.toLowerCase()
             if (!words.every(function (w) { return low.indexOf(w) >= 0 })) continue
             var lines = t.split("\n").filter(function (l) { return l.trim() !== "" }).length
-            out.push({ clip: true, text: t, title: short(t, 90), sub: lines > 1 ? lines + " lines" : "", verb: "Copy", label: "CLIPBOARD",
-                       lead: "", say: " \u2192 \u201c" + short(t, 30) + "\u201d" })
+            out.push({ clip: true, text: t, title: brief(t, 90), sub: lines > 1 ? lines + " lines" : "", verb: "Copy", label: "CLIPBOARD",
+                       lead: "", say: " \u2192 \u201c" + brief(t, 30) + "\u201d" })
         }
         return out
     }
@@ -576,7 +576,7 @@ Kicker.DashboardWindow {
             var on = wins.data(ix, TaskManager.AbstractTasksModel.VirtualDesktops) || [], where = ""
             if (on.length === 1 && on[0] !== cur) { var k = desktops.desktopIds.indexOf(on[0]); if (k >= 0) where = desktops.desktopNames[k] }
             if (wins.data(ix, TaskManager.AbstractTasksModel.IsMinimized)) where = where ? where + ", minimised" : "minimised"
-            out.push({ win: true, at: i, title: title, sub: (app && app !== title ? app : "") + (app && app !== title && where ? " \u00b7 " : "") + where, verb: "Go to", label: "WINDOW", icon: wins.data(ix, Qt.DecorationRole), lead: "", say: " \u2192 " + short(title, 30) })
+            out.push({ win: true, at: i, title: title, sub: (app && app !== title ? app : "") + (app && app !== title && where ? " \u00b7 " : "") + where, verb: "Go to", label: "WINDOW", icon: wins.data(ix, Qt.DecorationRole), lead: "", say: " \u2192 " + brief(title, 30) })
         }
         return out
     }
@@ -587,7 +587,7 @@ Kicker.DashboardWindow {
         var t = m[1].trim().toLowerCase(), hits = looks.filter(function (n) { return n.toLowerCase().indexOf(t) >= 0 })
         function first(n) { return n.toLowerCase().indexOf(t) === 0 }      // names that start with it, then the rest, each in Dot Settings' order
         hits = hits.filter(first).concat(hits.filter(function (n) { return !first(n) }))
-        return hits.slice(0, most).map(function (n) { return { look: n, title: n, sub: "", verb: "Switch to", label: "LOOK", lead: "", say: " \u2192 " + short(n, 30) } })
+        return hits.slice(0, most).map(function (n) { return { look: n, title: n, sub: "", verb: "Switch to", label: "LOOK", lead: "", say: " \u2192 " + brief(n, 30) } })
     }
     // ---- wallpapers: favourites first, then the rest from Wallpaper Engine ----
     // read as needed and kept a while: never on each key
@@ -597,13 +597,13 @@ Kicker.DashboardWindow {
     function wallOf(w, kind) {
         var file = String(w.file), pic = String(w.preview || "")
         if (pic.indexOf(file.slice(0, file.lastIndexOf("/") + 1)) !== 0 || pic.indexOf("/../") >= 0) pic = ""
-        return { kind: kind, file: file, title: short(w.title, 80), pic: pic }
+        return { kind: kind, file: file, title: brief(w.title, 80), pic: pic }
     }
     // the same wallpaper by another way in (a linked Steam folder)
     function wallKey(f) { var k = f.indexOf("/workshop/content/431960/"); return k < 0 ? f : f.slice(k) }
     function wallRow(w) {
         var kind = { video: "Video", web: "Web page", scene: "Scene" }[w.kind]
-        return { wall: w.file, wallKind: w.kind, title: w.title, pic: w.pic, sub: kind + (wallsOn.some(f => wallKey(f) === wallKey(w.file)) ? "  \u00b7  showing now" : ""), verb: "Show", label: "WALL", lead: "", say: " \u2192 " + short(w.title, 30) }
+        return { wall: w.file, wallKind: w.kind, title: w.title, pic: w.pic, sub: kind + (wallsOn.some(f => wallKey(f) === wallKey(w.file)) ? "  \u00b7  showing now" : ""), verb: "Show", label: "WALL", lead: "", say: " \u2192 " + brief(w.title, 30) }
     }
     function findWalls(q) {
         var next = /^\s*(next\s+wallpaper|wallpapers?\s+next|shuffle(\s+wallpapers?)?)\s*$/i.test(q), m = /^\s*wallpapers?\b\s*(.*)$/i.exec(q)
@@ -613,7 +613,7 @@ Kicker.DashboardWindow {
         if (p) {
             var want = p[1].trim().toLowerCase()
             if (!wallsHere || !wallLists.length) return []
-            return wallLists.concat(["All"]).filter(n => n.toLowerCase().indexOf(want) === 0).slice(0, most).map(n => ({ playlist: n, title: n === "All" ? "All favourites" : n, sub: "Shuffle from " + (n === "All" ? "them all" : "this playlist"), icon: "media-playlist-shuffle-symbolic", verb: "Play", label: "WALL", lead: "", say: " \u2192 " + short(n, 30) }))
+            return wallLists.concat(["All"]).filter(n => n.toLowerCase().indexOf(want) === 0).slice(0, most).map(n => ({ playlist: n, title: n === "All" ? "All favourites" : n, sub: "Shuffle from " + (n === "All" ? "them all" : "this playlist"), icon: "media-playlist-shuffle-symbolic", verb: "Play", label: "WALL", lead: "", say: " \u2192 " + brief(n, 30) }))
         }
         if (next && wallsHere && favWalls.length > 1) return [{ next: true, title: "Next wallpaper", sub: "Another favourite", icon: "media-skip-forward-symbolic", verb: "", label: "WALL", lead: "", say: " \u2192 next wallpaper" }]
         if (!m) return []

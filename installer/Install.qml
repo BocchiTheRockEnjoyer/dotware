@@ -138,7 +138,7 @@ Window {
     readonly property bool barLow: val.barat !== undefined ? val.barat === "bottom" : info.barbottom === "1"
     // the panels you have now, as install.sh found them, and those on the screen that's being set up
     readonly property var allPanels: (info.panels || "").split(";").filter(p => p).map(p => { var a = p.split("/")
-        return { screen: a[0], edge: a[1], thick: Number(a[2]), long: Number(a[3]), align: a[4], offset: Number(a[5]), floats: a[6] === "1", w: Number(a[7]), h: Number(a[8]),
+        return { screen: a[0], edge: a[1], thick: Number(a[2]), reach: Number(a[3]), align: a[4], offset: Number(a[5]), floats: a[6] === "1", w: Number(a[7]), h: Number(a[8]),
                  bits: (a[9] || "").split("_").filter(b => b).map(b => { var c = b.slice(1).split("-").map(Number); return { text: b[0] === "t", at: c[0], size: c[1], many: c[2] } }) } })
     readonly property var panels: allPanels.filter(p => p.screen === (val.screen || "1"))
     function panelAt(e, screen) { return allPanels.some(p => p.edge === e && p.screen === screen) }
@@ -146,7 +146,7 @@ Window {
     function edgeTaken(e) { return going.indexOf(e) < 0 && panels.some(p => p.edge === e) }
     readonly property var edges: ["top", "bottom", "left", "right"].filter(e => panels.some(p => p.edge === e))
     function panelName(e) { var here = panels.filter(p => p.edge === e), up = e === "left" || e === "right"
-        return { top: "Top", bottom: "Bottom", left: "Left", right: "Right" }[e] + (here.length > 1 ? " (" + here.length + ")" : here[0].long < 0.7 * (up ? here[0].h : here[0].w) ? " dock" : " bar") }
+        return { top: "Top", bottom: "Bottom", left: "Left", right: "Right" }[e] + (here.length > 1 ? " (" + here.length + ")" : here[0].reach < 0.7 * (up ? here[0].h : here[0].w) ? " dock" : " bar") }
     readonly property bool full: panelAt("top", val.screen || "1") && panelAt("bottom", val.screen || "1")
     readonly property string takeOff: "Take off my old panel" + (panels.length > 1 ? "s" : "")
     readonly property string fullUp: "You have panels at the top and the bottom already. Take one off below to make room for it."
@@ -225,6 +225,8 @@ Window {
         x_titlebars: { name: "Dotted title bars", about: "Installs KDE's Aurorae, which draws them.", pic: "titlebars" },
         x_charge: { name: "Battery charge limit", about: "Stops charging at 80%, so the battery ages slower. The switch is in the battery pop-up.", pic: "charge" },
         x_touchpad: { name: "Touchpad feel", about: "Set how hard you press and how strong the click feels, in Dot Settings.", pic: "touchpad" },
+        x_beat: { name: "Hear your music", about: "Installs Qt WebSockets, which the wallpaper and the window glow need to move to it.", pic: "pat-swirl" },
+        x_qml: { name: "Dot Settings' window", about: "Installs Qt's qml program, which opens it.", pic: "windows" },
         x_mp4: { name: "MP4 videos", about: "Fedora leaves out what most videos need to play as a wallpaper. This adds it, from Fedora's own repository.", pic: "pat-dunes" },
         x_speakers: { name: "Clearer speakers", about: "Installs EasyEffects, with a preset made for this laptop's speakers.", pic: "speakers" }
     })
@@ -527,8 +529,8 @@ Window {
         property bool lookedAt: false
         property bool there: true
         readonly property bool up: side !== "bottom"
-        readonly property real long: 28 + 68 * app.dockApps.length + 89
-        width: (up ? 80 : long) * k; height: (up ? long : 80) * k
+        readonly property real reach: 28 + 68 * app.dockApps.length + 89
+        width: (up ? 80 : reach) * k; height: (up ? reach : 80) * k
         x: !up ? (parent.width - width) / 2 : side === "right" ? parent.width - width : 0; y: up ? (parent.height - height) / 2 : parent.height - height
         opacity: there ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
         Cut { of: dp; size: 28 }
@@ -599,9 +601,9 @@ Window {
                 readonly property real room: up ? desk.height : desk.width
                 readonly property real gap: p.floats ? 8 * s : 0
                 readonly property real thick: Math.min(p.thick * s, room / 4)
-                readonly property real long: Math.min(p.long * s, room) - (p.long * s >= room ? 2 * gap : 0)
-                readonly property real along: Math.max(gap + (up && app.has("bar") && !app.barLow ? bar.height : 0), Math.min(room - long - gap, p.align === "center" ? (room - long) / 2 + p.offset * s : p.align === "right" ? room - long - gap - p.offset * s : gap + p.offset * s))
-                width: up ? thick : long; height: up ? long : thick
+                readonly property real reach: Math.min(p.reach * s, room) - (p.reach * s >= room ? 2 * gap : 0)
+                readonly property real along: Math.max(gap + (up && app.has("bar") && !app.barLow ? bar.height : 0), Math.min(room - reach - gap, p.align === "center" ? (room - reach) / 2 + p.offset * s : p.align === "right" ? room - reach - gap - p.offset * s : gap + p.offset * s))
+                width: up ? thick : reach; height: up ? reach : thick
                 x: !up ? along : p.edge === "left" ? gap : desk.width - width - gap; y: up ? along : p.edge === "top" ? gap : desk.height - height - gap
                 radius: p.floats ? 7 * s : 0; color: "#1c1c1c"; border.width: 1; border.color: "#484848"
                 opacity: desk.windows === "two" ? 0 : app.going.indexOf(p.edge) < 0 ? 1 : desk.look === "oldpanel" ? 0.2 : 0; Behavior on opacity { NumberAnimation { duration: 220 } }
@@ -610,7 +612,7 @@ Window {
                         readonly property real len: modelData.text ? modelData.size * old.s * 0.86 : Math.min(modelData.size * old.s, old.thick) * 0.62
                         readonly property real wide: old.thick * (modelData.text ? 0.3 : 0.62)
                         readonly property real mid: (modelData.at - (old.p.floats ? 8 : 0) + (modelData.text ? modelData.size : Math.min(modelData.size, old.p.thick)) / 2) * old.s
-                        visible: mid + len / 2 <= old.long
+                        visible: mid + len / 2 <= old.reach
                         width: old.up ? wide : len; height: old.up ? len : wide; radius: 3; color: "#6a6a6a"
                         x: old.up ? (old.width - width) / 2 : mid - len / 2; y: old.up ? mid - len / 2 : (old.height - height) / 2 } }
                 Rectangle { anchors { fill: parent; margins: -3 } radius: old.radius + 3; color: "transparent"; border.width: 2; border.color: app.accent; visible: desk.look === "oldpanel" }

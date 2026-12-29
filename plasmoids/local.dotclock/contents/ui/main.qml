@@ -124,11 +124,11 @@ PlasmoidItem {
         var told = Number(Plasmoid.configuration.rainTold) || 0
         if (Math.abs(r.start - told) < 5400000) return                // already told about this one
         Plasmoid.configuration.rainTold = String(r.start)
-        var mins = Math.max(5, Math.round((r.start - Date.now()) / 300000) * 5), long = Math.round((r.end - r.start) / 900000) * 15
+        var mins = Math.max(5, Math.round((r.start - Date.now()) / 300000) * 5), reach = Math.round((r.end - r.start) / 900000) * 15
         var what = r.snow ? "Snow" : r.heavy ? "Heavy rain" : "Rain"
         var title = what + " in about " + mins + " min"
         var body = (r.snow ? "snow" : r.heavy ? "heavy rain" : "light rain") + " from " + Qt.formatTime(new Date(r.start), root.hm)
-                 + (r.open ? ", for over an hour." : long >= 15 ? ", for about " + (long >= 60 ? Math.floor(long / 60) + " h" + (long % 60 ? " " + long % 60 + " min" : "") : long + " min") + "." : ".")
+                 + (r.open ? ", for over an hour." : reach >= 15 ? ", for about " + (reach >= 60 ? Math.floor(reach / 60) + " h" + (reach % 60 ? " " + reach % 60 + " min" : "") : reach + " min") + "." : ".")
         body = body.charAt(0).toUpperCase() + body.slice(1)
         fetcher.connectSource("notify-send -a Weather -i " + (r.snow ? "weather-snow" : "weather-showers") + " '" + title + "' '" + body.replace(/'/g, "") + "' # rain" + Date.now())
     }

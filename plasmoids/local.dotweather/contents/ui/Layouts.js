@@ -59,10 +59,10 @@ function draw(layout, put, pic, d) {
     } else if (layout === "range") {        // between today's low and high
         pic(d.kind, 4, 5, 3); var w = number(43, 9, 3, 45), room = 77 - w
         fit(d.words, 125, 5, room, 2, true); text("RAIN", 110, 18, 3, small); text(rain, 125 - wide(rain), 25, wetDay ? 2 : 1)
-        var from = deg(d.day.lo), to = deg(d.day.hi), x0 = 9 + wide(from), long = 115 - wide(to) - wide(from)
+        var from = deg(d.day.lo), to = deg(d.day.hi), x0 = 9 + wide(from), reach = 115 - wide(to) - wide(from)
         text(from, 4, 49, 3); text(to, 125 - wide(to), 49, 1)
-        var mark = Math.round((long - 5) * (d.day.hi > d.day.lo ? Math.max(0, Math.min(1, (d.t - d.day.lo) / (d.day.hi - d.day.lo))) : 0.5))
-        box(x0, 51, long, 3, 5); box(x0, 51, mark, 3, 1); box(x0 + mark, 49, 5, 7, 2)
+        var mark = Math.round((reach - 5) * (d.day.hi > d.day.lo ? Math.max(0, Math.min(1, (d.t - d.day.lo) / (d.day.hi - d.day.lo))) : 0.5))
+        box(x0, 51, reach, 3, 5); box(x0, 51, mark, 3, 1); box(x0 + mark, 49, 5, 7, 2)
     } else if (layout === "week") {         // today, and the next four days
         pic(d.kind, 8, 5, 2); var wn = size(3) > 38 ? 2 : 3
         number(Math.round(21 - Math.min(38, size(wn)) / 2), 30, 3, 38); middle(both, 21, 55, 3, small)

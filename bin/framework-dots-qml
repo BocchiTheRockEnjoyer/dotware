@@ -19,7 +19,9 @@ esac
 # Fedora KDE has qml only in a package for developers, but comes with Qt for Python, which can do the same. Only the system's
 # own is asked (-I, and /usr/bin first): one from pip brings a Qt of its own, without KDE's parts.
 py=/usr/bin/python3; [ -x "$py" ] || exit 127
-if [ "${1:-}" = --there ]; then exec "$py" -Ic 'import importlib.util as u, sys; sys.exit(not any(u.find_spec(m) for m in ("PySide6", "PyQt6")))' 2>/dev/null; fi
+if [ "${1:-}" = --there ]; then exec "$py" -Ic '
+import importlib.util as u, sys          # (Debian and Ubuntu have each part in a package of its own)
+sys.exit(not any(u.find_spec(m) and all(u.find_spec(m + "." + p) for p in ("QtQml", "QtQuick", "QtWidgets")) for m in ("PySide6", "PyQt6")))' 2>/dev/null; fi
 exec "$py" -Ic '
 import signal, sys
 try:
