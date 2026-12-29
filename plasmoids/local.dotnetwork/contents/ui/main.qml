@@ -30,6 +30,7 @@ PlasmoidItem {
     }
     PlasmaNM.Handler { id: handler }
     PlasmaNM.EnabledConnections { id: radios }
+    PlasmaNM.AvailableDevices { id: devices }      // (wirelessHwEnabled is true without any Wi-Fi hardware too)
     PlasmaNM.ConnectionIcon { id: stock }          // KDE's own icon, used only while nothing is connected
     P5Support.DataSource { id: sh; engine: "executable"; onNewData: (s, d) => disconnectSource(s); function run(c) { connectSource(c) } }
 
@@ -123,7 +124,7 @@ PlasmoidItem {
     Plasmoid.icon: iconName
     Plasmoid.status: PlasmaCore.Types.ActiveStatus
     toolTipTextFormat: Text.PlainText          // a network can be called anything
-    toolTipMainText: net.wired ? net.wired.name : net.wifi ? net.wifi.name : !radios.wirelessEnabled ? "Wi-Fi is off" : "Not connected"
+    toolTipMainText: net.wired ? net.wired.name : net.wifi ? net.wifi.name : devices.wirelessDeviceAvailable && !radios.wirelessEnabled ? "Wi-Fi is off" : "Not connected"
     toolTipSubText: [net.wifi ? "Signal " + net.wifi.signal + "%" : "", net.vpn ? "VPN: " + net.vpn : "", limited ? "No internet" : ""].filter(x => x).join("\n")
     onExpandedChanged: if (root.expanded && radios.wirelessEnabled) handler.requestScan()
 
@@ -138,7 +139,7 @@ PlasmoidItem {
             RowLayout {
                 anchors.fill: parent
                 PC.Switch {
-                    visible: radios.wirelessHwEnabled
+                    visible: devices.wirelessDeviceAvailable && radios.wirelessHwEnabled
                     text: "Wi-Fi"
                     checked: radios.wirelessEnabled
                     onToggled: handler.enableWireless(checked)
@@ -201,8 +202,8 @@ PlasmoidItem {
                 PlasmaExtras.PlaceholderMessage {
                     anchors.centerIn: parent; width: parent.width - Kirigami.Units.gridUnit * 4
                     visible: view.count === 0
-                    iconName: radios.wirelessEnabled ? "network-wireless-acquiring" : "network-wireless-off"
-                    text: !radios.wirelessEnabled ? "Wi-Fi is off" : "Looking for networks…"
+                    iconName: !devices.wirelessDeviceAvailable ? "network-wired-disconnected" : radios.wirelessEnabled ? "network-wireless-acquiring" : "network-wireless-off"
+                    text: !devices.wirelessDeviceAvailable ? "Not connected" : !radios.wirelessEnabled ? "Wi-Fi is off" : "Looking for networks…"
                 }
             }
         }
