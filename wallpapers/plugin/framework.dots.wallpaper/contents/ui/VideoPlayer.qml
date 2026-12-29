@@ -40,7 +40,30 @@ Item {
     // also while paused, when no positions come in
     onBeginChanged: if (player.position < begin) player.position = begin
     onStopChanged: if (trimmed && player.position >= stop) player.position = begin
-    readonly property bool failed: player.error !== MediaPlayer.NoError || player.mediaStatus === MediaPlayer.InvalidMedia
+    // Playing, but the picture stands still: openSUSE's own H.264 decoder can lose its way whenever a video jumps back. A whole
+    // video is then started afresh at every end, which that decoder can do; if it stands still again, or only a part plays, it has failed.
+    // (One look every 1.5 s, not one for every frame. Videos made of a few still pictures are left alone.)
+    property bool afresh: false
+    property bool stuck: false
+    property bool moved: false
+    property int still: 0
+    Connections { target: videoOutput.videoSink; enabled: !root.moved; function onVideoFrameChanged() { root.moved = true } }
+    Timer {
+        interval: 1500 / Math.max(0.25, Math.min(1, root.rate)); repeat: true
+        running: root.shouldPlay && !root.firstFrame && !root.stuck && player.playbackState === MediaPlayer.PlayingState
+                 && Number(player.metaData.value(MediaMetaData.VideoFrameRate)) >= 5
+        onRunningChanged: { root.still = 0; root.moved = false }
+        onTriggered: {
+            root.still = root.moved ? 0 : root.still + 1; root.moved = false
+            if (root.still < 2) return
+            root.still = 0
+            if (root.afresh || root.trimmed) { root.stuck = true; return }
+            root.afresh = true
+            if (videoOutput.endOfStreamPolicy !== undefined) videoOutput.endOfStreamPolicy = VideoOutput.KeepLastFrame     // (Qt 6.9) no blink between two rounds
+            player.stop(); player.play()
+        }
+    }
+    readonly property bool failed: stuck || player.error !== MediaPlayer.NoError || player.mediaStatus === MediaPlayer.InvalidMedia
                                    || (player.mediaStatus >= MediaPlayer.LoadedMedia && !player.hasVideo)       // only sound
     // the sound comes in and goes out gently, at both ends of the part and with the fade between two videos
     readonly property int edge: Math.min(3000, (stop - begin) / 3)
@@ -77,10 +100,13 @@ Item {
         source: root.file
         // Very small values make the video race, and then it stops listening to this
         playbackRate: Math.max(root.rate, 0.01)
-        loops: MediaPlayer.Infinite
+        loops: root.afresh ? 1 : MediaPlayer.Infinite
         autoPlay: true
         // without this the next video may still play when paused
-        onMediaStatusChanged: if (mediaStatus === MediaPlayer.BufferedMedia && root.firstFrame) play()
+        onMediaStatusChanged: {
+            if (mediaStatus === MediaPlayer.BufferedMedia && root.firstFrame) play()
+            else if (mediaStatus === MediaPlayer.EndOfMedia && root.afresh && root.shouldPlay) { if (root.begin > 0) player.position = root.begin; play() }
+        }
         // always show the first frame, even when it starts out paused
         onPositionChanged: at => {
             if (root.firstFrame && at > root.begin) { root.firstFrame = false; settle.start() }
