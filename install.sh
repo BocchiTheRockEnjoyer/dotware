@@ -611,6 +611,7 @@ cp "$here/system-extras.sh" "$state/system-extras.sh"; mkdir -p "$state/extras";
 fresh=""
 # what's new is told once, after an update; a first install gets the tour instead. (news-3: how 3.0 noted that it was told)
 newsdue=""; [ ! -d "$state/original" ] || newsdue=y
+from3=""; if [ -e "$state/news-3" ] || [ -e "$state/news-seen" ]; then from3=y; fi      # (it was 3.0 or newer: going back further would leave parts behind)
 if [ ! -d "$state/original" ]; then
   fresh=y
   : > "$state/news-3"
@@ -1187,7 +1188,7 @@ was="$(cat "$state/commit" 2>/dev/null || true)" wason="$(date -r "$state/commit
 if [ -n "${FD_COMMIT:-}" ]; then echo "$FD_COMMIT" > "$state/commit"
 elif command -v git >/dev/null && git -C "$here" rev-parse HEAD >/dev/null 2>&1; then git -C "$here" rev-parse HEAD > "$state/commit"
 else rm -f "$state/commit"; fi
-if [[ "$was" =~ ^[0-9a-f]{40}$ ]] && [ "$was" != "$(cat "$state/commit" 2>/dev/null)" ]; then echo "$was $wason" > "$state/commit.before"; fi
+if [ -n "$from3" ] && [[ "$was" =~ ^[0-9a-f]{40}$ ]] && [ "$was" != "$(cat "$state/commit" 2>/dev/null)" ]; then echo "$was $wason" > "$state/commit.before"; fi
 # What you had, if you said so: only now that ours is there, and kept for the uninstaller. The panel goes only from the bar's
 # screen. The new panels move to the screen you picked in the same go, as Plasma has to be stopped for all of it.
 if [ "$ready" = 1 ]; then

@@ -218,7 +218,7 @@ Window {
         claude: { name: "Claude Code limits", about: "Shows how much of your plan is left, in the bar. Sets Claude Code's status line.", pic: "claude" },
         speakers: { name: "Clearer speakers", about: "An EasyEffects preset made for this laptop's speakers. The music pop-up switches it.", pic: "speakers" },
         x_fastfetch: { name: "fastfetch", about: "Shows your computer's details in the terminal, in the design you picked. It isn't on this computer yet, so this installs it.", pic: "fetch-" + (val.ff || "dots"), needs: () => val.term === "y", needsWhat: "This is for the terminal looks." },
-        x_dictation: { name: "Dictation", about: "Press Super+H and talk, and the words appear. Installs whisper-cpp, ydotool and wl-clipboard. The first time you use it, it downloads about 570 MB.", pic: "dictation" },
+        x_dictation: { name: "Dictation", about: "Press Super+H and talk, and the words appear. Installs what it needs. If your distro has no package for the speech program, Dot Settings can build it afterwards. The first time you use it, it downloads about 570 MB.", pic: "dictation" },
         x_typing: { name: "Let dictation type", about: "It types the words where your cursor is. Without this, it copies them for you to paste.", pic: "typing" },
         x_fan: { name: "Fan for dictation", about: "Starts this laptop's fan while you talk, before it gets hot.", pic: "fan" },
         x_glass: { name: "See-through Dolphin", about: "The file manager lets the wallpaper through a little. Installs Kvantum.", pic: "glass" },

@@ -201,7 +201,7 @@ fi
 if has dictation || has speech || has glass || has titlebars || has speakers || has fastfetch || has qml || has beat; then
   if [ -z "$pm" ]; then echo "No package manager this knows (pacman, dnf, zypper or apt), so no packages were installed."
   else
-    if has dictation; then command -v whisper-cli >/dev/null || has speech || if whisper; then add whisper whisper.cpp; else nocli=1; fi; command -v ydotool >/dev/null || has speech || add ydotool ydotool; command -v wl-copy >/dev/null || add clipboard wl-clipboard; fi
+    if has dictation; then command -v whisper-cli >/dev/null || has speech || if whisper; then add whisper whisper.cpp; else nocli=1; fi; command -v ydotool >/dev/null || { [ "$pm" = apt-get ] && has speech && ! avail ydotool; } || add ydotool ydotool; command -v wl-copy >/dev/null || add clipboard wl-clipboard; fi
     if has glass; then add kvantum Kvantum; fi
     if has titlebars; then add aurorae Aurorae; fi
     if has beat; then add beat "Qt WebSockets"; fi

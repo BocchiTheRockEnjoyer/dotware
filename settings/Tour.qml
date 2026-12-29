@@ -64,7 +64,7 @@ QQC2.ApplicationWindow {
         { art: "bar", title: "The bar", text: "Most things up there open or switch something when you click them.",
           rows: [["Clock", "calendar and weather (right-click it, Configure, to set your city)"], ["Battery", "a day's graph, what's using power, and power profiles"], ["Hourglass", "focus rounds, and today's screen time"], ["Bell", "notifications; middle-click for quiet mode"], ["Cup", "keeps the screen awake"]] },
         { art: "mic", title: "Dictation", text: "Press Super+H anywhere and talk. The words are typed where your cursor is, and nothing leaves your computer.",
-          rows: [["Tap", "to start, and again to stop"], ["Hold", "to talk only while it's down"], ["First time", whisper ? "it downloads a speech model, about 550 MB" : "install its parts in Dot Settings, under Updates"]] },
+          rows: [["Tap", "to start, and again to stop"], ["Hold", "to talk only while it's down"], ["First time", whisper ? "it downloads a speech model, about 570 MB" : "install its parts in Dot Settings, under Updates"]] },
         { art: "boards", title: "The desktop", text: "The wallpaper is alive: some patterns move with your music, and it shows the words of the song that's playing.",
           rows: [["More boards", "right-click the desktop, Add Widgets, search for Dot"], ["Move them", "right-click the desktop, Enter Edit Mode"], ["Patterns", "in Dot Settings, under Wallpaper"]] },
         { art: "wall", title: "Your own wallpaper", text: "A video, a web page or a Wallpaper Engine scene can be your wallpaper too, as it is or drawn in dots.",

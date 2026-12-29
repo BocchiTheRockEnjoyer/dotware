@@ -77,6 +77,7 @@ only the extras ask for your password.
   more. It never replaces your own configs
 - **[Looks](docs/USAGE.md#looks):** save your whole setup under a name, switch with one click, or share it as a small file
 - **Dot Settings:** one window for all of it, with a Doctor that finds problems and a backup you can take to another computer
+- **[Updates](docs/USAGE.md#updates):** from Dot Settings, with a short look at what's new, and a way back to the version you had
 - **Framework Laptop 13 Pro:** clearer speakers, and the touchpad's click force and haptics
 
 <img src="preview/search.webp" width="100%" alt="Dot Search: typing black lists matching files, apps and settings, with a preview of the picture beside them">
@@ -93,9 +94,10 @@ From the Steam Workshop: <a href="https://steamcommunity.com/sharedfiles/filedet
 <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2662985042">Nebula Sunset</a>. They belong to their makers and don't come with Dotware.</sub></p>
 
 - **As it is or in dots:** any of them can be redrawn in dots, in your accent colour or its own
+- **Your way:** contrast, saturation, warmth and blur, which part of a video plays, and the same loudness for all of them
 - **Wallpaper Engine:** the ones you've downloaded are listed for you. Those made for it follow your mouse and your music, and most of
   their own settings work too
-- **Favourites:** shuffle through them, group them in playlists, or keep one for light mode and one for dark
+- **Favourites:** shuffle through them after a set time or when a video ends, group them in playlists, or keep one for light mode and one for dark
 - **Each screen its own:** or the same on all of them
 - **Matching colours:** the accent can follow the wallpaper
 - **Easy on the battery:** they stop behind windows that cover them, behind the lock screen and while a game is full screen. On battery
@@ -207,7 +209,8 @@ running. Most scenes work, but some have parts missing.
   switch by themselves)
 - The song's title, artist and length, to [LRCLIB](https://lrclib.net), for lyrics
 - Whatever a web page wallpaper asks for, but only if you turn on **Use the internet** for it
-- A version check to GitHub, when you open **Updates** in Dot Settings or run the installer again
+- A version check to GitHub, when you open **Updates** in Dot Settings or run the installer again. Updating, going back and building
+  dictation's speech program download from GitHub too
 - The dictation models are downloaded once from Hugging Face
 - A request for the day's exchange rates to the [European Central Bank](https://www.ecb.europa.eu), when you type an
   amount of money in Dot Search (at most twice a day; what you typed isn't sent)
@@ -254,7 +257,8 @@ Set the opacity to 1 in `~/.config/ghostty/framework-dots.ghostty`, `kitty.conf`
 
 Things the installer can do with your password, if your computer is missing them. Skipped them? **Dot Settings** → **Updates** → **Extras**.
 
-- **Dictation:** installs whisper-cpp, ydotool and wl-clipboard, and a rule that lets ydotool type
+- **Dictation:** installs whisper-cpp, ydotool and wl-clipboard, and a rule that lets ydotool type. Where your distro has no
+  package for the speech program, Dot Settings can [build it](docs/USAGE.md#on-your-distro)
 - **Fan:** lets dictation start a Framework laptop's fan
 - **Glass Dolphin:** installs Kvantum, for Dolphin's frosted-glass look
 - **Dotted title bars:** installs KDE's Aurorae engine
@@ -262,7 +266,7 @@ Things the installer can do with your password, if your computer is missing them
   [firmware's own limit](docs/USAGE.md#the-bar-and-desktop)
 - **Haptic touchpad:** a rule that lets Dot Settings set the touchpad's click force and haptic strength
 - **fastfetch:** installs it, for the terminal looks
-- **What some distros leave out:** Qt's `qml` program, MP4 videos on Fedora, and the part that lets widgets move with your music
+- **What some distros leave out:** Qt's `qml` program, MP4 videos on Fedora and openSUSE, web pages and scenes on NixOS, and the part that lets widgets move with your music
 - **Framework 13 Pro speakers:** installs EasyEffects, for the speaker preset (see [audio](audio/README.md))
 
 </details>

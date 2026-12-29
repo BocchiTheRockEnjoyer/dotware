@@ -13,7 +13,8 @@ from a terminal:
   framework-dots-settings update check|now|back    look for a newer version on GitHub, install it, or put back the one before
   framework-dots-settings setup                print the command that installs this same setup on another computer
   framework-dots-settings remove               open the uninstaller, which shows what it does first
-  framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation typing fan glass titlebars charge speakers touchpad)
+  framework-dots-settings extras check|install ITEM...   the extras that need your password (dictation speech typing fan glass titlebars charge
+      speakers touchpad fastfetch beat qml mp4 web)
   framework-dots-settings doctor [--report]    checks that every part is installed and running (the Doctor page)
   framework-dots-settings problem              what a bug report gets filled in with, private details removed (JSON)
   framework-dots-settings speakers             the EasyEffects output preset playing now, and the ones there are
@@ -961,7 +962,9 @@ def thumb(path):
     except (OSError, subprocess.SubprocessError): pass
     if not has(tmp): open(tmp, "w").close()
     os.replace(tmp, p)
-    for old in sorted(glob.glob(glob.escape(THUMBS) + "/*.jpg"), key=os.path.getmtime)[:-THUMBS_MAX]: os.remove(old)
+    try:
+        for old in sorted(glob.glob(glob.escape(THUMBS) + "/*.jpg"), key=os.path.getmtime)[:-THUMBS_MAX]: os.remove(old)
+    except OSError: pass         # (several of these run at once: another one had it first)
     return p if os.path.getsize(p) else ""
 
 def added(files):
@@ -2833,15 +2836,16 @@ def backup_undo():
 REPO = os.environ.get("FD_REPO") or "BocchiTheRockEnjoyer/dotware"
 
 EARLY, EARLY_HAS, LAST_ONE = STATE + "/early", STATE + "/commit.early", STATE + "/commit.before"      # wanted; the early version that was installed; "sha date" of the one before
-def github(path): return json.loads(out("curl", "-fsSL", "--max-time", "20", "-H", "Accept: application/vnd.github+json", "https://api.github.com/repos/%s/%s" % (REPO, path)))
+def github(path, how="-fsSL"): return json.loads(out("curl", how, "--max-time", "20", "-H", "Accept: application/vnd.github+json", "https://api.github.com/repos/%s/%s" % (REPO, path)))
 
 def latest():
     """the newest commit: its sha, date, title, and whether it's an early one (the "early" branch, while that has more than main)"""
     try:
         early = False
-        if has(EARLY):
-            try: early = github("compare/main...early")["status"] in ("ahead", "diverged")
-            except (ValueError, LookupError, TypeError): pass      # no early version now
+        if has(EARLY):           # (404: there's no early version now. No answer at all isn't that, or it would offer the other one)
+            status = str(github("compare/main...early?per_page=1", "-sSL")["status"])
+            if status not in ("ahead", "diverged", "behind", "identical", "404"): raise ValueError
+            early = status in ("ahead", "diverged")
         d = github("commits/" + ("early" if early else "main"))
         return d["sha"], d["commit"]["committer"]["date"], d["commit"]["message"].splitlines()[0], early
     except (ValueError, LookupError, TypeError): raise Fail("Couldn't reach GitHub.")
@@ -2907,7 +2911,7 @@ if (!(w && w.fullScreen)) callDBus("org.kde.KWin", "/Scripting", "org.kde.kwin.S
     ask = lambda *a: kwin("/Scripting", "org.kde.kwin.Scripting", *a)
     ask("unloadScript", "s", n); ask("loadScript", "ss", at, n); ask("start")
     time.sleep(1)
-    full = "true" in out("busctl", "--user", "call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", n)
+    full = "false" not in out("busctl", "--user", "call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", n)     # (no answer: logging out)
     ask("unloadScript", "s", n); os.remove(at)
     return full
 
@@ -2926,7 +2930,7 @@ def news_due():
     if big and find_qml(): os.execv(BIN + "framework-dots-settings", [BIN + "framework-dots-settings", "news", seen])
     title, text = "Dotware %s is installed" % new[0]["version"], new[0].get("fixes") or "It has new features. Dot Settings, Updates shows them."
     if not shutil.which("notify-send"): return notify(title, text)      # (no button then)
-    if out("notify-send", "-a", "Dotware", "-A", "open=What's fixed", title, text) == "open":
+    if out("timeout", "3600", "notify-send", "-a", "Dotware", "-A", "open=What's fixed", title, text) == "open":
         quiet("xdg-open", "https://github.com/%s/releases/tag/v%s" % (REPO, new[0]["version"]))
 
 
@@ -3039,11 +3043,15 @@ def extras_install(items):
     if items != ["speech"] or not tools: log = extras_root(items)
     for l in log:
         if not l.startswith("FDX"): print(l)
-    if "speech" in items: speech_build()
-    if "FDX restart" in log:
+    failed = None
+    if "speech" in items:
+        try: speech_build()
+        except Fail as e: failed, items = e, [x for x in items if x != "speech"]      # the others still go ahead
+    if "FDX restart" in log and items:
         had, waiting = nixed()
         write(NIXED, (" ".join(had) or "-") + "\n" + " ".join(x for x in EXTRAS if x in waiting + items) + "\n")
     else: extras_on(items)
+    if failed: raise Fail(str(failed) + (" The other extras are in%s." % (": restart the computer to finish them" if "FDX restart" in log else "") if items else ""))
     return 0
 
 def speech_build():

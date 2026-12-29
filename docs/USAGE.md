@@ -2,6 +2,8 @@
 
 Tips and longer guides for Dotware's features. For installing, see the [README](../README.md).
 
+Where a terminal command here starts with `set`, put `~/.local/bin/framework-dots-settings` in front of it.
+
 ## The bar and desktop
 
 - **Weather:** right-click the clock, choose **Configure** and type your city. Do the same for the weather board. When rain is coming
@@ -267,7 +269,9 @@ It pauses when windows cover the desktop. Prefer a still picture? Pick `dot-matr
 
 **Dot Settings** → **Updates** looks for a newer version and installs it. Your settings stay.
 
-- **Go back a version** puts back the one you had before the last update, in case something broke. Your
+- **What's new:** after an update, a small window shows the new features, or a notification says what was fixed. It comes once, and waits
+  while something is full screen. **Tell me what's new** switches it off
+- **Go back a version** puts back the one you had before the last update, in case something broke (3.0 or newer). Your
   settings stay, but ones the older version doesn't know yet may be forgotten. From a terminal: `framework-dots-settings update back`
 - **Early versions** gets you new things before everyone else, when there are any. They've been tested less. Switch it off and **Updates**
   offers the normal version again
@@ -282,7 +286,7 @@ Everything not listed here works the same as on Arch.
 | Fedora KDE | MP4 videos are an extra. There's no package for dictation's speech program, so Dot Settings builds it |
 | Bazzite | Extras finish after a restart. Dictation's speech program is built, as on Fedora |
 | Kubuntu 26.04 | Nothing |
-| openSUSE Tumbleweed | MP4 videos are an extra. There's no package for dictation's speech program, so Dot Settings builds it |
+| openSUSE Tumbleweed | MP4 videos are an extra. If you pick only a part of one to play, the dots may show instead; WebM is fine. There's no package for dictation's speech program, so Dot Settings builds it |
 | Debian 13 | It has no packages for dictation's speech program and `ydotool`, so Dot Settings builds both. The volume pop-up stays KDE's own |
 
 To build dictation's speech program, tick it in **Dot Settings** → **Updates** → **Extras**. It takes a few minutes, needs the internet, and
