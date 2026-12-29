@@ -254,7 +254,8 @@ def plasma(script):
 EACH = """function each(t, f) { var n = 0; panels().concat(desktops()).forEach(function (c) { [].concat(t).forEach(function (x) {
   c.widgets(x).forEach(function (w) { w.currentConfigGroup = ["General"]; f(w); n++ }) }) }); return n };
 function off(v) { return v === false || v === "false" }
-function list(v) { return typeof v === "string" ? (v ? v.split(",") : []) : v || [] };"""
+function list(v) { return typeof v === "string" ? (v ? v.split(",") : []) : v || [] };
+function inner(t) { t.currentConfigGroup = []; var n = Number(t.readConfig("SystrayContainmentId")), c = n > 0 && desktopById(n) || t; c.currentConfigGroup = ["General"]; return c };"""      # (inner: as INNER in common.sh)
 BOARDS = ["local.dotboard", "local.dotcalendar", "local.dotcountdown", "local.dotmedia", "local.dotnotes", "local.dotphone", "local.dotsystem", "local.dotvisual", "local.dotweather"]
 DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "local.dotdictate", "local.dotplaying", "local.dotsysmon", "local.dottimer"]
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
@@ -392,7 +393,7 @@ def plasma_get():
     var boards = "none"; each(%s, function (w) { var t = say(w.readConfig("boardStyle"), "card"); boards = boards == "none" || boards == t ? t : "mixed" });
     panels().forEach(function (p) { if (!p.widgets("local.dotdesktops").length && !p.widgets("local.dotclock").length) return;
       if (p.widgets("local.dotmenu").length) seen.appmenu = "dot"; else if (p.widgets("org.kde.plasma.kickoff").length) seen.appmenu = "kde" });
-    each(%s, function (t) { if (list(t.readConfig("hiddenItems")).indexOf(%s) >= 0) bell = "off" });
+    each(%s, function (t) { if (list(inner(t).readConfig("hiddenItems")).indexOf(%s) >= 0) bell = "off" });
     each("local.dottimer", function (w) { quiet = off(w.readConfig("focusQuiet")) ? "off" : "on"; fdim = off(w.readConfig("focusDim")) ? "off" : "on" });
     each(%s, function (w) { var t = say(w.readConfig("bothUnits"), false) == "on" ? "both" : off(w.readConfig("fahrenheit")) ? "c" : "f"; temps = temps == "none" || temps == t ? t : "mixed" });
     each(%s, function (w) { var t = String(w.readConfig("hours") || "auto"); clock = clock == "none" || clock == t ? t : "mixed" });
@@ -1603,7 +1604,7 @@ def daynight_set(on):
         elif not has(DAYNIGHT): write(DAYNIGHT, json.dumps({"now": mode_now()}) + "\n")
 
 def bell(on):
-    plasma(EACH + 'each(%s, function (t) { var h = list(t.readConfig("hiddenItems")).filter(function (i) { return i !== %s }); if (%s) h.push(%s);'
+    plasma(EACH + 'each(%s, function (w) { var t = inner(w), h = list(t.readConfig("hiddenItems")).filter(function (i) { return i !== %s }); if (%s) h.push(%s);'
            ' t.writeConfig("hiddenItems", h); t.reloadConfig() })' % (js(TRAY), js(KBELL), js(not on), js(KBELL)))
 
 KRUNNER = C + "/systemd/user/plasma-krunner.service.d"
@@ -3089,8 +3090,8 @@ def main(a):
     elif cmd in ("", "open", "tour", "news"):
         q = find_qml()
         if not q:
-            notify("Dot Settings can't open", "It needs Qt's qml program (qt6-declarative).")
-            raise Fail("Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu).")
+            notify("Dot Settings can't open", "It needs Qt's qml program. To add it, run this in a terminal: ~/.local/bin/framework-dots-settings extras install qml")
+            raise Fail("Dot Settings needs Qt's qml program (the qt6-declarative package, or qml-qt6 on Debian and Ubuntu). To add it: ~/.local/bin/framework-dots-settings extras install qml")
         # qml gives its windows Qt's logo; without that Wayland protocol KWin uses the menu entry's icon
         off = ",".join(filter(None, [os.environ.get("QT_WAYLAND_DISABLED_INTERFACES"), "xdg_toplevel_icon_manager_v1"]))
         rest, more = [x for x in a[1:] if x != "--replace"], {}

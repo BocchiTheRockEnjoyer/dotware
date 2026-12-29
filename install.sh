@@ -1100,10 +1100,16 @@ $(cat "$here/layout.js")" || true)"
       eval ga setShortcutKeys "'asa(ai)u'" $al $(( ${n%% *} + 1 )) 4 16777250 0 0 0 $rest 6 >/dev/null && echo "Super opens the app menu again." ;; esac ;; esac
   fi
   # Dot Network takes the network icon's place. KDE's own shows "no network" while a VPN kill switch is on.
+  # (Plasma 6.3: before 3.0.2 the tray's lists were changed in the wrong place there, so that's done again, once)
+  if [ ! -e "$state/tray-inner" ]; then
+    case "$(plasma "$INNER;"' var n = 0; panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(w) { if (inner(w) !== w) n++ }) }); print("FDI" + n + ".")' || true)" in
+      *FDI0.*) touch "$state/tray-inner" ;; *FDI[1-9]*) rm -f "$state/tray-network" "$state/taskbar-2"; touch "$state/tray-inner" ;;
+    esac
+  fi
   if [ ! -e "$state/tray-network" ]; then
-    plasma 'var out = "FDT"; panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) {
-      t.currentConfigGroup = ["General"]; var e = t.readConfig("extraItems") || []; if (typeof e === "string") e = e ? e.split(",") : [];
-      if (e.indexOf("org.kde.plasma.networkmanagement") >= 0) out += " " + t.id;
+    plasma "$INNER;"' var out = "FDT"; panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(w) {
+      var t = inner(w), e = t.readConfig("extraItems") || []; if (typeof e === "string") e = e ? e.split(",") : [];
+      if (e.indexOf("org.kde.plasma.networkmanagement") >= 0) out += " " + w.id;
       e = e.filter(function(x) { return x !== "org.kde.plasma.networkmanagement" });
       t.writeConfig("extraItems", e); t.reloadConfig() }) }); print(out)' | grep -o 'FDT[0-9 ]*' > "$state/tray-network" || true
   fi

@@ -252,7 +252,7 @@ PY
   local errs count pid since
   pid="$(pgrep -u "$(id -u)" -xo "$shell_re")"; since="$(stat -c %Y "/proc/$pid" 2>/dev/null)"
   errs="$(journalctl --user --since "@${since:-0}" -b --no-pager -o cat 2>/dev/null \
-    | grep -E "$S/(plasma/(plasmoids|wallpapers)|kwin/(effects|scripts))/(local\.|framework)[^/]*/.*(Error|error)|error when loading applet \"local\." \
+    | grep -E "$S/(plasma/(plasmoids|wallpapers)|kwin/(effects|scripts))/(local\.|framework)[^/]*/.*(Error|error)|[Ee]rror loading the wallpaper.*framework\.dots\.|error when loading applet \"local\." \
     | sed -E "s#^.*$S/(plasma/(plasmoids|wallpapers)|kwin/(effects|scripts))/##" | sort | uniq -c | sort -rn)"
   count="$(awk '{n += $1} END {print n + 0}' <<< "$errs")"
   if [ "$count" -eq 0 ]; then say ok "Errors" "None from Dotware since Plasma started"
@@ -264,6 +264,7 @@ PY
   # ---- extras that need a password ----
   local m
   m="$(bash "$state/system-extras.sh" --check 2>/dev/null)"
+  case " $m " in *" qml "*) say warn "Dot Settings" "It can't open yet: it needs Qt's qml program. To add it, run: ~/.local/bin/framework-dots-settings extras install qml" extras ;; esac
   if [ -n "$m" ]; then say info "Extras not installed" "$m (optional)" extras; fi
 }
 

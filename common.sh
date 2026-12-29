@@ -79,6 +79,9 @@ now() { ini "$C/$1" "$2" "$3" || ini "$C/kdedefaults/$1" "$2" "$3"; }
 matches() { [ ! -e "$state/match.off/$1" ]; }
 
 # ---- talking to Plasma and KWin ----
+# Up to Plasma 6.3 or so the tray keeps its lists in a part of its own inside the widget: inner(tray) is where they are
+# shellcheck disable=SC2034  # for the installer and the uninstaller
+INNER='function inner(t) { t.currentConfigGroup = []; var n = Number(t.readConfig("SystrayContainmentId")), c = n > 0 && desktopById(n) || t; c.currentConfigGroup = ["General"]; return c }'
 plasma() {   # runs a Plasma script and prints its output on one line
   local q
   for q in qdbus6 qdbus-qt6 /usr/lib/qt6/bin/qdbus; do

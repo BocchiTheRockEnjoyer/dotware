@@ -153,10 +153,10 @@ if [ -z "${FD_TEST:-}" ]; then
     if (!o || o[0] == "org.kde.image") d.writeConfig("Image", o ? o[1] : ""); d.reloadConfig() })' >/dev/null
   # ---- the tray's network icon: KDE's own back where Dot Network replaced it ----
   back="$(sed 's/^FDT//' "$state/tray-network" 2>/dev/null | tr -cs '0-9' ',' | sed 's/^,*//; s/,*$//')"
-  plasma "var back = [$back];"' panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(t) {
-    t.currentConfigGroup = ["General"]; var e = t.readConfig("extraItems") || []; if (typeof e === "string") e = e ? e.split(",") : [];
-    if (e.indexOf("local.dotnetwork") < 0 && e.indexOf("local.dotdictate") < 0 && back.indexOf(t.id) < 0) return;
-    e = e.filter(function(x) { return x !== "local.dotnetwork" && x !== "local.dotdictate" }); if (back.indexOf(t.id) >= 0 && e.indexOf("org.kde.plasma.networkmanagement") < 0) e.push("org.kde.plasma.networkmanagement");
+  plasma "$INNER; var back = [$back];"' panels().forEach(function(p) { p.widgets("org.kde.plasma.systemtray").forEach(function(w) {
+    var t = inner(w), e = t.readConfig("extraItems") || []; if (typeof e === "string") e = e ? e.split(",") : [];
+    if (e.indexOf("local.dotnetwork") < 0 && e.indexOf("local.dotdictate") < 0 && back.indexOf(w.id) < 0) return;
+    e = e.filter(function(x) { return x !== "local.dotnetwork" && x !== "local.dotdictate" }); if (back.indexOf(w.id) >= 0 && e.indexOf("org.kde.plasma.networkmanagement") < 0) e.push("org.kde.plasma.networkmanagement");
     t.writeConfig("extraItems", e); t.reloadConfig() }) })' >/dev/null
   # ---- bar, dock and widgets ----
   # KDE's app menu back wherever ours is, in the same place and with the same shortcut
@@ -266,7 +266,7 @@ back kwinrc TabBox LayoutName framework_dots
 back kcminputrc Mouse cursorTheme framework-dots
 g=org.kde.kdecoration2
 case "$(now kwinrc $g theme || true)" in __aurorae__svg__framework-dots*)
-  back kwinrc $g library org.kde.kwin.aurorae; back kwinrc $g BorderSize Tiny; back kwinrc $g BorderSizeAuto false
+  back kwinrc $g library org.kde.kwin.aurorae org.kde.kwin.aurorae.v2; back kwinrc $g BorderSize Tiny; back kwinrc $g BorderSizeAuto false
   back kwinrc $g theme __aurorae__svg__framework-dots __aurorae__svg__framework-dots-light ;;
 esac
 # Switching light/dark mode makes KDE keep its own copy of the theme's choices
@@ -278,7 +278,7 @@ elif [ -d "$C/kdedefaults" ]; then
     [ -f "$f" ] || continue
     if [ "$(basename "$f")" = package ]; then
       if grep -qE '^framework\.dots\.' "$f"; then lf="$(ini "$orig/kdeglobals" KDE LookAndFeelPackage || true)"; case "$lf" in ""|framework.dots.*) lf=org.kde.breeze.desktop ;; esac; printf '%s' "$lf" > "$f"; fi
-    elif grep -qE "$T" "$f"; then sed -i -E "/$T/d; /^library=org\.kde\.kwin\.aurorae\$/d" "$f"
+    elif grep -qE "$T" "$f"; then sed -i -E "/$T/d; /^library=org\.kde\.kwin\.aurorae(\.v2)?\$/d" "$f"
     fi
   done
 fi
@@ -316,6 +316,7 @@ for x in glow gaps swipe; do
   [ -e "$S/kwin/scripts/framework_dots_$x" ] || continue
   kwriteconfig6 --file "$C/kwinrc" --group Plugins --key framework_dots_${x}Enabled --delete 2>/dev/null || true
   [ -n "${FD_TEST:-}" ] || busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s framework_dots_$x >/dev/null 2>&1 || true
+  [ -n "${FD_TEST:-}" ] || [ $x != swipe ] || busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss kwin framework_dots_swipe >/dev/null 2>&1 || true
   rm -rf "$S/kwin/scripts/framework_dots_$x"
 done
 # Dot Settings' glow rate and gap size

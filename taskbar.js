@@ -6,17 +6,19 @@
 var right = ["local.dottimer", "local.claudeusage", "local.dotdictate", "local.dotcenter", "org.kde.plasma.bluetooth", "local.dotnetwork", "local.dotbatterypercent"];
 var out = ["local.dotnetwork", "local.dotdictate", "org.kde.plasma.bluetooth"];
 var done = 0;
+// (as INNER in common.sh)
+function inner(t) { t.currentConfigGroup = []; var n = Number(t.readConfig("SystrayContainmentId")), c = n > 0 && desktopById(n) || t; c.currentConfigGroup = ["General"]; return c }
 panels().forEach(function(p) {
   var tray = p.widgets("org.kde.plasma.systemtray")[0];
   if (!tray || !p.widgets("local.dotcenter").length) return;
-  tray.currentConfigGroup = ["General"];
-  function list(k) { var v = tray.readConfig(k) || []; if (typeof v === "string") v = v ? v.split(",") : []; return v; }
+  var box = inner(tray);
+  function list(k) { var v = box.readConfig(k) || []; if (typeof v === "string") v = v ? v.split(",") : []; return v; }
   var extra = list("extraItems").filter(function(x) { return out.indexOf(x) < 0; });
   var hidden = list("hiddenItems");
   extra.concat(list("knownItems"), list("shownItems"), typeof sni === "undefined" ? [] : sni).forEach(function(x) {
     if (x && out.indexOf(x) < 0 && hidden.indexOf(x) < 0) hidden.push(x);
   });
-  tray.writeConfig("extraItems", extra); tray.writeConfig("shownItems", []); tray.writeConfig("hiddenItems", hidden); tray.reloadConfig();
+  box.writeConfig("extraItems", extra); box.writeConfig("shownItems", []); box.writeConfig("hiddenItems", hidden); box.reloadConfig();
   out.forEach(function(n) { if (!p.widgets(n).length) p.addWidget(n); });
   // the order: everything else as it was, then the tray, ours, and Show Desktop last
   p.currentConfigGroup = ["General"];
