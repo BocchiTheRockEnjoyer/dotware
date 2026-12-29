@@ -134,7 +134,7 @@ PlasmoidItem {
             PC.Label {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.5; font: Kirigami.Theme.smallFont
                 text: [root.model ? "Whisper " + root.model.replace(/^ggml-/, "").replace(/\.bin$/, "").replace(/-q\d.*$/, "").replace(/\.en$/, " (English)") : "",
-                       "on this laptop, nothing sent online", root.fan ? "fan head start " + root.fan + "%" : ""].filter(x => x).join(" · ")
+                       "on this computer, nothing sent online", root.fan ? "fan head start " + root.fan + "%" : ""].filter(x => x).join(" · ")
             }
         }
     }
