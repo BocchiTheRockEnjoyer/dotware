@@ -72,8 +72,10 @@ def save_setting(key, value):
 
 
 def notify(text, body=""):
-    subprocess.Popen(["notify-send", "-a", "Dictation", "-i", "audio-input-microphone", text, body],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:      # not notify-send: Debian and Ubuntu don't always have it
+        Gio.bus_get_sync(Gio.BusType.SESSION, None).call("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
+            "Notify", GLib.Variant("(susssasa{sv}i)", ("Dictation", 0, "audio-input-microphone", text, body, [], {}, -1)), None, Gio.DBusCallFlags.NONE, 2000, None, None)
+    except GLib.Error: pass
     return False
 
 
