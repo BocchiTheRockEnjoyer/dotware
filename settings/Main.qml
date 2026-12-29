@@ -2317,7 +2317,7 @@ QQC2.ApplicationWindow {
                                 readonly property var values: app.s.battery !== "no" ? ["laptop", "pc", "auto"] : ["laptop", "pc"]
                                 name: "Power mode"; also: "laptop pc auto"
                                 about: "Each mode sets the few things that cost power; you can still change any of them on the other pages.<br><b>Laptop</b>: easy on the battery. The wallpaper runs at 20 frames a second and stops on battery; the settled glow updates twice a second.<br><b>PC</b>: smoothest, for a computer that's always plugged in. 60 frames a second, never stops for the battery; glow 8 times a second.<br><b>Auto</b>: Laptop on battery, PC when plugged in, a few seconds after the charger goes in or out."
-                                info: !app.loaded ? "" : app.s.power === "custom" && app.s["power.auto"] !== "on" ? "A mix right now (you changed some yourself). Pick one to set them all."
+                                info: !app.loaded ? "" : app.s.power === "custom" && app.s["power.auto"] !== "on" ? "Neither one exactly, right now. Pick one to set them all."
                                     : app.s.battery === "no" && app.s.power !== "pc" ? "This computer has no battery, so PC mode suits it." : ""
                                 Choice {
                                     names: pm.values.map(v => ({ laptop: "Laptop", pc: "PC", auto: "Auto" })[v])
@@ -2474,7 +2474,8 @@ QQC2.ApplicationWindow {
                             Note {
                                 shown: app.loaded && app.s.dict === "yes" && app.s["dict.whisper"] !== "yes"
                                 color: app.accentText
-                                text: "It needs <b>whisper.cpp</b> and <b>ydotool</b>. <b>Updates</b> can install them, under Extras."
+                                text: app.xMissing.indexOf("dictation") >= 0 ? "It needs <b>whisper.cpp</b> and <b>ydotool</b>. <b>Updates</b> can install them, under Extras."
+                                    : "It needs <b>whisper-cli</b>, from whisper.cpp, and your system has no package for it. The guide on GitHub says what to do, under <b>On your distro</b>."
                             }
                             Note { shown: app.loaded && app.s.dict !== "yes"; text: "Dictation isn't installed. Run the installer again to add it." }
                             Setting {
@@ -2628,6 +2629,7 @@ QQC2.ApplicationWindow {
                             title: "Extras"
                             Note {
                                 text: app.xMissing.length ? app.s.nixos === "yes" ? "On NixOS these go in your configuration. Tick the ones you want, and Dotware writes the file for you." : "These need your password once. Tick the ones you want, then Install."
+                                    : app.s.dict === "yes" && app.s["dict.whisper"] !== "yes" ? "Every extra your system has is installed. Dictation still needs one more program: see the Dictation page."
                                     : "Everything extra is installed: dictation, typing, the glass Dolphin and the dotted title bars."
                             }
                             Repeater {

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Window as QW
-import QtWebSockets
 import org.kde.kwin
 import org.kde.kirigami as Kirigami
 
@@ -107,16 +106,23 @@ Item {
     // after the helper says no (on battery with "only when plugged in", or no sound tap), or can't be reached: wait a bit
     property bool beatHold: false
     Timer { id: beatRetry; interval: 20000; onTriggered: root.beatHold = false }
-    WebSocket {
+    // (a file of its own: it needs Qt's WebSockets, an extra on many systems, and without it the glow itself still has to load)
+    readonly property bool listening: beatMode !== "off" && shown && playing && !beatHold
+    property bool beatWanted: false
+    onListeningChanged: if (listening) beatWanted = true
+    function heard(m) {
+        var v = Number(m)
+        if (v > 0) beat = Math.max(beat, Math.min(1, v))
+        else if (m === "battery" || m === "nosound") lost()
+    }
+    function lost() { beatHold = true; beatRetry.restart() }
+    Loader {
         id: beatSock
-        url: "ws://127.0.0.1:47391/" + (root.beatMode === "ac" ? "ac" : "all")
-        active: root.beatMode !== "off" && root.shown && root.playing && !root.beatHold
-        onTextMessageReceived: function (m) {
-            var v = Number(m)
-            if (v > 0) root.beat = Math.max(root.beat, Math.min(1, v))
-            else if (m === "battery" || m === "nosound") { root.beatHold = true; beatRetry.restart() }
+        active: root.beatWanted && root.beatMode !== "off"; source: Qt.resolvedUrl("Beat.qml") + root.fresh
+        onLoaded: {
+            item.url = Qt.binding(() => "ws://127.0.0.1:47391/" + (root.beatMode === "ac" ? "ac" : "all")); item.active = Qt.binding(() => root.listening)
+            item.heard.connect(root.heard); item.lost.connect(root.lost)
         }
-        onStatusChanged: if ((status === WebSocket.Closed || status === WebSocket.Error) && active) { root.beatHold = true; beatRetry.interval = 20000; beatRetry.restart() }
     }
 
     // ---- the Focus Timer's round, as a progress ring ----

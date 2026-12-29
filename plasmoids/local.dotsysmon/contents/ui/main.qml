@@ -17,8 +17,9 @@ PlasmoidItem {
     Sensors.Sensor { id: cpu; sensorId: "cpu/all/usage"; updateRateLimit: 3000 }
     Sensors.Sensor { id: mem; sensorId: "memory/physical/usedPercent"; updateRateLimit: 4000 }
     Sensors.Sensor { id: temp; sensorId: "cpu/all/averageTemperature"; updateRateLimit: 4000 }
+    readonly property bool warmth: n(temp) > 0      // (0 is what comes back where there's no sensor)
     toolTipMainText: "System"
-    toolTipSubText: "CPU " + Math.round(n(cpu)) + "%  Memory " + Math.round(n(mem)) + "%  " + Math.round(n(temp)) + "°C"
+    toolTipSubText: "CPU " + Math.round(n(cpu)) + "%  Memory " + Math.round(n(mem)) + "%" + (warmth ? "  " + Math.round(n(temp)) + "°C" : "")
 
     compactRepresentation: MouseArea {
         // in a bar on the side of the screen things go under each other, shrunk if they're still too wide
@@ -47,7 +48,7 @@ PlasmoidItem {
                     DotBar { cols: 6; rows: 3; pitch: 5; value: parent.v / 100; hot: parent.v >= 85; anchors.verticalCenter: parent.verticalCenter }
                 }
             }
-            Text { text: Math.round(root.n(temp)) + "°"; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor }
+            Text { visible: root.warmth; text: Math.round(root.n(temp)) + "°"; font.family: "FD Dots"; font.capitalization: Font.AllUppercase; font.pointSize: 13; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor }
         }
     }
     fullRepresentation: Item {
@@ -96,7 +97,7 @@ PlasmoidItem {
                 d.stdout.split("\n").forEach(l => {
                     var f = l.split(" ")
                     if (f[0] === "W") w = f[1]; else if (f[0] === "S") st = f.slice(1).join(" ")
-                    else if (f[0] === "P" && Number(f[1]) > 0) list.push({ c: Math.round(Number(f[1])), n: f.slice(2).join(" ") })
+                    else if (f[0] === "P" && Number(f[1]) > 0) list.push({ c: Math.round(Number(f[1])), n: f.slice(2).join(" ").replace(/^\.(.+?)(-(w|wr|wra|wrap|wrapp|wrappe|wrapped)?)?$/, "$1") })      // (NixOS runs ".plasmashell-wrapped")
                 })
                 view.watts = w ? w + " W " + (st === "Charging" ? "in" : st === "Discharging" ? "out" : "") : ""
                 view.apps = list
@@ -133,7 +134,7 @@ PlasmoidItem {
         function whole(m) { return m === "memory" && has(memTotal) ? gb(root.n(memUsed)) + " of " + gb(root.n(memTotal)) + " GB" : m === "disk" && has(diskTotal) ? gb(root.n(diskUsed)) + " of " + gb(root.n(diskTotal)) + " GB" : "" }
         function stat(q) { return q === "down" ? rate(root.n(down)) : q === "up" ? rate(root.n(up)) : q === "power" ? watts : q === "fan" ? Math.round(root.n(fan)) + " rpm" : dur(root.n(upt)) }
         readonly property string ghz: has(freq) ? (root.n(freq) / 1000).toFixed(1) + " GHz" : ""
-        readonly property string degrees: has(temp) ? Math.round(root.n(temp)) + "\u00b0C" : ""
+        readonly property string degrees: root.warmth ? Math.round(root.n(temp)) + "\u00b0C" : ""
         readonly property string mood: root.n(temp) >= 85 ? "Running hot" : root.n(mem) >= 90 ? "Memory nearly full" : root.n(diskPct) >= 95 ? "Disk nearly full"
             : root.n(cpu) >= 70 ? "Very busy" : root.n(cpu) >= 35 ? "Working" : "All calm"
 
@@ -272,7 +273,7 @@ PlasmoidItem {
                 spacing: 12
                 RowLayout {
                     Layout.preferredWidth: view.wide
-                    Big { text: view.has(temp) ? Math.round(root.n(temp)) + "\u00b0" : ""; visible: text !== ""; font.pointSize: 40; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor }
+                    Big { text: root.warmth ? Math.round(root.n(temp)) + "\u00b0" : ""; visible: text !== ""; font.pointSize: 40; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor }
                     ColumnLayout {
                         spacing: 1; Layout.fillWidth: true
                         PC.Label { text: view.mood; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight }
@@ -314,7 +315,7 @@ PlasmoidItem {
                         Small { text: "Processor"; Layout.fillWidth: true }
                         PC.Label { text: view.ghz; visible: text !== "" }
                     }
-                    Big { text: Math.round(root.n(temp)) + "\u00b0"; visible: view.has(temp); font.pointSize: 22; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor }
+                    Big { text: Math.round(root.n(temp)) + "\u00b0"; visible: root.warmth; font.pointSize: 22; color: root.n(temp) >= 85 ? root.warn : Kirigami.Theme.textColor }
                 }
                 Column {
                     visible: view.meters.some(m => m !== "cpu")
