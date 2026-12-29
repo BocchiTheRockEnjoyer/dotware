@@ -541,6 +541,8 @@ Item {
 
     QW.Window {
         id: layer
+        // KWin looks for this on its own windows: clicks go through to what's under it. (The flag below isn't enough before Plasma 6.8.)
+        readonly property bool outputOnly: true
         flags: Qt.X11BypassWindowManagerHint | Qt.FramelessWindowHint | Qt.WindowTransparentForInput
              | Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
         color: "transparent"

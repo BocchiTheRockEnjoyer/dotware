@@ -272,6 +272,8 @@ esac
 # Switching light/dark mode makes KDE keep its own copy of the theme's choices
 T='=(framework\.dots\.(light\.)?desktop|breeze-rounded-dock(-light)?|nothing-dots(-light)?|FrameworkGraphite(Light)?|__aurorae__svg__framework-dots(-light)?)$'
 if grep -rqsE "$T|^framework\.dots\." "$C/kdedefaults" && [ -d "$orig/kdedefaults" ] && ! grep -rqsE "$T|^framework\.dots\." "$orig/kdedefaults"; then
+  # (a file of ours that wasn't there before goes)
+  for f in "$C"/kdedefaults/*; do if [ -f "$f" ] && [ ! -e "$orig/kdedefaults/$(basename "$f")" ] && grep -qE "$T" "$f"; then rm -f "$f"; fi; done
   cp -a "$orig/kdedefaults/." "$C/kdedefaults/"
 elif [ -d "$C/kdedefaults" ]; then
   for f in "$C"/kdedefaults/*; do
@@ -282,6 +284,9 @@ elif [ -d "$C/kdedefaults" ]; then
     fi
   done
 fi
+# While our theme was still among those, KWin may have written its name for our title bars' library again
+[ -n "${FD_TEST:-}" ] || sleep 1
+case "$(now kwinrc $g theme || true)" in __aurorae__*) ;; *) back kwinrc $g library org.kde.kwin.aurorae org.kde.kwin.aurorae.v2 ;; esac
 
 # ---- files ----
 step 75 "Removing files"
