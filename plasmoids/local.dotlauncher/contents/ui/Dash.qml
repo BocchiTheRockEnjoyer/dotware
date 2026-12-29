@@ -35,13 +35,14 @@ Kicker.DashboardWindow {
     function pick(i) { if (groups.length) { group = (i + groups.length) % groups.length; field.clear(); grid.currentIndex = -1; grid.positionViewAtBeginning(); pills.positionViewAtIndex(group, ListView.Contain) } }
 
     onKeyEscapePressed: searching ? field.clear() : done()
-    onActiveChanged: if (!active && visible) done()
     onVisibleChanged: if (visible) { rootModel.refresh(); rebuild(); reset(); view.opacity = 0; view.scale = 0.985; appear.restart() }
     onSearchingChanged: { grid.currentIndex = -1; grid.positionViewAtBeginning() }
 
     mainItem: MouseArea {
         id: page
         anchors.fill: parent
+        readonly property bool inFront: Window.active        // (as in Spot.qml)
+        onInFrontChanged: if (!inFront && dash.visible) dash.done()
         LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true      // the same way round in every language: only some of it would flip
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
         Kirigami.Theme.inherit: false

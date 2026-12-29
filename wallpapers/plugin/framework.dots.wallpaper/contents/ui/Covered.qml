@@ -2,7 +2,6 @@ import QtQuick
 import org.kde.taskmanager as TaskManager
 import org.kde.kwindowsystem
 import org.kde.plasma.plasma5support as P5Support
-import org.kde.plasma.workspace.dbus as DBus
 
 // Whether this screen's desktop is hidden: by a maximised or full-screen window, or by windows side by side
 Item {
@@ -24,10 +23,7 @@ Item {
     property bool passing: false
     function pass() { passing = true; passed.restart() }
     Timer { id: passed; interval: 1500; onTriggered: cv.passing = false }
-    DBus.SignalWatcher {
-        busType: DBus.BusType.Session; service: "org.kde.kglobalaccel"; path: "/component/kwin"; iface: "org.kde.kglobalaccel.Component"
-        function dbusglobalShortcutPressed(component, shortcut) { if (String(shortcut) === "framework_dots_swipe") cv.pass() }
-    }
+    Loader { source: "Swipe.qml"; onLoaded: item.begun.connect(cv.pass) }        // (on its own: Plasma 6.3 can't, and does without)
     TaskManager.TasksModel {
         id: tasks
         groupMode: TaskManager.TasksModel.GroupDisabled

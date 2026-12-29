@@ -23,14 +23,15 @@ PlasmoidItem {
         return out;
     }
     function reorder() {
-        DBus.SessionBus.asyncCall({ service: "org.kde.KWin", path: "/VirtualDesktopManager", iface: "org.freedesktop.DBus.Properties", member: "Get",
-                                    arguments: [new DBus.string("org.kde.KWin.VirtualDesktopManager"), new DBus.string("desktops")] },
-            reply => {
-                try {
-                    root.kwinOrder = reply.value.slice().sort((a, b) => a[0].value - b[0].value).map(d => String(d[1].value));
-                } catch (e) { root.kwinOrder = [] }
-            },
-            () => root.kwinOrder = [])
+        // (handing asyncCall the functions is newer than Plasma 6.3)
+        const reply = DBus.SessionBus.asyncCall({ service: "org.kde.KWin", path: "/VirtualDesktopManager", iface: "org.freedesktop.DBus.Properties", member: "Get",
+                                    arguments: [new DBus.string("org.kde.KWin.VirtualDesktopManager"), new DBus.string("desktops")] })
+        reply.finished.connect(() => {
+            try {
+                root.kwinOrder = reply.value.slice().sort((a, b) => a[0].value - b[0].value).map(d => String(d[1].value));
+            } catch (e) { root.kwinOrder = [] }
+            reply.destroy()
+        })
     }
     Connections {
         target: info
