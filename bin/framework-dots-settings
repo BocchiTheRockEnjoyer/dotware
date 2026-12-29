@@ -100,7 +100,7 @@ def quiet(*cmd):
 def notify(title, body):
     """a notification from Dot Settings (Debian and Ubuntu don't always have notify-send)"""
     if quiet("notify-send", "-a", "Dot Settings", title, body) == 127:
-        quiet("busctl", "--user", "call", "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
+        quiet("busctl", "--user", "call", "--", "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
               "Notify", "susssasa{sv}i", "Dot Settings", "0", "", title, body, "0", "0", "-1")
 
 def out(*cmd):

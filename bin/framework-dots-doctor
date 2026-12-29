@@ -376,7 +376,7 @@ case "${1:-}" in
     bad="$(checks | awk -F'\t' '($1 == "warn" || $1 == "bad") && $2 != "" {print $2}')"
     [ -n "$bad" ] || exit 0
     n="$(wc -l <<< "$bad")"; [ "$n" -eq 1 ] && t="Dotware updated, but one thing needs a look" || t="Dotware updated, but $n things need a look"
-    command -v notify-send >/dev/null || { exec busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications \
+    command -v notify-send >/dev/null || { exec busctl --user call -- org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications \
       Notify 'susssasa{sv}i' "Dot Settings" 0 dialog-warning "$t" "$(paste -sd, <<< "$bad" | sed 's/,/, /g'). Dot Settings, Doctor says more." 0 0 -1 >/dev/null; }
     a="$(notify-send -a "Dot Settings" -i dialog-warning -A open="Open Doctor" "$t" "$(paste -sd, <<< "$bad" | sed 's/,/, /g')." 2>/dev/null)"
     [ "$a" != open ] || exec "$HOME/.local/bin/framework-dots-settings" open Doctor ;;
