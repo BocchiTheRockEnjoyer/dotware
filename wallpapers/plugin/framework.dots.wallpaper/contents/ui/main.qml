@@ -213,7 +213,7 @@ WallpaperItem {
         onLoaded: {
             item.minimum = Qt.binding(() => root.cfg.ShuffleEnd)
             item.screen = Qt.binding(() => Qt.point(Screen.virtualX, Screen.virtualY))
-            item.endless = Qt.binding(() => root.web || !root.video)
+            item.endless = Qt.binding(() => root.web || !root.video || !!(film.item && film.item.endless))
             item.playing = Qt.binding(() => root.video ? !!(film.item && film.item.playing) : root.noVideo && root.awake)
             item.file = Qt.binding(() => root.showing.slice(1).replace(/^file:\/\//, ""))
         }

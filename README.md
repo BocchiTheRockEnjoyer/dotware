@@ -18,7 +18,7 @@
   <a href="#live-wallpapers"><b>Live wallpapers</b></a> ·
   <a href="#screenshots"><b>Screenshots</b></a> ·
   <a href="docs/USAGE.md"><b>Guide</b></a> ·
-  <a href="#faq"><b>FAQ</b></a> ·
+  <a href="#learn-more"><b>Learn more</b></a> ·
   <a href="#uninstall"><b>Uninstall</b></a>
 </p>
 
@@ -54,31 +54,26 @@ only the extras ask for your password.
 - **Your things are safe:** your old settings are saved first, and [uninstalling](#uninstall) puts them back. Your own panels stay
   unless you say otherwise. Widgets on your desktop are taken off unless you untick that.
 - **Update:** run the same command again, or use **Dot Settings** → **Updates**. It keeps your choices and your own changes.
-- **In the terminal instead:** add `-s -- --text` to the end of the command.
-- **Same setup on another computer:** press **Copy my setup** on the installer's last page, or **Copy command** in **Dot Settings** →
-  **Updates**.
+
+## Will it work on my computer?
+
+Search the app menu for **About this System** and look at **KDE Plasma Version**: it has to be 6.
+
+| Distro | Works? |
+|---|---|
+| CachyOS | Yes: made and used on it |
+| NixOS, Fedora KDE, Bazzite, openSUSE Tumbleweed, Kubuntu 26.04, Debian 13 | Yes: tried on each in a virtual machine. A few extras are missing on some: [what's different](docs/USAGE.md#on-your-distro) |
+| Arch, EndeavourOS, Manjaro, Garuda, KDE neon | Should work |
+| Debian 12, Ubuntu/Kubuntu 24.04 | No: still Plasma 5 |
 
 ## Features
 
-- **Look:** dotted icons, pointer, title bars, splash screen and fonts, in dark and light, in any accent colour
-- **Top bar:** app menu, workspaces, music, clock and weather, focus timer, battery, Wi-Fi, notifications, and Claude Code and Codex
-  usage
-- **Dock and launcher:** a floating dotted dock and a full-screen app launcher
-- **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser
-- **Moving wallpaper:** a black hole, swirl, dunes, jet, Game of Life or the weather. Most move with your music, with the song's lyrics
-  in time
-- **[Live wallpapers](#live-wallpapers):** your own videos and web pages, and your Wallpaper Engine ones, scenes included
-- **Windows:** they form from dots, dissolve, and pour into the dock, with an optional [glow](docs/USAGE.md#window-glow) around the one
-  you're using
-- **[Dot Search](docs/USAGE.md#dot-search):** apps, files and what's inside them, settings, bookmarks, maths, timers and more, with a
-  preview
-- **[Dictation](docs/USAGE.md#dictation):** talk anywhere and the words are typed for you, on your own computer
-- **Terminals and apps:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim, Kate, Firefox-based browsers and
-  more. It never replaces your own configs
-- **[Looks](docs/USAGE.md#looks):** save your whole setup under a name, switch with one click, or share it as a small file
-- **Dot Settings:** one window for all of it, with a Doctor that finds problems and a backup you can take to another computer
-- **[Updates](docs/USAGE.md#updates):** from Dot Settings, with a short look at what's new, and a way back to the version you had
-- **Framework Laptop 13 Pro:** clearer speakers, and the touchpad's click force and haptics
+- **Everything in dots:** icons, pointer, title bars, bar, dock, app launcher and desktop boards, in dark or light and any accent colour
+- **Wallpapers that move:** drawn in dots, or your own videos, web pages and Wallpaper Engine ones. Many follow your music
+- **Dot Search:** Alt+Space finds apps, files, settings and more
+- **Windows made of dots:** they form, dissolve and pour into the dock
+- **Dictation:** talk anywhere and it's typed for you, on your own computer
+- **Dot Settings:** one window for all of it, with looks to save and share, and a Doctor that finds problems
 
 <img src="preview/search.webp" width="100%" alt="Dot Search: typing black lists matching files, apps and settings, with a preview of the picture beside them">
 <p align="center"><sub>Dot Search</sub></p>
@@ -92,20 +87,6 @@ Besides Dotware's own moving dots, your wallpaper can be a **video** (or a movin
 <p align="center"><sub>A scene, a web page, a video, and the same video drawn in dots, with <b>Match my wallpaper</b> on.<br>
 From the Steam Workshop: <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=843532366">Aesthetic City</a>, <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1774958332">Ambient Waves</a> and
 <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2662985042">Nebula Sunset</a>. They belong to their makers and don't come with Dotware.</sub></p>
-
-- **As it is or in dots:** any of them can be redrawn in dots, in your accent colour or its own
-- **Your way:** contrast, saturation, warmth and blur, which part of a video plays, and the same loudness for all of them
-- **Wallpaper Engine:** the ones you've downloaded are listed for you. Those made for it follow your mouse and your music, and most of
-  their own settings work too
-- **Favourites:** shuffle through them after a set time or when a video ends, group them in playlists, or keep one for light mode and one for dark
-- **Each screen its own:** or the same on all of them
-- **Matching colours:** the accent can follow the wallpaper
-- **Easy on the battery:** they stop behind windows that cover them, behind the lock screen and while a game is full screen. On battery
-  they can stop too, or draw fewer frames
-- **Kept apart:** a web page or scene can only read its own folder, and a page gets the internet only if you allow it
-
-Videos need Qt Multimedia, and moving WebP pictures Qt's image formats. Web pages and scenes need Qt WebEngine (about 280 MB). The installer doesn't add them, but Dot Settings names
-the package if one is missing. There's more in the [guide](docs/USAGE.md#wallpaper).
 
 ## Screenshots
 
@@ -127,18 +108,6 @@ the package if one is missing. There's more in the [guide](docs/USAGE.md#wallpap
 
 </details>
 
-## Shortcuts
-
-| Keys | Does |
-|---|---|
-| Alt+Space | Dot Search |
-| Super+H | Dictation |
-| Super+T | Terminal |
-| Super+Alt+arrows | Jump to the window in that direction |
-| Super+Shift+T | Edit Tiles |
-
-The keyboard icon in the top bar lists the rest. The [guide](docs/USAGE.md) has tips for the bar, the boards and everything else.
-
 ## Uninstall
 
 Press **Remove…** in **Dot Settings** → **Updates**, or run:
@@ -150,7 +119,71 @@ bash ~/.local/share/framework-dots/uninstall.sh
 Then log out and back in. It shows what goes, what comes back and what stays before anything happens. Settings you've changed yourself
 since installing stay, and so do packages the extras installed (it lists them for you).
 
-## Troubleshooting
+## Learn more
+
+Click a line to open it. Tips for every part are in the [guide](docs/USAGE.md).
+
+<details>
+<summary><b>Everything it can do</b></summary>
+
+- **Look:** dotted icons, pointer, title bars, splash screen and fonts, in dark and light, in any accent colour
+- **Top bar:** app menu, workspaces, music, clock and weather, focus timer, battery, Wi-Fi, notifications, and Claude Code and Codex
+  usage
+- **Dock and launcher:** a floating dotted dock and a full-screen app launcher
+- **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser
+- **Moving wallpaper:** a black hole, swirl, dunes, jet, Game of Life or the weather. Most move with your music, with the song's lyrics
+  in time
+- **[Live wallpapers](#live-wallpapers):** your own videos and web pages, and your Wallpaper Engine ones, scenes included
+- **Windows:** they form from dots, dissolve, and pour into the dock, with an optional [glow](docs/USAGE.md#window-glow) around the one
+  you're using
+- **[Dot Search](docs/USAGE.md#dot-search):** apps, files and what's inside them, settings, bookmarks, maths, timers and more, with a
+  preview
+- **[Dictation](docs/USAGE.md#dictation):** talk anywhere and the words are typed for you, on your own computer
+- **Terminals and apps:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim, Kate, Firefox-based browsers and
+  more. It never replaces your own configs
+- **[Looks](docs/USAGE.md#looks):** save your whole setup under a name, switch with one click, or share it as a small file
+- **Dot Settings:** one window for all of it, with a Doctor that finds problems and a backup you can take to another computer
+- **[Updates](docs/USAGE.md#updates):** from Dot Settings, with a short look at what's new, and a way back to the version you had
+- **Framework Laptop 13 Pro:** clearer speakers, and the touchpad's click force and haptics
+
+</details>
+
+<details>
+<summary><b>More about live wallpapers</b></summary>
+
+- **As it is or in dots:** any of them can be redrawn in dots, in your accent colour or its own
+- **Your way:** contrast, saturation, warmth and blur, which part of a video plays, and the same loudness for all of them
+- **Wallpaper Engine:** the ones you've downloaded are listed for you. Those made for it follow your mouse and your music, and most of
+  their own settings work too
+- **Favourites:** shuffle through them after a set time or when a video ends, group them in playlists, or keep one for light mode and one for dark
+- **Each screen its own:** or the same on all of them
+- **Matching colours:** the accent can follow the wallpaper
+- **Easy on the battery:** they stop behind windows that cover them, behind the lock screen and while a game is full screen. On battery
+  they can stop too, or draw fewer frames
+- **Kept apart:** a web page or scene can only read its own folder, and a page gets the internet only if you allow it
+
+Videos need Qt Multimedia, and moving WebP pictures Qt's image formats. Web pages and scenes need Qt WebEngine (about 280 MB). The installer doesn't add them, but Dot Settings names
+the package if one is missing. There's more in the [guide](docs/USAGE.md#wallpaper).
+
+</details>
+
+<details>
+<summary><b>Keyboard shortcuts</b></summary>
+
+| Keys | Does |
+|---|---|
+| Alt+Space | Dot Search |
+| Super+H | Dictation |
+| Super+T | Terminal |
+| Super+Alt+arrows | Jump to the window in that direction |
+| Super+Shift+T | Edit Tiles |
+
+The keyboard icon in the top bar lists the rest. The [guide](docs/USAGE.md) has tips for the bar, the boards and everything else.
+
+</details>
+
+<details>
+<summary><b>Something isn't working</b></summary>
 
 | Problem | Try this |
 |---|---|
@@ -163,20 +196,19 @@ since installing stay, and so do packages the extras installed (it lists them fo
 
 Still stuck? In **Dot Settings** → **Doctor**, press **Report a problem**: it fills in a bug report for you to read before anything is posted. Or press **Copy report**, then [open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose).
 
-## FAQ
+</details>
 
-### Will it work on my computer?
+<details>
+<summary><b>More ways to install</b></summary>
 
-Search the app menu for **About this System** and look at **KDE Plasma Version**: it has to be 6.
+- **In the terminal instead:** add `-s -- --text` to the end of the command.
+- **Same setup on another computer:** press **Copy my setup** on the installer's last page, or **Copy command** in **Dot Settings** →
+  **Updates**.
 
-| Distro | Works? |
-|---|---|
-| CachyOS | Yes: made and used on it |
-| NixOS, Fedora KDE, Bazzite, openSUSE Tumbleweed, Kubuntu 26.04, Debian 13 | Yes: tried on each in a virtual machine. A few extras are missing on some: [what's different](docs/USAGE.md#on-your-distro) |
-| Arch, EndeavourOS, Manjaro, Garuda, KDE neon | Should work |
-| Debian 12, Ubuntu/Kubuntu 24.04 | No: still Plasma 5 |
+</details>
 
-**Real computers it runs on:**
+<details>
+<summary><b>Which computers has it been tried on?</b></summary>
 
 - **Intel graphics:** a Framework Laptop 13 Pro (Intel Arc, 2880x1920 at 200%) with Plasma 6.8.4 on Wayland. Dotware is made and tested on this one.
 - **AMD graphics:** a Radeon RX 570 (4 GB), with an Intel Core i3-7100 and 24 GB of memory, on NixOS with Plasma 6.8.4 on Wayland. Used every
@@ -185,11 +217,13 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 
 The virtual machines had Plasma 6.3 to 6.8. Window animations were tried on some of them, with the Framework's Intel graphics.
 
+</details>
+
 <details>
 <summary><b>What does it change?</b></summary>
 
 KDE's colours, icons, pointer, fonts, title bars, animations, splash screen, volume pop-up, some Dolphin settings, and four
-shortcuts (all in the table above except Super+Alt+arrows). Everything goes in your home folder. The only system changes are the extras you
+shortcuts (all in **Keyboard shortcuts** above except Super+Alt+arrows). Everything goes in your home folder. The only system changes are the extras you
 tick. The lock and login screens are left alone.
 
 </details>

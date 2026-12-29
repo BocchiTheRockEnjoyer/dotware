@@ -628,7 +628,8 @@ QQC2.ApplicationWindow {
         property int b: 0
         readonly property var view: preview.status === Loader.Ready && !preview.item.broken ? preview.item : null
         readonly property int length: view ? view.duration : 0
-        readonly property string wrong: startAt.text.trim() !== "" && app.clockRead(startAt.text) < 0 || endAt.text.trim() !== "" && app.clockRead(endAt.text) < 0 ? "Write a time as minutes:seconds, such as 1:30."
+        readonly property string wrong: view && view.unknown ? "This video doesn't say how long it is, so a part can't be chosen."
+            : startAt.text.trim() !== "" && app.clockRead(startAt.text) < 0 || endAt.text.trim() !== "" && app.clockRead(endAt.text) < 0 ? "Write a time as minutes:seconds, such as 1:30."
             : b > 0 && b < a + 1000 ? "The end has to be at least a second after the start."
             : length > 0 && a > Math.max(0, length - 1000) ? "The start has to be at least a second before the video ends." : ""
         function start() {
@@ -1873,7 +1874,6 @@ QQC2.ApplicationWindow {
                                 text: app.s["wp.VideoError"] === "missing" ? "That file isn't there any more, so the dots are showing. It comes back by itself if the file does."
                                     : app.webPage || app.moving ? "This " + app.filmName + " can't be shown, so the dots are showing. Try another one."
                                     : app.xMissing.indexOf("mp4") >= 0 ? "This video can't be played, so the dots are showing. Your distro leaves out what MP4 videos need: Updates, Extras adds it."
-                                    : Number(app.s["wp.VideoFrom"] || 0) > 0 || Number(app.s["wp.VideoTo"] || 0) > 0 ? "This video can't be played, so the dots are showing. Try the whole video instead of a part of it (Part to play), or a WebM version."
                                     : "This video can't be played, so the dots are showing. The file may be damaged or have only sound, or your system can't decode it: a WebM version may work."
                             }
                             RowLayout {

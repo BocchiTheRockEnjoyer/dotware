@@ -23,8 +23,8 @@ Item {
     property color bars: "black"
     readonly property bool failed: broken || !!(current && current.failed)
     property bool broken: false          // the new video couldn't be opened
-    property url frozen                  // one that opened but stood still (VideoPlayer.qml): not tried again and again
     readonly property bool ready: !!current && !current.firstFrame
+    readonly property bool endless: !!(current && current.endless)      // it never says ending()
     // A video is heavy, so there are never more than these three, however fast they're changed
     property var pending: null           // still loading
     property var current: null           // on top
@@ -38,7 +38,6 @@ Item {
         p.sound = Qt.binding(() => root.sound); p.volume = Qt.binding(() => root.volume); p.level = Qt.binding(() => root.level); p.hushed = Qt.binding(() => root.hushed)
         p.rate = Qt.binding(() => root.rate); p.shouldPlay = Qt.binding(() => root.shouldPlay)
         p.fit = Qt.binding(() => root.fit); p.keep = Qt.binding(() => root.keep); p.bars = Qt.binding(() => root.bars)
-        if (p.stuckChanged) p.stuckChanged.connect(() => root.frozen = p.file)
         p.ending.connect(() => { if (p === root.current) root.ending() })
         return p
     }
@@ -47,10 +46,7 @@ Item {
     onFileChanged: Qt.callLater(load)
     onFromChanged: Qt.callLater(part)
     onToChanged: Qt.callLater(part)
-    function part() {
-        if (String(frozen) !== "" && frozen === file) { frozen = ""; retry(); return }       // another part may play
-        [current, pending].forEach(p => { if (p && p.file === file) { p.from = from; p.to = to } })
-    }
+    function part() { [current, pending].forEach(p => { if (p && p.file === file) { p.from = from; p.to = to } }) }
     // the file may be back: a drive that wasn't ready at login, say
     function retry() { fade.stop(); dropOld(); if (current) { current.destroy(); current = null } load() }
     function dropOld() { if (old) old.destroy(); old = null }
@@ -58,7 +54,6 @@ Item {
         if (pending) { pending.loadingChanged.disconnect(whenLoaded); pending.destroy(); pending = null }
         broken = false
         if (String(file) === "" || (current && current.file === file)) return
-        if (file === frozen) { broken = true; return }
         pending = make()
         if (!pending) { broken = true; return }
         pending.loadingChanged.connect(whenLoaded)

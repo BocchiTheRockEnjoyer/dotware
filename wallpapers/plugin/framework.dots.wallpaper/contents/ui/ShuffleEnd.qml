@@ -14,7 +14,7 @@ Item {
     property double played: 0            // ms, up to the last pause
     property double since: 0             // playing since then
     readonly property int need: minimum * 60000
-    function restart() { played = 0; since = playing ? Date.now() : 0; if (timer.running) timer.restart() }
+    function restart() { played = 0; since = playing ? Date.now() : 0; if (playing && endless) timer.restart() }      // (its own running is already off when it has just gone off)
     onPlayingChanged: { if (playing) since = Date.now(); else if (since) { played += Date.now() - since; since = 0 } }
     onFileChanged: restart()
     Component.onCompleted: restart()

@@ -32,38 +32,46 @@ Item {
     property int from: 0                 // ms: the part that plays (0: the very start, the very end)
     property int to: 0
     signal ending()                      // once a round, a moment before the end (for shuffle)
+    readonly property bool endless: !firstFrame && player.duration <= 0      // the file doesn't say how long it is
     // whatever makes no sense is left out: a start under a second before the end, or an end under a second after the start
-    readonly property int begin: from > 0 && player.seekable && from <= player.duration - 1000 ? from : 0
-    readonly property int stop: to >= begin + 1000 && to < player.duration ? to : player.duration
+    readonly property int begin: !afresh && from > 0 && player.seekable && from <= player.duration - 1000 ? from : 0
+    readonly property int stop: !afresh && to >= begin + 1000 && to < player.duration ? to : player.duration
     readonly property bool trimmed: begin > 0 || stop < player.duration
     property bool nearing: false
     // also while paused, when no positions come in
     onBeginChanged: if (player.position < begin) player.position = begin
     onStopChanged: if (trimmed && player.position >= stop) player.position = begin
-    // Playing, but the picture stands still: openSUSE's own H.264 decoder can lose its way whenever a video jumps back. A whole
-    // video is then started afresh at every end, which that decoder can do; if it stands still again, or only a part plays, it has failed.
-    // (One look every 1.5 s, not one for every frame. Videos made of a few still pictures are left alone.)
+    // openSUSE's own H.264 decoder loses its way when a video jumps back: the picture stands still. So for a
+    // moment after each jump back this looks whether a new picture comes. If none does, the video is played whole and started afresh
+    // at every end, which that decoder can do. (One that also stood still at its very start is just a still picture there.)
     property bool afresh: false
-    property bool stuck: false
+    property bool stillStart: false
+    property bool opening: true
     property bool moved: false
-    property int still: 0
-    Connections { target: videoOutput.videoSink; enabled: !root.moved; function onVideoFrameChanged() { root.moved = true } }
+    property real lastAt: 0
+    readonly property real slow: 1 / Math.max(0.25, Math.min(1, rate))
+    onFromChanged: afresh = false        // another part may do
+    onToChanged: afresh = false
+    function watch() {
+        look.stop()
+        if (!afresh && shouldPlay && /^H\.?264/.test(player.metaData.stringValue(MediaMetaData.VideoCodec))) settled.restart()
+    }
+    Timer { id: settled; interval: 600 * root.slow; onTriggered: { root.moved = false; look.restart() } }       // (pictures from before the jump still come in)
     Timer {
-        interval: 1500 / Math.max(0.25, Math.min(1, root.rate)); repeat: true
-        running: root.shouldPlay && !root.firstFrame && !root.stuck && player.playbackState === MediaPlayer.PlayingState
-                 && Number(player.metaData.value(MediaMetaData.VideoFrameRate)) >= 5
-        onRunningChanged: { root.still = 0; root.moved = false }
+        id: look
+        interval: Math.min(2500, Math.max(500, (root.stop - root.begin) * 0.5)) * root.slow
         onTriggered: {
-            root.still = root.moved ? 0 : root.still + 1; root.moved = false
-            if (root.still < 2) return
-            root.still = 0
-            if (root.afresh || root.trimmed) { root.stuck = true; return }
-            root.afresh = true
+            var first = root.opening; root.opening = false
+            if (root.moved || !root.shouldPlay) return
+            if (first && root.begin === 0) { root.stillStart = true; return }
+            if (root.stillStart && root.begin === 0) return
             if (videoOutput.endOfStreamPolicy !== undefined) videoOutput.endOfStreamPolicy = VideoOutput.KeepLastFrame     // (Qt 6.9) no blink between two rounds
+            root.afresh = true
             player.stop(); player.play()
         }
     }
-    readonly property bool failed: stuck || player.error !== MediaPlayer.NoError || player.mediaStatus === MediaPlayer.InvalidMedia
+    Connections { target: videoOutput.videoSink; enabled: look.running && !root.moved; function onVideoFrameChanged() { root.moved = true } }
+    readonly property bool failed: player.error !== MediaPlayer.NoError || player.mediaStatus === MediaPlayer.InvalidMedia
                                    || (player.mediaStatus >= MediaPlayer.LoadedMedia && !player.hasVideo)       // only sound
     // the sound comes in and goes out gently, at both ends of the part and with the fade between two videos
     readonly property int edge: Math.min(3000, (stop - begin) / 3)
@@ -76,7 +84,7 @@ Item {
     }
 
     function updatePlaybackState() { if (shouldPlay) player.play(); else player.pause() }
-    onShouldPlayChanged: if (!firstFrame) updatePlaybackState()
+    onShouldPlayChanged: { if (!shouldPlay) { settled.stop(); look.stop() } if (!firstFrame) updatePlaybackState() }
 
     clip: true
     Rectangle { anchors.fill: parent; color: root.bars; visible: root.fit === "fit" }
@@ -105,11 +113,13 @@ Item {
         // without this the next video may still play when paused
         onMediaStatusChanged: {
             if (mediaStatus === MediaPlayer.BufferedMedia && root.firstFrame) play()
-            else if (mediaStatus === MediaPlayer.EndOfMedia && root.afresh && root.shouldPlay) { if (root.begin > 0) player.position = root.begin; play() }
+            else if (mediaStatus === MediaPlayer.EndOfMedia && root.afresh && root.shouldPlay) play()
         }
         // always show the first frame, even when it starts out paused
         onPositionChanged: at => {
-            if (root.firstFrame && at > root.begin) { root.firstFrame = false; settle.start() }
+            if (root.firstFrame && at > root.begin) { root.firstFrame = false; settle.start(); root.watch() }
+            if (at < root.lastAt - 300) root.watch()
+            root.lastAt = at
             var rate = playbackRate
             // back to the part's start just before its end; before the file's own end, so that it never starts over from 0
             if (root.trimmed && (at >= root.stop - (root.stop < duration ? 25 * rate : 50 + 100 * rate) || at < root.begin - 500)) { player.position = root.begin; return }

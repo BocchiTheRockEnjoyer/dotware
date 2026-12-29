@@ -18,6 +18,7 @@ Item {
     readonly property int cost: web && film.item ? film.item.cost : -1
     readonly property bool blank: web && !!film.item && film.item.blank
     readonly property bool seen: web && !!film.item && film.item.seen
+    readonly property bool endless: !!film.item && !!film.item.endless
     readonly property bool ready: !!film.item && film.item.ready      // there's a picture (for the change from another one)
     readonly property bool trying: web && !!film.item && film.item.trying
     property url file

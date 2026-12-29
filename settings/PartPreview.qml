@@ -9,6 +9,7 @@ Item {
     readonly property int position: player.position
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool broken: player.error !== MediaPlayer.NoError
+    readonly property bool unknown: player.mediaStatus >= MediaPlayer.LoadedMedia && player.mediaStatus < MediaPlayer.InvalidMedia && player.duration <= 0
     function seek(ms) { player.position = ms }
     function toggle() { if (playing) player.pause(); else player.play() }
     VideoOutput { id: picture; anchors.fill: parent }
