@@ -183,7 +183,7 @@ QQC2.ApplicationWindow {
         xState = "installing"; xMsg = ""
         run(tool + " extras install " + items.join(" "), (code, out, err) => {
             xState = code === 0 ? "done" : "error"
-            xMsg = code === 0 ? (out.indexOf("Restart the computer") >= 0 ? "Restart the computer to finish." : "Done.") : (err.trim() || "That didn't work.")
+            xMsg = code === 0 ? (out.indexOf("Restart the computer") >= 0 ? "Restart the computer to finish." : "The extras are in.") : (err.trim() || "That didn't work.")
             checkExtras(); refresh()
         })
     }
