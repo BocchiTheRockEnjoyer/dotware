@@ -123,7 +123,7 @@ done
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$here/common.sh"      # what this shares with uninstall.sh
 v="${KDE_SESSION_VERSION:-}"
-[ -n "$v" ] || v="$(QT_QPA_PLATFORM=offscreen plasmashell --version 2>/dev/null | sed -n 's/[^0-9]*\([0-9]*\).*/\1/p' | head -1 || true)"
+[ -n "$v" ] || v="$(plasma_version || true)"; v="${v%%.*}"
 if [ -z "${FD_TEST:-}" ] && [ "$v" != 6 ]; then
   echo "This needs KDE Plasma 6${v:+, and this looks like Plasma $v}. Nothing was changed."; exit 1
 fi
@@ -373,7 +373,7 @@ fi
 # ---- a look at the computer first ----
 # what could get in the way: "ok", "warn" or "stop" (it can't be installed like this), what it is, and what that means
 free="${FD_FREE:-$(df -Pk "$HOME" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }')}"
-pv="$(QT_QPA_PLATFORM=offscreen plasmashell --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1 || true)"
+pv="$(plasma_version || true)"
 online() { [ -z "${FD_OFFLINE:-}" ] && { [ -n "${FD_COMMIT:-}" ] || curl -fsS --max-time 4 -o /dev/null https://github.com 2>/dev/null; }; }
 check() { printf '%s\t%s\t%s\n' "$1" "$2" "$3"; }
 checks="$(
