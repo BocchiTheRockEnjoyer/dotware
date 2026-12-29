@@ -370,6 +370,10 @@ if [ -z "${FD_TEST:-}" ]; then
   )"
 fi
 
+# icons on the desktop: the boards go under them
+d="$(xdg-user-dir DESKTOP 2>/dev/null || true)"; [ -n "$d" ] && [ "$d" != "$HOME" ] || d="$HOME/Desktop"
+deskicons=n; [ -z "$(ls "$d" 2>/dev/null | head -1)" ] || deskicons=y
+
 # ---- a look at the computer first ----
 # what could get in the way: "ok", "warn" or "stop" (it can't be installed like this), what it is, and what that means
 free="${FD_FREE:-$(df -Pk "$HOME" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }')}"
@@ -492,7 +496,7 @@ window() {      # shows the choices and reads the answer into them; fails if the
   section() { :; }; note() { :; }
   choices
   # your system's logo, for the picture: its lines end in \037
-  printf 'info.%s\t%s\n' osname "$(. /etc/os-release 2>/dev/null; echo "${NAME:-Linux}")" oslogo "$(fastfetch -c none -s none --logo-type builtin --pipe 2>/dev/null | head -40 | tr '\n\t' '\037 ' || true)" browsers "$browsers" chromium "$cbrowsers" bar "$has_bar" dock "$has_dock" boards "$has_boards" autosun "$(ls -d /usr/lib/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib64/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib/*-linux-gnu/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so 2>/dev/null | wc -l)" inbar "$(grep -o 'b-[a-z]*' <<< "$there" | sed 's/b-//' | paste -sd, - || true)" others "$others" oldwidgets "$nold" screens "$screens" panels "$shapes" barbottom "$(grep -c ' barbottom' <<< "$there" || true)" dockat "$(grep -o 'dockat:[a-z]*' <<< "$there" | head -1 | cut -d: -f2 || true)" programs "$here_now" fresh "$([ -d "$state/original" ] && echo n || echo y)" >> "$gdir/choices"
+  printf 'info.%s\t%s\n' icons "$deskicons" osname "$(. /etc/os-release 2>/dev/null; echo "${NAME:-Linux}")" oslogo "$(fastfetch -c none -s none --logo-type builtin --pipe 2>/dev/null | head -40 | tr '\n\t' '\037 ' || true)" browsers "$browsers" chromium "$cbrowsers" bar "$has_bar" dock "$has_dock" boards "$has_boards" autosun "$(ls -d /usr/lib/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib64/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so /usr/lib/*-linux-gnu/qt6/plugins/kf6/kded/lookandfeelautoswitcher.so 2>/dev/null | wc -l)" inbar "$(grep -o 'b-[a-z]*' <<< "$there" | sed 's/b-//' | paste -sd, - || true)" others "$others" oldwidgets "$nold" screens "$screens" panels "$shapes" barbottom "$(grep -c ' barbottom' <<< "$there" || true)" dockat "$(grep -o 'dockat:[a-z]*' <<< "$there" | head -1 | cut -d: -f2 || true)" programs "$here_now" fresh "$([ -d "$state/original" ] && echo n || echo y)" >> "$gdir/choices"
   { sed 's/^/app\t/' <<< "$apps"; sed 's/^/key\t/' <<< "$shorts"; } | grep -P '^\w+\t.' >> "$gdir/choices" || true
   { sed 's/^/check\t/' <<< "$checks"; [ -z "$news" ] || sed 's/^/news\t/' <<< "$news"; } >> "$gdir/choices"
   window_open "$qml" || return 1
@@ -1063,7 +1067,7 @@ if [ "$ready" = 1 ]; then
   sleep 4
   if [ -n "$parts" ]; then
     yn() { if [ "$1" = y ]; then echo true; else echo false; fi; }
-    out="$(plasma "var want = { at: \"$barat\", screen: $((screen - 1)), gone: [$([ "$oldpanel" = none ] || sed 's/[a-z]*/"&"/g' <<< "$oldpanel")], apps: [$([ "$dockapps" = none ] || sed 's/[^,]\{1,\}/"&"/g' <<< "$dockapps")], bar: $(yn "$bar"), dock: $(yn "$dock"), inbar: [$([ "$inbar" = none ] || sed 's/[a-z]*/"&"/g' <<< "$inbar")], boards: [$([ "$boards" = none ] || sed 's/[a-z]*/"&"/g' <<< "$boards")] };
+    out="$(plasma "var want = { at: \"$barat\", screen: $((screen - 1)), gone: [$([ "$oldpanel" = none ] || sed 's/[a-z]*/"&"/g' <<< "$oldpanel")], apps: [$([ "$dockapps" = none ] || sed 's/[^,]\{1,\}/"&"/g' <<< "$dockapps")], bar: $(yn "$bar"), dock: $(yn "$dock"), icons: $(yn "$deskicons"), inbar: [$([ "$inbar" = none ] || sed 's/[a-z]*/"&"/g' <<< "$inbar")], boards: [$([ "$boards" = none ] || sed 's/[a-z]*/"&"/g' <<< "$boards")] };
 $(cat "$here/installer/place.js")
 $(cat "$here/layout.js")" || true)"
     ids="$(sed -n 's/.*FDIDS \(ok[0-9 ]*\)\..*/\1/p' <<< "$out")" spots="$(sed -n 's/.*FDSPOTS \([0-9.,:= ]*\) END.*/\1/p' <<< "$out")"

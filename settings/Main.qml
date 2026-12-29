@@ -1822,6 +1822,16 @@ QQC2.ApplicationWindow {
                                         fillMode: Image.PreserveAspectCrop; asynchronous: true; clip: true
                                         Accessible.role: Accessible.Graphic; Accessible.name: "Preview of the wallpaper"
                                     }
+                                    Loader {      // with your colour settings, drawn by the wallpaper's own part
+                                        anchors.fill: parent; active: shot.status === Image.Ready && tints.changed.some(r => r[6])
+                                        source: "../../plasma/wallpapers/framework.dots.wallpaper/contents/ui/Colour.qml"
+                                        function of(key, plain) { var r = tints.knobs.find(k => k[1] === key); return r[6] && app.s[key] !== undefined ? Number(app.s[key]) : plain }
+                                        onLoaded: {
+                                            item.film = shot; item.dpr = Qt.binding(() => Screen.devicePixelRatio)
+                                            item.contrast = Qt.binding(() => of("wp.Contrast", 100) / 100); item.saturation = Qt.binding(() => of("wp.Saturation", 100) / 100)
+                                            item.warmth = Qt.binding(() => of("wp.Warmth", 0) / 100); item.soft = Qt.binding(() => 0.0002 * of("wp.Blur", 0))
+                                        }
+                                    }
                                     // no picture of its own: a still in dots, in your accent colour
                                     LookPicture {
                                         anchors.fill: parent; visible: shot.status !== Image.Ready
@@ -1863,7 +1873,7 @@ QQC2.ApplicationWindow {
                                 text: app.s["wp.VideoError"] === "missing" ? "That file isn't there any more, so the dots are showing. It comes back by itself if the file does."
                                     : app.webPage || app.moving ? "This " + app.filmName + " can't be shown, so the dots are showing. Try another one."
                                     : app.xMissing.indexOf("mp4") >= 0 ? "This video can't be played, so the dots are showing. Your distro leaves out what MP4 videos need: Updates, Extras adds it."
-                                    : "This video can't be played, so the dots are showing. The file may be damaged, or have only sound. Try another one."
+                                    : "This video can't be played, so the dots are showing. The file may be damaged or have only sound, or your system can't decode it: a WebM version may work."
                             }
                             RowLayout {
                                 visible: app.film && app.s.paused === "on" && !app.s["wp.VideoError"]; Layout.fillWidth: true; spacing: Kirigami.Units.largeSpacing

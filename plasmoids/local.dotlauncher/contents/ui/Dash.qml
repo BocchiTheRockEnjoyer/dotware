@@ -140,9 +140,9 @@ Kicker.DashboardWindow {
             GridView {
                 id: grid
                 readonly property int cols: Math.max(3, Math.min(9, Math.floor(view.width * 0.84 / 140)))
-                readonly property int rowsShown: Math.max(1, Math.floor(height / cellHeight))
-                anchors { top: pills.bottom; topMargin: 26; bottom: power.top; bottomMargin: 20; horizontalCenter: parent.horizontalCenter }
-                width: cols * cellWidth
+                readonly property int rowsShown: Math.max(1, Math.floor((power.y - 20 - pills.y - pills.height - 26) / cellHeight))      // whole rows only
+                anchors { top: pills.bottom; topMargin: 26; horizontalCenter: parent.horizontalCenter }
+                width: cols * cellWidth; height: rowsShown * cellHeight
                 cellWidth: 140; cellHeight: 138
                 clip: true; cacheBuffer: 600
                 boundsBehavior: Flickable.StopAtBounds

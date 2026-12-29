@@ -106,12 +106,13 @@ PlasmoidItem {
 
         // The cores, asked once: which threads share a core, and which cores are the efficient ones. Then a load for each thread.
         property var cores: []
+        property bool coresGone: false      // they keep their place until it's known that there are none: Plasma may not let an open pop-up grow
         property var loads: ({})
         property int tick: 0
         P5Support.DataSource {
             engine: "executable"
             connectedSources: view.live && !view.cores.length ? [Cores.ask] : []
-            onNewData: (src, d) => { var l = Cores.parse(d.stdout); if (l.length) view.cores = l }
+            onNewData: (src, d) => { var l = Cores.parse(d.stdout); if (l.length) view.cores = l; view.coresGone = !l.length }
         }
         Instantiator {
             model: view.cores.reduce((all, c) => all.concat(c.threads), [])
@@ -219,7 +220,7 @@ PlasmoidItem {
                     }
                 }
                 Box {
-                    visible: view.conf.showCores && view.cores.length > 0
+                    visible: view.conf.showCores && !view.coresGone
                     Layout.preferredWidth: view.wide; implicitHeight: 66
                     Small { text: "Cores"; x: 12; y: 8 }
                     Small { text: view.ghz; anchors { right: parent.right; rightMargin: 12 } y: 8 }
@@ -281,7 +282,7 @@ PlasmoidItem {
                         Small { text: view.ghz; visible: text !== ""; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
                     }
                 }
-                Columns { visible: view.conf.showCores && view.cores.length > 0; rows: 14; pitch: 7.4; Layout.preferredWidth: view.wide; values: view.columns; warn: root.warn }
+                Columns { visible: view.conf.showCores && !view.coresGone; rows: 14; pitch: 7.4; Layout.preferredWidth: view.wide; values: view.columns; warn: root.warn }
                 Row {
                     visible: view.meters.length > 0
                     spacing: 6

@@ -560,7 +560,7 @@ Window {
         readonly property alias dots: live
         readonly property bool moving: live.status === Loader.Ready && live.opacity === 1
         property bool run: true
-        readonly property var spots: Place.place(app.boards, w - aside("left") - aside("right"), h)
+        readonly property var spots: Place.place(app.boards, w - aside("left") - aside("right"), h, app.info.icons === "y")
         function aside(e) { return (app.dockSide === e && app.has("dock") ? 76 : 0) + (app.edgeTaken(e) ? 60 : 0) }
         // by the sun: day and night take turns
         property bool day: false

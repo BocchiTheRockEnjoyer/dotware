@@ -31,7 +31,7 @@ ids.push(d.id);
 var desk = (typeof desktopForScreen === "function" && desktopForScreen(want.screen)) || desktops()[0];
 if (desk && want.boards.length) { desk.currentConfigGroup = ["Wallpaper", "framework.dots.wallpaper", "General"]; desk.writeConfig("LyricsPlace", "beside")     // clear of these boards
   // (Plasma counts from the edge of a panel on the left)
-  var g = screenGeometry(desk.screen), at = place(want.boards, (g && g.width || 1440) - sides, g && g.height || 900);
+  var g = screenGeometry(desk.screen), at = place(want.boards, (g && g.width || 1440) - sides, g && g.height || 900, want.icons);
   want.boards.forEach(function(n) { var b = at[n]; var w = desk.addWidget("local." + ({ clock: "dotboard", music: "dotmedia" }[n] || "dot" + n), b[0], b[1], b[2], b[3]);
     // Plasma makes a new widget its full size whatever we say, so where they have to be smaller the installer sets it afterwards
     if (b[2] < SIZES[n][0]) spots.push("=" + desk.id + "." + w.id + ":" + [b[0], b[1], b[2], b[3]].join(",")) });
