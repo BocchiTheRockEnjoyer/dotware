@@ -178,7 +178,7 @@ if [ -z "${FD_TEST:-}" ]; then
   sleep 2
   case "$(plasma 'print("FDN" + panels().length + ".")' || true)" in *FDN0.*) plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null; echo "Added KDE's standard panel, because there was no other one."; sleep 2 ;; esac
   # (one by one: a name that isn't there makes systemctl leave the others running)
-  for u in framework-dots-mode.path framework-dots-mode.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service framework-dots-wallaccent.path framework-dots-wallaccent.service framework-dots-looks.timer framework-dots-shuffle.timer; do
+  for u in framework-dots-mode.path framework-dots-mode.service framework-dots-dictate.service framework-dots-beat.socket framework-dots-beat.service framework-dots-wallaccent.path framework-dots-wallaccent.service framework-dots-looks.timer framework-dots-shuffle.timer framework-dots-ydotoold.service; do
     systemctl --user disable --now "$u" >/dev/null 2>&1; done
   busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-dictate dictate >/dev/null 2>&1 || true
   if [ -e "$S/applications/framework-dots-next-wallpaper.desktop" ]; then busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss framework-dots-next-wallpaper.desktop _launch >/dev/null 2>&1 || true; fi
