@@ -20,8 +20,9 @@ PlasmoidItem {
     readonly property var mic: ["....###....", "...#...#...", "...#...#...", "...#...#...", "...#...#...", "...#...#...", ".#..###..#.", "..#.....#..", "...#####...", ".....#.....", "...#####..."]
 
     function call(member, done, args) {
-        DBus.SessionBus.asyncCall({ service: "org.frameworkdots.Dictate", path: "/Dictate", iface: "org.frameworkdots.Dictate", member: member, arguments: args || [] },
-                                  done || (() => {}), () => { root.phase = "off" })
+        // (handing asyncCall the two functions is newer than Plasma 6.3)
+        const reply = DBus.SessionBus.asyncCall({ service: "org.frameworkdots.Dictate", path: "/Dictate", iface: "org.frameworkdots.Dictate", member: member, arguments: args || [] })
+        reply.finished.connect(() => { if (reply.isError) root.phase = "off"; else if (done) done(reply); reply.destroy() })
     }
     Timer {
         interval: root.phase === "listening" ? 70 : root.phase === "working" ? 120 : 1000

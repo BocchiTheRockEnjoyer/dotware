@@ -249,7 +249,7 @@ PY
   local errs count pid since
   pid="$(pgrep -u "$(id -u)" -xo "$shell_re")"; since="$(stat -c %Y "/proc/$pid" 2>/dev/null)"
   errs="$(journalctl --user --since "@${since:-0}" -b --no-pager -o cat 2>/dev/null \
-    | grep -E "$S/(plasma/(plasmoids|wallpapers)|kwin/(effects|scripts))/(local\.|framework)[^/]*/.*(Error|error)" \
+    | grep -E "$S/(plasma/(plasmoids|wallpapers)|kwin/(effects|scripts))/(local\.|framework)[^/]*/.*(Error|error)|error when loading applet \"local\." \
     | sed -E "s#^.*$S/(plasma/(plasmoids|wallpapers)|kwin/(effects|scripts))/##" | sort | uniq -c | sort -rn)"
   count="$(awk '{n += $1} END {print n + 0}' <<< "$errs")"
   if [ "$count" -eq 0 ]; then say ok "Errors" "None from Dotware since Plasma started"

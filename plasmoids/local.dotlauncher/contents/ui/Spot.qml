@@ -924,13 +924,14 @@ Kicker.DashboardWindow {
     function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
 
     onKeyEscapePressed: big ? lookSmall() : held ? letGo() : input.text !== "" ? input.clear() : done()
-    onActiveChanged: if (!active && visible) done()
     onMostRecentChanged: Qt.callLater(rebuild)
     onVisibleChanged: if (visible) { looks = null; if (owner.cfg.searchWalls) readFavWalls(); reelAt = -1; reel = []; hurry = false; note = ""; pinList.connectSource(pinList.cmd()); held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
 
     mainItem: MouseArea {
         id: page
         anchors.fill: parent
+        readonly property bool inFront: Window.active        // (the window's own onActiveChanged is newer than Plasma 6.3)
+        onInFrontChanged: if (!inFront && spot.visible) spot.done()
         LayoutMirroring.enabled: false; LayoutMirroring.childrenInherit: true      // the same way round in every language: only some of it would flip
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
@@ -950,8 +951,8 @@ Kicker.DashboardWindow {
             // KRunner's own engines (an empty list would mean none)
             runners: ["krunner_services", "windows", "browsertabs", "krunner_systemsettings", "krunner_sessions", "krunner_powerdevil", "calculator", "unitconverter", "krunner_placesrunner", "baloosearch", "locations", "krunner_webshortcuts"]
             onCountChanged: Qt.callLater(spot.rebuild)
-            onQueryingChanged: Qt.callLater(spot.rebuild)
         }
+        Connections { target: runner; ignoreUnknownSignals: true; function onQueryingChanged() { Qt.callLater(spot.rebuild) } }     // (newer than Plasma 6.3)
         // the results of every search engine, read through delegates (the models' roles aren't reachable from script)
         Instantiator {
             id: groups

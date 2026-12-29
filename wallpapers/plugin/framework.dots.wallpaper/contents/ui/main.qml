@@ -203,7 +203,7 @@ WallpaperItem {
     Timer { interval: 600000; running: root.video; onTriggered: again.tries = 0 }
     readonly property string showing: thing(now)
     onShowingChanged: again.tries = 0
-    Loader { id: lock; source: "Lock.qml" }        // always: a video can start while the screen is locked
+    Loader { id: lock; source: "Lock.qml"; onStatusChanged: if (status === Loader.Error && String(source).endsWith("/Lock.qml")) source = "LockAsk.qml" }        // always: a video can start while the screen is locked
     Item {
     id: stage            // the wallpaper itself, without the lyrics: what a still is taken of
     anchors.fill: parent
