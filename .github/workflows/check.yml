@@ -52,6 +52,6 @@ jobs:
       - name: Load the extras' file in a NixOS configuration
         run: |
           touch /tmp/NIXOS
-          FD_NIXOS=/tmp/NIXOS bash system-extras.sh --nix dictation typing fan glass titlebars charge touchpad speakers fastfetch web > /tmp/dotware.nix
+          FD_NIXOS=/tmp/NIXOS bash system-extras.sh --nix dictation typing fan glass titlebars charge touchpad speakers fastfetch web beat > /tmp/dotware.nix
           cat /tmp/dotware.nix
           docker run --rm -v "$PWD:/src:ro" -v /tmp/dotware.nix:/dotware.nix:ro nixos/nix:latest sh /src/sources/nixos.sh /dotware.nix

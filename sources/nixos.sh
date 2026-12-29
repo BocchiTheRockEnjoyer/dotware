@@ -31,6 +31,7 @@ there ydotool 'bin/ydotoold$'
 there wl-clipboard 'bin/wl-copy$'
 there easyeffects 'bin/easyeffects$'
 there kdePackages.qtwebengine 'lib/qt-6/qml/QtWebEngine/qmldir$'
+there kdePackages.qtwebsockets 'lib/qt-6/qml/QtWebSockets/qmldir$'
 there ffmpeg 'bin/ffprobe$'
 there fastfetch 'bin/fastfetch$'
 echo "All good."
