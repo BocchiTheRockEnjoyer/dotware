@@ -13,6 +13,7 @@ KWin.TabBoxSwitcher {
     Instantiator { id: instantiator; active: tabBox.visible; delegate: Cards { } }
 
     component Cards: PlasmaCore.Dialog {
+        id: cards
         property alias currentIndex: grid.currentIndex
         location: PlasmaCore.Types.Floating
         visible: tabBox.visible
@@ -85,6 +86,8 @@ KWin.TabBoxSwitcher {
                     Repeater { model: Math.min(40, grid.count); Rectangle { required property int index; width: 7; height: 7; radius: 3.5; color: index === grid.currentIndex ? Kirigami.Theme.highlightColor : box.ink; opacity: index === grid.currentIndex ? 1 : 0.22 } }
                 }
             }
+            // otherwise Qt may abort on a graphics reset (Plasma 6.3 doesn't have this signal here, so it mustn't be asked for outright)
+            Connections { target: cards; ignoreUnknownSignals: true; function onSceneGraphError() { } }
             Connections { target: tabBox; function onCurrentIndexChanged() { grid.currentIndex = tabBox.currentIndex } }
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Up) grid.moveCurrentIndexUp()
@@ -93,6 +96,5 @@ KWin.TabBoxSwitcher {
                 else if (event.key === Qt.Key_Right) grid.moveCurrentIndexRight()
             }
         }
-        onSceneGraphError: () => { /* otherwise Qt may abort on a graphics reset */ }
     }
 }

@@ -33,6 +33,10 @@ PlasmoidItem {
             reply.destroy()
         })
     }
+    // (Plasma's own requestActivate can't be called from a widget)
+    function go(id) {
+        DBus.SessionBus.asyncCall({ service: "org.kde.KWin", path: "/KWin", iface: "org.kde.KWin", member: "setCurrentDesktop", arguments: [new DBus.int32(ordered.indexOf(id) + 1)] })
+    }
     Connections {
         target: info
         function onDesktopIdsChanged() { root.reorder() }
@@ -59,7 +63,7 @@ PlasmoidItem {
                     readonly property bool current: modelData === info.currentDesktop
                     width: dot.width + 8; height: row.height
                     hoverEnabled: true
-                    onClicked: info.requestActivate(modelData)
+                    onClicked: root.go(modelData)
                     Rectangle {
                         id: dot
                         anchors.centerIn: parent
