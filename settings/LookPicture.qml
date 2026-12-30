@@ -21,6 +21,17 @@ Canvas {
         if (pattern === "dunes") { var top = 0.15 + 0.18 * Math.sin(x * 2.2 + 1) + 0.08 * Math.sin(x * 5); return y > top ? 0.35 + 0.6 * Math.exp(-(y - top) * 5) - 0.25 * hash : hash > 0.97 ? 0.5 : 0 }
         if (pattern === "jet") return Math.max(Math.exp(-Math.pow(x / 0.09, 2)) * (r > 0.3 ? 0.9 - 0.4 * Math.abs(y) : 0), Math.abs(y) < 0.1 && r > 0.3 ? 1.1 - Math.abs(x) * 0.7 : 0, Math.abs(r - 0.32) < 0.07 ? 0.9 : 0)
         if (pattern === "life") return Math.abs(Math.sin(Math.floor(x * 2.4) * 12.9 + Math.floor(y * 2.4) * 78.2) * 437.58) % 1 > 0.55 && hash > 0.5 ? 0.35 + 0.65 * hash : 0
+        if (pattern === "stars") return hash > 0.94 ? 0.4 + 10 * (hash - 0.94) : 0.45 * Math.exp(-Math.pow((x * 0.5 + y * 0.87) / 0.3, 2)) * (0.6 + 0.4 * hash)     // the Milky Way
+        if (pattern === "rain") {
+            var lane = Math.abs(Math.sin(Math.floor(x * 9) * 12.9) * 437.58) % 1, fall = (y + 2 + lane * 7) % 0.9
+            if (y < 0.3) return lane > 0.45 && fall < 0.4 ? 0.2 + 2 * fall : 0
+            return Math.max(0.12, Math.abs(Math.hypot(x + 0.7, (y - 0.7) * 2.8) - 0.42) < 0.1 || Math.abs(Math.hypot(x - 0.75, (y - 0.55) * 2.8) - 0.28) < 0.1 ? 0.95 : 0)      // and two ripples
+        }
+        if (pattern === "waves") {
+            if (y < -0.1) return Math.hypot(x - 0.6, y + 0.2) < 0.38 ? 0.75 : 0       // the sun
+            for (var w = 3; w >= 0; w--) { var under = y - [-0.1, 0.1, 0.4, 0.8][w] + 0.05 * (w + 1) * Math.sin(x * (4.5 - w * 0.7) + w * 2.1); if (under >= 0) return Math.max(0.15, 1 - under * 6) }
+            return 0.15
+        }
         // the black hole, seen from the side; "dive" ends in its disc, seen from above
         var d = pattern === "dive" ? r : Math.hypot(x, (y - x * 0.18) * 2.4)
         if (r < 0.3) return pattern === "dive" || y < 0.12 ? 0 : 0.8

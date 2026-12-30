@@ -1808,7 +1808,7 @@ QQC2.ApplicationWindow {
                             shown: app.loaded && app.hit("wallpaper preview change favourite next settings " + (app.s["wp.Title"] || ""))
                             readonly property bool live: shown
                             readonly property string file: app.film ? app.s["wp.Preview"] || "" : ""
-                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life" })
+                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life", rain: "Rain", stars: "Starfield", waves: "Ocean waves" })
                             readonly property int cost: app.webPage ? Number(app.s["wp.WebCost"] || -1) : -1
                             spacing: 8
                             GridLayout {
@@ -2005,8 +2005,8 @@ QQC2.ApplicationWindow {
                                 shown: app.s.wallpaper === "dots"; name: "Pattern"
                                 QQC2.ComboBox {
                                     id: pat
-                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life"]
-                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life"]; implicitWidth: 220
+                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves"]
+                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life", "Rain", "Starfield", "Ocean waves"]; implicitWidth: 220
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.Pattern"] || "blackhole"))
                                     enabled: app.busy === 0
                                     onActivated: i => app.set("wp.Pattern", values[i])
@@ -2076,7 +2076,7 @@ QQC2.ApplicationWindow {
                                     onPressedChanged: if (!pressed) app.set("wp.Brightness", Math.round(value))
                                 }
                             }
-                            Setting { shown: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
+                            Setting { shown: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: (app.s["wp.Pattern"] === "rain" ? "Heavier rain when it rains where you are." : "Rain and snow where you are.") + " Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
                             Setting { name: "Smooth changes"; about: "A new video, web page or scene shows through the old one as it breaks into dots. Never with KDE's animation speed set to instant."; Toggle { key: "wp.Smooth" } }
                         }
                         Section {
@@ -2134,7 +2134,7 @@ QQC2.ApplicationWindow {
                                 name: "Quiet while other sound plays"; about: "Music, videos, games and calls come first: the wallpaper fades back in a few seconds after they stop."
                                 Toggle { key: "wp.SoundYields" }
                             }
-                            Setting { shown: app.s.wallpaper === "dots" || app.webPage; name: "Move with the beat"; about: app.webPage ? "Lets " + app.filmName + "s made for it hear how loud the music is." : "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
+                            Setting { shown: app.s.wallpaper === "dots" || app.webPage; name: "Move with the beat"; about: app.webPage ? "Lets " + app.filmName + "s made for it hear how loud the music is." : "All but the black hole and Swirl react to the music playing."; Toggle { key: "wp.HearMusic" } }
                             Setting {
                                 shown: app.webPage; name: "Show the song playing"
                                 readonly property bool shut: !app.scene && app.s["wp.WebOnline"] === "on"

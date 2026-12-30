@@ -1,6 +1,6 @@
 import QtQuick
 
-// The moving wallpaper (black hole, swirl, dunes, black hole → disc, jet or life): a tiny picture with one pixel per dot (fed back into itself for the trails), then the dots drawn from it
+// The moving wallpaper (black hole, swirl, dunes, black hole → disc, jet, life, rain, starfield or ocean waves): a tiny picture with one pixel per dot (fed back into itself for the trails), then the dots drawn from it
 Item {
     id: root
     property real fps: 20
@@ -9,10 +9,14 @@ Item {
     property color accent: "#f3531a"
     property color hotColor: "#ff8f57"
     property color background: "#090909"
-    property string pattern: "blackhole" // or "swirl", "dunes", "dive", "jet", "life"
+    property string pattern: "blackhole" // or "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves"
     readonly property bool swirl: pattern === "swirl"
     readonly property bool dunes: pattern === "dunes"
     readonly property bool jet: pattern === "jet"       // for tall screens (jet.frag)
+    readonly property bool rain: pattern === "rain"
+    readonly property bool stars: pattern === "stars"
+    readonly property bool waves: pattern === "waves"
+    readonly property bool tall: height > width * 1.05
     // Life: Conway's Game of Life (life.frag), a few generations a second. It starts over when its picture is new.
     readonly property bool life: pattern === "life"
     property bool turn: false            // this frame is a new generation
@@ -58,7 +62,7 @@ Item {
     property real focusR: 1.14         // the ring is drawn at 1.14 hole radii
     readonly property point aim: Qt.point(0.5 * gw, 0.52 * gh + focusR * 0.092 * gw)        // in dots
     readonly property point holeCentre: Qt.point((aim.x + (0.5 * gw - aim.x) * zoom) / gw, (aim.y + (0.52 * gh - aim.y) * zoom) / gh)
-    property real density: swirl ? 180 : dunes || diving ? 280 : jet ? 140 : life ? 200 : 224   // dots across (the jet's screen is narrow)
+    property real density: swirl ? 180 : dunes || diving ? 280 : jet ? 140 : life ? 200 : (rain || stars || waves) && tall ? 140 : 224   // dots across (the jet's screen is narrow)
     // Dunes: music and the pointer
     property bool music: false           // something is playing
     property real gale: 0                // follows music, over a few seconds
@@ -88,7 +92,7 @@ Item {
     property real near: 0                // 1 while the pointer is over the desktop, eased in and out
     onPointerPxChanged: stir = 1
     property real gain: 2.6
-    property real trail: swirl ? 0.71 : dunes ? 0.5 : jet ? 0.55 : life ? 0.78 : 0.7
+    property real trail: swirl ? 0.71 : dunes ? 0.5 : jet ? 0.55 : life ? 0.78 : rain ? 0.12 : stars || waves ? 0.5 : 0.7
     property real lightness: 0           // 0 dark, 1 light
     readonly property real dpr: Screen.devicePixelRatio || 1
     readonly property real pitch: Math.max(3, Math.round(width * dpr / density))
@@ -100,6 +104,7 @@ Item {
     // The weather where you are (from Dot Board Weather): 0 none, 1 rain, 2 snow; how heavy; storms flash now and then
     property int weather: 0
     property real wet: 0
+    property real pour: 0                // real rain makes the rain pattern heavier (instead of drawing over it), eased in and out
     property bool storm: false
     property real flash: 0
     property real time2: 3               // the dunes' clock, while diving
@@ -140,6 +145,7 @@ Item {
                 root.dive = Math.max(0, Math.min(1, root.dive + (root.diveWant ? dt : -dt) / root.diveTime))
                 root.time2 = (root.time2 + dt * root.speed * hurry) % root.lap
             }
+            if (root.rain) root.pour += ((root.weather === 1 ? root.wet : 0) - root.pour) * Math.min(1, dt / 4)
             if (root.life) root.live(dt)
             // one new frame, only when the timer says so; while diving, only the pictures that can be seen
             if (!root.diving || root.sand < 1) feedback.scheduleUpdate()
@@ -176,7 +182,9 @@ Item {
         property real turn: root.turn ? 1 : 0
         property real sow: root.sow ? 1 : 0
         property vector4d patch_: root.patch
-        fragmentShader: Qt.resolvedUrl("../shaders/" + (root.swirl ? "swirl" : root.dunes ? "dunes" : root.jet ? "jet" : root.life ? "life" : "field") + ".frag.qsb")
+        property real wet: root.pour
+        property real stride: root.step * root.speed
+        fragmentShader: Qt.resolvedUrl("../shaders/" + (root.swirl ? "swirl" : root.dunes ? "dunes" : root.jet ? "jet" : root.life ? "life" : root.rain ? "rain" : root.stars ? "stars" : root.waves ? "waves" : "field") + ".frag.qsb")
     }
     ShaderEffectSource {
         id: feedback
@@ -228,7 +236,7 @@ Item {
         property size grid: Qt.size(root.gw, root.gh)
         property size res: Qt.size(width * root.dpr, height * root.dpr)
         property real pitch: root.pitch
-        property real size: Math.min(1, (root.swirl ? 0.9 : root.dunes ? 0.82 : root.jet ? 0.8 : root.life ? 0.78 : 0.5 + 0.32 * sand) * (1 + 0.24 * root.lightness))
+        property real size: Math.min(1, (root.swirl ? 0.9 : root.dunes ? 0.82 : root.jet ? 0.8 : root.life ? 0.78 : root.rain || root.stars || root.waves ? 0.82 : 0.5 + 0.32 * sand) * (1 + 0.24 * root.lightness))
         property real unlit: Math.min(1, 0.35 + 0.1 * root.lightness)
         property real square: 0
         property real gain: root.gain * (root.swirl ? 1.8 : 1) * (1 + 0.55 * root.lightness)    // stronger in light mode, where pale dots vanish
@@ -240,10 +248,10 @@ Item {
         property point lastPtr: Qt.point(-1e5, -1e5)     // stays put while the effect eases out
         property point ptr: root.pointerPx.x < -1e4 ? lastPtr : Qt.point(root.pointerPx.x * root.dpr, root.pointerPx.y * root.dpr)
         onPtrChanged: if (root.pointerPx.x > -1e4) lastPtr = ptr
-        // black hole and swirl part around the pointer here; dunes does it in its own picture
-        property real pull: root.dunes || root.jet || root.life ? 0 : root.near
+        // black hole, swirl and starfield part around the pointer here; dunes, rain and waves do it in their own picture
+        property real pull: root.dunes || root.jet || root.life || root.rain || root.waves ? 0 : root.near
         property real time: root.time
-        property real weather: root.weather
+        property real weather: root.rain ? 0 : root.weather      // rain has its own
         property real wet: root.wet
         property real flash: root.flash
         fragmentShader: Qt.resolvedUrl("../shaders/dots.frag.qsb")
