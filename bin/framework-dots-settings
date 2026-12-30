@@ -3159,7 +3159,8 @@ def update_check():
 def too_new(theme):
     """after going back: takes out the background parts that the version in that folder doesn't have (and so couldn't look after)"""
     gone = [u for u in (WEEKLY, "framework-dots-doctor.service", "framework-dots-safe.service") if not has(theme + "/systemd/" + u) and has(C + "/systemd/user/" + u)]
-    for u in gone: units("disable", "--now", u); os.remove(C + "/systemd/user/" + u)
+    for u in gone:
+        units("disable", "--now", u); os.remove(C + "/systemd/user/" + u); mark(C + "/systemd/user/timers.target.wants/" + u, False)
     if "framework-dots-safe.service" in gone:
         for f in (C + "/systemd/user/plasma-plasmashell.service.d/dot-safe.conf", BIN + "framework-dots-safe"): mark(f, False)
     if gone: units("daemon-reload")
