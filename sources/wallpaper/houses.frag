@@ -19,6 +19,7 @@ layout(std140, binding = 0) uniform buf {
     float sunTurn;  // how far round it is: 0 at its highest, -0.5 and 0.5 about where it rises and sets, -1 and 1 at midnight
     float homes;    // how many windows are lit, 0..1
     float tonight;  // which night it is: other neighbours are in
+    float pale;     // 0 dark mode, 1 light, where more lit is more ink
 };
 layout(binding = 1) uniform sampler2D prev;
 
@@ -152,6 +153,7 @@ void main() {
     vec4 own = four(i, 3.0, 8.0);
     float top = floor(iron ? grid.y * (0.12 + (i > 1.0 ? 0.07 * own.x : 0.0)) : max(grid.y * (0.24 - (i > 1.0 ? 0.06 * own.x : 0.0)), 27.0));
     sky(c, day, dusk); at = c;
+    bool dark = false;                          // behind this pane nobody's up
 
     if (c.y >= top && c.x >= left && c.x < right) {
         wall += iron ? 0.04 : 0.0;
@@ -177,8 +179,8 @@ void main() {
             float deal = 4.0 * mod(cell.y, 4.0) + mod(cell.x + floor(cell.y / 4.0), 4.0);
             float kind = float((uint(deal) * 5u + 3u) & 15u ^ uint(four(i, floor(cell.x / 4.0), 200.0 + tonight).x * 16.0)), id = floor(who.x * 64.0);
             if (at.x >= 0.0 && at.y >= 0.0 && at.x < size.x && at.y < size.y) {
-                if (lit) room(kind, id, who.y < 0.25 ? 0.6 : who.y < 0.5 ? 0.75 : who.y < 0.75 ? 0.95 : 1.1); else asleep(who.z, day);
-                if (iron && odd ? at.x == floor(size.x * 0.5) : at.y == floor(size.y * 0.45)) v = 0.3 + 0.12 * day;
+                if (lit) room(kind, id, who.y < 0.25 ? 0.6 : who.y < 0.5 ? 0.75 : who.y < 0.75 ? 0.95 : 1.1); else { asleep(who.z, day); dark = true; }
+                if (iron && odd ? at.x == floor(size.x * 0.5) : at.y == floor(size.y * 0.45)) { v = 0.3 + 0.12 * day; dark = false; }
             } else {
                 if (lit && kind == 2.0) v += 0.4 * halo(vec2(floor(size.x * 0.5), size.y * 0.4), floor(size.x * 0.7));
                 if (lit && kind == 12.0) v += 0.9 * halo(vec2(size.x - 4.0, 5.0), 9.0);
@@ -195,6 +197,8 @@ void main() {
         }
         at = c;
     }
+    bool built = c.y >= top && c.x >= left && c.x < right;
+    float before = v;
     // along the roof: the cornice, and on the lower houses a water tank or two chimneys
     // (against a bright sky they'd vanish: there the roof's edge catches the light, and what stands on it is dark)
     float bright = max(day, dusk), body = mix(0.3, 0.09, bright), line = mix(0.42, 0.04, bright);
@@ -212,6 +216,8 @@ void main() {
             box(x + 28.0, top - 8.0, 5.0, 5.0, body * 0.8); box(x + 27.0, top - 9.0, 7.0, 1.0, line);
         }
     }
+    // light mode, or it would look like a negative: the houses are ink, and a lit window is bare paper with somebody dark in it
+    if (built || v != before) v = mix(v, dark ? mix(0.9, 0.7, day) - 0.5 * v : 0.66 * pow(max(0.0, 1.0 - v / 0.95), 1.3) * (built ? 1.0 - 0.45 * day : 1.0), pale);
     // the washing, across the gaps
     for (float g = max(i, 1.0); g <= min(i + 1.0, n - 1.0); g += 1.0) {
         float x = between(g, n), y = floor(grid.y * 0.5) + (g > 1.0 ? floor(26.0 * own.z) : 0.0);
