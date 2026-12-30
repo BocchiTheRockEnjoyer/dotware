@@ -19,8 +19,14 @@ Item {
     // Houses, the first of the scenes: a street that follows the day outside ("day", a Day.qml), or without one has a fine evening
     readonly property bool houses: pattern === "houses"
     property var day: null
+    // Scenes with seasons and weather (0 clear, 1 cloudy, 2 rain, 3 storm, 4 snow, 5 fog), which draw their own rain and snow
+    readonly property bool scenery: ["lake"].indexOf(pattern) >= 0
+    property int season: 1               // 0 spring, 1 summer, 2 autumn, 3 winter
+    property int outdoors: 0
+    property real falling: 0.7           // how heavy that rain or snow is, 0..1
+    property bool animals: true
     // Scenes change little from frame to frame: ten a second look the same as more, unless rain or snow falls in front of them
-    readonly property real rate: houses && weather === 0 && !hurry ? Math.min(10, fps) : fps
+    readonly property real rate: (houses && weather === 0 || scenery && (outdoors < 2 || outdoors > 4)) && !hurry ? Math.min(10, fps) : fps
     property bool hurry: false           // something flies over them (Over.qml): their full rate until it has landed
     property int tonight: 0
     readonly property bool tall: height > width * 1.05
@@ -200,6 +206,10 @@ Item {
         property real sunTurn: root.day ? root.day.turn : 0.83
         property real homes: root.day ? root.day.homes : 0.85
         property real tonight: root.tonight
+        property real season: root.season
+        property real outdoors: root.outdoors
+        property real falling: root.falling
+        property real animals: root.animals ? 1 : 0
         fragmentShader: Qt.resolvedUrl("../shaders/" + (root.swirl ? "swirl" : root.dunes ? "dunes" : root.jet ? "jet" : root.life ? "life" : root.rain ? "rain" : root.stars ? "stars" : root.waves ? "waves" : root.houses ? "houses" : "field") + ".frag.qsb")
     }
     ShaderEffectSource {
@@ -267,7 +277,7 @@ Item {
         // black hole, swirl and starfield part around the pointer here; dunes, rain, waves and houses do it in their own picture
         property real pull: root.dunes || root.jet || root.life || root.rain || root.waves || root.houses ? 0 : root.near
         property real time: root.time
-        property real weather: root.rain ? 0 : root.weather      // rain has its own
+        property real weather: root.rain || root.scenery ? 0 : root.weather      // these have their own
         property real wet: root.wet
         property real flash: root.flash
         property var over: root.over || feedback

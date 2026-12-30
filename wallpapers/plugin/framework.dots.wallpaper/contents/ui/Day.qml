@@ -4,7 +4,7 @@ import org.kde.plasma.plasma5support as P5Support
 import "Day.js" as Sun
 
 // The day outside: how much of dawn or dusk, and of night, the dots should show now (Follow the day), and for the patterns with a sky
-// where the sun is and how many windows are lit. Looked at once a minute, only while there
+// where the sun is, how many windows are lit and which season it is. Looked at once a minute, only while there
 // are dots to see, and straight away when they come back.
 Item {
     id: day
@@ -14,6 +14,7 @@ Item {
     property real up: 0                  // see sun() in Day.js
     property real turn: 0
     property real homes: 0
+    property int season: 0
     property var place: null             // not read yet
     property double read: 0
     property double skew: 0
@@ -30,7 +31,7 @@ Item {
         var hour = d.getHours() + d.getMinutes() / 60, s = there.rise !== undefined ? Sun.fixed(hour, there.rise, there.set) : Sun.sun(ms, there.lat, there.lon), l = Sun.light(s)
         big = !jump && Kirigami.Units.longDuration > 1 && Math.abs(l.glow - glow) + Math.abs(l.night - night) > 0.15
         if (place) { glow = l.glow; night = l.night }
-        up = s.up; turn = s.turn; homes = Sun.homes(s.up, hour)
+        up = s.up; turn = s.turn; homes = Sun.homes(s.up, hour); season = Sun.season(d.getMonth(), there.south)
     }
     function ask() {
         var n = Date.now()

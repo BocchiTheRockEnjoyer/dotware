@@ -4,6 +4,9 @@
   <group name="General">
     <entry name="Pattern" type="String"><default>blackhole</default></entry>
     <entry name="SceneTime" type="String"><default>day</default></entry>
+    <entry name="SceneSeason" type="String"><default>real</default></entry>
+    <entry name="SceneWeather" type="String"><default>real</default></entry>
+    <entry name="SceneAnimals" type="Bool"><default>true</default></entry>
     <entry name="Speed" type="Int"><default>100</default></entry>
     <entry name="Brightness" type="Int"><default>100</default></entry>
     <entry name="Fps" type="Int"><default>20</default></entry>

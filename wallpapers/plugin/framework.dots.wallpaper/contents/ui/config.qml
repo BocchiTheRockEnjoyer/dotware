@@ -9,6 +9,10 @@ Kirigami.FormLayout {
     property string cfg_Pattern
     property string cfg_PatternDefault
     property string cfg_SceneTime; property string cfg_SceneTimeDefault
+    property string cfg_SceneSeason; property string cfg_SceneSeasonDefault
+    property string cfg_SceneWeather; property string cfg_SceneWeatherDefault
+    property alias cfg_SceneAnimals: animals.checked; property bool cfg_SceneAnimalsDefault
+    readonly property bool scenery: !film && ["lake"].indexOf(cfg_Pattern) >= 0        // patterns with seasons and weather of their own
     property alias cfg_Speed: speed.value
     property alias cfg_Brightness: bright.value
     property alias cfg_Fps: fps.value
@@ -188,12 +192,28 @@ Kirigami.FormLayout {
         onActivated: page.cfg_Pattern = currentValue
     }
     QQC2.ComboBox {
-        visible: !page.film && page.cfg_Pattern === "houses"; Kirigami.FormData.label: "Time of day:"
+        visible: !page.film && page.cfg_Pattern === "houses" || page.scenery; Kirigami.FormData.label: "Time of day:"
         textRole: "text"; valueRole: "value"
         model: [{ text: "As it is outside", value: "day" }, { text: "Always night", value: "night" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_SceneTime))
         onActivated: page.cfg_SceneTime = currentValue
     }
+    QQC2.ComboBox {
+        visible: page.scenery; Kirigami.FormData.label: "Season:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "The real one", value: "real" }, { text: "Spring", value: "spring" }, { text: "Summer", value: "summer" }, { text: "Autumn", value: "autumn" }, { text: "Winter", value: "winter" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_SceneSeason))
+        onActivated: page.cfg_SceneSeason = currentValue
+    }
+    QQC2.ComboBox {
+        visible: page.scenery; Kirigami.FormData.label: "Weather:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "The real one (needs the Dot Board Weather widget)", value: "real" }, { text: "Clear", value: "clear" }, { text: "Cloudy", value: "cloudy" }, { text: "Rain", value: "rain" },
+                { text: "Storm", value: "storm" }, { text: "Snow", value: "snow" }, { text: "Fog", value: "fog" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_SceneWeather))
+        onActivated: page.cfg_SceneWeather = currentValue
+    }
+    QQC2.CheckBox { id: animals; visible: page.scenery; Kirigami.FormData.label: "Animals:"; text: "Those of the season" }
     RowLayout { visible: !page.paged; Kirigami.FormData.label: "Speed:"; QQC2.Slider { id: speed; from: 25; to: 200; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: speed.value + "%" } }
     RowLayout { Kirigami.FormData.label: "Brightness:"; QQC2.Slider { id: bright; from: 40; to: 250; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: bright.value + "%" } }
     QQC2.SpinBox { id: fps; visible: !page.film || page.living && page.cfg_VideoMove !== "still"; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
@@ -201,7 +221,7 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: battery; visible: !page.film; text: "On battery" }
     QQC2.CheckBox { id: pauseGame; text: "Pause while a game is full screen" }
     QQC2.CheckBox { id: autoTall; visible: !page.film; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
-    QQC2.CheckBox { id: sky; visible: !page.film; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
+    QQC2.CheckBox { id: sky; visible: !page.film && !page.scenery; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
     QQC2.CheckBox { id: day; visible: !page.film || page.drawn && page.cfg_VideoColour !== "own"; Kirigami.FormData.label: "Day and night:"; text: "Follow the day: warmer dots at dawn and dusk, dimmer and cooler ones at night" }
     QQC2.CheckBox { id: dotClock; visible: page.dotted; Kirigami.FormData.label: "Clock in the dots:"; text: "The wallpaper's own dots tell the time" }
     QQC2.ComboBox {
