@@ -260,7 +260,6 @@ Item {
         property real flash: root.flash
         property var over: root.over || feedback
         property size overGrid: grid
-        property real overOn: root.over ? 1 : 0
-        fragmentShader: Qt.resolvedUrl("../shaders/dots.frag.qsb")
+        fragmentShader: Qt.resolvedUrl(root.over ? "../shaders/dots-over.frag.qsb" : "../shaders/dots.frag.qsb")
     }
 }

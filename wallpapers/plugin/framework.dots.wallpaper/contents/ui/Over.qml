@@ -1,7 +1,7 @@
 import QtQuick
 
 // What lies over the wallpaper's dots, for the patterns (Dots.qml) and whatever is drawn in dots (Video.qml) alike: the clock, and the
-// dots flying in after unlocking. "map" is a picture with one pixel per dot that their shaders look up (over.frag says what's in it).
+// dots flying in after unlocking. While there's nothing, the dots are drawn by shaders that know nothing of it. "map" is a picture with one pixel per dot that their shaders look up (over.frag says what's in it).
 // It's only drawn again when something in it changes. Another effect that bends or lights the dots is one more item in the sheet.
 Item {
     id: over

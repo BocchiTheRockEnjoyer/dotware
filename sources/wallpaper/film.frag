@@ -1,4 +1,5 @@
 #version 440
+// (built twice: with OVER defined it's film-over.frag.qsb, for when something lies over the dots: over.frag)
 // My video, dotted: each dot is as big and bright as the piece of video behind it (as dark, in light mode), in the accent
 // colour or the video's own.
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -18,11 +19,14 @@ layout(std140, binding = 0) uniform buf {
     float saturation;
     float warmth;
     float soft;      // the blur's sigma, of the height
-    vec2 overGrid;   // the size of "over"...
-    float overOn;    // ...and whether there's anything in it
+#ifdef OVER
+    vec2 overGrid;   // the size of "over"
+#endif
 };
 layout(binding = 1) uniform sampler2D film;
+#ifdef OVER
 layout(binding = 2) uniform sampler2D over;      // another dot to show here, light to add, and how much to leave out (over.frag)
+#endif
 const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
 // contrast (round mid grey), saturation, and warmth that leaves white's lightness as it is
 vec3 adjust(vec3 c) {
@@ -44,13 +48,20 @@ vec3 piece(vec2 at) {
 void main() {
     vec2 px = qt_TexCoord0 * res;
     vec2 c = floor(px / pitch) + 0.5;
-    vec4 o = overOn > 0.5 ? texture(over, c / overGrid) : vec4(0.0);
-    vec3 s = piece(min((c + floor(o.rg + 0.5)) * pitch / res, vec2(1.0)));
+    float owned = own;
+#ifdef OVER
+    vec4 o = texture(over, c / overGrid);
+    c += floor(o.rg + 0.5);
+    owned *= 1.0 - min(1.0, o.b * 1.5);      // added light is in the accent
+#endif
+    vec3 s = piece(min(c * pitch / res, vec2(1.0)));
     if (contrast != 1.0 || saturation != 1.0 || warmth != 0.0) s = adjust(s);
     float l = dot(s, luma);
     // steep, so a bright video keeps its shapes instead of lighting every dot
     float v = 1.0 - exp(-pow(mix(l, 1.0 - l, lightness), 2.2) * gain);
-    if (overOn > 0.5) v = min(1.0, v * (1.0 - o.a) + o.b);
+#ifdef OVER
+    v = min(1.0, v * (1.0 - o.a) + o.b);
+#endif
     float dd = length(abs(fract(px / pitch) - 0.5) * 2.0);
     float r = mix(0.18, 0.92, pow(v, 0.8));
     float a = smoothstep(-0.9, 0.9, (r - dd) * pitch * 0.5);        // softly edged dots
@@ -61,5 +72,5 @@ void main() {
     // its own colours: the hue at full strength, since the dot's size already says how bright it is
     vec3 hue = s / max(max(s.r, max(s.g, s.b)), 0.06);
     vec3 mine = mix(mix(off, hue, 0.25 + 0.75 * v), mix(bg.rgb, s * 0.8, min(1.0, v * 1.6)), lightness);
-    fragColor = vec4(mix(bg.rgb, mix(k, mine, own * (1.0 - min(1.0, o.b * 1.5))), a), 1.0) * qt_Opacity;
+    fragColor = vec4(mix(bg.rgb, mix(k, mine, owned), a), 1.0) * qt_Opacity;
 }

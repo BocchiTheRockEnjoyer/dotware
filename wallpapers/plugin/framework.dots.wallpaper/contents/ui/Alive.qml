@@ -69,6 +69,5 @@ ShaderEffect {
     property real soft: look.soft
     property var over: look.over
     property size overGrid: look.overGrid
-    property real overOn: look.overOn
-    fragmentShader: Qt.resolvedUrl("../shaders/alive.frag.qsb")
+    fragmentShader: Qt.resolvedUrl(look.over !== look.film ? "../shaders/alive-over.frag.qsb" : "../shaders/alive.frag.qsb")
 }

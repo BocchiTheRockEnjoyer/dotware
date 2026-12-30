@@ -135,8 +135,7 @@ Item {
         property real soft: v.soft
         property var over: v.over || small
         property size overGrid: Qt.size(v.gw, v.gh)
-        property real overOn: v.over ? 1 : 0
-        fragmentShader: Qt.resolvedUrl("../shaders/film.frag.qsb")
+        fragmentShader: Qt.resolvedUrl(v.over ? "../shaders/film-over.frag.qsb" : "../shaders/film.frag.qsb")
     }
     Loader {
         id: alive_

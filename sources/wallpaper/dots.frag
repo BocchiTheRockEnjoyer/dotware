@@ -1,6 +1,7 @@
 #version 440
 // Draws each dot from its brightness. The same look as the old web wallpaper. While diving (black hole into dunes),
 // "sand" blends from the black hole's picture (field) to the dunes' (field2).
+// Built twice: with OVER defined it's dots-over.frag.qsb, for when something lies over the dots (over.frag).
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
@@ -28,12 +29,15 @@ layout(std140, binding = 0) uniform buf {
     float weather;  // 0 none, 1 rain, 2 snow
     float wet;      // how heavy, 0..1
     float flash;    // storm lightning, 0..1
-    vec2 overGrid;  // the size of "over"...
-    float overOn;   // ...and whether there's anything in it
+#ifdef OVER
+    vec2 overGrid;  // the size of "over"
+#endif
 };
 layout(binding = 1) uniform sampler2D field;
 layout(binding = 2) uniform sampler2D field2;
+#ifdef OVER
 layout(binding = 3) uniform sampler2D over;     // another dot to show here, light to add, and how much to leave out (over.frag)
+#endif
 float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 // Rain: columns carry falling streaks of dots, brightest at the head; heavier rain, more columns and more streaks
 float rain(vec2 c) {
@@ -74,8 +78,10 @@ void main() {
     float RE = 0.032 * res.y, rsh = 0.5 * RE;
     vec2 seen = pc - pull * dp * (RE * RE) / max(pr * pr, rsh * rsh);
     vec2 cs = floor(seen / pitch);
-    vec4 o = overOn > 0.5 ? texture(over, (c + 0.5) / overGrid) : vec4(0.0);
+#ifdef OVER
+    vec4 o = texture(over, (c + 0.5) / overGrid);
     cs += floor(o.rg + 0.5);
+#endif
     float shadow = pull * step(pr, rsh);
     float photon = pull * exp(-pow((pr - rsh * 1.12) / (0.14 * rsh), 2.0));
     float fc = clamp(1.0 + 0.15 * min(1.0, fade / 50.0) - (c.x / grid.x) * 1.05 * fade / 100.0, 0.1, 1.0);
@@ -88,10 +94,16 @@ void main() {
     float mag = mix(1.0, min(2.6, 1.0 / max(abs(1.0 - pow(RE / max(pr, 1.0), 4.0)), 0.05)), pull);
     float e = fv.r * gain * fc * mag * (1.0 - shadow) + 1.1 * photon;
     float v = 1.0 - exp(-e);
-    if (overOn > 0.5) v = min(1.0, v * (1.0 - o.a) + o.b);
+#ifdef OVER
+    v = min(1.0, v * (1.0 - o.a) + o.b);
+#endif
     vec2 q = abs(fract(px / pitch) - 0.5) * 2.0;
     float dd = mix(length(q), max(q.x, q.y), square);
-    float r = mix(0.18 + 0.12 * unlit, mix(size, max(size, 0.82), min(1.0, o.b * 1.5)), pow(v, 0.75));      // (added light: full-size dots in every pattern)
+    float most = size;
+#ifdef OVER
+    most = mix(size, max(size, 0.82), min(1.0, o.b * 1.5));         // added light: full-size dots in every pattern
+#endif
+    float r = mix(0.18 + 0.12 * unlit, most, pow(v, 0.75));
     float a = smoothstep(-0.9, 0.9, (r - dd) * pitch * 0.5);        // softly edged dots
     float lt = smoothstep(0.25, 0.75, dot(bg.rgb, vec3(0.333)));
     vec3 off = bg.rgb + vec3(mix(0.11, -0.14, lt)) * unlit;
@@ -99,7 +111,10 @@ void main() {
     vec3 k = v < 0.22 ? mix(off, low, v / 0.22) : v < 0.68 ? mix(low, col.rgb, (v - 0.22) / 0.46) : mix(col.rgb, hot.rgb, (v - 0.68) / 0.32);
     float vis = max(step(0.004, v), step(0.001, unlit)) * (1.0 - shadow);     // the shadow hides even the unlit dots
     // light mode: the hole stays dark, so the shape still reads as a black hole
-    float h = step(0.5, fv.g) * lt * step(o.a, 0.9) * (1.0 - min(1.0, o.b * 2.0));
+    float h = step(0.5, fv.g) * lt;
+#ifdef OVER
+    h *= step(o.a, 0.9) * (1.0 - min(1.0, o.b * 2.0));
+#endif
     float ah = clamp((0.86 - dd) * pitch * 0.5 + 0.5, 0.0, 1.0);
     vec3 outc = mix(bg.rgb, k, a * vis);
     outc = mix(outc, mix(bg.rgb, ink.rgb, ah), h);

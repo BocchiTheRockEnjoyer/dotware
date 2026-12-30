@@ -14,6 +14,8 @@ still compiles, without any error, and quietly drops whatever it's missing.
 | `search/ripple.frag` | `plasmoids/local.dotlauncher/contents/shaders/` | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
 | `boards/face.frag` | `plasmoids/local.dotcalendar/contents/shaders/face.frag.qsb` (also the clock's; then `sources/check-copies.sh --sync`) | `--glsl "100 es,120,150"` |
 
+`dots.frag`, `film.frag` and `alive.frag` are each built twice: as they are, and with `-D OVER` as `dots-over.frag.qsb`, `film-over.frag.qsb`
+and `alive-over.frag.qsb` (same flags), which the wallpaper uses while the clock or Welcome back lies over the dots (`Over.qml`).
 `over.frag` and `flock.vert` both include `wallpaper/clock.glsl` (the clock's digits): build them again when it changes.
 
 Example: `qsb --glsl "300 es,330" --hlsl 50 --msl 12 -o wallpapers/plugin/framework.dots.wallpaper/contents/shaders/field.frag.qsb sources/wallpaper/field.frag`
