@@ -276,7 +276,7 @@ void main() {
         u = fract(run(47.0)) * 14.0; i = u > 11.2 ? ceil(5.0 * min(1.0, min((u - 11.2) / 0.7, (14.0 - u) / 0.5))) : 0.0;
         i = i > 0.0 ? 3.0 + i : u > 10.0 && u < 11.2 ? 1.0 + mod(floor(run(5243.0)), 3.0) : 0.0;
         // between the tent and the tree; a tall screen has no room there, but has it left of the tent
-        x = tall ? floor(wide * 0.57) : min(floor(wide * 0.88 + 0.5), treeX - 13.0);
+        x = tall ? floor(wide * 0.65) : min(floor(wide * 0.88 + 0.5), treeX - 13.0);
         figure(vec2(34.0 * i, 520.0), vec2(34.0, 36.0), x - 22.0, wt + floor((gd - wt) * 0.5) - 31.0, 1.0, 1.0, blink(0.6));
     }
 
@@ -325,7 +325,7 @@ void main() {
         if (!wet && suit != 1.0) steam(cx - 27.0, by - 9.0, 8.0, 0.8);             // from the mug
     }
     if (winter) {
-        figure(vec2(200.0, 470.0), vec2(30.0, 40.0), (tall ? 15.0 : floor(wide * 0.255 + 0.5)) - 15.0, by - 32.0, 1.0, 1.0, 0.0);      // a snowman
+        figure(vec2(200.0, 470.0), vec2(30.0, 40.0), tall ? 0.0 : min(floor(wide * 0.255 + 0.5) - 15.0, max(0.0, cx - 75.0)), by - 32.0, 1.0, 1.0, 0.0);      // a snowman
         for (i = 0.0; i < 5.0; i += 1.0) {                                         // drifts in front
             vec2 c = i < 1.0 ? vec2(0.03, 0.03) : i < 2.0 ? vec2(0.2, 0.0) : i < 3.0 ? vec2(0.62, 0.0) : i < 4.0 ? vec2(0.98, 0.02) : vec2(0.45, -0.02);
             vec2 r = i < 1.0 ? vec2(34.0, 9.0) : i < 2.0 ? vec2(40.0, 8.0) : i < 3.0 ? vec2(52.0, 8.0) : i < 4.0 ? vec2(36.0, 12.0) : vec2(30.0, 6.0);
