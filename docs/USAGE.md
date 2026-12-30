@@ -166,6 +166,10 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Dunes:** dotted haze that rises and sparks with the beat
 - **Black hole → Disc:** when music plays you dive into the disc, and rise back out when it stops
 - **Life:** Conway's Game of Life: dots that are born, spread and die by simple rules, with new ones landing on the beat
+- **Rain:** drops falling on wet ground, each leaving a ripple; the pointer is an umbrella. With **Weather** on, it falls harder when it
+  really rains where you are
+- **Starfield:** a slow drift through the stars, with the Milky Way behind them
+- **Ocean waves:** swells rolling in from the horizon under a low sun
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
 

@@ -2,7 +2,7 @@
     "KPackageStructure": "Plasma/Wallpaper",
     "KPlugin": {
         "Authors": [ { "Name": "Dotware" } ],
-        "Description": "Moving dot-matrix wallpapers (black hole, swirl, dunes, jet, life) or a video, web page or Wallpaper Engine scene of your own, plain or dotted",
+        "Description": "Moving dot-matrix wallpapers (black hole, swirl, dunes, jet, life, rain, starfield, ocean waves) or a video, web page or Wallpaper Engine scene of your own, plain or dotted",
         "Icon": "preferences-desktop-wallpaper",
         "Id": "framework.dots.wallpaper",
         "License": "GPL-3.0-or-later",
