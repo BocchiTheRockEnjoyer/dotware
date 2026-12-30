@@ -73,14 +73,14 @@ vec3 passing(vec2 at) {
 }
 void main() {
     vec2 px = qt_TexCoord0 * res;
-    vec2 c = floor(px / pitch) + 0.5;
-    float owned = own;
 #ifdef OVER
+    vec2 c = floor(px / pitch) + 0.5;
     vec4 o = texture(over, c / overGrid);
-    c += floor(o.rg + 0.5);
-    owned *= 1.0 - min(1.0, o.b * 1.5);      // added light is in the accent
+    float own = own * (1.0 - min(1.0, o.b * 1.5));      // added light is in the accent
+    vec3 s = piece(min((c + floor(o.rg + 0.5)) * pitch / res, vec2(1.0)));
+#else
+    vec3 s = piece(min((floor(px / pitch) + 0.5) * pitch / res, vec2(1.0)));
 #endif
-    vec3 s = piece(min(c * pitch / res, vec2(1.0)));
     if (contrast != 1.0 || saturation != 1.0 || warmth != 0.0) s = adjust(s);
     float l = dot(s, luma);
     // steep, so a bright video keeps its shapes instead of lighting every dot
@@ -104,5 +104,5 @@ void main() {
     // its own colours: the hue at full strength, since the dot's size already says how bright it is
     vec3 hue = s / max(max(s.r, max(s.g, s.b)), 0.06);
     vec3 mine = mix(mix(off, hue, 0.25 + 0.75 * v), mix(bg.rgb, s * 0.8, min(1.0, v * 1.6)), lightness);
-    fragColor = vec4(mix(bg.rgb, mix(k, mine, owned), a), 1.0) * qt_Opacity;
+    fragColor = vec4(mix(bg.rgb, mix(k, mine, own), a), 1.0) * qt_Opacity;
 }

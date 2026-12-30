@@ -99,11 +99,11 @@ void main() {
 #endif
     vec2 q = abs(fract(px / pitch) - 0.5) * 2.0;
     float dd = mix(length(q), max(q.x, q.y), square);
-    float most = size;
 #ifdef OVER
-    most = mix(size, max(size, 0.82), min(1.0, o.b * 1.5));         // added light: full-size dots in every pattern
+    float r = mix(0.18 + 0.12 * unlit, mix(size, max(size, 0.82), min(1.0, o.b * 1.5)), pow(v, 0.75));      // added light: full-size dots in every pattern
+#else
+    float r = mix(0.18 + 0.12 * unlit, size, pow(v, 0.75));
 #endif
-    float r = mix(0.18 + 0.12 * unlit, most, pow(v, 0.75));
     float a = smoothstep(-0.9, 0.9, (r - dd) * pitch * 0.5);        // softly edged dots
     float lt = smoothstep(0.25, 0.75, dot(bg.rgb, vec3(0.333)));
     vec3 off = bg.rgb + vec3(mix(0.11, -0.14, lt)) * unlit;
