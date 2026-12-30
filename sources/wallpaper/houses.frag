@@ -132,10 +132,11 @@ void sky(vec2 c, float day, float dusk) {
     vec4 h = four(c.x, c.y, 77.0);
     if (h.x < 0.012) v = max(v, (1.0 - smoothstep(-9.0, -2.0, sunUp)) * (0.35 + 0.65 * h.y) * (0.75 + 0.25 * wave(209.0, h.z * TAU)));
     // the sun, and the moon across from it
+    float big = min(grid.y, 0.7 * grid.x);
     vec2 s = vec2(0.5 + 0.84 * sunTurn, 0.42 - 0.34 * sin(clamp(sunUp / 40.0, -0.2, 1.0) * 0.25 * TAU));
-    if (sunUp > -6.0 && length(c - s * grid) <= 0.055 * grid.y) v = 1.75;
+    if (sunUp > -6.0 && length(c - s * grid) <= 0.055 * big) v = 1.75;
     vec2 m = vec2(0.5 + 0.84 * (sunTurn > 0.0 ? sunTurn - 1.0 : sunTurn + 1.0), 0.42 - 0.31 * sin(clamp(-sunUp / 25.0, -0.2, 1.0) * 0.25 * TAU));
-    if (sunUp < 3.0 && length(c - m * grid) <= 0.045 * grid.y && length(c - m * grid - vec2(0.03 * grid.y, -1.0)) > 0.04 * grid.y) v = 1.15;
+    if (sunUp < 3.0 && length(c - m * grid) <= 0.045 * big && length(c - m * grid - vec2(0.03 * big, -1.0)) > 0.04 * big) v = 1.15;
 }
 
 // where one house ends and the next begins; every other one is a little wider
