@@ -6,7 +6,7 @@ still compiles, without any error, and quietly drops whatever it's missing.
 
 | Source | Ships as | Targets |
 | --- | --- | --- |
-| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `rain.frag`, `stars.frag`, `waves.frag`, `film.frag`, `alive.frag`, `colour.frag`, `soften.frag`, `turn.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.frag.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
+| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `rain.frag`, `stars.frag`, `waves.frag`, `film.frag`, `letters.frag`, `alive.frag`, `colour.frag`, `soften.frag`, `turn.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.frag.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
 | `wallpaper/dots.frag` | same folder | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
 | `glow/glow.frag`, `glow/glow.vert` | `kwin-scripts/framework_dots_glow/contents/ui/shaders/` | `--glsl "100 es,120,150,300 es,330"` (KWin needs the vertex shader too) |
 | `lyrics/*.frag` | `plasmoids/local.dotlyrics/contents/ui/` | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
@@ -17,3 +17,6 @@ still compiles, without any error, and quietly drops whatever it's missing.
 Example: `qsb --glsl "300 es,330" --hlsl 50 --msl 12 -o wallpapers/plugin/framework.dots.wallpaper/contents/shaders/field.frag.qsb sources/wallpaper/field.frag`
 
 `alive.frag` draws the same dots as `film.frag`, moving: a change to how the dots look goes into both.
+
+`letters.frag` draws `film.frag`'s picture in letters, still or moving. Their shapes are in `letters.png` beside the shaders, made by
+`python3 sources/wallpaper/letters.py wallpapers/plugin/framework.dots.wallpaper/contents/shaders/letters.png`.

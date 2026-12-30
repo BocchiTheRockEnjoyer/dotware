@@ -66,7 +66,8 @@ WallpaperItem {
     readonly property bool gone: !!(there.item && there.item.gone)
     Connections { target: there.item; function onBack() { again.tries = 0; if (film.item) film.item.retry() } }
     readonly property bool video: wantVideo && !gone && film.status !== Loader.Error && !(film.item && film.item.failed)
-    readonly property bool dottedVideo: root.now.VideoLook === "dots"
+    readonly property bool lettered: root.now.VideoLook === "letters"
+    readonly property bool dottedVideo: lettered || root.now.VideoLook === "dots"
     // a path as a link: a # or % in a file's name would otherwise cut it short
     function link(p) { return p.indexOf("file:") === 0 ? p : "file://" + p.split("/").map(encodeURIComponent).join("/") }
     // For desktop widgets that follow the dive (the lyrics board): how much of the disc shows, 0..1, or -1 when this
@@ -274,6 +275,7 @@ WallpaperItem {
             item.warmth = Qt.binding(() => root.now.Warmth / 100)
             item.blur = Qt.binding(() => root.now.Blur / 100)
             item.dotted = Qt.binding(() => root.dottedVideo)
+            item.letters = Qt.binding(() => root.lettered)
             item.move = Qt.binding(() => root.now.VideoMove)
             item.moveFps = Qt.binding(() => Math.max(10, Math.min(60, root.cfg.Fps)))
             item.heard = Qt.binding(() => root.musicPicture && !!(ears.item && ears.item.live))
@@ -286,7 +288,7 @@ WallpaperItem {
             item.hotColor = Qt.binding(() => dots.hotColor)
             item.background = Qt.binding(() => dots.background)
             item.lightness = Qt.binding(() => root.mode)
-            item.across = Qt.binding(() => ({ low: 140, high: 340, highest: 480 })[root.now.VideoDots] || 224)
+            item.across = Qt.binding(() => (root.lettered ? { low: 100, normal: 150, high: 210, highest: 280 } : { low: 140, normal: 224, high: 340, highest: 480 })[root.now.VideoDots] || (root.lettered ? 150 : 224))
             item.quiet = Qt.binding(() => !!(words.item && words.item.showing))
         }
     }

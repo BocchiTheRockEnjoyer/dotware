@@ -175,13 +175,13 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Weather** (beta, off by default): rain and snow where you are
 
 **Follow the day** (off by default): the dots turn warmer and softer at dawn and dusk and dimmer and cooler at night; around midday they're
-plainly your accent. It goes for the moving dots, and for videos, pictures, pages and scenes drawn in dots of your accent; anything else stays
+plainly your accent. It goes for the moving dots, and for videos, pictures, pages and scenes drawn in dots or letters of your accent; anything else stays
 as it is. Sunrise and sunset are worked out on your computer: from the times or place you gave Night Light or **Switch by itself**, or else
 the city of your clock or weather board. Without any of those, the day is from 7:00 to 19:00. Turn it on in Dot Settings → **Wallpaper**, or with
 `set wp.FollowDay on`.
 
 **My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video or picture**. Pick one of your Wallpaper Engine videos or any other video
-file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own, with four steps of dot density. Its sound is off until you turn it on, and then has its own **Volume**.
+file, and choose whether it's shown as it is or drawn in dots or in letters, in your accent colour or its own, with four steps of density. Its sound is off until you turn it on, and then has its own **Volume**.
 Videos, pages and scenes you choose
 or drop yourself join that list, with a picture taken from the video (needs ffmpeg); the bin on one takes it off the list and leaves the file alone.
 **Same loudness** (on unless you turn it off) measures each video once and turns quiet ones up and loud ones down, so they all play about equally loud,
@@ -194,11 +194,15 @@ seconds after that stops; **Quiet while other sound plays** turns that off.
 it with bars around, or stretches. While a game is full screen, the wallpaper on every screen pauses, the moving dots too;
 **Pause while a game is full screen** turns that off.
 
-**My picture:** choose or drop a photo or drawing (PNG, JPEG, WebP, GIF, BMP, AVIF or JPEG XL) the same way. It can be drawn in dots, and has the same
+**My picture:** choose or drop a photo or drawing (PNG, JPEG, WebP, GIF, BMP, AVIF or JPEG XL) the same way. It can be drawn in dots or letters, and has the same
 fit, colour settings, favourites and shuffle as a video. It's drawn once, so it uses no power afterwards (unless you let it move). Shuffle's **When the video ends** gives it half an hour.
 
-**Living pictures:** a still picture drawn in dots can move. Under Picture, set **Movement** to **Ripple** (slow, gentle waves pass through the
-dots; **Speed** sets how slow) or **With the music** (the dots swell with it, a ring spreads on the beat, and without music they rest). It's kept
+**In letters:** under Picture, set **Look** to **In letters** and your picture, video, page or scene is typed in characters from light to dense
+(`. : - = + * # % @`), like old ASCII art. **Letter density** sets how many: fewer are bigger and easier to read, more show more detail. The
+colours, movement and other settings are the same as for dots. From a terminal: `set wp.VideoLook letters` (or `dots`, `plain`).
+
+**Living pictures:** a still picture drawn in dots or letters can move. Under Picture, set **Movement** to **Ripple** (slow, gentle waves pass through the
+dots or letters; **Speed** sets how slow) or **With the music** (they swell with it, a ring spreads on the beat, and without music they rest). It's kept
 for each picture. With the music needs **Move with the beat** on, and listens only while music plays and you can see the desktop. It moves at the
 moving dots' **Frames per second**, uses about as much power as they do, and stops while windows cover the desktop, a game is full screen or the
 screen is locked, and on battery if you turn on **Pause on battery**. From a terminal: `set wp.VideoMove ripple` (or `music`, `still`).
@@ -230,7 +234,7 @@ don't say what they cost to play.
 video; from a terminal, `set wp.VideoFrom 12000` and `set wp.VideoTo 90000` (milliseconds; 0 is the very start or end).
 
 **Colour:** contrast, saturation, warmth and a gentle blur are under **Colour** on the Wallpaper page, kept for each video, web page and
-scene, with **Reset** to go back. In dots of your accent, only contrast and blur show. A plain video can also be brighter than 100%. From a
+scene, with **Reset** to go back. In dots or letters of your accent, only contrast and blur show. A plain video can also be brighter than 100%. From a
 terminal: `set wp.Contrast 120` (50-150), `wp.Saturation` (0-200), `wp.Warmth` (-100 cooler to 100 warmer), `wp.Blur` (0-100). Changing
 any of them, or going above 100%, uses a little more of the graphics chip.
 
