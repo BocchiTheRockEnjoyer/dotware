@@ -178,6 +178,9 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Riverwalk:** a city across a river, with cars, trees and lamps along the wall and a boat going by. The sun and the moon cross the sky as
   they do outside and glitter on the water, and the windows light up at dusk. The bass ripples the water, and the pointer puts lights
   on. **Time of day** works here too.
+- **Reef:** fish swimming over a sandy floor with swaying kelp, sea grass and corals, and a crab; light falls in from above
+- **Deep sea:** jellyfish, anglerfish with their lamps, tube worms and smoking vents on the dark sea floor. In both seas the fish come to
+  see the pointer when it moves over the desktop, and swim a little faster with your music. No rain or snow falls there.
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
 

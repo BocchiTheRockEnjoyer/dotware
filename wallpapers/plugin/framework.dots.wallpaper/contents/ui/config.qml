@@ -184,7 +184,9 @@ Kirigami.FormLayout {
                 { text: "Rain (drops and ripples on wet ground)", value: "rain" }, { text: "Starfield (a slow drift through the stars)", value: "stars" },
                 { text: "Ocean waves (swells rolling in under a low sun)", value: "waves" },
                 { text: "Old brick houses (the neighbours, from dusk till late)", value: "houses" },
-                { text: "Riverwalk (a city across the river, and the sun and moon in the water)", value: "riverwalk" }]
+                { text: "Riverwalk (a city across the river, and the sun and moon in the water)", value: "riverwalk" },
+                { text: "Reef (fish, kelp and corals)", value: "reef" },
+                { text: "Deep sea (jellyfish and anglerfish)", value: "deepsea" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_Pattern))
         onActivated: page.cfg_Pattern = currentValue
     }

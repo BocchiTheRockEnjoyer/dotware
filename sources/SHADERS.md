@@ -6,7 +6,7 @@ still compiles, without any error, and quietly drops whatever it's missing.
 
 | Source | Ships as | Targets |
 | --- | --- | --- |
-| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `rain.frag`, `stars.frag`, `waves.frag`, `houses.frag`, `riverwalk.frag`, `film.frag`, `letters.frag`, `alive.frag`, `colour.frag`, `soften.frag`, `turn.frag`, `over.frag`, `flock.vert`, `flock.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
+| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `rain.frag`, `stars.frag`, `waves.frag`, `houses.frag`, `riverwalk.frag`, `sea.frag` (twice, see below), `film.frag`, `letters.frag`, `alive.frag`, `colour.frag`, `soften.frag`, `turn.frag`, `over.frag`, `flock.vert`, `flock.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
 | `wallpaper/dots.frag` | same folder | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
 | `glow/glow.frag`, `glow/glow.vert` | `kwin-scripts/framework_dots_glow/contents/ui/shaders/` | `--glsl "100 es,120,150,300 es,330"` (KWin needs the vertex shader too) |
 | `lyrics/*.frag` | `plasmoids/local.dotlyrics/contents/ui/` | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
@@ -41,3 +41,10 @@ Example: `qsb --glsl "300 es,330" --hlsl 50 --msl 12 -o wallpapers/plugin/framew
 
 `riverwalk.frag` shows how to do a reflection: work out which dot of the scene above the water shows here, and paint that one. Its
 towers are found by walking along the row (rule 4's exception), so the skyline is the approved drawing's: `chance()` is the drawing's own.
+`sea.frag` is two scenes in one, as they share their fish: `reef.frag.qsb`, and with `-D DEEP` added `deepsea.frag.qsb`. What it adds:
+
+- Where a fish is follows from the time (`swim()`): from one turn to the next, all equally long, with the places where it turns drawn by
+  chance. Its speed is worked out from those, so it's always facing the way it goes. `facing` goes smoothly from 1 to -1 in a turn, and the
+  fish is drawn that much narrower. Give a fish a jump in `facing` and it flips, which looks wrong at once.
+- `lure` and `drift` (`follow()` in `Dots.qml`) are all it hears of the pointer: where the fish gather and how far they've come.
+- Fifteen frames a second for the reef, whose fish swim up to fifteen dots a second, so none skips a dot; ten in the deep, where all is slower.

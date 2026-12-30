@@ -1,6 +1,6 @@
 import QtQuick
 
-// The moving wallpaper (black hole, swirl, dunes, black hole → disc, jet, life, rain, starfield, ocean waves, houses or a riverwalk): a tiny picture with one pixel per dot (fed back into itself for the trails), then the dots drawn from it
+// The moving wallpaper (black hole, swirl, dunes, black hole → disc, jet, life, rain, starfield, ocean waves, houses, a riverwalk or the sea): a tiny picture with one pixel per dot (fed back into itself for the trails), then the dots drawn from it
 Item {
     id: root
     property real fps: 20
@@ -9,7 +9,7 @@ Item {
     property color accent: "#f3531a"
     property color hotColor: "#ff8f57"
     property color background: "#090909"
-    property string pattern: "blackhole" // or "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk"
+    property string pattern: "blackhole" // or "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea"
     readonly property bool swirl: pattern === "swirl"
     readonly property bool dunes: pattern === "dunes"
     readonly property bool jet: pattern === "jet"       // for tall screens (jet.frag)
@@ -20,9 +20,12 @@ Item {
     readonly property bool houses: pattern === "houses"
     readonly property bool river: pattern === "riverwalk"
     readonly property bool city: houses || river
+    // The reef and the deep sea (sea.frag), with the fish where the clock says they are
+    readonly property bool sea: pattern === "reef" || pattern === "deepsea"
     property var day: null
     // Scenes change little from frame to frame: ten a second look the same as more, unless rain or snow falls in front of them
-    readonly property real rate: city && weather === 0 && !hurry ? Math.min(10, fps) : fps
+    // (the reef's fish swim up to fifteen dots a second: at fifteen frames they never skip one, and an even four refreshes apart. No rain falls down there)
+    readonly property real rate: sea && !hurry ? Math.min(pattern === "reef" ? 15 : 10, fps) : city && weather === 0 && !hurry ? Math.min(10, fps) : fps
     property bool hurry: false           // something flies over them (Over.qml): their full rate until it has landed
     property int tonight: 0
     readonly property bool tall: height > width * 1.05
@@ -71,7 +74,7 @@ Item {
     property real focusR: 1.14         // the ring is drawn at 1.14 hole radii
     readonly property point aim: Qt.point(0.5 * gw, 0.52 * gh + focusR * 0.092 * gw)        // in dots
     readonly property point holeCentre: Qt.point((aim.x + (0.5 * gw - aim.x) * zoom) / gw, (aim.y + (0.52 * gh - aim.y) * zoom) / gh)
-    property real density: swirl ? 180 : dunes || diving ? 280 : jet ? 140 : life ? 200 : (rain || stars || waves) && tall ? 140 : houses ? (tall ? 135 : 200 * Math.max(1, width / Math.max(1, height) / 1.7)) : river ? (tall ? 190 : 288 * Math.max(1, width / Math.max(1, height) / 1.8)) : 224   // dots across (the jet's screen is narrow)
+    property real density: swirl ? 180 : dunes || diving ? 280 : jet ? 140 : life ? 200 : (rain || stars || waves) && tall ? 140 : houses || sea ? (tall ? 135 : 200 * Math.max(1, width / Math.max(1, height) / 1.7)) : river ? (tall ? 190 : 288 * Math.max(1, width / Math.max(1, height) / 1.8)) : 224   // dots across (the jet's screen is narrow)
     // Dunes: music and the pointer
     property bool music: false           // something is playing
     property real gale: 0                // follows music, over a few seconds
@@ -98,10 +101,21 @@ Item {
     }
     property point pointerPx: Qt.point(-1e5, -1e5)  // in item pixels
     property real stir: 0                // 1 when the pointer has just moved, fading out
+    // Under the sea the fish come to see a pointer that moves, and lose interest when it has kept still for a while
+    property vector4d lure: Qt.vector4d(0, 0, 0, -1)      // where they gather, how far they've come, and coming (1) or going (-1)
+    property real drift: 0
+    function follow(dt) {
+        var there = pointerPx.x > -1e4, come = there && stir > 1e-4, l = lure
+        if (!come && l.z <= 0) return
+        var x = pointerPx.x * dpr / pitch, y = pointerPx.y * dpr / pitch, by = l.z > 0 ? Math.min(1, dt * 1.5) : 1, most = l.z > 0 ? 24 * dt : 1e5
+        var dx = there ? Math.max(-most, Math.min(most, (x - l.x) * by)) : 0, dy = there ? Math.max(-most, Math.min(most, (y - l.y) * by)) : 0
+        drift += ((l.z > 0 ? dx / dt : 0) - drift) * Math.min(1, dt * 2)
+        lure = Qt.vector4d(l.x + dx, l.y + dy, Math.max(0, Math.min(1, l.z + (come ? dt : -dt) / 7)), l.w + ((come ? 1 : -1) - l.w) * Math.min(1, dt * 2))
+    }
     property real near: 0                // 1 while the pointer is over the desktop, eased in and out
     onPointerPxChanged: stir = 1
     property real gain: 2.6
-    property real trail: swirl ? 0.71 : dunes ? 0.5 : jet ? 0.55 : life ? 0.78 : rain ? 0.12 : city ? 0.25 : stars || waves ? 0.5 : 0.7
+    property real trail: swirl ? 0.71 : dunes ? 0.5 : jet ? 0.55 : life ? 0.78 : rain ? 0.12 : city ? 0.25 : sea ? 0.06 : stars || waves ? 0.5 : 0.7
     property real lightness: 0           // 0 dark, 1 light
     readonly property real dpr: Screen.devicePixelRatio || 1
     readonly property real pitch: Math.max(3, Math.round(width * dpr / density))
@@ -150,7 +164,7 @@ Item {
             if (root.storm && root.flash < 0.02 && Math.random() < dt / 9) root.flash = 1      // about every 9 s
             root.flash *= Math.exp(-dt * (root.flash > 0.6 ? 4 : 9))
             root.ticked(dt)
-            root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes || root.jet ? hurry : 1)) % (root.dunes || root.jet ? root.lap : 655.36)     // the hole and the swirl repeat seamlessly there
+            root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes || root.jet ? hurry : root.sea ? 1 + 0.3 * root.gale : 1)) % (root.dunes || root.jet ? root.lap : 655.36)     // the hole and the swirl repeat seamlessly there
             if (root.diving) {
                 var held = (n - root.musicSince) / 1000
                 if (root.music && held >= root.diveIn) root.diveWant = true
@@ -160,6 +174,7 @@ Item {
             }
             if (root.rain) root.pour += ((root.weather === 1 ? root.wet : 0) - root.pour) * Math.min(1, dt / 4)
             if (root.life) root.live(dt)
+            if (root.sea) root.follow(dt)
             if (root.city) root.tonight = Math.floor((n / 60000 - new Date(n).getTimezoneOffset() - 720) / 1440) % 1000      // from noon to noon
             // one new frame, only when the timer says so; while diving, only the pictures that can be seen
             if (!root.diving || root.sand < 1) feedback.scheduleUpdate()
@@ -202,7 +217,10 @@ Item {
         property real sunTurn: root.day ? root.day.turn : 0.83
         property real homes: root.day ? root.day.homes : 0.85
         property real tonight: root.tonight
-        fragmentShader: Qt.resolvedUrl("../shaders/" + (root.swirl ? "swirl" : root.dunes ? "dunes" : root.jet ? "jet" : root.life ? "life" : root.rain ? "rain" : root.stars ? "stars" : root.waves ? "waves" : root.houses ? "houses" : root.river ? "riverwalk" : "field") + ".frag.qsb")
+        property vector4d lure: root.lure
+        property real drift: root.drift
+        property real pale: root.lightness
+        fragmentShader: Qt.resolvedUrl("../shaders/" + (root.swirl ? "swirl" : root.dunes ? "dunes" : root.jet ? "jet" : root.life ? "life" : root.rain ? "rain" : root.stars ? "stars" : root.waves ? "waves" : root.houses ? "houses" : root.river ? "riverwalk" : root.sea ? root.pattern : "field") + ".frag.qsb")
     }
     ShaderEffectSource {
         id: feedback
@@ -254,24 +272,24 @@ Item {
         property size grid: Qt.size(root.gw, root.gh)
         property size res: Qt.size(width * root.dpr, height * root.dpr)
         property real pitch: root.pitch
-        property real size: Math.min(1, (root.swirl ? 0.9 : root.dunes ? 0.82 : root.jet ? 0.8 : root.life ? 0.78 : root.rain || root.stars || root.waves || root.city ? 0.82 : 0.5 + 0.32 * sand) * (1 + 0.24 * root.lightness))
+        property real size: Math.min(1, (root.swirl ? 0.9 : root.dunes ? 0.82 : root.jet ? 0.8 : root.life ? 0.78 : root.rain || root.stars || root.waves || root.city || root.sea ? 0.82 : 0.5 + 0.32 * sand) * (1 + 0.24 * root.lightness))
         property real unlit: Math.min(1, 0.35 + 0.1 * root.lightness)
         property real square: 0
         property real gain: root.gain * (root.swirl ? 1.8 : 1) * (1 + 0.55 * root.lightness)    // stronger in light mode, where pale dots vanish
         property color ink: "#1e1e1e"
         property real fade: root.swirl ? 60 : 1
         property color col: root.accent
-        property color hot: root.city ? Qt.tint(root.hotColor, Qt.rgba(1, 1, 1, 0.5 * (1 - root.lightness))) : root.hotColor      // lamps are nearly white
+        property color hot: root.city || root.sea ? Qt.tint(root.hotColor, Qt.rgba(1, 1, 1, 0.5 * (1 - root.lightness))) : root.hotColor      // lamps are nearly white
         property color bg: root.background
         property point lastPtr: Qt.point(-1e5, -1e5)     // stays put while the effect eases out
         property point ptr: root.pointerPx.x < -1e4 ? lastPtr : Qt.point(root.pointerPx.x * root.dpr, root.pointerPx.y * root.dpr)
         onPtrChanged: if (root.pointerPx.x > -1e4) lastPtr = ptr
-        // black hole, swirl and starfield part around the pointer here; dunes, rain, waves, houses and the riverwalk do it in their own picture
+        // black hole, swirl and starfield part around the pointer here; dunes, rain, waves, houses, the riverwalk and the sea do it in their own picture
         property real pull: root.dunes || root.jet || root.life || root.rain || root.waves || root.city ? 0 : root.near
         property real time: root.time
-        property real weather: root.rain ? 0 : root.weather      // rain has its own
+        property real weather: root.rain || root.sea ? 0 : root.weather      // rain has its own
         property real wet: root.wet
-        property real flash: root.flash
+        property real flash: root.sea ? 0 : root.flash
         property var over: root.over || feedback
         property size overGrid: grid
         fragmentShader: Qt.resolvedUrl(root.over ? "../shaders/dots-over.frag.qsb" : "../shaders/dots.frag.qsb")
