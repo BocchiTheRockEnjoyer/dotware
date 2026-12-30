@@ -26,7 +26,7 @@ Item {
     function pick() {
         var w = Workspace.activeWindow
         if (usable(w)) { letGo.stop(); root.win = w }
-        else if (w && w.desktopWindow) { letGo.stop(); root.win = null }   // desktop clicked: no glow
+        else if (w && w.desktopWindow) { letGo.stop(); swipeDone.stop(); root.swiping = false; root.win = null }   // desktop clicked, or an empty one: no glow
         else if (!w) letGo.restart()
         // pop-ups, menus and the panels keep the glow where it is
     }
@@ -306,6 +306,7 @@ Item {
     property bool swiping: false
     property real swipeP: 0
     property vector4d swipeFrom: Qt.vector4d(0, 0, 0, 0)
+    property bool swipeOut: false                 // the desktop you're swiping to is empty
     property var swipeTo4: null                   // the next window's outline, or null (an empty desktop, or none that way)
     SwipeGestureHandler {
         direction: SwipeGestureHandler.Left; fingerCount: 3; deviceType: SwipeGestureHandler.Touchpad
@@ -323,7 +324,7 @@ Item {
         if (!swiping) {
             if (pr < 0.02 || !win || !shown || dragging) return
             var n = nextWin(step)
-            swiping = true; swipeDone.stop(); swipeFrom = v(rel); swipeTo4 = n ? rectOf(n) : null
+            swiping = true; swipeDone.stop(); swipeFrom = v(rel); swipeTo4 = n ? rectOf(n) : null; swipeOut = !n && emptyNext(step)
             if (spread <= 0) makeSpread()             // (still settling from the last swipe: they carry on from there)
             spreadTarget = 1
         }
@@ -331,6 +332,11 @@ Item {
     }
     function rectOf(w) { var g = w.frameGeometry; return Qt.vector4d(g.x - area.x, g.y - area.y, g.width, g.height) }
     function fills(w) { var g = w.frameGeometry, m = Workspace.clientArea(KWin.MaximizeArea, w); return w.fullScreen || (g.width >= m.width - 2 && g.height >= m.height - 2) }
+    // the desktop next door has no windows
+    function emptyNext(step) {
+        var d = Workspace.desktops[Workspace.desktops.indexOf(Workspace.currentDesktop) + step]
+        return !!d && !Workspace.stackingOrder.some(function(w) { return !w.deleted && usable(w) && (w.onAllDesktops || w.desktops.indexOf(d) >= 0) })
+    }
     // the window KWin puts in front on the desktop next door: the top one there
     function nextWin(step) {
         var ds = Workspace.desktops, i = ds.indexOf(Workspace.currentDesktop), j = i + step
@@ -365,7 +371,8 @@ Item {
         else if (swiping) { if (gone) letGo.restart() }      // the bees wait for the new window
         else if (win && !win.deleted && !onDesk(win)) { letGo.stop(); win = null }
     }
-    function deskEmpty() { return !Workspace.stackingOrder.some(function(w) { return !w.deleted && usable(w) && onDesk(w) }) }
+    // (KWin gives an empty desktop the focus just before it says that the desktop changed, so the focus counts first)
+    function deskEmpty() { var w = Workspace.activeWindow; return !!w && w.desktopWindow || !Workspace.stackingOrder.some(function(w) { return !w.deleted && usable(w) && onDesk(w) }) }
     readonly property real screenFlight: 1.1
     // the outline of the screen a rectangle is on, just out of sight
     function sides(b) {
@@ -554,8 +561,8 @@ Item {
         spread = up ? Math.min(spreadTarget, spread + dt / 0.3) : Math.max(spreadTarget, spread - dt / 0.6)
         dissolve = Math.min(1, spread / 0.4)
         var r = swiping ? swipeRect() : win ? v(rel) : rectB, h = Math.min(dt, 0.04), op = Math.min(1, spread * 2.5)
-        var loose = swiping ? 1 + 4 * Math.sin(Math.PI * swipeE) : 1        // a looser cloud half-way between the windows
-        if (swiping && !swipeTo4) op *= 1 - 0.9 * swipeE                    // nothing to go to: they fade as you swipe
+        var loose = swiping ? 1 + 4 * Math.sin(Math.PI * swipeE * (swipeOut ? 0.5 : 1)) : 1        // a looser cloud half-way between the windows, or ready to fly off
+        if (swiping && !swipeTo4 && !swipeOut) op *= 1 - 0.9 * swipeE                    // nothing to go to: they fade as you swipe
         for (var i = 0; i < swarm.count; i++) {
             var it = swarm.itemAt(i), b = spreadBees[i]; if (!it) continue
             if (!b || spread <= 0) { it.visible = false; continue }
