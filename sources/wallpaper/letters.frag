@@ -65,8 +65,11 @@ void main() {
     vec3 s = piece(min(at / res, vec2(1.0)));
     if (contrast != 1.0 || saturation != 1.0 || warmth != 0.0) s = adjust(s);
     float l = dot(s, luma);
-    // steep, so a bright video keeps its shapes instead of filling every letter
-    float v = 1.0 - exp(-pow(mix(l, 1.0 - l, lightness), 2.2) * gain);
+    // letters have few steps, so each one also stands out from what's round it: dark pictures and light mode keep their shapes
+    vec3 wide = textureLod(film, min(at / res, vec2(1.0)), 5.5).rgb;
+    if (contrast != 1.0 || saturation != 1.0 || warmth != 0.0) wide = adjust(wide);
+    float t = clamp(mix(l, 1.0 - l, lightness) + (l - dot(wide, luma)) * mix(1.1, -1.1, lightness), 0.0, 1.0);
+    float v = 1.0 - exp(-pow(t, mix(1.5, 2.0, lightness)) * gain * 0.8);
     v = clamp(v * (1.0 + 0.6 * passing(at)), 0.0, 1.0);
     // which of " .:-=+*#%@": never the space, as an unlit dot shows faintly too
     float which = clamp(floor(pow(v, 0.8) * 10.0), 1.0, 9.0);

@@ -1,7 +1,8 @@
 [
   { "version": "3.3", "pages": [
     { "title": "New in 3.3: wallpapers come alive", "text": "Little worlds made of dots.", "items": [
-      ["Old brick houses", "A street at night: neighbours cook, dance and read behind their windows.", "Wallpaper"]] },
+      ["Old brick houses", "A street at night: neighbours cook, dance and read behind their windows.", "Wallpaper"],
+      ["In letters", "Your picture, video, page or scene typed in characters from light to dense, like old ASCII art.", "Wallpaper"]] },
     { "title": "New in 3.3: looking after itself", "text": "The right wallpaper for where you are, and help if something goes wrong.", "items": [
       ["On battery or with a monitor", "Another wallpaper for as long as that lasts. Your usual one comes back afterwards.", "Wallpaper"],
       ["Safe mode", "If Plasma keeps crashing, the moving wallpaper and the window glow go off until you put them back.", "Doctor"],
