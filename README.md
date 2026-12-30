@@ -2,7 +2,7 @@
   <img src="preview/banner.png" alt="Dotware: a dot-matrix rice for KDE Plasma 6" width="100%">
 </p>
 
-<h3 align="center">A Nothing-inspired rice for KDE Plasma 6: dot-matrix everything, in black or white, with an accent colour of your choice.</h3>
+<h3 align="center">Your desktop, but made of dots. It's playful, it moves, and you can change nearly all of it.</h3>
 
 <p align="center">
   <a href="#will-it-work-on-my-computer"><img alt="KDE Plasma 6" src="https://img.shields.io/badge/KDE_Plasma-6-F3531A?style=for-the-badge&logo=kde&logoColor=white&labelColor=1a1a1a"></a>
@@ -13,9 +13,9 @@
 </p>
 
 <p align="center">
+  <a href="#the-fun-part"><b>The fun part</b></a> ·
+  <a href="#make-it-yours"><b>Make it yours</b></a> ·
   <a href="#install"><b>Install</b></a> ·
-  <a href="#features"><b>Features</b></a> ·
-  <a href="#live-wallpapers"><b>Live wallpapers</b></a> ·
   <a href="#screenshots"><b>Screenshots</b></a> ·
   <a href="docs/USAGE.md"><b>Guide</b></a> ·
   <a href="#learn-more"><b>Learn more</b></a> ·
@@ -34,6 +34,59 @@
   <img src="preview/launcher.webp" width="32%" alt="Full-screen app launcher with dotted search">
 </p>
 <p align="center"><sub>Light mode (beta) · any accent colour · the app launcher</sub></p>
+
+Dotware is a theme for KDE Plasma 6, inspired by Nothing's dot-matrix style. It covers the icons, pointer, fonts, title bars, bar, dock, app menu, desktop
+boards and wallpaper.
+
+## The fun part
+
+<img src="preview/worlds.webp" width="100%" alt="Six wallpapers drawn in dots: a train window with a sleeping cat on the table, a camp by a lake, a city at night, brick houses with lit windows, a reef full of fish, and jellyfish in the deep sea">
+<p align="center"><sub>Six of the 15 moving wallpapers: Train window, Lake camp, Riverwalk, Old brick houses, Reef and Deep sea</sub></p>
+
+- **Little worlds for a wallpaper.** Ride a train with a cat asleep on the table. Camp by a lake in the season and weather you're having. Fish come over to see your pointer, and a
+  few neighbours dance when you play music.
+- **Window glow that acts like a swarm of bees.** Switch windows and it flies across. Drag a window and it chases after you.
+- **Windows made of dots.** They form, dissolve and pour into the dock.
+- **Boards with character.** Your processor is a city whose windows light up as it works. Your to-do list can be a row of flowers.
+- **A clock in the wallpaper.** The dots tell the time, and can fly off like starlings or fireflies to form the next minute.
+- **Lyrics on your desktop,** in time with the song.
+
+<img src="preview/boards-new.webp" width="100%" alt="Desktop boards: a city skyline whose buildings light up as the computer works, and two countdowns">
+<img src="preview/boards-more.webp" width="100%" alt="Desktop boards: a calendar, a notes list, and the same notes as a row of flowers">
+<p align="center"><sub>Some of the desktop boards: system, countdowns, calendar and notes (with made-up plans)</sub></p>
+
+## Make it yours
+
+It's all in one window, **Dot Settings**. No config files needed.
+
+| Change | To |
+|---|---|
+| **Colour** | Any accent you like, or let it follow your wallpaper |
+| **Wallpaper** | 15 moving patterns, or your own picture, video, web page or Wallpaper Engine scene, as it is or redrawn in dots |
+| **Boards** | Pick the ones you want, each with its own layouts, as a card, bare dots, paper or round |
+| **App menu** | Five layouts, or KDE's own |
+| **Windows** | Glow, gaps, title bars and animations: each can be turned off |
+| **The small things** | What's on the train table, what the bar shows, how one wallpaper turns into the next |
+
+- **Save it as a look.** Your whole setup under one name: switch with one click, or send it to a friend as a small file. Four come ready-made.
+- **Let it change by itself.** Another look at night, on battery or with a monitor plugged in.
+- **Don't like something?** Switch it off. You can take just the parts you want.
+
+<img src="preview/wallpapers.webp" width="100%" alt="Four desktops: a pixel city, red waves, a purple sunset, and the same sunset drawn in dots, each with the bar and boards in a matching colour">
+<p align="center"><sub>Your own wallpapers: a scene, a web page, a video, and the same video drawn in dots, with <b>Match my wallpaper</b> on.<br>
+From the Steam Workshop: <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=843532366">Aesthetic City</a>, <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1774958332">Ambient Waves</a> and
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2662985042">Nebula Sunset</a>. They belong to their makers and don't come with Dotware.</sub></p>
+
+## Handy too
+
+- **[Dot Search](docs/USAGE.md#dot-search):** Alt+Space finds apps, files, settings and more
+- **[Dictation](docs/USAGE.md#dictation):** talk anywhere and it's typed for you, on your own computer
+- **Doctor:** finds problems and tells you what to do about them
+
+<img src="preview/search.webp" width="100%" alt="Dot Search: typing black lists matching files, apps and settings, with a preview of the picture beside them">
+<p align="center"><sub>Dot Search</sub></p>
+
+**Got an idea?** [Tell me](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new?template=idea.yml). Small ones are welcome too, and a sentence is enough.
 
 > [!TIP]
 > **Really like it?** Please give the repo a ⭐. It helps other people find it.
@@ -65,34 +118,6 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 | NixOS, Fedora KDE, Bazzite, openSUSE Tumbleweed, Kubuntu 26.04, Debian 13 | Yes: tried on each in a virtual machine. A few extras are missing on some: [what's different](docs/USAGE.md#on-your-distro) |
 | Arch, EndeavourOS, Manjaro, Garuda, KDE neon | Should work |
 | Debian 12, Ubuntu/Kubuntu 24.04 | No: still Plasma 5 |
-
-## Features
-
-- **Everything in dots:** icons, pointer, fonts, title bars, splash screen, bar, dock, app launcher and desktop boards, in dark or light and any accent colour
-- **Wallpapers that move:** drawn in dots, or your own pictures, videos, web pages and Wallpaper Engine ones. Many follow your music
-- **Dot Search:** Alt+Space finds apps, files, settings and more
-- **Windows made of dots:** they form, dissolve and pour into the dock
-- **[Dictation](docs/USAGE.md#dictation):** talk anywhere and it's typed for you, on your own computer
-- **Dot Settings:** one window for all of it, with looks to save and share, and a Doctor that finds problems
-
-**Missing something?** [Ask for a feature](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new?template=idea.yml). Small ideas are welcome too.
-
-<img src="preview/search.webp" width="100%" alt="Dot Search: typing black lists matching files, apps and settings, with a preview of the picture beside them">
-<p align="center"><sub>Dot Search</sub></p>
-
-<img src="preview/boards-new.webp" width="100%" alt="Desktop boards: a city skyline whose buildings light up as the computer works, and two countdowns">
-<img src="preview/boards-more.webp" width="100%" alt="Desktop boards: a calendar, a notes list, and the same notes as a row of flowers">
-<p align="center"><sub>Some of the desktop boards: system, countdowns, calendar and notes (with made-up plans)</sub></p>
-
-## Live wallpapers
-
-Besides Dotware's own moving dots, your wallpaper can be a **picture**, a **video** (or a moving GIF or WebP), a **web page** or a **Wallpaper Engine scene**. Choose one in
-**Dot Settings** → **Wallpaper**, or drop a file onto that window.
-
-<img src="preview/wallpapers.webp" width="100%" alt="Four desktops: a pixel city, red waves, a purple sunset, and the same sunset drawn in dots, each with the bar and boards in a matching colour">
-<p align="center"><sub>A scene, a web page, a video, and the same video drawn in dots, with <b>Match my wallpaper</b> on.<br>
-From the Steam Workshop: <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=843532366">Aesthetic City</a>, <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1774958332">Ambient Waves</a> and
-<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2662985042">Nebula Sunset</a>. They belong to their makers and don't come with Dotware.</sub></p>
 
 ## Screenshots
 
@@ -134,8 +159,8 @@ Click a line to open it. Tips for every part are in the [guide](docs/USAGE.md).
 - **Top bar:** app menu, workspaces, music, clock and weather, focus timer, battery, Wi-Fi, notifications, and Claude Code and Codex
   usage
 - **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser
-- **Wallpapers of its own:** a black hole, swirl, dunes, jet, Game of Life, rain, a starfield or ocean waves, with your weather if you
-  like. Most move with your music, with the song's lyrics in time
+- **Wallpapers of its own:** the six above, and a black hole, swirl, dunes, jet, Game of Life, rain, a starfield or ocean waves. Many move with
+  your music
 - **[Window glow](docs/USAGE.md#window-glow):** light around the window you're using, if you want it
 - **[Dot Search](docs/USAGE.md#dot-search):** also looks inside files, and does bookmarks, maths and timers, with a preview
 - **Terminals and apps:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim, Kate, Firefox-based browsers and
@@ -309,8 +334,6 @@ Things the installer can do with your password, if your computer is missing them
 
 So far we only know of two real computers it runs on. If you run Dotware on **NVIDIA graphics, a newer AMD card, X11, or another distro**, please
 [open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose) and say how it went, even if everything worked.
-
-Want something Dotware doesn't do yet? [Ask for it](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new?template=idea.yml): a sentence is enough.
 
 ## Credits and license
 
