@@ -220,6 +220,8 @@ any of them, or going above 100%, uses a little more of the graphics chip.
 **Smooth changes:** going from one video, web page or scene to another (or to and from the dots), the old picture stays until the new one is
 ready, then breaks into dots that let it through. Sound stops at once, and only one of the two ever runs. A wallpaper that's slow to start keeps
 the old picture for six seconds at most. Turn it off with **Smooth changes** (`set wp.Smooth off`); it's also off with KDE's animations set to instant.
+**Change effect** chooses how the old one goes: **Dots** (from the middle outwards), **Wipe** (an edge sweeps across), **Spiral** (turning arms),
+**Honeycomb** (six-sided cells) or **Surprise me** (another one each time). From a terminal: `set wp.SmoothLook dots`, `wipe`, `spiral`, `honeycomb` or `surprise`.
 
 **Favourites and shuffle:** keep the videos, web pages and scenes you like best as favourites, and let shuffle go through them: every 30
 minutes, every hour (both count only while the computer is awake) or once a day. They come in random order, each once before any comes

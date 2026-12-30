@@ -55,6 +55,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.Scene (a Wallpaper Engine scene's scene.pkg: shows it, with wp.WebSound, wp.WebPauseBattery, wp.WebSlowBattery and wp.WebFps)
       wp.ReactPointer (on|off: web pages and scenes follow the mouse)
       wp.Smooth (on|off: from one wallpaper to the next, the old one breaks into dots; off with instant animations)
+      wp.SmoothLook (dots|wipe|spiral|honeycomb|surprise: how it does that; surprise: another one each time)
       Each video, web page and scene keeps its own look, dot colours, fit, brightness, speed, sound and volume, frames per second,
       mouse following and use of the internet, and each video the part of it that plays.
       shuffle.list (a playlist's name, or all)
@@ -266,7 +267,7 @@ WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 
                  "Contrast": 100, "Saturation": 100, "Warmth": 0, "Blur": 0,
                  "VideoFit": "fill", "VideoKeep": "middle", "PauseGame": True, "SoundYields": True,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
-                 "WebFps": 30, "WebSlowBattery": True, "WebSong": True, "WebCost": -1, "WebBlank": False, "Scene": "", "Smooth": True}
+                 "WebFps": 30, "WebSlowBattery": True, "WebSong": True, "WebCost": -1, "WebBlank": False, "Scene": "", "Smooth": True, "SmoothLook": "dots"}
 FILMS = {"video": "Video", "web": "Web", "scene": "Scene"}        # what can stand in for the dots, and the setting with its file
 MOVING = ("dots", *FILMS)
 SCREEN = -1        # the screen whose wallpaper is meant (--screen), or -1: all of them
@@ -2124,6 +2125,7 @@ KEYS = {
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
     "wp.VideoDots": lambda v: wall_set("VideoDots", pick(v, "low", "normal", "high", "highest")),
+    "wp.SmoothLook": lambda v: wall_set("SmoothLook", pick(v, "dots", "wipe", "spiral", "honeycomb", "surprise")),
     "wp.VideoFit": lambda v: wall_set("VideoFit", pick(v, "fill", "fit", "stretch")),
     "wp.VideoKeep": lambda v: wall_set("VideoKeep", pick(v, "middle", "top", "bottom", "left", "right")),
     **{"fx." + x: lambda v, x=x: animation(x, is_on(v)) for x in KDE_FX},

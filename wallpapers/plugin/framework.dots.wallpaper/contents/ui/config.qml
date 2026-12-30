@@ -63,6 +63,7 @@ Kirigami.FormLayout {
     property alias cfg_WebSound: webSound.checked; property bool cfg_WebSoundDefault
     property alias cfg_WebPauseBattery: webBattery.checked; property bool cfg_WebPauseBatteryDefault
     property bool cfg_Smooth; property bool cfg_SmoothDefault
+    property string cfg_SmoothLook; property string cfg_SmoothLookDefault
     property alias cfg_WebSong: webSong.checked; property bool cfg_WebSongDefault
     property alias cfg_WebSlowBattery: webSlow.checked; property bool cfg_WebSlowBatteryDefault
     property alias cfg_WebFps: webFps.value; property int cfg_WebFpsDefault

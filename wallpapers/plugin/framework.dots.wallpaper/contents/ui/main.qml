@@ -297,6 +297,7 @@ WallpaperItem {
         onLoaded: {
             item.of = stage
             item.duration = Math.min(900, 4 * Kirigami.Units.longDuration)
+            item.kind = root.cfg.SmoothLook === "surprise" ? Shared.Screens.surprise() : Math.max(0, ["dots", "wipe", "spiral", "honeycomb"].indexOf(root.cfg.SmoothLook))
             item.ready = Qt.binding(() => root.arrived)
             item.took.connect(root.swap)
             item.done.connect(() => { var taken = turn.item.taken; turn.active = false; if (!taken) root.now = root.want })

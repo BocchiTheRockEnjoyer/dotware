@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 
 // What the wallpapers on all the screens share (they live in one Plasma, so there's one of this): which of them may
-// make sound, and word of a screen being plugged in
+// make sound, word of a screen being plugged in, and the effect of a surprise change
 QtObject {
     id: shared
     property var all: []
@@ -10,6 +10,14 @@ QtObject {
     function remove(w) { all = all.filter(o => o !== w) }
     readonly property var sounds: all.reduce((best, w) => w.wantsSound && (!best || w.soundRank < best.soundRank) ? w : best, null)
     signal plugged()
+    // one effect for all the screens that change together, and never the same one twice running
+    property int effect: -1
+    property real effectAt: 0
+    function surprise() {
+        if (Math.abs(Date.now() - effectAt) > 300) effect = effect < 0 ? Math.floor(Math.random() * 4) : (effect + 1 + Math.floor(Math.random() * 3)) % 4
+        effectAt = Date.now()
+        return effect
+    }
     readonly property int count: Qt.application.screens.length
     onCountChanged: plugged()
 }

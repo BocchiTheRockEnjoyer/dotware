@@ -2078,6 +2078,16 @@ QQC2.ApplicationWindow {
                             }
                             Setting { shown: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: "Rain and snow where you are. Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
                             Setting { name: "Smooth changes"; about: "A new video, web page or scene shows through the old one as it breaks into dots. Never with KDE's animation speed set to instant."; Toggle { key: "wp.Smooth" } }
+                            Setting {
+                                shown: app.on("wp.Smooth") && app.s["wp.SmoothLook"] !== undefined; name: "Change effect"; also: "transition dots wipe spiral honeycomb surprise"
+                                about: "How the old one goes, for every wallpaper. Surprise me picks another effect each time."
+                                QQC2.ComboBox {
+                                    readonly property var values: ["dots", "wipe", "spiral", "honeycomb", "surprise"]
+                                    model: ["Dots", "Wipe", "Spiral", "Honeycomb", "Surprise me"]; implicitWidth: 160; Accessible.name: "Change effect"
+                                    currentIndex: Math.max(0, values.indexOf(app.s["wp.SmoothLook"])); enabled: app.busy === 0
+                                    onActivated: i => app.set("wp.SmoothLook", values[i])
+                                }
+                            }
                         }
                         Section {
                             id: tints
