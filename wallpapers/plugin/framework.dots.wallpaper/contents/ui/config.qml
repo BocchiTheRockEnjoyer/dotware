@@ -11,8 +11,9 @@ Kirigami.FormLayout {
     property string cfg_SceneTime; property string cfg_SceneTimeDefault
     property string cfg_SceneSeason; property string cfg_SceneSeasonDefault
     property string cfg_SceneWeather; property string cfg_SceneWeatherDefault
+    property string cfg_SceneTable; property string cfg_SceneTableDefault
     property alias cfg_SceneAnimals: animals.checked; property bool cfg_SceneAnimalsDefault
-    readonly property bool scenery: !film && ["lake"].indexOf(cfg_Pattern) >= 0        // patterns with seasons and weather of their own
+    readonly property bool scenery: !film && ["lake", "train"].indexOf(cfg_Pattern) >= 0        // patterns with seasons and weather of their own
     property alias cfg_Speed: speed.value
     property alias cfg_Brightness: bright.value
     property alias cfg_Fps: fps.value
@@ -187,7 +188,8 @@ Kirigami.FormLayout {
                 { text: "Life (dots that live, spread and die by simple rules)", value: "life" },
                 { text: "Rain (drops and ripples on wet ground)", value: "rain" }, { text: "Starfield (a slow drift through the stars)", value: "stars" },
                 { text: "Ocean waves (swells rolling in under a low sun)", value: "waves" },
-                { text: "Old brick houses (the neighbours, from dusk till late)", value: "houses" }]
+                { text: "Old brick houses (the neighbours, from dusk till late)", value: "houses" },
+                { text: "Train window (a long ride past fields, villages and mountains)", value: "train" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_Pattern))
         onActivated: page.cfg_Pattern = currentValue
     }
@@ -214,6 +216,19 @@ Kirigami.FormLayout {
         onActivated: page.cfg_SceneWeather = currentValue
     }
     QQC2.CheckBox { id: animals; visible: page.scenery; Kirigami.FormData.label: "Animals:"; text: "Those of the season" }
+    GridLayout {
+        id: table
+        visible: page.scenery && page.cfg_Pattern === "train"; Kirigami.FormData.label: "On the table:"; columns: 3
+        Repeater {
+            model: [["mug", "Mug of tea"], ["teapot", "Teapot"], ["books", "Books"], ["laptop", "Laptop"], ["plant", "Plant"], ["headphones", "Headphones"],
+                    ["cat", "Sleeping cat"], ["lamp", "Lamp"], ["scone", "Scone"], ["phone", "Phone"], ["bottle", "Water bottle"]]
+            QQC2.CheckBox {
+                required property var modelData
+                text: modelData[1]; checked: page.cfg_SceneTable.split(",").indexOf(modelData[0]) >= 0
+                onToggled: { var on = page.cfg_SceneTable.split(",").filter(k => k && k !== "none" && k !== modelData[0]); if (checked) on.push(modelData[0]); page.cfg_SceneTable = on.join(",") || "none" }
+            }
+        }
+    }
     RowLayout { visible: !page.paged; Kirigami.FormData.label: "Speed:"; QQC2.Slider { id: speed; from: 25; to: 200; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: speed.value + "%" } }
     RowLayout { Kirigami.FormData.label: "Brightness:"; QQC2.Slider { id: bright; from: 40; to: 250; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: bright.value + "%" } }
     QQC2.SpinBox { id: fps; visible: !page.film || page.living && page.cfg_VideoMove !== "still"; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }

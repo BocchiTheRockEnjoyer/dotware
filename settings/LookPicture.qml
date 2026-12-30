@@ -40,6 +40,15 @@ Canvas {
             var u = X % 0.52, w = (Y - 0.09) % 0.56, one = Math.floor(X / 0.52) + 3 * Math.floor((Y - 0.09) / 0.56) + (second ? 7 : 0)
             return u > 0.12 && u < 0.45 && w > 0.12 && w < 0.46 ? [1, 0.75, 0.12, 0.9, 0.6][one % 5] : 0.16
         }
+        if (pattern === "train") {
+            if (y > 0.72) return y < 0.8 ? 0.7 : 0.16                                       // the table, a mug and a lamp, and the window
+            if (Math.abs(x + 0.85) < 0.13 && y > 0.42 || Math.abs(x - 0.85) < (y < 0.4 ? y - 0.02 : 0.04) && y > 0.1) return 1
+            var out = Math.max(Math.abs(x) - 1.15, Math.abs(y + 0.25) - 0.6)
+            if (out > 0) return out < 0.1 ? 0.55 : 0.06
+            if (Math.hypot(x + 0.1, y - 0.02) < 0.2 || Math.hypot(x + 0.62, y - 0.08) < 0.14) return 0.45 + 0.5 * hash      // two trees on the near hills
+            var ridge = -0.22 + 0.2 * Math.sin(x * 2.4 + 0.6)
+            return y > 0.14 + 0.05 * Math.sin(x * 4) ? 0.2 * hash : y > ridge ? (y < ridge + 0.08 ? 0.5 : 0.25) : Math.hypot(x - 0.55, y + 0.6) < 0.14 ? 0.9 : 0.1
+        }
         // the black hole, seen from the side; "dive" ends in its disc, seen from above
         var d = pattern === "dive" ? r : Math.hypot(x, (y - x * 0.18) * 2.4)
         if (r < 0.3) return pattern === "dive" || y < 0.12 ? 0 : 0.8
