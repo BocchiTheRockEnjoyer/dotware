@@ -75,6 +75,8 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 - **Dictation:** talk anywhere and it's typed for you, on your own computer
 - **Dot Settings:** one window for all of it, with looks to save and share, and a Doctor that finds problems
 
+**Missing something?** [Ask for a feature](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new?template=idea.yml). Small ideas are welcome too.
+
 <img src="preview/search.webp" width="100%" alt="Dot Search: typing black lists matching files, apps and settings, with a preview of the picture beside them">
 <p align="center"><sub>Dot Search</sub></p>
 
@@ -311,6 +313,8 @@ Things the installer can do with your password, if your computer is missing them
 
 So far we only know of two real computers it runs on. If you run Dotware on **NVIDIA graphics, a newer AMD card, X11, or another distro**, please
 [open an issue](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new/choose) and say how it went, even if everything worked.
+
+Want something Dotware doesn't do yet? [Ask for it](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new?template=idea.yml): a sentence is enough.
 
 ## Credits and license
 
