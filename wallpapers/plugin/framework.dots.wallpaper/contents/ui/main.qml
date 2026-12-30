@@ -105,6 +105,19 @@ WallpaperItem {
     Loader { id: power; active: root.pauses || (root.web && root.cfg.WebSlowBattery); source: "Battery.qml" }
     readonly property bool onBattery: !!(power.item && power.item.onBattery)
     Loader { id: sky; active: root.cfg.ShowWeather && !root.video; source: "Weather.qml" }
+    // Follow the day (Day.qml): warmer and softer at dawn and dusk, dimmer and cooler at night, for whatever is in dots of the accent.
+    // The accent itself moves a little, its brightest dots more.
+    readonly property bool accented: !root.video || (root.dottedVideo && root.now.VideoColour !== "own")
+    Loader { id: day; active: root.cfg.FollowDay; source: "Day.qml"; onLoaded: item.playing = Qt.binding(() => root.awake && root.accented) }
+    readonly property real glow: accented && day.item ? day.item.glow : 0
+    readonly property real night: accented && day.item ? day.item.night : 0
+    readonly property real daylight: (1 - 0.14 * glow) * (1 - 0.4 * night)
+    readonly property color dayAccent: glow + night > 0 ? mix(mix(scheme.accent, mix("#ffb054", "#c87a10", mode), 0.18 * glow), mix("#6f8cff", "#3a4f9a", mode), 0.15 * night) : scheme.accent
+    readonly property color dayHot: {
+        var tan = 0.35 + 0.65 * (0.5 + 0.5 * (scheme.accent.r - scheme.accent.b))      // less for a blue, which amber would turn grey
+        var hot = mix(mix(scheme.accent, "white", 0.38), mix(scheme.accent, "black", 0.3), mode)
+        return glow + night > 0 ? mix(mix(hot, mix("#ffe2ac", "#a85a00", mode), (0.55 - 0.15 * mode) * tan * glow), mix("#b4c6ff", "#34488c", mode), 0.45 * night) : hot
+    }
     readonly property string chosen: ["swirl", "dunes", "dive", "jet", "life"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     // Auto: a tall (portrait) screen shows the jet, whatever is picked for the wide ones
     readonly property bool tall: root.height > root.width * 1.05
@@ -248,14 +261,14 @@ WallpaperItem {
             item.hushed = Qt.binding(() => root.hushed)
             item.level = Qt.binding(() => root.cfg.VideoLevel)
             item.rate = Qt.binding(() => root.now.Speed / 100)
-            item.gain = Qt.binding(() => root.now.Brightness / 100)
+            item.gain = Qt.binding(() => root.now.Brightness / 100 * root.daylight)
             item.contrast = Qt.binding(() => root.now.Contrast / 100)
             item.saturation = Qt.binding(() => root.now.Saturation / 100)
             item.warmth = Qt.binding(() => root.now.Warmth / 100)
             item.blur = Qt.binding(() => root.now.Blur / 100)
             item.dotted = Qt.binding(() => root.dottedVideo)
             item.own = Qt.binding(() => root.now.VideoColour === "own")
-            item.accent = Qt.binding(() => scheme.accent)
+            item.accent = Qt.binding(() => root.dayAccent)
             item.fit = Qt.binding(() => root.now.VideoFit)
             item.keep = Qt.binding(() => root.now.VideoKeep)
             item.hotColor = Qt.binding(() => dots.hotColor)
@@ -273,9 +286,9 @@ WallpaperItem {
         running: root.awake && !root.video
         fps: Math.max(10, Math.min(60, root.cfg.Fps))
         speed: root.now.Speed / 100
-        gain: 2.6 * root.now.Brightness / 100
-        accent: scheme.accent
-        hotColor: root.mix(root.mix(scheme.accent, "white", 0.38), root.mix(scheme.accent, "black", 0.3), root.mode)
+        gain: 2.6 * root.now.Brightness / 100 * root.daylight
+        accent: root.dayAccent
+        hotColor: root.dayHot
         background: root.mix("#090909", "#ededed", root.mode)
         lightness: root.mode
         pattern: root.video ? "blackhole" : root.pattern

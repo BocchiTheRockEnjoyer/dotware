@@ -72,7 +72,7 @@ PlasmoidItem {
     function failed(why) { err = why; tries++; last = Date.now() - 1800000 + Math.min(600000, 30000 * tries); draw() }
     function refresh() {
         req++; err = ""; last = Date.now()
-        if (!city) { cur = null; days = []; hours = []; draw(); return }
+        if (!city) { cur = null; days = []; hours = []; draw(); fetcher.connectSource("rm -f \"$HOME/.cache/framework-dots/weather\""); return }
         get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(city), g => {
             if (!g.results || !g.results.length) { root.cur = null; root.err = "CITY NOT FOUND"; root.draw(); return }
             var p = g.results[0]
@@ -83,8 +83,8 @@ PlasmoidItem {
                 var hr = w.hourly
                 root.hours = hr && hr.time ? hr.time.map((t, i) => ({ t: hr.temperature_2m[i], c: hr.weather_code[i], h: Number(t.slice(11, 13)), day: hr.is_day[i] })).filter(x => x.t !== null && x.c !== null) : []
                 root.draw()
-                // for the wallpaper's rain and snow: the weather code, day or night, and when
-                fetcher.connectSource("mkdir -p \"$HOME/.cache/framework-dots\" && printf '%s %s %s\\n' " + (Number(root.cur.c) || 0) + " " + (Number(root.cur.d) || 0) + " " + Math.floor(Date.now() / 1000) + " > \"$HOME/.cache/framework-dots/weather\"")
+                // for the wallpaper's rain and snow: the weather code, day or night, and when; for its day and night, roughly where
+                fetcher.connectSource("mkdir -p \"$HOME/.cache/framework-dots\" && printf '%s %s %s %s %s\\n' " + (Number(root.cur.c) || 0) + " " + (Number(root.cur.d) || 0) + " " + Math.floor(Date.now() / 1000) + " " + Number(p.latitude).toFixed(1) + " " + Number(p.longitude).toFixed(1) + " > \"$HOME/.cache/framework-dots/weather\"")
             })
         })
     }

@@ -79,10 +79,12 @@ PlasmoidItem {
     function failed() { err = "Weather unavailable"; tries++; last = Date.now() - 900000 + Math.min(600000, 30000 * tries) }
     function refresh() {
         req++; err = ""; last = Date.now()
-        if (!city) { cur = null; days = []; rain = null; return }
+        if (!city) { cur = null; days = []; rain = null; fetcher.connectSource("rm -f \"$HOME/.cache/framework-dots/place\""); return }
         get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(city), g => {
             if (!g.results || !g.results.length) { root.err = "City not found"; root.cur = null; root.rain = null; return }
             var p = g.results[0]; root.place = p.name
+            // for the wallpaper, which can follow the day: roughly where that is
+            fetcher.connectSource("mkdir -p \"$HOME/.cache/framework-dots\" && echo " + Number(p.latitude).toFixed(1) + " " + Number(p.longitude).toFixed(1) + " > \"$HOME/.cache/framework-dots/place\"")
             get("https://api.open-meteo.com/v1/forecast?latitude=" + p.latitude + "&longitude=" + p.longitude + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,surface_pressure&hourly=temperature_2m,precipitation_probability&forecast_hours=13&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&minutely_15=precipitation&forecast_minutely_15=12&forecast_days=7&timezone=auto&temperature_unit=" + (root.f ? "fahrenheit" : "celsius") + "&wind_speed_unit=" + (root.f ? "mph" : "kmh"), w => {
                 root.cur = w.current; root.tries = 0
                 root.rain = root.rainAhead(w, Date.now()); root.tellRain()
