@@ -23,8 +23,8 @@
 </p>
 
 > [!NOTE]
-> **Made with AI.** Dotware was built with [Claude Code](https://claude.com/claude-code). Claude wrote most of the code in this repo and helped create icons and documentation. I designed it, decided what to keep and trim and add feature wise. I
-> use this primarily every day on my Framework 13 Pro. But I will be soon focusing on my desktop. 
+> **Made with AI.** Dotware was built with [Claude Code](https://claude.com/claude-code). Claude wrote most of the code and helped with the icons and documentation. I designed it
+> and decided what to add, keep and cut. I use it every day on my Framework 13 Pro, and I'll soon be focusing on my desktop.
 
 ![Full desktop in dark mode](preview/desktop-dark.webp)
 
@@ -68,17 +68,21 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 
 ## Features
 
-- **Everything in dots:** icons, pointer, title bars, bar, dock, app launcher and desktop boards, in dark or light and any accent colour
+- **Everything in dots:** icons, pointer, fonts, title bars, splash screen, bar, dock, app launcher and desktop boards, in dark or light and any accent colour
 - **Wallpapers that move:** drawn in dots, or your own pictures, videos, web pages and Wallpaper Engine ones. Many follow your music
 - **Dot Search:** Alt+Space finds apps, files, settings and more
 - **Windows made of dots:** they form, dissolve and pour into the dock
-- **Dictation:** talk anywhere and it's typed for you, on your own computer
+- **[Dictation](docs/USAGE.md#dictation):** talk anywhere and it's typed for you, on your own computer
 - **Dot Settings:** one window for all of it, with looks to save and share, and a Doctor that finds problems
 
 **Missing something?** [Ask for a feature](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new?template=idea.yml). Small ideas are welcome too.
 
 <img src="preview/search.webp" width="100%" alt="Dot Search: typing black lists matching files, apps and settings, with a preview of the picture beside them">
 <p align="center"><sub>Dot Search</sub></p>
+
+<img src="preview/boards-new.webp" width="100%" alt="Desktop boards: a city skyline whose buildings light up as the computer works, and two countdowns">
+<img src="preview/boards-more.webp" width="100%" alt="Desktop boards: a calendar, a notes list, and the same notes as a row of flowers">
+<p align="center"><sub>Some of the desktop boards: system, countdowns, calendar and notes (with made-up plans)</sub></p>
 
 ## Live wallpapers
 
@@ -102,11 +106,9 @@ From the Steam Workshop: <a href="https://steamcommunity.com/sharedfiles/filedet
 <tr><td width="50%" align="center" valign="top"><img src="preview/swirl.webp" width="100%" alt="Swirl wallpaper"><br><sub>Swirl wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/dunes.webp" width="100%" alt="Dunes wallpaper"><br><sub>Dunes wallpaper</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/rain.webp" width="100%" alt="Rain wallpaper"><br><sub>Rain wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/waves.webp" width="100%" alt="Ocean waves wallpaper"><br><sub>Ocean waves wallpaper</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/windows.webp" width="100%" alt="Title bars, fastfetch, visualiser and btop"><br><sub>Title bars, fastfetch, visualiser and btop</sub></td><td width="50%" align="center" valign="top"><img src="preview/looks.webp" width="100%" alt="Looks in Dot Settings"><br><sub>Looks in Dot Settings</sub></td></tr>
-<tr><td colspan="2" align="center" valign="top"><img src="preview/boards-more.webp" width="100%" alt="Calendar and notes boards"><br><sub>Calendar and notes boards</sub></td></tr>
-<tr><td width="50%" align="center" valign="top"><img src="preview/boards-new.webp" width="100%" alt="System and countdown boards"><br><sub>System and countdown boards</sub></td><td width="50%" align="center" valign="top"><img src="preview/weather.webp" width="100%" alt="Weather and calendar"><br><sub>Weather and calendar</sub></td></tr>
-<tr><td width="50%" align="center" valign="top"><img src="preview/battery.webp" width="100%" alt="Battery"><br><sub>Battery</sub></td><td width="50%" align="center" valign="top"><img src="preview/timer.webp" width="100%" alt="Focus timer"><br><sub>Focus timer</sub></td></tr>
-<tr><td width="50%" align="center" valign="top"><img src="preview/center.webp" width="100%" alt="Notification center"><br><sub>Notification center</sub></td><td width="50%" align="center" valign="top"><img src="preview/system.webp" width="100%" alt="System monitor"><br><sub>System monitor</sub></td></tr>
-<tr><td colspan="2" align="center" valign="top"><img src="preview/icons.webp" width="100%" alt="Icons"><br><sub>Icons</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/weather.webp" width="100%" alt="Weather and calendar"><br><sub>Weather and calendar</sub></td><td width="50%" align="center" valign="top"><img src="preview/battery.webp" width="100%" alt="Battery"><br><sub>Battery</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/timer.webp" width="100%" alt="Focus timer"><br><sub>Focus timer</sub></td><td width="50%" align="center" valign="top"><img src="preview/center.webp" width="100%" alt="Notification center"><br><sub>Notification center</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/system.webp" width="100%" alt="System monitor"><br><sub>System monitor</sub></td><td width="50%" align="center" valign="top"><img src="preview/icons.webp" width="100%" alt="Icons"><br><sub>Icons</sub></td></tr>
 </table>
 
 </details>
@@ -127,25 +129,19 @@ since installing stay, and so do packages the extras installed (it lists them fo
 Click a line to open it. Tips for every part are in the [guide](docs/USAGE.md).
 
 <details>
-<summary><b>Everything it can do</b></summary>
+<summary><b>More features</b></summary>
 
-- **Look:** dotted icons, pointer, title bars, splash screen and fonts, in dark and light, in any accent colour
 - **Top bar:** app menu, workspaces, music, clock and weather, focus timer, battery, Wi-Fi, notifications, and Claude Code and Codex
   usage
-- **Dock and launcher:** a floating dotted dock and a full-screen app launcher
 - **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser
-- **Moving wallpaper:** a black hole, swirl, dunes, jet, Game of Life, rain, a starfield or ocean waves, with your weather if you like. Most move with your music, with the song's lyrics
-  in time
-- **[Live wallpapers](#live-wallpapers):** your own pictures, videos and web pages, and your Wallpaper Engine ones, scenes included
-- **Windows:** they form from dots, dissolve, and pour into the dock, with an optional [glow](docs/USAGE.md#window-glow) around the one
-  you're using
-- **[Dot Search](docs/USAGE.md#dot-search):** apps, files and what's inside them, settings, bookmarks, maths, timers and more, with a
-  preview
-- **[Dictation](docs/USAGE.md#dictation):** talk anywhere and the words are typed for you, on your own computer
+- **Wallpapers of its own:** a black hole, swirl, dunes, jet, Game of Life, rain, a starfield or ocean waves, with your weather if you
+  like. Most move with your music, with the song's lyrics in time
+- **[Window glow](docs/USAGE.md#window-glow):** light around the window you're using, if you want it
+- **[Dot Search](docs/USAGE.md#dot-search):** also looks inside files, and does bookmarks, maths and timers, with a preview
 - **Terminals and apps:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim, Kate, Firefox-based browsers and
   more. It never replaces your own configs
 - **[Looks](docs/USAGE.md#looks):** save your whole setup under a name, switch with one click, or share it as a small file
-- **Dot Settings:** one window for all of it, with a Doctor that finds problems and a backup you can take to another computer
+- **Backup:** one you can take to another computer
 - **[Updates](docs/USAGE.md#updates):** from Dot Settings, with a short look at what's new, and a way back to the version you had
 - **Framework Laptop 13 Pro:** clearer speakers, and the touchpad's click force and haptics
 
@@ -235,7 +231,7 @@ tick. The lock and login screens are left alone.
 <details>
 <summary><b>Do I need Wallpaper Engine?</b></summary>
 
-Not for your own videos and web pages. For scenes you do: buy it on Steam and download some from its Workshop. It doesn't have to be
+Not for your own pictures, videos and web pages. For scenes you do: buy it on Steam and download some from its Workshop. It doesn't have to be
 running. Most scenes work, but some have parts missing.
 
 </details>
