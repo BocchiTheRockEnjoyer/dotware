@@ -447,7 +447,8 @@ Item {
         if (big) {
             // (at once for a game or a video, and when you switch desktops: the next one's window brings its own swarm)
             var atOnce = !!win && win.fullScreen || justSwitched()
-            if (win && !win.minimized) filled = win
+            if (win && !win.minimized && fills(win)) filled = win          // (asked again: `big` can be a moment behind)
+            else if (win && win.minimized) filled = null
             if (!atOnce && (was || spread > 0)) { leave(); return }
             if (!atOnce && leaving) return
             leaving = false; resetSpread(); fadeIn.stop(); layer.hide(); return
