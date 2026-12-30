@@ -918,7 +918,7 @@ def web_check(path):
     if not os.path.isfile(path): raise Fail("That page isn't there any more.")
     folder = os.path.dirname(path)
     if home_folder(folder):
-        raise Fail("Put the page in a folder of its own first: a page can read everything in the folder it's in.")
+        raise Fail("Move the page into a new folder inside another one first, such as Documents/My page: it can read everything in the folder it's in.")
     qt_has("QtWebEngine", "Web pages need Qt WebEngine (the %s package, about 280 MB).")
     return path
 
@@ -930,7 +930,7 @@ def scene_check(path):
     path = os.path.realpath(os.path.expanduser(path)); folder = os.path.dirname(path)
     if not path.isprintable() or os.path.basename(path).lower() not in SCENES: raise Fail("That isn't a Wallpaper Engine scene (scene.pkg).")
     if not os.path.isfile(path): raise Fail("That scene isn't there any more.")
-    if home_folder(folder): raise Fail("Put the scene in a folder of its own first: it can read everything in the folder it's in.")
+    if home_folder(folder): raise Fail("Move the scene into a new folder inside another one first, such as Documents/My scene: it can read everything in the folder it's in.")
     if not has(folder + "/project.json"): raise Fail("That scene's project.json is missing. Choose it in its own Wallpaper Engine folder.")
     qt_has("QtWebEngine", "Scenes need Qt WebEngine (the %s package, about 280 MB).")
     return path
