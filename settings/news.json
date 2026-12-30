@@ -8,6 +8,7 @@
       ["Old brick houses", "A new pattern: the neighbours' windows light up at dusk and go dark late at night. They dance if you play music.", "Wallpaper"],
       ["Clock in the dots", "The wallpaper's own dots tell the time: woven in, or as starlings or fireflies that re-form every minute.", "Wallpaper"],
       ["Welcome back", "Unlock your screen, and the dots fly in and form the picture.", "Wallpaper"],
+      ["Search box entrance", "The window glow's dots fly over and settle round Dot Search when you open it, or it pops up softly.", "Dot Search"],
       ["In letters", "Your picture, video, page or scene typed in characters from light to dense, like old ASCII art.", "Wallpaper"]] },
     { "title": "New in 3.3: looking after itself", "text": "The right wallpaper for where you are, and help if something goes wrong.", "items": [
       ["On battery or with a monitor", "Another wallpaper for as long as that lasts. Your usual one comes back afterwards.", "Wallpaper"],

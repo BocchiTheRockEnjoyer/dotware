@@ -41,8 +41,9 @@ Item {
     onDraggingChanged: place()
 
     readonly property rect area: Workspace.virtualScreenGeometry
-    readonly property rect geo: win ? win.frameGeometry : Qt.rect(0, 0, 0, 0)
+    readonly property rect geo: boxed ? boxRect() : win ? win.frameGeometry : Qt.rect(0, 0, 0, 0)
     readonly property bool big: {                 // nothing to outline when it fills the screen
+        if (boxed) return false
         if (!win || win.minimized) return true
         if (win.fullScreen) return true
         var m = Workspace.clientArea(KWin.MaximizeArea, win)
@@ -266,7 +267,7 @@ Item {
     property var covers: []
     function coverAt(i) { var c = covers[i]; return c ? Qt.vector4d(c.x, c.y, c.width, c.height) : Qt.vector4d(0, 0, 0, 0) }
     function onDesk(w) { return w.onAllDesktops || w.desktops.indexOf(Workspace.currentDesktop) >= 0 }
-    function overhead(w) { return !w.deleted && w.layer >= 3 && String(w.caption).indexOf("framework-dots-glow") !== 0 && !w.minimized && !w.hidden && onDesk(w) }
+    function overhead(w) { return !w.deleted && w.layer >= 3 && !(w === boxWin && !boxUnder) && String(w.caption).indexOf("framework-dots-glow") !== 0 && !w.minimized && !w.hidden && onDesk(w) }
     function recover() {
         var out = [], list = Workspace.stackingOrder, pop = false
         for (var i = 0; i < list.length; i++) {
@@ -291,8 +292,8 @@ Item {
         if (w.layer >= 3) { w.frameGeometryChanged.connect(queueRecover); queueRecover() } }
     Connections {
         target: Workspace
-        function onWindowAdded(w) { root.watchCover(w); root.watchAttention(w); if (w && (w.notification || w.criticalNotification)) { root.notifWin = w; notifSoon.restart() } }
-        function onWindowRemoved() { root.queueRecover(); lateRecover.restart() }
+        function onWindowAdded(w) { root.lookForBox(w); root.watchCover(w); root.watchAttention(w); if (w && (w.notification || w.criticalNotification)) { root.notifWin = w; notifSoon.restart() } }
+        function onWindowRemoved(w) { if (w && w === root.boxWin) root.endBox(); root.queueRecover(); lateRecover.restart() }
         function onWindowActivated() { root.queueRecover() }
         function onCurrentDesktopChanged() { root.queueRecover(); root.deskSwitch() }
     }
@@ -322,7 +323,7 @@ Item {
     }
     function swipeTo(pr, step) {             // step: which desktop the swipe goes to, +1 the next one, -1 the one before
         if (!swiping) {
-            if (pr < 0.02 || !win || !shown || dragging) return
+            if (pr < 0.02 || !win || !shown || dragging || boxed) return
             var n = nextWin(step)
             swiping = true; swipeDone.stop(); swipeFrom = v(rel); swipeTo4 = n ? rectOf(n) : null; swipeOut = !n && emptyNext(step)
             if (spread <= 0) makeSpread()             // (still settling from the last swipe: they carry on from there)
@@ -434,6 +435,8 @@ Item {
     property bool started: false                  // (the first one just fades in)
     function v(r) { return Qt.vector4d(r.x, r.y, r.width, r.height) }
     onRelChanged: {
+        if (handing) return
+        if (boxed) { rectB = v(rel); if (!flying) rectA = rectB; return }
         if (!win || dragging) return                  // during a drag the band stays where the window was
         if (win === lastWin && shown && (win.minimized || fills(win))) return      // about to leave: from where it was
         if (win !== lastWin && shown && lastWin !== null) {
@@ -441,6 +444,7 @@ Item {
                 swiping = false; swipeDone.stop(); rectB = v(rel)
                 if (behind() > Math.max(40, 0.25 * Math.hypot(rectB.x + rectB.z / 2 - swipeFrom.x - swipeFrom.z / 2, rectB.y + rectB.w / 2 - swipeFrom.y - swipeFrom.w / 2))) flyOn(); else { rectA = rectB; spreadTarget = 0 }      // a quick swipe leaves them behind: they fly the rest. Else settle round it
             }
+            else if (Date.now() - boxAt < 1000) go(v(rel))      // Dot Search opened it: on from where they are
             else {
                 rectA = rectB; rectB = v(rel)
                 flyLen = flight; flyStart = time; launch()
@@ -452,6 +456,7 @@ Item {
     }
     onBigChanged: place()
     function place() {
+        if (handing) return
         var was = shown
         shown = !big && !dragging
         if (big) {
@@ -480,6 +485,68 @@ Item {
     }
     NumberAnimation { id: fadeIn; target: fx; property: "opacity"; to: 1; duration: 180; easing.type: Easing.OutQuad }
     Component.onCompleted: { pick(); if (win) { rectB = v(rel); rectA = rectB } lastWin = win; Workspace.stackingOrder.forEach(watchCover); Workspace.stackingOrder.forEach(watchAttention); recover(); place(); started = true }
+
+    // ---- Dot Search ----
+    // While it's open the glow sits round its box. Its window says where that is in its name, in hundredths of the window: "Dot Search
+    // LEFT TOP WIDTH HEIGHT", and "under" when something lies over the box. Without the numbers (another entrance is chosen, or
+    // animations are off) the glow stays where it is, under it.
+    property var boxWin: null
+    property var boxPart: [0, 0, 1, 1]
+    property bool boxUnder: false
+    property bool boxed: false
+    property bool handing: false                  // on its way from a window to the box or back: the rest waits
+    property double boxAt: 0                      // when it last let go of the box
+    function boxRect() { var g = boxWin.frameGeometry, p = boxPart; return Qt.rect(g.x + g.width * p[0], g.y + g.height * p[1], g.width * p[2], g.height * p[3]) }
+    function lookForBox(w) {
+        if (!w || String(w.resourceClass).indexOf("plasmashell") < 0 || String(w.caption).indexOf("Dot Search") !== 0) return
+        w.captionChanged.connect(function () { root.readBox(w) }); readBox(w)
+    }
+    function readBox(w) {
+        var m = w.deleted ? null : /^Dot Search ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)( under)?/.exec(String(w.caption))
+        if (!m) { if (w === boxWin) endBox(); return }
+        boxPart = m.slice(1, 5).map(function (x) { return Number(x) / 100 }); boxUnder = !!m[5]
+        if (boxWin !== w) { if (boxed) endBox(); boxWin = w; boxSoon.restart() }
+        queueRecover()
+    }
+    Timer { id: boxSoon; interval: 20; onTriggered: root.startBox() }      // the search itself comes first
+    function startBox() {
+        if (!boxWin || boxWin.deleted || boxed || dragging) return
+        var was = shown
+        handing = true; boxed = true; shown = true; swiping = false; swipeDone.stop(); handing = false
+        fadeIn.stop(); fx.opacity = 1
+        var b = v(rel)
+        if (was || leaving && beesOut) go(b)
+        else {                                    // nothing had the glow: they come in from round about
+            var g = boxWin.frameGeometry, dx = Math.min(0.17 * g.width, 0.8 * (b.x + area.x - g.x)), dy = 0.13 * g.height
+            resetSpread(); rectA = nowhere; rectB = b; flyLen = flight * 0.5; flyStart = time + flight * 0.45
+            fly(Qt.vector4d(b.x - dx, b.y - dy, b.z + 2 * dx, b.w + 2 * dy), b, 240, flight)
+        }
+        leaving = false; layer.show()
+    }
+    function endBox() {
+        boxSoon.stop()
+        if (!boxed) { boxWin = null; return }
+        handing = true; boxed = false; boxWin = null; handing = false
+        boxAt = Date.now(); lastWin = win
+        if (!big) { go(v(rel)); return }
+        // back to nothing, or to a window that fills the screen: they fly off outwards
+        var r = Qt.vector4d(rectB.x, rectB.y, rectB.z, rectB.w), from = beesOut && bees.length && !bees[0].p0 ? inAir(bees, beeA) : null
+        shown = false; resetSpread()
+        if (win && !win.minimized && fills(win)) filled = win
+        if (win && win.fullScreen) { beesOut = false; layer.hide(); return }
+        leaving = true; leftAt = r; rectA = from ? nowhere : r; rectB = nowhere; flyLen = flight; flyStart = time
+        fly(r, sides(r), from ? from.length : 240, 0.95, from)
+        bees.forEach(function (b) { b.wait = true; b.delay *= 0.5 })
+        moveBees()
+    }
+    // the glow goes to b from where it is, also while it's still flying
+    function go(b) {
+        var from = beesOut && bees.length && !bees[0].p0 && (leaving || time - beeStart < 0.75 * beeFlight) ? inAir(bees, beeA) : null
+        if (!from) { rectA = rectB; rectB = b; flyLen = flight; flyStart = time; launch(); return }
+        var a = leaving ? leftAt : Qt.vector4d(rectB.x, rectB.y, rectB.z, rectB.w)
+        rectA = nowhere; rectB = b; flyLen = flight; flyStart = time
+        resetSpread(); fly(a, b, from.length, flight, from)
+    }
 
     // ---- the swarm ----
     // Each bee lifts off from its own spot on the old outline, a little after its neighbours, and streams to a spot on the new

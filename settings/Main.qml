@@ -2632,6 +2632,7 @@ QQC2.ApplicationWindow {
                                 about: "Instead of KRunner, which stays installed. Alt+Space opens Dot Search either way."
                                 Toggle { key: "search" }
                             }
+                            WChoice { wkey: "w.dotlauncher.entrance"; values: ["gather", "pop", "off"]; names: ["Gather", "Pop", "Off"]; name: "Search box entrance"; about: "<b>Gather</b>: the window glow's dots fly over and settle round the search box. <b>Pop</b>: it grows a little. Both send a soft ripple through a wallpaper drawn in dots. It opens just as fast either way." }
                             Setting {
                                 name: "Learns what you open"
                                 about: "What you open after typing something comes first the next time you type the same start. It stays on this computer and fades over a few weeks."

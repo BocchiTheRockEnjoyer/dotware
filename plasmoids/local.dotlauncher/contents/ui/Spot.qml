@@ -46,6 +46,10 @@ Kicker.DashboardWindow {
     readonly property string hm: ({ "12": "h:mm AP", "24": "HH:mm" })[owner.cfg.hours] || Qt.locale().timeFormat(Locale.ShortFormat)      // 12 or 24 hours (Dot Settings), or as KDE has it
     required property var owner
     signal done()
+    // How it comes in (Dot Settings): "gather", the window glow's dots settle round the box; "pop", it only grows a little; "off".
+    // It opens just as fast either way. The glow (framework_dots_glow, in KWin) reads where the box is from this window's name.
+    readonly property string entrance: Kirigami.Units.longDuration <= 1 ? "off" : owner.cfg.entrance || "gather"
+    title: entrance === "gather" && page.width > 0 && page.height > 0 ? "Dot Search " + [page.box.x / page.width, page.box.y / page.height, page.box.width / page.width, page.box.height / page.height].map(v => (v * 100).toFixed(2)).join(" ") + (big ? " under" : "") : "Dot Search"
     backgroundColor: "transparent"
     keyEventProxy: input
     property var rows: []               // [{ m, i, title, sub, group, verb, label, first }], or { mark, url } for bookmarks
@@ -926,7 +930,7 @@ Kicker.DashboardWindow {
 
     onKeyEscapePressed: big ? lookSmall() : held ? letGo() : input.text !== "" ? input.clear() : done()
     onMostRecentChanged: Qt.callLater(rebuild)
-    onVisibleChanged: if (visible) { looks = null; if (owner.cfg.searchWalls) readFavWalls(); reelAt = -1; reel = []; hurry = false; note = ""; pinList.connectSource(pinList.cmd()); held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { runner.query = ""; finder.stop() }
+    onVisibleChanged: if (visible) { looks = null; if (owner.cfg.searchWalls) readFavWalls(); reelAt = -1; reel = []; hurry = false; note = ""; pinList.connectSource(pinList.cmd()); held = null; back = -1; found = { key: "", rows: [] }; openers = {}; input.clear(); pick = 0; peeks = {}; appSource.connectSource(appSource.cmd()); if (owner.cfg.searchHistory) pastList.connectSource(pastList.cmd()); else past = []; ripple.still(); Qt.callLater(rebuild); lastMouse = Qt.point(-1, -1); page.opacity = 0; appear.restart(); page.enter(); input.forceActiveFocus(Qt.OtherFocusReason); handoff.connectSource(handoff.cmd); browser.connectSource(browser.find); recents.connectSource(recents.cmd()); siteList.connectSource(siteList.cmd()); slackList.connectSource(slackList.cmd()); people.connectSource(people.cmd()); learn.connectSource(learn.cmd()); clipAsked = false; clips = []; ratesAsked = false; answers = {}; answerAsked = {} } else { page.leave(); runner.query = ""; finder.stop() }
 
     mainItem: MouseArea {
         id: page
@@ -1227,18 +1231,57 @@ Kicker.DashboardWindow {
 
         NumberAnimation { id: appear; target: page; property: "opacity"; from: 0; to: 1; duration: 160; easing.type: Easing.OutCubic }
 
-        // the desktop shows through, evenly dimmed
-        Rectangle { anchors.fill: parent; color: page.dark ? "#000000" : "#f4f4f4"; opacity: page.dark ? 0.7 : 0.8 }
+        // The entrance: everything but the background grows a little, out from the box (the line you type on)
+        readonly property rect box: Qt.rect(head.x, head.y - rowH * 0.12, head.width, head.height + rowH * 0.24)
+        property real grown: 1
+        transform: Scale { origin.x: page.box.x + page.box.width / 2; origin.y: page.box.y + page.box.height / 2; xScale: page.grown; yScale: page.grown }
+        NumberAnimation { id: swell; target: page; property: "grown"; to: 1; duration: Math.min(240, Kirigami.Units.longDuration * 1.2); easing.type: Easing.OutBack; easing.overshoot: 0.5 }
+        // and one soft ripple in the wallpaper's dots, once the box is there, or once the glow has landed round it. The faint dots here go along
+        property bool glowing: false                // the window glow is on
+        readonly property bool gathers: spot.entrance === "gather" && glowing
+        function enter() {
+            swell.stop(); grown = 1; if (spot.entrance === "off") return
+            swell.from = gathers ? 0.985 : 0.91; swell.restart()
+            glowOn.connectSource(glowOn.cmd); ringSoon.late = false; ringSoon.interval = 120; ringSoon.restart()
+        }
+        function leave() { ringSoon.stop(); swell.stop(); opening.stop(); ripple.since = -1; if (wall.item) wall.item.shut() }
+        Timer {
+            id: ringSoon
+            property bool late: false
+            onTriggered: {
+                if (page.gathers && !late) { late = true; interval = 500; restart(); return }
+                wall.active = true; if (wall.item && wall.item.open(Screen.virtualX, Screen.virtualY, page.box)) opening.restart()
+            }
+        }
+        // the wallpaper's own file: it knows the wallpapers on every screen (they live in the same Plasma). Without that wallpaper there's no ripple
+        Loader { id: wall; active: false; source: "../../../../wallpapers/framework.dots.wallpaper/contents/ui/shared/Ring.qml" }
+        P5Support.DataSource {
+            id: glowOn
+            engine: "executable"
+            readonly property string cmd: "kreadconfig6 --file kwinrc --group Plugins --key framework_dots_glowEnabled"
+            onNewData: function (c, data) { disconnectSource(c); page.glowing = (data["stdout"] || "").trim() === "true" }
+        }
+
+        // the desktop shows through, evenly dimmed (wider than the screen, for while it grows)
+        Rectangle { anchors { fill: parent; margins: -0.1 * Math.max(page.width, page.height) } color: page.dark ? "#000000" : "#f4f4f4"; opacity: page.dark ? 0.7 : 0.8 }
         // a faint grid of dots, with a ring running out from the caret at each letter (sources/search/ripple.frag)
         ShaderEffect {
             id: ripple
             anchors.fill: parent
+            transform: Scale { origin.x: page.box.x + page.box.width / 2; origin.y: page.box.y + page.box.height / 2; xScale: 1 / page.grown; yScale: xScale }      // (its dots stay put)
             readonly property vector2d size: Qt.vector2d(width, height)
             property vector2d at: Qt.vector2d(0, 0)
             property vector4d ages: Qt.vector4d(-1, -1, -1, -1)
             readonly property color ink: page.ink
             readonly property color accent: page.accent
             readonly property real cell: 14
+            property real since: -1                 // the ripple as it opens
+            readonly property vector4d box: Qt.vector4d(page.box.x, page.box.y, page.box.width, page.box.height)
+            SequentialAnimation {
+                id: opening
+                NumberAnimation { target: ripple; property: "since"; from: 0; to: 2.6; duration: 2600 }
+                ScriptAction { script: ripple.since = -1 }
+            }
             function drop() {
                 if (Kirigami.Units.longDuration <= 1) return             // animations are off
                 at = Qt.vector2d(head.x + caret.x, head.y + head.height / 2)

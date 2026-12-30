@@ -77,6 +77,12 @@ bookmark to the start screen (up to six), and takes it off again. **Shift+Enter*
 the screen: the arrows go through the results, and **Esc** goes back. **↑** before you type brings back your
 last searches, one at a time.
 
+**Search box entrance** (**Dot Settings** → **Dot Search**) is how it comes in. With **Gather** the [window glow](#window-glow)'s dots
+lift off your window, settle round the box, and go back when you close it; on an empty desktop they come from round about. With **Pop**,
+or with the window glow off, it only grows a little. Both send one soft ripple through a wallpaper drawn in dots. **Off** has neither.
+None of them makes it open later, and with KDE's animations set to instant there's nothing. (`framework-dots-settings set
+w.dotlauncher.entrance gather`, `pop` or `off`)
+
 It learns: whatever you open after typing something comes first the next time you type the same start. The list stays
 on your computer and fades over a few weeks; **Dot Settings** → **Dot Search** → **Forget it all** clears it, and your last searches.
 

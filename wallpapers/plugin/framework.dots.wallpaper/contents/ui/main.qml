@@ -261,9 +261,18 @@ WallpaperItem {
         if (overs.item) overs.item.welcome()
         if (!overs.item || !overs.item.busy) greeting = false
     }
+    // Dot Search opened on this screen (shared/Ring.qml): a ripple runs out from its box
+    property bool ringing: false
+    function ring(x, y, box) {
+        if (x !== Screen.virtualX || y !== Screen.virtualY || !dotted || !awake || Kirigami.Units.longDuration <= 1 || turn.active || (cover.item && (cover.item.covered || cover.item.gameOn)) || (video && !arrived)) return false
+        ringing = true
+        if (overs.item) overs.item.ring(Qt.rect(box.x / root.width, box.y / root.height, box.width / root.width, box.height / root.height))
+        return true
+    }
+    function unring() { if (ringing && overs.item) overs.item.unring() }
     Loader {
         id: overs
-        active: root.dotted && (root.cfg.DotClock || root.greeting); source: "Over.qml"
+        active: root.dotted && (root.cfg.DotClock || root.greeting || root.ringing); source: "Over.qml"
         onLoaded: {
             item.gw = Qt.binding(() => root.filmed ? film.item.gw : dots.gw); item.gh = Qt.binding(() => root.filmed ? film.item.gh : dots.gh)
             item.picture = Qt.binding(() => root.filmed ? film.item.picture : dots.picture); item.filmic = Qt.binding(() => root.filmed)
@@ -274,7 +283,8 @@ WallpaperItem {
             item.style = Qt.binding(() => root.cfg.DotClockStyle); item.clock = Qt.binding(() => root.cfg.DotClock)
         }
     }
-    Connections { target: overs.item; function onComeChanged() { if (overs.item.come >= 1) Qt.callLater(() => root.greeting = false) } }
+    Connections { target: overs.item; function onComeChanged() { if (overs.item.come >= 1) Qt.callLater(() => root.greeting = false) }
+        function onRungChanged() { if (!overs.item.rung) Qt.callLater(() => { if (!overs.item || !overs.item.rung) root.ringing = false }) } }
     readonly property Item over: overs.item && overs.item.active ? overs.item.map : null
     Item {
     id: stage            // the wallpaper itself, without the lyrics: what a still is taken of
