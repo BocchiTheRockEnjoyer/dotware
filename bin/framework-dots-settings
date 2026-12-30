@@ -770,6 +770,7 @@ def moving_info(path):
         with open(path, "rb") as f:
             if os.fstat(f.fileno()).st_size > 256 << 20: raise Fail("That moving picture is too big (over 256 MB). A video (mp4) plays far more lightly.")
             with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+                if m[:8] == b"\x89PNG\r\n\x1a\n" or m[:3] == b"\xff\xd8\xff": return [0, 0, 0]      # a PNG or JPEG by the wrong name (from the web, often): Qt goes by what's in it
                 w, h, n, took = (gif_info if path.lower().endswith(".gif") else webp_info)(m)
     except (OSError, ValueError, IndexError, struct.error): raise Fail("That picture can't be read. The file may be damaged.")
     if n < 2: return [0, 0, 0]          # a still one
@@ -783,14 +784,21 @@ def is_still(path):
     try: return not moving_info(path)[2]
     except Fail: return False
 
+def drawn_once(w):
+    """a still picture shows on that screen and doesn't move: there's nothing to pause (main.qml: calm)"""
+    return w.get("wallpaper") == "video" and is_still(w.get("wp.Video") or "") and not (w.get("wp.VideoLook") == "dots" and w.get("wp.VideoMove", "still") != "still")
+
 def still_check(path):
     """a still picture: by its first bytes, so that a file with the wrong name is told apart. Qt reads the rest"""
     try:
-        with open(path, "rb") as f: big, m = os.fstat(f.fileno()).st_size > 256 << 20, f.read(16)
+        with open(path, "rb") as f: big, m = os.fstat(f.fileno()).st_size > 256 << 20, f.read(24)
     except OSError: raise Fail("That picture can't be read.")
     if big: raise Fail("That picture is too big (over 256 MB).")
     if not (m.startswith((b"\x89PNG\r\n", b"\xff\xd8\xff", b"BM", b"\xff\x0a", b"\0\0\0\x0cJXL ", b"GIF8")) or m[:4] == b"RIFF" and m[8:12] == b"WEBP" or m[4:8] == b"ftyp"):
         raise Fail("That picture can't be read. The file may be damaged.")
+    # Qt takes up to 256 MB once it's unpacked, and a PNG is unpacked whole (a JPEG can be read smaller)
+    if m.startswith(b"\x89PNG") and len(m) == 24 and int.from_bytes(m[16:20], "big") * int.from_bytes(m[20:24], "big") * 4 > 256 << 20:
+        raise Fail("That picture is too big (over 67 megapixels). Make it smaller, or save it as a JPEG.")
     kind = path.lower().rpartition(".")[2]
     if kind in ("avif", "jxl"):
         found = [d for p in ("/usr/lib/qt6", "/usr/lib64/qt6", "/usr/lib/*/qt6") for d in glob.glob(p + "/plugins/imageformats")]
@@ -868,7 +876,7 @@ def video_check(path):
     """the file as it'd be shown, or Fail saying why it can't be"""
     path = os.path.expanduser(path)
     if not path.isprintable() or not path.lower().endswith(VIDEOS): raise Fail("That isn't a video or a picture (%s)." % " ".join(VIDEOS))
-    if not os.path.isabs(path) or not os.path.isfile(path): raise Fail("That video isn't there any more.")
+    if not os.path.isabs(path) or not os.path.isfile(path): raise Fail("That %s isn't there any more." % ("picture" if path.lower().endswith((*GIFS, *STILLS)) else "video"))
     if path.lower().endswith(STILLS): still_check(path)
     elif not path.lower().endswith(GIFS): qt_has("QtMultimedia", "Videos need Qt Multimedia (the %s package).")
     else:
@@ -1382,7 +1390,7 @@ def shuffle_go(st, hand):
     def film(w):
         key = FILMS.get(w.get("wallpaper"))
         return os.path.realpath(w["wp." + key]) if key and w.get("wp." + key) else ""
-    def resting(w): return w.get("wp.VideoPauseBattery" if w["wallpaper"] == "video" else "wp.WebPauseBattery") == "on" and not plugged()
+    def resting(w): return w.get("wp.VideoPauseBattery" if w["wallpaper"] == "video" else "wp.WebPauseBattery") == "on" and not drawn_once(w) and not plugged()
     moving = [(i, w) for i, w in views if film(w) and (hand or not resting(w))]
     if hand and not any(film(w) for _, w in views): moving = [(-1, first)]
     if one >= 0: moving = [(i, w) for i, w in views if i == one and (hand or film(w) and not resting(w))]
@@ -2047,8 +2055,7 @@ def get():
     if from_plasma["wallpaper"] in FILMS and film: from_plasma["wp.Preview"] = fav_preview(film)      # its maker's picture, or ""
     still = from_plasma["wallpaper"] == "video" and is_still(film)
     if still: from_plasma["wp.Still"] = "on"
-    alive = from_plasma.get("wp.VideoLook") == "dots" and from_plasma.get("wp.VideoMove", "still") != "still"
-    resting = from_plasma.get({"video": "wp.VideoPauseBattery", "web": "wp.WebPauseBattery", "scene": "wp.WebPauseBattery"}.get(from_plasma["wallpaper"], "")) == "on" and not (still and not alive) and not plugged()
+    resting = from_plasma.get({"video": "wp.VideoPauseBattery", "web": "wp.WebPauseBattery", "scene": "wp.WebPauseBattery"}.get(from_plasma["wallpaper"], "")) == "on" and not drawn_once(from_plasma) and not plugged()
     lists, use = lists_read()
     return {
         "glow": enabled("glow"), "gaps": enabled("gaps"), "gap": kr(gaps, "Gap", "10"), "glow.fps": kr(glow, "Fps", "2"), "glow.beat": kr(glow, "Beat", "off"), "glow.resize": kr(glow, "Resize", "scatter"),

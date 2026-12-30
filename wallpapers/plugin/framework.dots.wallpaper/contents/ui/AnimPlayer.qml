@@ -51,8 +51,8 @@ Item {
         fillMode: root.fit === "fit" ? Image.PreserveAspectFit : root.fit === "stretch" ? Image.Stretch : Image.PreserveAspectCrop
         horizontalAlignment: root.fit !== "fill" ? Image.AlignHCenter : root.keep === "left" ? Image.AlignLeft : root.keep === "right" ? Image.AlignRight : Image.AlignHCenter
         verticalAlignment: root.fit !== "fill" ? Image.AlignVCenter : root.keep === "top" ? Image.AlignTop : root.keep === "bottom" ? Image.AlignBottom : Image.AlignVCenter
-        onStatusChanged: if (status === AnimatedImage.Ready) { root.endless = frameCount === 1; root.firstFrame = false }
-        Component.onCompleted: if (status === AnimatedImage.Ready) { root.endless = frameCount === 1; root.firstFrame = false }
+        onStatusChanged: if (status === AnimatedImage.Ready) { root.endless = frameCount <= 1; root.firstFrame = false }
+        Component.onCompleted: if (status === AnimatedImage.Ready) { root.endless = frameCount <= 1; root.firstFrame = false }
         onCurrentFrameChanged: { root.shown++; if (frameCount > 1 && currentFrame === frameCount - 1) root.ending() }
         // a file that says to play once, or so many times, starts again
         onPlayingChanged: if (!playing) Qt.callLater(again)

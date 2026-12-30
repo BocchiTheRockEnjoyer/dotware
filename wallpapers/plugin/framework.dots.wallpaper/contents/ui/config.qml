@@ -71,7 +71,7 @@ Kirigami.FormLayout {
     property alias cfg_WebSlowBattery: webSlow.checked; property bool cfg_WebSlowBatteryDefault
     property alias cfg_WebFps: webFps.value; property int cfg_WebFpsDefault
     readonly property bool film: showVideo.checked || paged
-    readonly property bool living: showVideo.checked && cfg_VideoLook === "dots" && /\.(png|jpe?g|bmp|avif|jxl)$/i.test(video.text)
+    readonly property bool living: showVideo.checked && cfg_VideoLook === "dots" && /\.(gif|webp|png|jpe?g|bmp|avif|jxl)$/i.test(video.text)
     readonly property bool paged: showWeb.checked || showScene.checked
     property alias cfg_ShowScene: showScene.checked; property bool cfg_ShowSceneDefault
     property alias cfg_Scene: scene.text; property string cfg_SceneDefault

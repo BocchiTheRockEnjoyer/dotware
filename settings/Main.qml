@@ -541,7 +541,7 @@ QQC2.ApplicationWindow {
                             color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.07)
                             Image {
                                 anchors.fill: parent; opacity: fd.gone ? 0.25 : 1
-                                source: app.link(fd.modelData.preview); fillMode: Image.PreserveAspectCrop; clip: true
+                                source: app.link(fd.modelData.preview); autoTransform: true; fillMode: Image.PreserveAspectCrop; clip: true
                                 asynchronous: true; sourceSize.width: 320
                             }
                             DotGlyph { anchors.centerIn: parent; visible: !fd.modelData.preview && !fd.gone; rows: app.glyphs.film; dot: 5; color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.3) }
@@ -550,7 +550,7 @@ QQC2.ApplicationWindow {
                         RowLayout {
                             spacing: 6; opacity: fd.gone ? 0.5 : 1
                             QQC2.Label { text: fd.modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 12; Layout.fillWidth: true }
-                            QQC2.Label { visible: app.kind === "fav"; text: fd.what === "web" ? "page" : fd.what; textFormat: Text.PlainText; font.pixelSize: 10; opacity: 0.6 }
+                            QQC2.Label { visible: app.kind === "fav"; text: fd.what === "web" ? "page" : fd.what === "video" && /\.(gif|webp|png|jpe?g|bmp|avif|jxl)$/i.test(fd.modelData.file) ? "picture" : fd.what; textFormat: Text.PlainText; font.pixelSize: 10; opacity: 0.6 }
                             QQC2.Label {
                                 visible: fd.weight !== "" && !fd.gone; text: "Heavy"; font.pixelSize: 10; opacity: 0.6
                                 leftPadding: 4; rightPadding: 4
@@ -1822,7 +1822,7 @@ QQC2.ApplicationWindow {
                                     radius: 8; color: "#0c0c0c"
                                     Image {
                                         id: shot
-                                        anchors.fill: parent; source: app.link(hero.file); sourceSize.width: 720
+                                        anchors.fill: parent; source: app.link(hero.file); autoTransform: true; sourceSize.width: 720
                                         fillMode: Image.PreserveAspectCrop; asynchronous: true; clip: true
                                         Accessible.role: Accessible.Graphic; Accessible.name: "Preview of the wallpaper"
                                     }
@@ -1945,9 +1945,9 @@ QQC2.ApplicationWindow {
                                 shown: app.s.shuffle !== undefined && (app.film || app.favs.length > 0 || app.s.shuffle !== "off")
                                 name: "Change by itself"; also: "shuffle favourites"
                                 about: "Goes through your favourites in random order, each once before one repeats." + (app.screensNow.length > 1 ? " On every screen." : "")
-                                       + " When the video ends: a short one repeats until it has played for the time you pick; web pages and scenes, which have no end, stay at least 30 minutes."
+                                       + " When the video ends: a short one repeats until it has played for the time you pick; pictures, web pages and scenes, which have no end, stay at least 30 minutes."
                                 info: (enough ? "" : app.pool ? "That playlist needs at least two wallpapers. Add more under Favourites, or shuffle from all." : app.favCount === 1 ? "You have one favourite. Star one more to shuffle between them." : "Star at least two wallpapers first, to shuffle between them.")
-                                      + (app.s.shuffle !== "off" && !app.film ? " It waits while the dots or a picture are on the desktop." : "")
+                                      + (app.s.shuffle !== "off" && !app.film ? " It waits while the dots or the black hole picture are on the desktop." : "")
                                 Row {
                                     spacing: 8
                                     QQC2.ComboBox {

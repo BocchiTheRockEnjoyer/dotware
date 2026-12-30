@@ -312,7 +312,7 @@ Kicker.DashboardWindow {
         height: width
         readonly property string colour: row && row.colour || ""
         readonly property string pic: row && row.pic || ""      // a wallpaper's own small picture
-        Image { id: face; anchors.fill: parent; anchors.margins: Math.round(parent.width * 0.08); visible: ri.pic !== ""; asynchronous: true; fillMode: Image.PreserveAspectCrop; clip: true; sourceSize.height: Math.ceil(ri.width * 2)
+        Image { id: face; autoTransform: true; anchors.fill: parent; anchors.margins: Math.round(parent.width * 0.08); visible: ri.pic !== ""; asynchronous: true; fillMode: Image.PreserveAspectCrop; clip: true; sourceSize.height: Math.ceil(ri.width * 2)
             source: ri.pic ? "file://" + ri.pic.split("/").map(encodeURIComponent).join("/") : "" }
         Rectangle { anchors.centerIn: parent; visible: ri.colour !== ""; width: Math.round(parent.width * 0.8); height: width; radius: width / 2; color: ri.colour || "transparent"; border.width: 1; border.color: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, 0.25) }
         Kirigami.Icon { anchors.fill: parent; roundToIconSize: false; visible: !ri.glyph && ri.colour === "" && (ri.pic === "" || face.status === Image.Error); source: ri.row && !ri.glyph && !ri.colour ? spot.iconOf(ri.row) : ""; fallback: "text-x-generic" }
@@ -603,6 +603,7 @@ Kicker.DashboardWindow {
     function wallKey(f) { var k = f.indexOf("/workshop/content/431960/"); return k < 0 ? f : f.slice(k) }
     function wallRow(w) {
         var kind = { video: "Video", web: "Web page", scene: "Scene" }[w.kind]
+        if (w.kind === "video" && /\.(gif|webp|png|jpe?g|bmp|avif|jxl)$/i.test(w.file)) kind = "Picture"
         return { wall: w.file, wallKind: w.kind, title: w.title, pic: w.pic, sub: kind + (wallsOn.some(f => wallKey(f) === wallKey(w.file)) ? "  \u00b7  showing now" : ""), verb: "Show", label: "WALL", lead: "", say: " \u2192 " + brief(w.title, 30) }
     }
     function findWalls(q) {

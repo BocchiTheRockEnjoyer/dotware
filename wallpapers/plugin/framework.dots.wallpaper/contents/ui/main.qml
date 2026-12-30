@@ -101,14 +101,17 @@ WallpaperItem {
     // a game full screen, on whichever screen: rest, so it gets the power
     readonly property bool gaming: !!(cover.item && cover.item.game)
     // on battery: what's showing either stops, or (a web page or scene) draws fewer frames
-    readonly property bool pauses: root.wantVideo ? (root.web ? root.cfg.WebPauseBattery : root.cfg.VideoPauseBattery) : root.cfg.PauseBattery
+    // (a still picture is drawn once: nothing to stop)
+    readonly property bool calm: root.video && !root.web && !!film.item && film.item.still && !film.item.alive
+    readonly property bool pauses: root.calm ? false : root.wantVideo ? (root.web ? root.cfg.WebPauseBattery : root.cfg.VideoPauseBattery) : root.cfg.PauseBattery
     Loader { id: power; active: root.pauses || (root.web && root.cfg.WebSlowBattery); source: "Battery.qml" }
     readonly property bool onBattery: !!(power.item && power.item.onBattery)
     Loader { id: sky; active: root.cfg.ShowWeather && !root.video; source: "Weather.qml" }
     // Follow the day (Day.qml): warmer and softer at dawn and dusk, dimmer and cooler at night, for whatever is in dots of the accent.
     // The accent itself moves a little, its brightest dots more.
     readonly property bool accented: !root.video || (root.dottedVideo && root.now.VideoColour !== "own")
-    Loader { id: day; active: root.cfg.FollowDay; source: "Day.qml"; onLoaded: item.playing = Qt.binding(() => root.awake && root.accented) }
+    // (also while paused on battery: another colour is one frame a minute)
+    Loader { id: day; active: root.cfg.FollowDay; source: "Day.qml"; onLoaded: item.playing = Qt.binding(() => root.seen && root.accented) }
     readonly property real glow: accented && day.item ? day.item.glow : 0
     readonly property real night: accented && day.item ? day.item.night : 0
     readonly property real daylight: (1 - 0.14 * glow) * (1 - 0.25 * night)
@@ -206,7 +209,8 @@ WallpaperItem {
         : edge.containsMouse ? Qt.point(edge.mouseX, edge.mouseY)
         : root.mapFromItem(listenerIn, listener.point.position.x, listener.point.position.y)
 
-    readonly property bool awake: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !root.gaming && !(root.pauses && root.onBattery) && !root.away
+    readonly property bool seen: root.visible && !(root.cfg.PauseCovered && cover.item && cover.item.covered) && !root.gaming && !root.away
+    readonly property bool awake: seen && !(root.pauses && root.onBattery)
     // behind the lock screen (in Plasma itself: the lock screen can have this wallpaper too, and there it moves)
     readonly property bool away: Qt.application.name === "plasmashell" && !!(lock.item && lock.item.locked)
 

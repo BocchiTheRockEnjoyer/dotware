@@ -31,8 +31,9 @@ Item {
         anchors.fill: parent
         source: root.file
         cache: false; asynchronous: true; autoTransform: true; mipmap: true; retainWhileLoading: true
-        // no more of a big photo than the screen can show (Qt keeps its shape, and never makes a small one larger)
-        sourceSize: Qt.size(Math.ceil(Screen.width * Screen.devicePixelRatio), Math.ceil(Screen.height * Screen.devicePixelRatio))
+        // no more of a big photo than the screen can show (Qt keeps its shape). A square, as Qt sizes a phone's photo before it turns it
+        readonly property int most: Math.ceil(Math.max(Screen.width, Screen.height) * Screen.devicePixelRatio)
+        sourceSize: Qt.size(most, most)
         fillMode: root.fit === "fit" ? Image.PreserveAspectFit : root.fit === "stretch" ? Image.Stretch : Image.PreserveAspectCrop
         horizontalAlignment: root.fit !== "fill" ? Image.AlignHCenter : root.keep === "left" ? Image.AlignLeft : root.keep === "right" ? Image.AlignRight : Image.AlignHCenter
         verticalAlignment: root.fit !== "fill" ? Image.AlignVCenter : root.keep === "top" ? Image.AlignTop : root.keep === "bottom" ? Image.AlignBottom : Image.AlignVCenter

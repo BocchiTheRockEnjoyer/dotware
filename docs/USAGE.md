@@ -239,9 +239,9 @@ the old picture for six seconds at most. Turn it off with **Smooth changes** (`s
 **Change effect** chooses how the old one goes: **Dots** (from the middle outwards), **Wipe** (an edge sweeps across), **Spiral** (turning arms),
 **Honeycomb** (six-sided cells) or **Surprise me** (another one each time). From a terminal: `set wp.SmoothLook dots`, `wipe`, `spiral`, `honeycomb` or `surprise`.
 
-**Favourites and shuffle:** keep the videos, web pages and scenes you like best as favourites, and let shuffle go through them: every 30
+**Favourites and shuffle:** keep the pictures, videos, web pages and scenes you like best as favourites, and let shuffle go through them: every 30
 minutes, every hour (both count only while the computer is awake) or once a day. They come in random order, each once before any comes
-round again. Shuffle only works while a video, page or scene is your wallpaper (with the dots or a picture it waits), and rests while that's
+round again. Shuffle only works while one of those is your wallpaper (with the dots or the black hole picture it waits), and rests while that's
 paused on battery. Screens with different wallpapers each move on by themselves. Each video, page and scene keeps its own look, brightness,
 speed, sound and volume, frames per second, mouse following and **Use the internet**, so a page you haven't allowed starts offline. From a terminal: `framework-dots-settings fav add FILE`,
 `set shuffle hour`, `shuffle next`. For a key that does the same, turn on **Super+Shift+W for the next one** under Shuffle (it's off to begin
@@ -249,7 +249,7 @@ with; `set wallpaper.key on`).
 
 **When the video ends:** instead of a time, shuffle can wait for the video to finish (or to reach the end you chose under **Part to
 play**). A short one repeats until it has played for at least 1, 5, 15 or 30 minutes (5 to start with), counting only while it really plays.
-Web pages and scenes have no end: they change after that time or 30 minutes, whichever is longer. From a terminal: `set shuffle end`,
+Pictures, web pages and scenes have no end: they change after that time or 30 minutes, whichever is longer. From a terminal: `set shuffle end`,
 `set shuffle.min 15`.
 
 **Playlists:** group favourites under names such as Calm or Anime, and let shuffle keep to one group. In **Dot Settings → Wallpaper**, open
