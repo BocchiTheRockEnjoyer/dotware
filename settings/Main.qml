@@ -2096,6 +2096,49 @@ QQC2.ApplicationWindow {
                                 about: "The dots turn warmer and softer at dawn and dusk, and dimmer and cooler at night. The sun is worked out here, for Night Light's place or your clock's city; without either, the day is from 7:00 to 19:00."
                                 Toggle { key: "wp.FollowDay" }
                             }
+                            Setting {
+                                shown: clockSets.there; name: "Clock in the dots"; also: "time hours minutes digits"
+                                about: "The wallpaper's own dots tell the time."
+                                Toggle { id: clockSets; readonly property bool there: app.s["wp.DotClock"] !== undefined && (app.s.wallpaper === "dots" || app.film && app.s["wp.VideoLook"] === "dots"); key: "wp.DotClock" }
+                            }
+                            Setting {
+                                shown: clockSets.there && app.on("wp.DotClock"); name: "Clock style"; also: "woven starlings fireflies swarm flock"
+                                about: "<b>Woven in</b>: the digits glow through the picture. <b>Starlings</b> and <b>Fireflies</b>: when the minute changes, the dots scatter, fly for a few seconds and form the new time."
+                                Choice {
+                                    readonly property var values: ["woven", "starlings", "fireflies"]
+                                    names: ["Woven in", "Starlings", "Fireflies"]; current: Math.max(0, values.indexOf(app.s["wp.DotClockStyle"])); enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.DotClockStyle", values[i])
+                                }
+                            }
+                            Setting {
+                                shown: clockSets.there && app.on("wp.DotClock"); name: "Clock place"
+                                Choice {
+                                    readonly property var values: ["top", "centre", "low"]
+                                    names: ["Top", "Centre", "Lower third"]; current: Math.max(0, values.indexOf(app.s["wp.DotClockPlace"])); enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.DotClockPlace", values[i])
+                                }
+                            }
+                            Setting {
+                                shown: clockSets.there && app.on("wp.DotClock"); name: "Clock size"
+                                Choice {
+                                    readonly property var values: ["small", "medium", "large"]
+                                    names: ["Small", "Medium", "Large"]; current: Math.max(0, values.indexOf(app.s["wp.DotClockSize"])); enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.DotClockSize", values[i])
+                                }
+                            }
+                            Setting {
+                                shown: clockSets.there && app.on("wp.DotClock"); name: "Clock hours"; also: "12 24 hour format am pm"
+                                Choice {
+                                    readonly property var values: ["auto", "12", "24"]
+                                    names: ["As KDE has it", "12", "24"]; current: Math.max(0, values.indexOf(app.s["wp.DotClockHours"])); enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.DotClockHours", values[i])
+                                }
+                            }
+                            Setting {
+                                shown: clockSets.there && app.s["wp.Welcome"] !== undefined; name: "Welcome back"; also: "unlock lock screen gather"
+                                about: "After you unlock the screen, the dots fly in and form the picture. Never behind windows, or with KDE's animation speed set to instant."
+                                Toggle { key: "wp.Welcome" }
+                            }
                             Setting { name: "Smooth changes"; about: "A new video, web page or scene shows through the old one as it breaks into dots. Never with KDE's animation speed set to instant."; Toggle { key: "wp.Smooth" } }
                             Setting {
                                 shown: app.on("wp.Smooth") && app.s["wp.SmoothLook"] !== undefined; name: "Change effect"; also: "transition dots wipe spiral honeycomb surprise"

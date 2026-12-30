@@ -109,6 +109,9 @@ Item {
     property real flash: 0
     property real time2: 3               // the dunes' clock, while diving
     property real step: 1 / fps          // real seconds since the last frame
+    property Item over: null             // what lies over the dots (Over.qml), or nothing
+    readonly property alias picture: feedback
+    signal ticked(real dt)               // a frame, for what moves along with these
 
     Timer {
         interval: Math.round(1000 / root.fps); repeat: true; running: root.running && root.visible
@@ -137,6 +140,7 @@ Item {
             var hurry = 1 + 1.8 * root.gale + 1.6 * root.ear * root.lvl     // the dunes run faster with music
             if (root.storm && root.flash < 0.02 && Math.random() < dt / 9) root.flash = 1      // about every 9 s
             root.flash *= Math.exp(-dt * (root.flash > 0.6 ? 4 : 9))
+            root.ticked(dt)
             root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes || root.jet ? hurry : 1)) % (root.dunes || root.jet ? root.lap : 655.36)     // the hole and the swirl repeat seamlessly there
             if (root.diving) {
                 var held = (n - root.musicSince) / 1000
@@ -254,6 +258,9 @@ Item {
         property real weather: root.rain ? 0 : root.weather      // rain has its own
         property real wet: root.wet
         property real flash: root.flash
+        property var over: root.over || feedback
+        property size overGrid: grid
+        property real overOn: root.over ? 1 : 0
         fragmentShader: Qt.resolvedUrl("../shaders/dots.frag.qsb")
     }
 }

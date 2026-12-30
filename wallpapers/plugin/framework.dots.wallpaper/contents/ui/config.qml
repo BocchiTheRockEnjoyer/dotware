@@ -22,6 +22,13 @@ Kirigami.FormLayout {
     property bool cfg_ShowWeatherDefault
     property alias cfg_FollowDay: day.checked
     property bool cfg_FollowDayDefault
+    property alias cfg_DotClock: dotClock.checked; property bool cfg_DotClockDefault
+    property string cfg_DotClockStyle; property string cfg_DotClockStyleDefault
+    property string cfg_DotClockHours; property string cfg_DotClockHoursDefault
+    property string cfg_DotClockPlace; property string cfg_DotClockPlaceDefault
+    property string cfg_DotClockSize; property string cfg_DotClockSizeDefault
+    property alias cfg_Welcome: welcome.checked; property bool cfg_WelcomeDefault
+    readonly property bool dotted: !film || cfg_VideoLook === "dots"
     property alias cfg_Lyrics: lyrics.checked
     property bool cfg_LyricsDefault
     property string cfg_LyricsPlace; property string cfg_LyricsPlaceDefault
@@ -185,6 +192,36 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: autoTall; visible: !page.film; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
     QQC2.CheckBox { id: sky; visible: !page.film; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
     QQC2.CheckBox { id: day; visible: !page.film || page.cfg_VideoLook === "dots" && page.cfg_VideoColour !== "own"; Kirigami.FormData.label: "Day and night:"; text: "Follow the day: warmer dots at dawn and dusk, dimmer and cooler ones at night" }
+    QQC2.CheckBox { id: dotClock; visible: page.dotted; Kirigami.FormData.label: "Clock in the dots:"; text: "The wallpaper's own dots tell the time" }
+    QQC2.ComboBox {
+        visible: page.dotted; enabled: dotClock.checked; Kirigami.FormData.label: "Clock style:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "Woven in: the digits glow through the picture", value: "woven" }, { text: "Starlings: a flock that forms the time", value: "starlings" }, { text: "Fireflies: they drift, blink and form the time", value: "fireflies" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_DotClockStyle))
+        onActivated: page.cfg_DotClockStyle = currentValue
+    }
+    QQC2.ComboBox {
+        visible: page.dotted; enabled: dotClock.checked; Kirigami.FormData.label: "Clock place:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "Top", value: "top" }, { text: "Centre", value: "centre" }, { text: "Lower third", value: "low" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_DotClockPlace))
+        onActivated: page.cfg_DotClockPlace = currentValue
+    }
+    QQC2.ComboBox {
+        visible: page.dotted; enabled: dotClock.checked; Kirigami.FormData.label: "Clock size:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "Small", value: "small" }, { text: "Medium", value: "medium" }, { text: "Large", value: "large" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_DotClockSize))
+        onActivated: page.cfg_DotClockSize = currentValue
+    }
+    QQC2.ComboBox {
+        visible: page.dotted; enabled: dotClock.checked; Kirigami.FormData.label: "Clock hours:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "As KDE has it", value: "auto" }, { text: "12 hours", value: "12" }, { text: "24 hours", value: "24" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_DotClockHours))
+        onActivated: page.cfg_DotClockHours = currentValue
+    }
+    QQC2.CheckBox { id: welcome; visible: page.dotted; Kirigami.FormData.label: "Welcome back:"; text: "After unlocking the screen, the dots fly in and form the picture" }
     QQC2.CheckBox { id: hear; visible: !page.film || page.living && page.cfg_VideoMove === "music"; Kirigami.FormData.label: "Music:"; text: (page.film ? "Move with the beat (" : "Move with the beat: all but the black hole and Swirl (") + "listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: lyrics; Kirigami.FormData.label: "Lyrics:"; text: "Show the playing song's lyrics (from lrclib.net)" }
     QQC2.ComboBox {

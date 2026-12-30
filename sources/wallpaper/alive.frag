@@ -23,8 +23,11 @@ layout(std140, binding = 0) uniform buf {
     float swell;     // the music's loudness, 0 .. 1
     vec4 ringAge;    // the last four beats: how far each ring has come, 0 .. 1, and how strong it is
     vec4 ringPow;
+    vec2 overGrid;   // the size of "over"...
+    float overOn;    // ...and whether there's anything in it
 };
 layout(binding = 1) uniform sampler2D film;
+layout(binding = 2) uniform sampler2D over;      // another dot to show here, light to add, and how much to leave out (over.frag)
 const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
 // contrast (round mid grey), saturation, and warmth that leaves white's lightness as it is
 vec3 adjust(vec3 c) {
@@ -66,11 +69,14 @@ vec3 passing(vec2 at) {
 }
 void main() {
     vec2 px = qt_TexCoord0 * res;
-    vec3 s = piece(min((floor(px / pitch) + 0.5) * pitch / res, vec2(1.0)));
+    vec2 c = floor(px / pitch) + 0.5;
+    vec4 o = overOn > 0.5 ? texture(over, c / overGrid) : vec4(0.0);
+    vec3 s = piece(min((c + floor(o.rg + 0.5)) * pitch / res, vec2(1.0)));
     if (contrast != 1.0 || saturation != 1.0 || warmth != 0.0) s = adjust(s);
     float l = dot(s, luma);
     // steep, so a bright video keeps its shapes instead of lighting every dot
     float v = 1.0 - exp(-pow(mix(l, 1.0 - l, lightness), 2.2) * gain);
+    if (overOn > 0.5) v = min(1.0, v * (1.0 - o.a) + o.b);
     vec3 w = passing((floor(px / pitch) + 0.5) * pitch);
     float r = mix(0.18, 0.92, pow(v, 0.8));
     // the biggest dots fill their cell already: those only shrink, and hardly move
@@ -87,5 +93,5 @@ void main() {
     // its own colours: the hue at full strength, since the dot's size already says how bright it is
     vec3 hue = s / max(max(s.r, max(s.g, s.b)), 0.06);
     vec3 mine = mix(mix(off, hue, 0.25 + 0.75 * v), mix(bg.rgb, s * 0.8, min(1.0, v * 1.6)), lightness);
-    fragColor = vec4(mix(bg.rgb, mix(k, mine, own), a), 1.0) * qt_Opacity;
+    fragColor = vec4(mix(bg.rgb, mix(k, mine, own * (1.0 - min(1.0, o.b * 1.5))), a), 1.0) * qt_Opacity;
 }

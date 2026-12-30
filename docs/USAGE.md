@@ -180,6 +180,17 @@ as it is. Sunrise and sunset are worked out on your computer: from the times or 
 the city of your clock or weather board. Without any of those, the day is from 7:00 to 19:00. Turn it on in Dot Settings → **Wallpaper**, or with
 `set wp.FollowDay on`.
 
+**Clock in the dots** (off by default): the wallpaper's own dots tell the time, on the moving patterns and on anything drawn in dots. **Woven in**
+lets the digits glow through the picture. With **Starlings** and **Fireflies** the dots scatter when the minute changes, fly for a few seconds (as one
+flock, or drifting and blinking) and come together as the new time, which then stands still until the next minute. Choose where it goes (top, centre
+or lower third), how big it is and 12 or 24 hours in Dot Settings → **Wallpaper**, or with `set wp.DotClock on`, `wp.DotClockStyle starlings`,
+`wp.DotClockPlace low`, `wp.DotClockSize large` and `wp.DotClockHours 24`. With animations set to instant, or while the wallpaper is paused on
+battery, the time simply changes. If the wallpaper's lyrics are in the middle too, put the clock at the top.
+
+**Welcome back** (on by default): after you unlock the screen, the dots fly in from everywhere and form the picture, in about two and a half seconds.
+Not when windows cover the desktop, while the wallpaper is paused, with animations set to instant, or on Plasma 6.3. The lock screen itself isn't
+touched. `set wp.Welcome off` turns it off. On a wallpaper that isn't in dots, neither of these does anything.
+
 **My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video or picture**. Pick one of your Wallpaper Engine videos or any other video
 file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own, with four steps of dot density. Its sound is off until you turn it on, and then has its own **Volume**.
 Videos, pages and scenes you choose

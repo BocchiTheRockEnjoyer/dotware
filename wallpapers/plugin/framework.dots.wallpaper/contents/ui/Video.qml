@@ -62,6 +62,10 @@ Item {
     readonly property real soft: 0.02 * blur      // the blur's sigma, of the screen's height
     property int across: 224             // dots across the screen
     readonly property real pitch: Math.max(3, Math.round(width * dpr / across))      // pixels per dot
+    readonly property int gw: Math.ceil(width * dpr / pitch)
+    readonly property int gh: Math.ceil(height * dpr / pitch)
+    property Item over: null             // what lies over the dots (Over.qml), or nothing
+    readonly property alias picture: small
     property bool quiet: false           // lyrics are showing: a little darker, so they read clearly
     readonly property real dpr: Screen.devicePixelRatio || 1
 
@@ -110,7 +114,7 @@ Item {
         id: small
         sourceItem: v.dotted ? film : null
         hideSource: v.dotted; live: true; visible: false; mipmap: true; smooth: true
-        textureSize: Qt.size(Math.ceil(v.width * v.dpr / v.pitch) * 4, Math.ceil(v.height * v.dpr / v.pitch) * 4)
+        textureSize: Qt.size(v.gw * 4, v.gh * 4)
     }
     ShaderEffect {
         id: dots
@@ -129,6 +133,9 @@ Item {
         property real saturation: v.saturation
         property real warmth: v.warmth
         property real soft: v.soft
+        property var over: v.over || small
+        property size overGrid: Qt.size(v.gw, v.gh)
+        property real overOn: v.over ? 1 : 0
         fragmentShader: Qt.resolvedUrl("../shaders/film.frag.qsb")
     }
     Loader {

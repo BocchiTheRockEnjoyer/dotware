@@ -42,6 +42,9 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wallpaper (dots|video|web|scene|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life|rain|stars|waves)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)
       wp.FollowDay (on|off: dots in your accent get warmer at dawn and dusk, dimmer and cooler at night)
+      wp.DotClock (on|off: the wallpaper's dots tell the time; only on wallpapers in dots)
+      wp.DotClockStyle (woven|starlings|fireflies)  wp.DotClockHours (auto|12|24)  wp.DotClockPlace (centre|top|low)  wp.DotClockSize (small|medium|large)
+      wp.Welcome (on|off: the dots fly in and form the picture after you unlock the screen)
       wp.PauseGame (on|off: every screen's wallpaper pauses while a game is full screen)
       wp.Volume (0-100: how loud a video, web page or scene is, when its sound is on)
       wp.SoundYields (on|off: a wallpaper with sound goes quiet while another program plays sound)
@@ -265,7 +268,8 @@ DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "lo
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
-                 "ShowWeather": False, "FollowDay": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoMove": "still", "VideoSound": False, "VideoLevel": True, "Volume": 50, "VideoFrom": 0, "VideoTo": 0, "ShuffleEnd": 0,
+                 "ShowWeather": False, "FollowDay": False, "DotClock": False, "DotClockStyle": "woven", "DotClockHours": "auto", "DotClockPlace": "centre", "DotClockSize": "medium", "Welcome": True,
+                 "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoMove": "still", "VideoSound": False, "VideoLevel": True, "Volume": 50, "VideoFrom": 0, "VideoTo": 0, "ShuffleEnd": 0,
                  "Contrast": 100, "Saturation": 100, "Warmth": 0, "Blur": 0,
                  "VideoFit": "fill", "VideoKeep": "middle", "PauseGame": True, "SoundYields": True,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
@@ -2130,12 +2134,16 @@ KEYS = {
     "wp.Volume": lambda v: wall_set("Volume", num(v, 0, 100)),
     "wp.VideoFrom": lambda v: wall_set("VideoFrom", num(v, 0, 10**8 - 1)), "wp.VideoTo": lambda v: wall_set("VideoTo", num(v, 0, 10**8 - 1)),
     "wp.WebOnline": wall_online,
-    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "SoundYields", "VideoLevel", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "FollowDay", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong", "Smooth")},
+    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "SoundYields", "VideoLevel", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "FollowDay", "DotClock", "Welcome", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong", "Smooth")},
     "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
     "wp.VideoDots": lambda v: wall_set("VideoDots", pick(v, "low", "normal", "high", "highest")),
     "wp.SmoothLook": lambda v: wall_set("SmoothLook", pick(v, "dots", "wipe", "spiral", "honeycomb", "surprise")),
+    "wp.DotClockStyle": lambda v: wall_set("DotClockStyle", pick(v, "woven", "starlings", "fireflies")),
+    "wp.DotClockHours": lambda v: wall_set("DotClockHours", pick(v, "auto", "12", "24")),
+    "wp.DotClockPlace": lambda v: wall_set("DotClockPlace", pick(v, "centre", "top", "low")),
+    "wp.DotClockSize": lambda v: wall_set("DotClockSize", pick(v, "small", "medium", "large")),
     "wp.VideoMove": lambda v: wall_set("VideoMove", pick(v, "still", "ripple", "music")),
     "wp.VideoFit": lambda v: wall_set("VideoFit", pick(v, "fill", "fit", "stretch")),
     "wp.VideoKeep": lambda v: wall_set("VideoKeep", pick(v, "middle", "top", "bottom", "left", "right")),
@@ -2163,7 +2171,7 @@ def change(key, v):
 # changes how things look (LOOK_KEYS), and using one sets each through change(), so a shared file can't do anything else.
 LOOKS, READY, BEFORE = CONF + "/looks", STATE + "/looks", STATE + "/look-before.json"
 BEFORE_MODES = STATE + "/look-before-modes.json"      # day and night wallpapers as they were then
-LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.FollowDay", "wp.Lyrics",
+LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.FollowDay", "wp.DotClock", "wp.DotClockStyle", "wp.DotClockPlace", "wp.DotClockSize", "wp.Welcome", "wp.Lyrics",
              "wp.VideoLook", "wp.VideoColour", "wp.VideoDots", "wp.VideoMove", "wp.VideoFit", "wp.VideoKeep", "glow", "glow.beat", "glow.resize", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
           + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile")) or k == "layout"]
 

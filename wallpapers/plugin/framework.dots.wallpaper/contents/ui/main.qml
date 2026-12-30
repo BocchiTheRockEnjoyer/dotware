@@ -79,7 +79,7 @@ WallpaperItem {
 
     Loader {
         id: cover
-        active: root.cfg.PauseCovered || root.cfg.HearMusic || root.cfg.PauseGame
+        active: root.cfg.PauseCovered || root.cfg.HearMusic || root.cfg.PauseGame || root.greets
         source: "Covered.qml"
         onLoaded: {
             item.screen = Qt.binding(() => Qt.rect(Screen.virtualX, Screen.virtualY, Screen.width, Screen.height))
@@ -239,6 +239,38 @@ WallpaperItem {
         }
     }
     Connections { target: film.item; function onEnding() { if (ends.item) ends.item.ended() } }
+    // The clock in the dots and Welcome back (Over.qml), for whatever is in dots. On the desktop only: the lock screen can have this
+    // wallpaper too, and stays as it is.
+    readonly property bool dotted: Qt.application.name === "plasmashell" && (!video || dottedVideo)
+    readonly property bool filmed: video && !!film.item
+    readonly property bool greets: root.cfg.Welcome && dotted
+    property bool greeting: false
+    Connections {
+        target: lock.item
+        // (Plasma 6.3 says it seconds later, LockAsk.qml: too late to start hiding the wallpaper)
+        function onLockedChanged() { if (!lock.item.locked && lock.item.prompt === true) Qt.callLater(root.greet) }
+    }
+    function greet() {
+        if (!greets || !awake || Kirigami.Units.longDuration <= 1 || turn.active || !cover.item || cover.item.shut || cover.item.gameOn || (video && !arrived)) return
+        greeting = true
+        if (overs.item) overs.item.welcome()
+        if (!overs.item || !overs.item.busy) greeting = false
+    }
+    Loader {
+        id: overs
+        active: root.dotted && (root.cfg.DotClock || root.greeting); source: "Over.qml"
+        onLoaded: {
+            item.gw = Qt.binding(() => root.filmed ? film.item.gw : dots.gw); item.gh = Qt.binding(() => root.filmed ? film.item.gh : dots.gh)
+            item.picture = Qt.binding(() => root.filmed ? film.item.picture : dots.picture); item.filmic = Qt.binding(() => root.filmed)
+            item.lightness = Qt.binding(() => root.mode)
+            item.fps = Qt.binding(() => dots.fps); item.driven = Qt.binding(() => dots.running && dots.visible)
+            item.shown = Qt.binding(() => root.seen); item.moves = Qt.binding(() => root.awake && Kirigami.Units.longDuration > 1)
+            item.hours = Qt.binding(() => root.cfg.DotClockHours); item.place = Qt.binding(() => root.cfg.DotClockPlace); item.size = Qt.binding(() => root.cfg.DotClockSize)
+            item.style = Qt.binding(() => root.cfg.DotClockStyle); item.clock = Qt.binding(() => root.cfg.DotClock)
+        }
+    }
+    Connections { target: overs.item; function onComeChanged() { if (overs.item.come >= 1) Qt.callLater(() => root.greeting = false) } }
+    readonly property Item over: overs.item && overs.item.active ? overs.item.map : null
     Item {
     id: stage            // the wallpaper itself, without the lyrics: what a still is taken of
     anchors.fill: parent
@@ -287,6 +319,7 @@ WallpaperItem {
             item.background = Qt.binding(() => dots.background)
             item.lightness = Qt.binding(() => root.mode)
             item.across = Qt.binding(() => ({ low: 140, high: 340, highest: 480 })[root.now.VideoDots] || 224)
+            item.over = Qt.binding(() => root.over)
             item.quiet = Qt.binding(() => !!(words.item && words.item.showing))
         }
     }
@@ -312,6 +345,8 @@ WallpaperItem {
         weather: sky.item ? sky.item.kind : 0
         wet: sky.item ? sky.item.wet : 0
         storm: !!(sky.item && sky.item.storm)
+        over: root.over
+        onTicked: dt => { if (overs.item) overs.item.step(dt) }
     }
     }
     // Only during a change of wallpaper
