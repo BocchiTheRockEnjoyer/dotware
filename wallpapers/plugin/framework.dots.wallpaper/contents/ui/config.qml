@@ -39,6 +39,7 @@ Kirigami.FormLayout {
     property string cfg_VideoLook; property string cfg_VideoLookDefault
     property string cfg_VideoColour; property string cfg_VideoColourDefault
     property string cfg_VideoDots; property string cfg_VideoDotsDefault
+    property string cfg_VideoMove; property string cfg_VideoMoveDefault
     property string cfg_VideoFit; property string cfg_VideoFitDefault
     property string cfg_VideoKeep; property string cfg_VideoKeepDefault
     property alias cfg_PauseGame: pauseGame.checked; property bool cfg_PauseGameDefault
@@ -70,6 +71,7 @@ Kirigami.FormLayout {
     property alias cfg_WebSlowBattery: webSlow.checked; property bool cfg_WebSlowBatteryDefault
     property alias cfg_WebFps: webFps.value; property int cfg_WebFpsDefault
     readonly property bool film: showVideo.checked || paged
+    readonly property bool living: showVideo.checked && cfg_VideoLook === "dots" && /\.(png|jpe?g|bmp|avif|jxl)$/i.test(video.text)
     readonly property bool paged: showWeb.checked || showScene.checked
     property alias cfg_ShowScene: showScene.checked; property bool cfg_ShowSceneDefault
     property alias cfg_Scene: scene.text; property string cfg_SceneDefault
@@ -136,6 +138,13 @@ Kirigami.FormLayout {
         onActivated: page.cfg_VideoDots = currentValue
     }
     QQC2.ComboBox {
+        visible: page.living; Kirigami.FormData.label: "Movement:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "Still", value: "still" }, { text: "Ripple", value: "ripple" }, { text: "With the music", value: "music" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoMove))
+        onActivated: page.cfg_VideoMove = currentValue
+    }
+    QQC2.ComboBox {
         visible: showVideo.checked; Kirigami.FormData.label: "Fit:"
         textRole: "text"; valueRole: "value"
         model: [{ text: "Fill the screen", value: "fill" }, { text: "Show all of it", value: "fit" }, { text: "Stretch", value: "stretch" }]
@@ -169,14 +178,14 @@ Kirigami.FormLayout {
     }
     RowLayout { visible: !page.paged; Kirigami.FormData.label: "Speed:"; QQC2.Slider { id: speed; from: 25; to: 200; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: speed.value + "%" } }
     RowLayout { Kirigami.FormData.label: "Brightness:"; QQC2.Slider { id: bright; from: 40; to: 250; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: bright.value + "%" } }
-    QQC2.SpinBox { id: fps; visible: !page.film; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
+    QQC2.SpinBox { id: fps; visible: !page.film || page.living && page.cfg_VideoMove !== "still"; Kirigami.FormData.label: "Frames per second:"; from: 10; to: 60 }
     QQC2.CheckBox { id: covered; Kirigami.FormData.label: "Pause:"; text: "When windows cover the desktop (maximised, full screen or side by side)" }
     QQC2.CheckBox { id: battery; visible: !page.film; text: "On battery" }
     QQC2.CheckBox { id: pauseGame; text: "Pause while a game is full screen" }
     QQC2.CheckBox { id: autoTall; visible: !page.film; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
     QQC2.CheckBox { id: sky; visible: !page.film; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
     QQC2.CheckBox { id: day; visible: !page.film || page.cfg_VideoLook === "dots" && page.cfg_VideoColour !== "own"; Kirigami.FormData.label: "Day and night:"; text: "Follow the day: warmer dots at dawn and dusk, dimmer and cooler ones at night" }
-    QQC2.CheckBox { id: hear; visible: !page.film; Kirigami.FormData.label: "Music:"; text: "Move with the beat: all but the black hole and Swirl (listens only while music plays and you can see the desktop)" }
+    QQC2.CheckBox { id: hear; visible: !page.film || page.living && page.cfg_VideoMove === "music"; Kirigami.FormData.label: "Music:"; text: (page.film ? "Move with the beat (" : "Move with the beat: all but the black hole and Swirl (") + "listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: lyrics; Kirigami.FormData.label: "Lyrics:"; text: "Show the playing song's lyrics (from lrclib.net)" }
     QQC2.ComboBox {
         enabled: lyrics.checked

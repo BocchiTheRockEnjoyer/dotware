@@ -22,12 +22,13 @@ Item {
     // (some damaged files count as loaded, with nothing in them)
     readonly property bool failed: picture.status === AnimatedImage.Error || picture.status === AnimatedImage.Ready && picture.implicitWidth <= 0
     signal ending()                      // its last frame is up (for shuffle)
-    readonly property bool endless: picture.status === AnimatedImage.Ready && picture.frameCount === 1      // a still one, after all
+    property bool endless: false      // a still one, after all
+    readonly property bool still: endless
     // Qt shows a WebP's frames without a delay as fast as it can, using a whole processor core in Plasma's own thread:
     // those are stepped through here, ten a second, as web browsers play them
     property bool rushed: false
     property int shown: 0
-    onFileChanged: rushed = false
+    onFileChanged: { rushed = false; endless = false }
     Timer {
         interval: 500; repeat: true; running: root.shouldPlay && !root.rushed && !root.endless
         onRunningChanged: root.shown = 0
@@ -50,8 +51,8 @@ Item {
         fillMode: root.fit === "fit" ? Image.PreserveAspectFit : root.fit === "stretch" ? Image.Stretch : Image.PreserveAspectCrop
         horizontalAlignment: root.fit !== "fill" ? Image.AlignHCenter : root.keep === "left" ? Image.AlignLeft : root.keep === "right" ? Image.AlignRight : Image.AlignHCenter
         verticalAlignment: root.fit !== "fill" ? Image.AlignVCenter : root.keep === "top" ? Image.AlignTop : root.keep === "bottom" ? Image.AlignBottom : Image.AlignVCenter
-        onStatusChanged: if (status === AnimatedImage.Ready) root.firstFrame = false
-        Component.onCompleted: if (status === AnimatedImage.Ready) root.firstFrame = false
+        onStatusChanged: if (status === AnimatedImage.Ready) { root.endless = frameCount === 1; root.firstFrame = false }
+        Component.onCompleted: if (status === AnimatedImage.Ready) { root.endless = frameCount === 1; root.firstFrame = false }
         onCurrentFrameChanged: { root.shown++; if (frameCount > 1 && currentFrame === frameCount - 1) root.ending() }
         // a file that says to play once, or so many times, starts again
         onPlayingChanged: if (!playing) Qt.callLater(again)

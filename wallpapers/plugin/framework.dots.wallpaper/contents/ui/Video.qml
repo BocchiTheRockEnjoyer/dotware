@@ -19,6 +19,14 @@ Item {
     readonly property bool blank: web && !!film.item && film.item.blank
     readonly property bool seen: web && !!film.item && film.item.seen
     readonly property bool endless: !!film.item && !!film.item.endless
+    readonly property bool still: !!film.item && !!film.item.still
+    property string move: "still"        // a still picture in dots can move: "ripple" or "music" (Alive.qml)
+    readonly property bool alive: dotted && still && (move === "ripple" || move === "music")
+    property int moveFps: 20
+    property bool heard: false           // the music, for that
+    property real loud: 0
+    property real bass: 0
+    function beat(strength) { if (alive_.item) alive_.item.beat(strength) }
     readonly property bool ready: !!film.item && film.item.ready      // there's a picture (for the change from another one)
     readonly property bool trying: web && !!film.item && film.item.trying
     property url file
@@ -105,8 +113,9 @@ Item {
         textureSize: Qt.size(Math.ceil(v.width * v.dpr / v.pitch) * 4, Math.ceil(v.height * v.dpr / v.pitch) * 4)
     }
     ShaderEffect {
+        id: dots
         anchors.fill: parent
-        visible: v.dotted
+        visible: v.dotted && !alive_.item
         property var film: small
         property size res: Qt.size(width * v.dpr, height * v.dpr)
         property real pitch: v.pitch
@@ -121,6 +130,17 @@ Item {
         property real warmth: v.warmth
         property real soft: v.soft
         fragmentShader: Qt.resolvedUrl("../shaders/film.frag.qsb")
+    }
+    Loader {
+        id: alive_
+        anchors.fill: parent
+        active: v.alive
+        Component.onCompleted: setSource("Alive.qml", { look: dots })
+        onLoaded: {
+            item.kind = Qt.binding(() => v.move); item.playing = Qt.binding(() => v.playing)
+            item.fps = Qt.binding(() => v.moveFps); item.speed = Qt.binding(() => v.rate)
+            item.heard = Qt.binding(() => v.heard); item.level = Qt.binding(() => v.loud); item.bass = Qt.binding(() => v.bass)
+        }
     }
     Rectangle {
         anchors.fill: parent; color: v.dotted ? v.background : "black"; visible: opacity > 0

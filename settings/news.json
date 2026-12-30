@@ -1,7 +1,12 @@
 [
   { "version": "3.2", "pages": [
     { "title": "New in 3.2: pictures", "text": "Your own photos and art, right beside your videos.", "items": [
-      ["My picture", "Any photo or drawing works as the wallpaper, as it is or drawn in dots, with the same colour settings as videos.", "Wallpaper"]] }] },
+      ["My picture", "Any photo or drawing works as the wallpaper, as it is or drawn in dots, with the same colour settings as videos.", "Wallpaper"],
+      ["Living pictures", "A picture drawn in dots can ripple gently, or move with your music.", "Wallpaper"]] },
+    { "title": "New in 3.2: patterns", "text": "More for the dots to do.", "items": [
+      ["Three new patterns", "Rain, a starfield and ocean waves.", "Wallpaper"],
+      ["Follow the day", "The dots turn warmer at dawn and dusk, and dimmer and cooler at night.", "Wallpaper"],
+      ["Change effect", "One wallpaper gives way to the next as dots, a wipe, a spiral, a honeycomb, or a surprise each time.", "Wallpaper"]] }] },
   { "version": "3.1", "pages": [
     { "title": "New in 3.1: wallpapers", "text": "More to do with videos, and new things that can move.", "items": [
       ["Moving GIFs and WebPs", "They work as wallpapers now, just like videos.", "Wallpaper"],

@@ -194,12 +194,18 @@ it with bars around, or stretches. While a game is full screen, the wallpaper on
 **Pause while a game is full screen** turns that off.
 
 **My picture:** choose or drop a photo or drawing (PNG, JPEG, WebP, GIF, BMP, AVIF or JPEG XL) the same way. It can be drawn in dots, and has the same
-fit, colour settings, favourites and shuffle as a video. It's drawn once, so it uses no power afterwards. Shuffle's **When the video ends** gives it half an hour.
+fit, colour settings, favourites and shuffle as a video. It's drawn once, so it uses no power afterwards (unless you let it move). Shuffle's **When the video ends** gives it half an hour.
+
+**Living pictures:** a still picture drawn in dots can move. Under Picture, set **Movement** to **Ripple** (slow, gentle waves pass through the
+dots; **Speed** sets how slow) or **With the music** (the dots swell with it, a ring spreads on the beat, and without music they rest). It's kept
+for each picture. With the music needs **Move with the beat** on, and listens only while music plays and you can see the desktop. It moves at the
+moving dots' **Frames per second**, uses about as much power as they do, and stops while windows cover the desktop, a game is full screen or the
+screen is locked, and on battery if you turn on **Pause on battery**. From a terminal: `set wp.VideoMove ripple` (or `music`, `still`).
 
 **Moving pictures:** an animated GIF or WebP is a video here too: the same list, fit, speed, looks, favourites, shuffle and pausing. It
 has no sound and plays all of itself. It doesn't need Qt Multimedia (WebP needs `qt6-imageformats` on Arch). It takes several times as much
 processor as the same clip as an mp4, so big ones are marked **Heavy**, and very big ones (beyond 4096 × 2304, or about 1440p at 30 frames a
-second) aren't taken. Still pictures can't be set here yet.
+second) aren't taken.
 
 **Web page:** the same, with one of your Wallpaper Engine web pages or any `.html` in a folder of its own. It's a stranger's code, so it's kept
 apart: it can only read its own folder, and the internet is off until you turn on **Use the internet**. (That stops ordinary requests; a page
@@ -213,7 +219,7 @@ with the scenes downloaded, and Qt WebEngine. Scenes are kept apart like web pag
 missing, and clicks don't reach them.
 
 **Drop a file in:** drag a video, a picture, a web page (.html), a Wallpaper Engine scene (scene.pkg) or a whole Wallpaper Engine folder from Dolphin
-onto Dot Settings and it becomes your wallpaper. Still pictures can't be set this way. A dropped web page doesn't get the internet unless you've
+onto Dot Settings and it becomes your wallpaper. A dropped web page doesn't get the internet unless you've
 allowed that page before. From a terminal: `framework-dots-settings drop FILE`.
 
 **Choosing one:** the list can be sorted by favourites first, newest (when it came to this computer) or name. Videos marked **Heavy** are 4K,

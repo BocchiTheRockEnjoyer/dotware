@@ -5,6 +5,7 @@
 // Shortened for Dotware (December 2026): only the fade from one video to the next, without a StackView.
 // (which is itself based on Plasma's ImageStackView.qml)
 import QtQuick
+import org.kde.kirigami as Kirigami
 
 Item {
     id: root
@@ -25,6 +26,7 @@ Item {
     property bool broken: false          // the new video couldn't be opened
     readonly property bool ready: !!current && !current.firstFrame
     readonly property bool endless: !!(current && current.endless)      // it never says ending()
+    readonly property bool still: !!(current && current.still)          // a picture that doesn't move
     // A video is heavy, so there are never more than these three, however fast they're changed
     property var pending: null           // still loading
     property var current: null           // on top
@@ -72,5 +74,5 @@ Item {
         if (old) { fade.target = next; fade.start() }
     }
     // The old video stays till the new one is fully in; fading both would show the background through them
-    NumberAnimation { id: fade; property: "opacity"; from: 0; to: 1; duration: 900; easing.type: Easing.InOutCubic; onFinished: root.dropOld() }
+    NumberAnimation { id: fade; property: "opacity"; from: 0; to: 1; duration: Kirigami.Units.longDuration <= 1 ? 0 : 900; easing.type: Easing.InOutCubic; onFinished: root.dropOld() }
 }

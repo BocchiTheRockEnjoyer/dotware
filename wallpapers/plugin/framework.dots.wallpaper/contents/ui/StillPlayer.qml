@@ -21,6 +21,7 @@ Item {
     readonly property bool loading: picture.status === Image.Loading
     readonly property bool failed: picture.status === Image.Error || picture.status === Image.Ready && picture.implicitWidth <= 0
     readonly property bool endless: true
+    readonly property bool still: true
     signal ending()                      // never
 
     clip: true

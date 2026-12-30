@@ -21,7 +21,7 @@ WallpaperItem {
     // What's showing ("now") follows the settings ("want"). For another video, page or scene it waits a frame, so that a still
     // of the old one can be taken first (Turn.qml).
     readonly property var want: ({ scene: root.cfg.ShowScene && root.cfg.Scene !== "", web: root.cfg.ShowWeb && root.cfg.Web !== "", video: root.cfg.ShowVideo && root.cfg.Video !== "",
-        Scene: root.cfg.Scene, Web: root.cfg.Web, Video: root.cfg.Video, VideoLook: root.cfg.VideoLook, VideoColour: root.cfg.VideoColour, VideoDots: root.cfg.VideoDots,
+        Scene: root.cfg.Scene, Web: root.cfg.Web, Video: root.cfg.Video, VideoLook: root.cfg.VideoLook, VideoColour: root.cfg.VideoColour, VideoDots: root.cfg.VideoDots, VideoMove: root.cfg.VideoMove,
         VideoFit: root.cfg.VideoFit, VideoKeep: root.cfg.VideoKeep, Brightness: root.cfg.Brightness, Speed: root.cfg.Speed, Volume: root.cfg.Volume, VideoFrom: root.cfg.VideoFrom, VideoTo: root.cfg.VideoTo,
         Contrast: root.cfg.Contrast, Saturation: root.cfg.Saturation, Warmth: root.cfg.Warmth, Blur: root.cfg.Blur })
     property var now: want
@@ -122,14 +122,16 @@ WallpaperItem {
     // Auto: a tall (portrait) screen shows the jet, whatever is picked for the wide ones
     readonly property bool tall: root.height > root.width * 1.05
     readonly property string pattern: root.cfg.AutoTall && tall ? "jet" : chosen
-    readonly property bool musical: root.pattern !== "blackhole" && root.pattern !== "swirl"     // moves with music
-    Loader { id: musicWatch; active: root.web || !root.video && root.musical; source: "Music.qml" }
+    // what moves with the music: some of the patterns, and a still picture in dots that's set to
+    readonly property bool musicPicture: video && !web && now.VideoMove === "music" && !!film.item && film.item.alive
+    readonly property bool musical: video ? musicPicture : pattern !== "blackhole" && pattern !== "swirl"
+    Loader { id: musicWatch; active: root.web || root.musical; source: "Music.qml" }
     // Hearing the music (dunes, and the disc once the dive is wanted): only while it plays and at least half of the desktop can be seen, so the sound
     // tap is off whenever you're working in windows. Otherwise the dunes do what they always do with music.
-    readonly property bool hearing: root.cfg.HearMusic && root.musical && (root.pattern !== "dive" || dots.diveWant) && root.visible && !!(musicWatch.item && musicWatch.item.playing)
+    readonly property bool hearing: root.cfg.HearMusic && root.musical && (root.video ? film.item.playing : root.pattern !== "dive" || dots.diveWant) && root.visible && !!(musicWatch.item && musicWatch.item.playing)
         && (!cover.item || cover.item.seen >= 0.5) && !root.gaming && !(root.pauses && root.onBattery) && !root.away
-    Loader { id: ears; active: !root.video && root.cfg.HearMusic && root.musical; source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
-    Connections { target: ears.item; function onHit(strength) { dots.burst(strength) } }
+    Loader { id: ears; active: root.cfg.HearMusic && root.musical; source: "Audio.qml"; onLoaded: item.listening = Qt.binding(() => root.hearing) }
+    Connections { target: ears.item; function onHit(strength) { if (!root.video) dots.burst(strength); else if (film.item) film.item.beat(strength) } }
     // The pointer. On Plasma's desktop the icon and widget layers sit above the wallpaper and take mouse presses, and Qt
     // then sends hover to nothing underneath them, so the wallpaper never hears the pointer by itself. Two small helpers
     // fix that:
@@ -268,6 +270,11 @@ WallpaperItem {
             item.warmth = Qt.binding(() => root.now.Warmth / 100)
             item.blur = Qt.binding(() => root.now.Blur / 100)
             item.dotted = Qt.binding(() => root.dottedVideo)
+            item.move = Qt.binding(() => root.now.VideoMove)
+            item.moveFps = Qt.binding(() => Math.max(10, Math.min(60, root.cfg.Fps)))
+            item.heard = Qt.binding(() => root.musicPicture && !!(ears.item && ears.item.live))
+            item.loud = Qt.binding(() => root.musicPicture && ears.item ? ears.item.level : 0)
+            item.bass = Qt.binding(() => root.musicPicture && ears.item ? ears.item.bass : 0)
             item.own = Qt.binding(() => root.now.VideoColour === "own")
             item.accent = Qt.binding(() => root.dayAccent)
             item.fit = Qt.binding(() => root.now.VideoFit)
