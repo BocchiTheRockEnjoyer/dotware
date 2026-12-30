@@ -112,9 +112,10 @@ WallpaperItem {
     // The accent itself moves a little, its brightest dots more.
     readonly property bool accented: !root.video || (root.dottedVideo && root.now.VideoColour !== "own")
     // (also while paused on battery: another colour is one frame a minute)
-    Loader { id: day; active: root.cfg.FollowDay; source: "Day.qml"; onLoaded: item.playing = Qt.binding(() => root.seen && root.accented) }
-    readonly property real glow: accented && day.item ? day.item.glow : 0
-    readonly property real night: accented && day.item ? day.item.night : 0
+    Loader { id: day; active: root.cfg.FollowDay || root.outside; source: "Day.qml"; onLoaded: item.playing = Qt.binding(() => root.seen && root.accented) }
+    readonly property bool outside: !root.video && root.pattern === "houses" && root.cfg.SceneTime !== "night"       // a pattern that has the real day
+    readonly property real glow: root.cfg.FollowDay && accented && day.item ? day.item.glow : 0
+    readonly property real night: root.cfg.FollowDay && accented && day.item ? day.item.night : 0
     readonly property real daylight: (1 - 0.14 * glow) * (1 - 0.25 * night)
     readonly property color dayAccent: glow + night > 0 ? mix(mix(scheme.accent, mix("#ffb054", "#c87a10", mode), 0.18 * glow), mix("#6f8cff", "#3a4f9a", mode), 0.15 * night) : scheme.accent
     readonly property color dayHot: {
@@ -122,7 +123,7 @@ WallpaperItem {
         var hot = mix(mix(scheme.accent, "white", 0.38), mix(scheme.accent, "black", 0.3), mode)
         return glow + night > 0 ? mix(mix(hot, mix("#ffe2ac", "#a85a00", mode), (0.55 - 0.15 * mode) * tan * glow), mix("#b4c6ff", "#34488c", mode), 0.28 * night) : hot
     }
-    readonly property string chosen: ["swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
+    readonly property string chosen: ["swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     // Auto: a tall (portrait) screen shows the jet, whatever is picked for the wide ones
     readonly property bool tall: root.height > root.width * 1.05
     readonly property string pattern: root.cfg.AutoTall && tall ? "jet" : chosen
@@ -311,6 +312,7 @@ WallpaperItem {
         level: ears.item ? ears.item.level : 0
         bass: ears.item ? ears.item.bass : 0
         pointerPx: root.pointer
+        day: root.outside ? day.item : null
         weather: sky.item ? sky.item.kind : 0
         wet: sky.item ? sky.item.wet : 0
         storm: !!(sky.item && sky.item.storm)

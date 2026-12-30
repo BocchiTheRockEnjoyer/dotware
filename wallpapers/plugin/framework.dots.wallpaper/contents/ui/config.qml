@@ -8,6 +8,7 @@ Kirigami.FormLayout {
     id: page
     property string cfg_Pattern
     property string cfg_PatternDefault
+    property string cfg_SceneTime; property string cfg_SceneTimeDefault
     property alias cfg_Speed: speed.value
     property alias cfg_Brightness: bright.value
     property alias cfg_Fps: fps.value
@@ -174,9 +175,17 @@ Kirigami.FormLayout {
                 { text: "Jet (for tall screens: a black hole firing jets up and down)", value: "jet" },
                 { text: "Life (dots that live, spread and die by simple rules)", value: "life" },
                 { text: "Rain (drops and ripples on wet ground)", value: "rain" }, { text: "Starfield (a slow drift through the stars)", value: "stars" },
-                { text: "Ocean waves (swells rolling in under a low sun)", value: "waves" }]
+                { text: "Ocean waves (swells rolling in under a low sun)", value: "waves" },
+                { text: "Old brick houses (the neighbours, from dusk till late)", value: "houses" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_Pattern))
         onActivated: page.cfg_Pattern = currentValue
+    }
+    QQC2.ComboBox {
+        visible: !page.film && page.cfg_Pattern === "houses"; Kirigami.FormData.label: "Time of day:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "As it is outside", value: "day" }, { text: "Always night", value: "night" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_SceneTime))
+        onActivated: page.cfg_SceneTime = currentValue
     }
     RowLayout { visible: !page.paged; Kirigami.FormData.label: "Speed:"; QQC2.Slider { id: speed; from: 25; to: 200; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: speed.value + "%" } }
     RowLayout { Kirigami.FormData.label: "Brightness:"; QQC2.Slider { id: bright; from: 40; to: 250; stepSize: 5; Layout.preferredWidth: Kirigami.Units.gridUnit * 12 } QQC2.Label { text: bright.value + "%" } }

@@ -3,7 +3,8 @@
 
 var RAD = Math.PI / 180
 
-// the sun's height in degrees (0: its middle on the horizon) and its highest today, from the time in ms since 1970; east and north are plus
+// the sun's height in degrees (0: its middle on the horizon), its highest today, and how far round it is (0 at its highest, -1 and 1 at
+// midnight), from the time in ms since 1970; east and north are plus
 function sun(ms, lat, lon) {
     var d = ms / 86400000 - 10957.5                                  // days since noon on 1 January 2000
     var g = (357.529 + 0.98560028 * d) * RAD                         // how far round its orbit the Earth is
@@ -12,13 +13,14 @@ function sun(ms, lat, lon) {
     var dec = Math.asin(Math.sin(tilt) * Math.sin(l)), ra = Math.atan2(Math.cos(tilt) * Math.sin(l), Math.cos(l))
     var turned = ((18.697374558 + 24.06570982441908 * d) * 15 + lon) * RAD - ra
     var up = Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(turned)
-    return { up: Math.asin(Math.max(-1, Math.min(1, up))) / RAD, top: 90 - Math.abs(lat - dec / RAD) }
+    return { up: Math.asin(Math.max(-1, Math.min(1, up))) / RAD, top: 90 - Math.abs(lat - dec / RAD), turn: (((turned / RAD) % 360 + 540) % 360 - 180) / 180 }
 }
 
 // the same for a day between two fixed times (hours), wherever that is; they may lie either side of midnight
 function fixed(hour, rise, set) {
     var day = ((set - rise) % 24 + 24) % 24 || 12, t = ((hour - rise) % 24 + 24) % 24
-    return { up: t < day ? 40 * Math.sin(Math.PI * t / day) : -40 * Math.sin(Math.PI * (t - day) / (24 - day)), top: 40 }
+    var turn = t < day ? t / day - 0.5 : 0.5 + (t - day) / (24 - day)
+    return { up: t < day ? 40 * Math.sin(Math.PI * t / day) : -40 * Math.sin(Math.PI * (t - day) / (24 - day)), top: 40, turn: turn > 1 ? turn - 2 : turn }
 }
 
 function ease(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x) }
@@ -28,6 +30,15 @@ function ease(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return
 function light(s) {
     var plain = Math.max(2, Math.min(12, 0.8 * s.top))
     return { glow: ease(-7, -1, s.up) * (1 - ease(plain / 4, plain, s.up)), night: 1 - ease(-9, -1, s.up) }
+}
+
+// How many windows are lit in the patterns with houses, 0..1: they come on as it gets dark, most go out late, and some come on
+// again before a dark morning. "hour" is the clock's, 0..24.
+var EVENING = [[0, 0.3], [2, 0.14], [5, 0.12], [6.5, 0.45], [9, 0.55], [16, 0.7], [20.5, 0.92], [22, 0.75], [24, 0.3]]
+function homes(up, hour) {
+    var i = 1; while (i < EVENING.length - 1 && hour > EVENING[i][0]) i++
+    var a = EVENING[i - 1], b = EVENING[i]
+    return (1 - ease(-7, 4, up)) * (a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (hour - a[0]) / (b[0] - a[0]))))
 }
 
 function here(lat, lon) { return isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat: lat, lon: lon } : null }
