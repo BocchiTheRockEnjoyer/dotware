@@ -232,7 +232,7 @@ Item {
         property real sunUp: root.day ? root.day.up : -30
         property real sunTurn: root.day ? root.day.turn : root.lake ? -0.857 : 0.83
         property real homes: root.day ? root.day.homes : 0.85
-        property real tonight: root.tonight
+        property real tonight: (root.tonight + Math.abs(Screen.virtualX * 7 + Screen.virtualY * 13) % 997) % 1000     // every screen has its own neighbours
         property vector4d lure: root.lure
         property real drift: root.drift
         property real pale: root.lightness

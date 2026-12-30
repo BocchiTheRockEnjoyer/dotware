@@ -172,8 +172,8 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Starfield:** a slow drift through the stars, with the Milky Way behind them
 - **Ocean waves:** swells rolling in from the horizon under a low sun
 - **Old brick houses:** two houses across the street, or more on a wide screen. At dusk the windows light up one by one, with somebody
-  cooking, a cat, a fish tank or a dance behind them; late in the evening they go dark, and a few stay on. The dancers move with your
-  music. **Time of day** makes it follow the day outside (Night Light's place or your clock's city; without either, 7:00 to 19:00) or
+  cooking, a cat, a fish tank or a dance behind them; late in the evening they go dark, and a few stay on. Other neighbours are in every
+  night, and on every screen. The dancers move with your music. **Time of day** makes it follow the day outside (Night Light's place or your clock's city; without either, 7:00 to 19:00) or
   keeps it always night: `set wp.SceneTime night`.
 - **Riverwalk:** a city across a river, with cars, trees and lamps along the wall and a boat going by. The sun and the moon cross the sky as
   they do outside and glitter on the water, and the windows light up at dusk. The bass ripples the water, and the pointer puts lights
