@@ -24,6 +24,7 @@
     <entry name="VideoLook" type="String"><default>plain</default></entry>
     <entry name="VideoColour" type="String"><default>accent</default></entry>
     <entry name="VideoDots" type="String"><default>normal</default></entry>
+    <entry name="VideoMove" type="String"><default>still</default></entry>
     <entry name="ShuffleEnd" type="Int"><default>0</default></entry>
     <entry name="VideoFrom" type="Int"><default>0</default></entry>
     <entry name="VideoTo" type="Int"><default>0</default></entry>

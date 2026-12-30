@@ -23,6 +23,7 @@ Item {
     readonly property bool failed: picture.status === AnimatedImage.Error || picture.status === AnimatedImage.Ready && picture.implicitWidth <= 0
     signal ending()                      // its last frame is up (for shuffle)
     readonly property bool endless: picture.status === AnimatedImage.Ready && picture.frameCount === 1      // a still one, after all
+    readonly property bool still: endless
     // Qt shows a WebP's frames without a delay as fast as it can, using a whole processor core in Plasma's own thread:
     // those are stepped through here, ten a second, as web browsers play them
     property bool rushed: false

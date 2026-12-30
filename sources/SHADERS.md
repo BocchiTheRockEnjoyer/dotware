@@ -6,7 +6,7 @@ still compiles, without any error, and quietly drops whatever it's missing.
 
 | Source | Ships as | Targets |
 | --- | --- | --- |
-| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `film.frag`, `colour.frag`, `soften.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.frag.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
+| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `film.frag`, `alive.frag`, `colour.frag`, `soften.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.frag.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
 | `wallpaper/dots.frag` | same folder | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
 | `glow/glow.frag`, `glow/glow.vert` | `kwin-scripts/framework_dots_glow/contents/ui/shaders/` | `--glsl "100 es,120,150,300 es,330"` (KWin needs the vertex shader too) |
 | `lyrics/*.frag` | `plasmoids/local.dotlyrics/contents/ui/` | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
@@ -15,3 +15,5 @@ still compiles, without any error, and quietly drops whatever it's missing.
 | `boards/face.frag` | `plasmoids/local.dotcalendar/contents/shaders/face.frag.qsb` (also the clock's; then `sources/check-copies.sh --sync`) | `--glsl "100 es,120,150"` |
 
 Example: `qsb --glsl "300 es,330" --hlsl 50 --msl 12 -o wallpapers/plugin/framework.dots.wallpaper/contents/shaders/field.frag.qsb sources/wallpaper/field.frag`
+
+`alive.frag` draws the same dots as `film.frag`, moving: a change to how the dots look goes into both.

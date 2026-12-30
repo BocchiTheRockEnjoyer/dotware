@@ -25,6 +25,7 @@ Item {
     property bool broken: false          // the new video couldn't be opened
     readonly property bool ready: !!current && !current.firstFrame
     readonly property bool endless: !!(current && current.endless)      // it never says ending()
+    readonly property bool still: !!(current && current.still)          // a picture that doesn't move
     // A video is heavy, so there are never more than these three, however fast they're changed
     property var pending: null           // still loading
     property var current: null           // on top

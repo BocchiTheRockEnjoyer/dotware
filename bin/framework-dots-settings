@@ -49,6 +49,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.Contrast (50-150)  wp.Saturation (0-200)  wp.Warmth (-100 to 100: cooler to warmer)  wp.Blur (0-100): videos, pages and scenes
       wp.VideoFit (fill|fit|stretch)  wp.VideoKeep (middle|top|bottom|left|right: the part kept when filling)
       wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoDots (low|normal|high|highest)  wp.VideoSound wp.VideoPauseBattery (on|off)
+      wp.VideoMove (still|ripple|music: how a still picture in dots moves; music also needs wp.HearMusic)
       wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet; "on FILE" only if that page is still up)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
       wp.WebSlowBattery (on|off: at most 15 frames a second if it plays on battery)
       wp.WebSong (on|off: tells web pages and scenes which song is playing; never a page that may go online)
@@ -262,7 +263,7 @@ DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "lo
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
-                 "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoSound": False, "VideoLevel": True, "Volume": 50, "VideoFrom": 0, "VideoTo": 0, "ShuffleEnd": 0,
+                 "ShowWeather": False, "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoMove": "still", "VideoSound": False, "VideoLevel": True, "Volume": 50, "VideoFrom": 0, "VideoTo": 0, "ShuffleEnd": 0,
                  "Contrast": 100, "Saturation": 100, "Warmth": 0, "Blur": 0,
                  "VideoFit": "fill", "VideoKeep": "middle", "PauseGame": True, "SoundYields": True,
                  "VideoPauseBattery": False, "VideoError": "", "Web": "", "WebOnline": False, "WebSound": False, "WebPauseBattery": True,
@@ -805,7 +806,7 @@ def webp_has():
 # and Brightness and Speed for the dots: kept when you change one and when a wallpaper is left, put back when it's shown.
 # It's in the config folder, with the favourites: these are choices of yours. The most recent SETUPS_MAX stay.
 SETUPS, SETUPS_MAX = CONF + "/wallpaper-settings.json", 200
-PER = ("VideoLook", "VideoColour", "VideoDots", "VideoFit", "VideoKeep", "Brightness", "Speed", "Volume", "VideoFrom", "VideoTo", "Contrast", "Saturation", "Warmth", "Blur", "VideoSound", "WebSound", "WebFps", "WebOnline", "ReactPointer")
+PER = ("VideoLook", "VideoColour", "VideoDots", "VideoMove", "VideoFit", "VideoKeep", "Brightness", "Speed", "Volume", "VideoFrom", "VideoTo", "Contrast", "Saturation", "Warmth", "Blur", "VideoSound", "WebSound", "WebFps", "WebOnline", "ReactPointer")
 PER_DOTS = ("Brightness", "Speed")
 
 def setups_read():
@@ -2044,7 +2045,8 @@ def get():
     if from_plasma["wallpaper"] in FILMS and film: from_plasma["wp.Preview"] = fav_preview(film)      # its maker's picture, or ""
     still = from_plasma["wallpaper"] == "video" and is_still(film)
     if still: from_plasma["wp.Still"] = "on"
-    resting = from_plasma.get({"video": "wp.VideoPauseBattery", "web": "wp.WebPauseBattery", "scene": "wp.WebPauseBattery"}.get(from_plasma["wallpaper"], "")) == "on" and not still and not plugged()
+    alive = from_plasma.get("wp.VideoLook") == "dots" and from_plasma.get("wp.VideoMove", "still") != "still"
+    resting = from_plasma.get({"video": "wp.VideoPauseBattery", "web": "wp.WebPauseBattery", "scene": "wp.WebPauseBattery"}.get(from_plasma["wallpaper"], "")) == "on" and not (still and not alive) and not plugged()
     lists, use = lists_read()
     return {
         "glow": enabled("glow"), "gaps": enabled("gaps"), "gap": kr(gaps, "Gap", "10"), "glow.fps": kr(glow, "Fps", "2"), "glow.beat": kr(glow, "Beat", "off"), "glow.resize": kr(glow, "Resize", "scatter"),
@@ -2124,6 +2126,7 @@ KEYS = {
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
     "wp.VideoDots": lambda v: wall_set("VideoDots", pick(v, "low", "normal", "high", "highest")),
+    "wp.VideoMove": lambda v: wall_set("VideoMove", pick(v, "still", "ripple", "music")),
     "wp.VideoFit": lambda v: wall_set("VideoFit", pick(v, "fill", "fit", "stretch")),
     "wp.VideoKeep": lambda v: wall_set("VideoKeep", pick(v, "middle", "top", "bottom", "left", "right")),
     **{"fx." + x: lambda v, x=x: animation(x, is_on(v)) for x in KDE_FX},
@@ -2151,7 +2154,7 @@ def change(key, v):
 LOOKS, READY, BEFORE = CONF + "/looks", STATE + "/looks", STATE + "/look-before.json"
 BEFORE_MODES = STATE + "/look-before-modes.json"      # day and night wallpapers as they were then
 LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.Lyrics",
-             "wp.VideoLook", "wp.VideoColour", "wp.VideoDots", "wp.VideoFit", "wp.VideoKeep", "glow", "glow.beat", "glow.resize", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
+             "wp.VideoLook", "wp.VideoColour", "wp.VideoDots", "wp.VideoMove", "wp.VideoFit", "wp.VideoKeep", "glow", "glow.beat", "glow.resize", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
           + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile")) or k == "layout"]
 
 # The very wallpaper (which video, page or scene, and its settings) is kept apart from the look files, so a look you
@@ -2543,7 +2546,7 @@ UNDO, BACKUP_VERSION, BACKUP_MAX = STATE + "/backup-before.json", 1, 2 * 1024 * 
 NOT_MOVED = ("charge", "speakers", "touchpad.click", "touchpad.haptic", "power", "hz60", "size", "city", "dict.fan", "dict.cool",
              "wp.Video", "wp.Web", "wp.Scene", "wp.WebOnline", "shuffle.list")
 LAST = ("wallpaper", "wallpaper.modes", "shuffle")       # loaded in their own way, after the rest
-PER_OK = {"VideoLook": ("plain", "dots"), "VideoColour": ("accent", "own"), "VideoDots": ("low", "normal", "high", "highest"),
+PER_OK = {"VideoLook": ("plain", "dots"), "VideoColour": ("accent", "own"), "VideoDots": ("low", "normal", "high", "highest"), "VideoMove": ("still", "ripple", "music"),
           "VideoFit": ("fill", "fit", "stretch"), "VideoKeep": ("middle", "top", "bottom", "left", "right"),
           "Brightness": range(40, 251), "Speed": range(25, 201), "Volume": range(0, 101), "VideoFrom": range(10**8), "VideoTo": range(10**8), "WebFps": range(10, 61),
           "Contrast": range(50, 151), "Saturation": range(0, 201), "Warmth": range(-100, 101), "Blur": range(0, 101),

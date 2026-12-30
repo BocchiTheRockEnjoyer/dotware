@@ -318,6 +318,8 @@ QQC2.ApplicationWindow {
     readonly property bool webPage: s.wallpaper === "web" || scene        // (a scene is played by a web page, and has the same settings)
     readonly property var filmKeys: ({ video: "wp.Video", web: "wp.Web", scene: "wp.Scene" })
     readonly property bool still: s.wallpaper === "video" && s["wp.Still"] === "on"      // a still picture: nothing plays
+    readonly property string moves: still && s["wp.VideoLook"] === "dots" ? s["wp.VideoMove"] || "still" : ""      // unless its dots move
+    readonly property bool alive: moves === "ripple" || moves === "music"
     readonly property bool moving: still || s.wallpaper === "video" && /\.(gif|webp)$/i.test(s["wp.Video"] || "")      // a picture: no sound, no parts
     readonly property string filmName: scene ? "scene" : webPage ? "page" : moving ? "picture" : "video"
     readonly property bool film: s.wallpaper === "video" || webPage
@@ -2038,6 +2040,17 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
+                                shown: app.moves !== ""; name: "Movement"; also: "living picture animate waves ripple music beat"
+                                about: "<b>Ripple</b>: slow waves pass through the dots. <b>With the music</b>: they swell with it, a ring spreads on the beat, and without music they rest."
+                                warn: app.moves === "music" && !app.on("wp.HearMusic") ? "Move with the beat is off, under Sound and music, so it stays still." : ""
+                                Choice {
+                                    readonly property var values: ["still", "ripple", "music"]
+                                    names: ["Still", "Ripple", "With the music"]; current: Math.max(0, values.indexOf(app.moves))
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.VideoMove", values[i])
+                                }
+                            }
+                            Setting {
                                 shown: app.film && !app.webPage; name: "Fit"; about: "For a " + app.filmName + " that isn't your screen's shape: fill the screen, show all of it, or stretch."
                                 Choice {
                                     names: ["Fill", "Show all", "Stretch"]; current: Math.max(0, ["fill", "fit", "stretch"].indexOf(app.s["wp.VideoFit"]))
@@ -2061,7 +2074,7 @@ QQC2.ApplicationWindow {
                                 DotButton { label: "Choose"; Accessible.name: "Choose the part to play"; enabled: app.busy === 0; onClicked: partBox.start() }
                             }
                             Setting {
-                                shown: !app.webPage && !app.still; name: "Speed"; info: Math.round(sp.value) + "%"
+                                shown: !app.webPage && (!app.still || app.moves === "ripple"); name: "Speed"; info: Math.round(sp.value) + "%"
                                 QQC2.Slider {
                                     id: sp; from: 25; to: 200; stepSize: 5; implicitWidth: 220
                                     value: Number(app.s["wp.Speed"] || 100); enabled: app.busy === 0
@@ -2134,7 +2147,7 @@ QQC2.ApplicationWindow {
                                 name: "Quiet while other sound plays"; about: "Music, videos, games and calls come first: the wallpaper fades back in a few seconds after they stop."
                                 Toggle { key: "wp.SoundYields" }
                             }
-                            Setting { shown: app.s.wallpaper === "dots" || app.webPage; name: "Move with the beat"; about: app.webPage ? "Lets " + app.filmName + "s made for it hear how loud the music is." : "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
+                            Setting { shown: app.s.wallpaper === "dots" || app.webPage || app.moves === "music"; name: "Move with the beat"; about: app.moves === "music" ? "Listens only while music plays and you can see the desktop." : app.webPage ? "Lets " + app.filmName + "s made for it hear how loud the music is." : "Dunes, the disc, the jet and Life react to the music playing."; Toggle { key: "wp.HearMusic" } }
                             Setting {
                                 shown: app.webPage; name: "Show the song playing"
                                 readonly property bool shut: !app.scene && app.s["wp.WebOnline"] === "on"
@@ -2146,12 +2159,12 @@ QQC2.ApplicationWindow {
                         }
                         Section {
                             title: "Battery and games"; fold: true
-                            shown: app.s.wallpaper === "dots" || app.film && !app.still
+                            shown: app.s.wallpaper === "dots" || app.film && (!app.still || app.alive)
                             now: app.s.wallpaper === "dots" ? (app.s["wp.Fps"] || 20) + " frames" + (app.on("wp.PauseBattery") ? ", pauses on battery" : "")
-                               : !app.webPage ? (app.on("wp.VideoPauseBattery") ? "Pauses on battery" : "Plays on battery")
+                               : !app.webPage ? (app.alive ? (app.s["wp.Fps"] || 20) + " frames, " : "") + (app.on("wp.VideoPauseBattery") ? (app.alive ? "pauses on battery" : "Pauses on battery") : app.alive ? "moves on battery" : "Plays on battery")
                                : (app.s["wp.WebFps"] || 30) + " frames" + (app.on("wp.WebPauseBattery") ? ", pauses on battery" : app.on("wp.WebSlowBattery") ? ", 15 on battery" : "")
                             Setting {
-                                shown: app.s.wallpaper === "dots"; name: "Frames per second"; about: "Fewer save battery."
+                                shown: app.s.wallpaper === "dots" || app.alive; name: "Frames per second"; about: app.alive ? "Fewer save battery. The moving dots use the same number." : "Fewer save battery."
                                 QQC2.SpinBox {
                                     from: 10; to: 60; stepSize: 5; editable: true
                                     value: Number(app.s["wp.Fps"] || 20); enabled: app.busy === 0
@@ -2175,7 +2188,7 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting { shown: app.s.wallpaper === "dots"; name: "Pause on battery"; about: "It always pauses behind windows that cover the desktop."; Toggle { key: "wp.PauseBattery" } }
-                            Setting { shown: app.film; name: "Pause on battery"; about: (app.webPage ? (app.scene ? "Scenes" : "Web pages") + " can use a lot of power." : "Videos use more power than the dots.") + " They always pause behind windows that cover the desktop, and while the screen is locked."; Toggle { key: app.webPage ? "wp.WebPauseBattery" : "wp.VideoPauseBattery" } }
+                            Setting { shown: app.film; name: "Pause on battery"; about: (app.webPage ? (app.scene ? "Scenes" : "Web pages") + " can use a lot of power." : app.alive ? "A picture that moves uses about as much power as the moving dots." : "Videos use more power than the dots.") + " They always pause behind windows that cover the desktop, and while the screen is locked."; Toggle { key: app.webPage ? "wp.WebPauseBattery" : "wp.VideoPauseBattery" } }
                             Setting {
                                 shown: app.webPage && app.s["wp.WebPauseBattery"] === "off"; name: "Fewer frames on battery"
                                 about: "At most 15 a second while unplugged. The cost shown above is measured while plugged in."
