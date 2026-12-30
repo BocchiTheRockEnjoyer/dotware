@@ -188,6 +188,13 @@ avail() {
   esac >/dev/null 2>&1
 }
 pkgs="" none="" nocli=""
+# The system's own updater may be at work, often right after logging in: wait up to 3 minutes for it (pacman says so itself, dnf waits).
+# Without this, zypper finds nothing at all while it's locked, which looks like a package that doesn't exist
+aptwait="-o DPkg::Lock::Timeout=180"
+if [ "$pm" = zypper ]; then
+  export ZYPP_LOCK_TIMEOUT=180; zypper -nq se -x zypper >/dev/null 2>&1; r=$?
+  if [ $r = 7 ]; then export ZYPP_LOCK_TIMEOUT=0; echo "Another program is using the package system (probably looking for updates). Try the extras again in a few minutes."; fi
+fi
 # Fedora's whisper-cpp has the library only, not the program dictation runs, and brings 6 GB for AMD's graphics chips with it
 whisper() { case "$pm" in rpm-ostree) false ;; dnf) dnf -q repoquery -l whisper-cpp 2>/dev/null | grep -q '/bin/whisper-cli$' ;; *) true ;; esac; }
 add() { local c; for c in $(cands "$1"); do if avail "$c"; then pkgs="$pkgs $c"; return; fi; done; none="$none $2"; }
@@ -223,7 +230,7 @@ if has dictation || has speech || has glass || has titlebars || has speakers || 
         pacman) do_ pacman -S --needed --noconfirm $pkgs ;;
         dnf) do_ dnf install -y $pkgs ;;
         zypper) do_ zypper -n install $pkgs ;;
-        apt-get) do_ apt-get install -y $pkgs ;;
+        apt-get) do_ apt-get $aptwait install -y $pkgs ;;
       esac && echo "FDX installed$pkgs" || echo "The packages didn't install (see above)."
     fi
   fi
