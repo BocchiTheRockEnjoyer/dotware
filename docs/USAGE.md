@@ -175,6 +175,9 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
   cooking, a cat, a fish tank or a dance behind them; late in the evening they go dark, and a few stay on. The dancers move with your
   music. **Time of day** makes it follow the day outside (Night Light's place or your clock's city; without either, 7:00 to 19:00) or
   keeps it always night: `set wp.SceneTime night`.
+- **Reef:** fish swimming over a sandy floor with swaying kelp, sea grass and corals, and a crab; light falls in from above
+- **Deep sea:** jellyfish, anglerfish with their lamps, tube worms and smoking vents on the dark sea floor. In both seas the fish come to
+  see the pointer when it moves over the desktop, and swim a little faster with your music. No rain or snow falls there.
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
 

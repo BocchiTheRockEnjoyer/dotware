@@ -1,0 +1,284 @@
+#version 440
+// build: see SHADERS.md (integer hashing, which GLSL 100 es lacks). Built twice: as reef.frag.qsb, and with DEEP defined as deepsea.frag.qsb
+// Under the sea. Reef: kelp, sea grass, corals and a crab on a sandy floor, light from above, and fish. Deep sea: jellyfish, smoking
+// vents, tube worms and anglerfish with their lamps. "Scenes" in SHADERS.md says how such patterns are made.
+// How lit a dot is counts as in the drawing: 0 unlit, 1 the accent, 2 nearly white. Later things are painted over earlier ones.
+// Nothing is remembered from frame to frame: where a fish is follows from the time. All of it goes round a whole number of times in
+// 655.36 seconds, so the clock can start over without a jump.
+layout(location = 0) in vec2 qt_TexCoord0;
+layout(location = 0) out vec4 fragColor;
+layout(std140, binding = 0) uniform buf {
+    mat4 qt_Matrix;
+    float qt_Opacity;
+    vec2 grid;      // dots across and down
+    float time;     // seconds, already multiplied by the speed
+    float keep;     // how much of the last frame is left (smooths the movement)
+    float thump;    // the bass as heard, 0..1 (0 when not listening)
+    vec4 lure;      // where the fish gather (in dots), how far they've come (0..1), and whether they're coming (1) or going (-1)
+    float pale;     // 0 dark mode, 1 light, where the light from above would drown the rest
+    float drift;    // how fast that place moves sideways, in dots a second
+};
+layout(binding = 1) uniform sampler2D prev;
+
+const float LAP = 655.36, TAU = 6.2831853;
+
+uint pcg(uint v) { uint st = v * 747796405u + 2891336453u; uint w = ((st >> ((st >> 28u) + 4u)) ^ st) * 277803737u; return (w >> 22u) ^ w; }
+vec4 four(float a, float b, float c) {
+    uint h = pcg(uint(int(a) + 4096) ^ pcg(uint(int(b) + 4096) ^ pcg(uint(int(c) + 4096))));
+    return vec4(h & 255u, (h >> 8u) & 255u, (h >> 16u) & 255u, h >> 24u) / 256.0;
+}
+float hash(float a, float b) { return four(a, b, 5.0).x; }
+float noise(vec2 p, float round_) {        // goes round after so many steps across
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    float a = mod(i.x, round_), b = mod(i.x + 1.0, round_);
+    return mix(mix(hash(a, i.y), hash(b, i.y), f.x), mix(hash(a, i.y + 1.0), hash(b, i.y + 1.0), f.x), f.y);
+}
+float wave(float rounds, float from) { return sin(TAU * fract(time / LAP * rounds) + from); }
+
+float v;            // the dot being painted
+vec2 c;             // which one it is
+float unit;         // what tall things are measured by: the screen's height, or less if it's narrow
+float ground;       // where the sea floor is, in dots from the top
+void box(float x, float y, float w, float h, float lit) { if (c.x >= floor(x) && c.x < floor(x + w) && c.y >= floor(y) && c.y < floor(y + h)) v = lit; }
+void line(vec2 a, vec2 b, float lit) {     // one dot thick
+    vec2 d = b - a, e = c + 0.5 - a;
+    bool steep = abs(d.y) > abs(d.x);
+    float t = steep ? e.y / d.y : e.x / d.x, end = 0.5 / max(max(abs(d.x), abs(d.y)), 0.5);
+    if (t < -end || t > 1.0 + end) return;
+    vec2 q = floor(a + d * t);
+    if (steep ? q.x == c.x : q.y == c.y) v = lit;
+}
+float halo(vec2 m, float r) { float d = 1.0 - min(length(c - floor(m)) / r, 1.0); return d * d; }
+
+// Wide screens have more than one stretch of sea floor, every other one the other way round
+float bed, stretch;
+float spot(float f) { return floor(stretch * (bed + (mod(bed, 2.0) == 1.0 ? 1.0 - f : f))); }
+
+// ---- fish
+vec2 fish;          // where it is
+float facing;       // 1 right, -1 left, and in between while it turns
+float tip;          // nose up or down
+float wag;
+
+float side(float k, float turn_, float shy) {       // where it turns round: near one side, then near the other, now and then halfway
+    float a = hash(k + 300.0, turn_); a = 0.04 + 0.1 * shy + 0.4 * a * a * a;
+    return grid.x * (mod(turn_, 2.0) == 0.0 ? a : 1.0 - a);
+}
+// It swims from one turn to the next, all equally long. In a turn it slows down, comes to a stop facing you, and sets off again
+void swim(float k, float fast, float top, float bottom) {
+    vec4 h = four(k, 7.0, 1.0), more = four(k, 9.0, 2.0);
+    float speed = fast * (0.65 + 0.35 * h.x), turns = 2.0 * max(1.0, floor(LAP * speed / (1.7 * grid.x) + 0.5)), leg = LAP / turns;
+    float q = mod((time / LAP + h.y) * turns, turns), n = floor(q), s = (q - n - 0.5) * leg, m = abs(s);      // seconds from the nearest turn
+    const float T = 0.9, R = 4.0 * T / TAU;
+    float here = side(k, n, h.z), way = side(k, mod(n + (s < 0.0 ? turns - 1.0 : 1.0), turns), h.z) - here;
+    float swum = way / (leg - 2.0 * T + 2.0 * R), a = min(m / T, 1.0) * 0.25 * TAU;
+    fish.x = here + swum * (m < T ? R * (1.0 - cos(a)) : R + m - T);
+    facing = sin(a) * sign(way) * (s < 0.0 ? -1.0 : 1.0);
+    float r1 = 12.0 + floor(9.0 * more.x), r2 = 29.0 + floor(12.0 * more.y), a1 = TAU * (fract(time / LAP * r1) + more.z), a2 = TAU * (fract(time / LAP * r2) + more.w);
+    fish.y = mix(top, bottom, 0.5 + 0.37 * sin(a1) + 0.13 * sin(a2));
+    tip = (bottom - top) * (0.37 * r1 * cos(a1) + 0.13 * r2 * cos(a2)) * TAU / LAP / speed * 0.55;
+    wag = TAU * (fract(time / LAP * floor(speed * 0.7 * LAP / TAU)) + h.w);
+    // towards the pointer: one after the other, turning to face the way they go; there they mill about
+    if (lure.z > 0.0) {
+        float g = smoothstep(0.0, 1.0, lure.z * 1.5 - 0.5 * h.w);
+        vec2 to = lure.xy + vec2(0.13 * grid.x * sin(k * 2.4), 0.13 * unit * cos(k * 1.7)) + (fish / grid - 0.5) * vec2(0.16 * grid.x, 0.1 * unit);
+        to.y = clamp(to.y, 6.0, ground - 6.0);
+        float off = to.x - fish.x;
+        facing = mix(facing, sign(off) * lure.w, 4.0 * g * (1.0 - g) * smoothstep(3.0, 20.0, abs(off)));
+        facing = clamp(facing + g * drift * 0.12, -1.0, 1.0);
+        fish = mix(fish, to, g); tip *= 1.0 - 0.7 * g;
+    }
+    tip = clamp(tip, -0.35, 0.35) * min(1.0, 2.0 * abs(facing));
+}
+void draw(float l, float lit, bool fins) {
+    float thin = abs(facing) < 0.28 ? (facing < 0.0 ? -0.28 : 0.28) : facing;       // never thinner than this
+    vec2 d = c + 0.5 - fish;
+    if (abs(d.x) > 1.8 * l || abs(d.y) > 1.6 * l + 1.0) return;
+    float i = d.x / thin, y = d.y - i * tip, u = i / l;
+    if (u >= -1.7 && u <= 1.0) {
+        bool tail = u < -0.8;
+        float high = tail ? (-u - 0.72) * 0.72 * l : 0.46 * l * sqrt(max(0.0, 1.0 - u * u));
+        if (abs(y - sin(wag + u * 1.7) * l * 0.1 * (1.0 - u) * abs(thin)) <= high + 0.25) v = lit * (tail ? 0.6 : sin(u * 7.0) > 0.55 ? 0.65 : 1.0);
+    }
+    if (fins) {
+        float b = (u + 0.55) / 0.9, e = (u + 0.4) / 0.9;      // along the one on its back, and the one below
+        if (b >= 0.0 && b < 1.0 && y <= -0.36 * l && y > -l * (0.42 + 0.34 * sin(b * 0.5 * TAU) * (1.0 - 0.4 * b)) - 0.5) v = max(v, 0.5 * lit);
+        if (e >= 0.0 && e < 0.6 && y >= 0.3 * l && y < 0.85 * l * (0.42 + 0.34 * sin(e * 0.5 * TAU) * (1.0 - 0.4 * e)) + 0.5) v = max(v, 0.45 * lit);
+    }
+    if (l > 3.0 && c == floor(fish + l * vec2(0.62 * thin, 0.62 * tip - 0.12))) v = 0.0;
+}
+
+#ifndef DEEP
+// ---- the reef
+void weed(float i) {
+    vec4 h = four(i, 60.0, 0.0);
+    float up = grid.y - 3.0 - c.y, tall = 0.34 * unit * (0.5 + 0.6 * h.y), x = h.x * grid.x;
+    if (up < 0.0 || up >= tall || abs(c.x - x) > up * 0.1 + 2.0) return;
+    float d = c.x - floor(x + wave(115.0, up * 0.13 + i) * up * 0.1);
+    if (d == 0.0) v = 0.32; else if (mod(up, 4.0) == mod(i, 4.0) && d == (mod(up, 8.0) < 4.0 ? 1.0 : -1.0)) v = 0.42;
+}
+float bend(float up, float seed, float tall) { return wave(94.0, up * 0.075 + seed) * up * 0.13 * min(1.0, 85.0 / tall); }
+void kelp(float f, float high, float seed) {
+    float x = spot(f), tall = floor(high * min(grid.y, 1.2 * unit)), up = floor(ground + 0.02 * unit) - c.y;
+    if (up < -1.0 || up >= tall + 8.0 || abs(c.x - x) > min(up, 85.0) * 0.13 + 10.0) return;
+    for (float k = max(floor((up - 9.0) / 6.0), 0.0); k * 6.0 + 2.0 <= min(up + 2.0, tall - 1.0); k += 1.0) {        // leaves: left, right, left...
+        float from = k * 6.0 + 2.0, i = (c.x - floor(x + bend(from, seed, tall))) * (mod(k, 2.0) * 2.0 - 1.0);
+        if (i >= 1.0 && i <= 7.0 && abs(from + i * 0.75 - wave(136.0, i * 0.4 + from) * 0.5 - up) <= 1.6 * sin(i / 16.0 * TAU) + 0.4) v = 0.42 * (1.15 - 0.06 * i);
+    }
+    float d = c.x - floor(x + bend(up, seed, tall));
+    if (up >= 0.0 && up < tall) { if (d == 0.0) v = 0.42; if (d == 1.0) v = 0.3; }
+}
+void grass(float f, float n, float tall) {
+    float x = spot(f), up = floor(ground + 0.03 * unit) - c.y;
+    if (up < 0.0 || up >= tall || abs(c.x - x) > n * 0.75 + tall * 0.17 + 2.0) return;
+    for (float i = 0.0; i < n; i += 1.0) {
+        float high = tall * (0.5 + 0.5 * hash(i, 40.0 + n + 16.0 * bed));
+        if (up < high && c.x == floor(x + (i - n * 0.5) * 1.5 + wave(146.0, up * 0.16 + i * 0.5) * up * 0.17)) v = 0.55 * (0.6 + 0.7 * up / high);
+    }
+}
+void rock(float f, float r, float seed) {
+    vec2 d = c - vec2(spot(f), ground + 4.0);
+    if (abs(d.x) > 1.65 * r || d.y > 2.0 || d.y < -1.1 * r) return;
+    if (length(vec2(d.x / 1.5, d.y)) < r * (0.75 + 0.35 * noise(d * 0.3 + seed + 40.0, 4096.0))) v = 0.22 * (d.y < -0.4 * r ? 1.5 : 1.0) * (0.75 + 0.5 * hash(d.x + seed, d.y));
+}
+void coral(float f, float down, float angle, float size, float lit, int forks) {
+    vec2 root = vec2(spot(f), ground + down) + 0.5; float l = size * min(unit, 135.0);
+    if (abs(c.x - root.x) > 2.7 * l || c.y > root.y + 1.0 || c.y < root.y - 3.3 * l) return;
+    for (int way = 0; way < (1 << forks); way++) {        // up every way to a tip: left or right at each fork
+        vec2 p = root; float a = angle, long_ = l, w = lit;
+        for (int i = 0; i < forks; i++) {
+            vec2 q = p + long_ * vec2(cos(a), sin(a));
+            if ((way & ((1 << (forks - i)) - 1)) == 0) {     // once each
+                line(p, q, w); if (forks - i > 2) line(p + vec2(1.0, 0.0), q + vec2(1.0, 0.0), w);
+            }
+            bool left = ((way >> (forks - 1 - i)) & 1) == 0;
+            a += left ? -0.45 : 0.4; long_ *= left ? 0.74 : 0.7; w *= 1.08; p = q;
+        }
+        if (c == floor(p)) v = w * 1.7;
+    }
+}
+void brain(float f, float r) {
+    vec2 d = c - vec2(spot(f), ground + 4.0);
+    if (d.y <= 0.0 && length(d) < r) v = sin(d.x * 1.1 + sin(d.y * 0.9) * 1.6) > 0.2 ? 0.75 : 0.33;
+}
+void fan(float f) {
+    vec2 d = vec2(c.x - spot(f), ground + 2.0 - c.y);
+    if (d.y < 0.0 || d.y > 11.0 || abs(d.x) > 14.0) return;
+    for (float a = 0.0; a < 18.0; a += 1.0) if (mod(a + d.y, 3.0) != 0.0 && d.x == floor((a - 9.0) * d.y * 0.12)) v = max(v, 0.6);
+}
+void anemone(float f, float down, float n, float tall, float lit) {
+    float x = spot(f), up = ground + down - c.y;
+    if (up < 0.0 || up >= tall || abs(c.x - x) > n * 1.2 + 3.0) return;
+    for (float i = 0.0; i < n; i += 1.0)
+        if (c.x == floor(x + (i - n * 0.5) * 1.7 * (1.0 + up * 0.05) + wave(156.0, i * 0.6 + up * 0.25) * up * 0.16)) v = up > tall - 2.0 ? 1.9 * lit : lit;
+}
+void small(vec2 corner, uvec2 what, bool crab) {       // seven dots wide, one bit each, the first four rows and the rest
+    vec2 d = c - floor(corner);
+    if (d.x < 0.0 || d.y < 0.0 || d.x > 6.0 || d.y > 6.0) return;
+    uint i = uint(d.y * 7.0 + d.x);
+    if ((((i < 28u ? what.x : what.y) >> (i % 28u)) & 1u) == 1u) v = !crab && d.y == 3.0 && abs(d.x - 3.0) < 2.0 ? 1.0 : 0.8;
+    else if (crab && d.y == 3.0 && abs(d.x - 3.0) == 1.0) v = 0.04;       // its eyes
+}
+void bubbles(float x) {
+    float rise = floor(5898.0 / grid.y + 0.5) * grid.y / LAP, up = grid.y - c.y, s = c.x - floor(x + sin(c.y * 0.2) * 2.0);
+    if (s != 0.0 && s != 1.0) return;
+    for (float i = 0.0; i < 5.0; i += 1.0)
+        if (c.y == floor(grid.y - mod(time * rise + i * grid.y / 5.0 + x, grid.y))) { if (s == 0.0) v = max(v, 0.85); else if (mod(i, 2.0) == 1.0) v = max(v, 0.6); }
+}
+void plants() {
+    kelp(0.035, 0.62, 1.0); kelp(0.075, 0.45, 2.0); kelp(0.27, 0.36, 3.0); kelp(0.75, 0.5, 4.0); kelp(0.785, 0.66, 5.0); kelp(0.96, 0.55, 6.0);
+    grass(0.15, 9.0, 15.0); grass(0.34, 12.0, 12.0); grass(0.45, 8.0, 18.0); grass(0.69, 11.0, 16.0); grass(0.88, 10.0, 13.0);
+    rock(0.1, 9.0, 2.2); rock(0.3, 6.0, 5.0); rock(0.47, 11.0, 7.0); rock(0.72, 8.0, 3.0); rock(0.92, 10.0, 6.0);
+    coral(0.2, 3.0, -1.5, 0.085, 0.55, 4); coral(0.62, 4.0, -1.65, 0.1, 0.5, 5); coral(0.85, 2.0, -1.4, 0.075, 0.62, 4);
+    brain(0.38, 8.0); brain(0.78, 7.0); fan(0.54); anemone(0.05, 5.0, 8.0, 8.0, 0.6); anemone(0.54, 7.0, 9.0, 7.0, 0.75);
+}
+void scene() {
+    // light from above
+    v = (0.24 - 0.07 * pale) * (1.0 - c.y / grid.y) * (0.35 + 0.9 * noise(vec2((c.x + c.y * 0.5) * 0.06 + time * 80.0 / LAP, 1.0), 80.0));
+    float sand = floor(ground + 0.01 * unit + 4.0 * noise(vec2(c.x * 0.035, 4.0), 4096.0) - 2.0);
+    if (c.y >= sand) v = c.y < sand + 1.0 ? 0.5 : 0.24 + 0.1 * hash(c.x, c.y) + (sin(c.x * 0.25 + c.y * 1.9) > 0.75 ? 0.09 : 0.0);
+    for (float i = 0.0; i < floor(grid.x / 22.0); i += 1.0) weed(i);
+    float beds = max(1.0, floor(grid.x / 200.0 + 0.4)), mine; stretch = grid.x / beds; mine = floor(c.x / stretch);
+    if (beds > 1.0) { bed = mine + (fract(c.x / stretch) < 0.5 ? -1.0 : 1.0); if (bed >= 0.0 && bed < beds) plants(); }      // what leans over from next door
+    bed = mine; plants();
+    small(vec2(0.24 * grid.x, grid.y - 9.0), uvec2(0x7dfc408u, 0x89b1cu), false); small(vec2(0.68 * grid.x, grid.y - 8.0), uvec2(0x7dfc408u, 0x89b1cu), false);
+    small(vec2(grid.x * (0.5 + 0.28 * wave(13.0, 0.0)), grid.y - 8.0), uvec2(0x54fb1c1u, 0x2add), true);
+    if (c.y > ground + 7.0) for (float i = 0.0; i < 9.0; i += 1.0) { vec4 h = four(i, 71.0, 0.0); box(h.x * grid.x, ground + 8.0 + h.y * 0.09 * unit, 2.0, 1.0, 0.75); }
+    bubbles(floor(0.31 * grid.x)); bubbles(floor(0.77 * grid.x));
+    if (c.y > ground) return;
+    float n = clamp(floor(grid.x * grid.y / 830.0), 12.0, 64.0);
+    for (float i = 0.0; i < n; i += 1.0) { swim(i, 15.0, 0.1 * grid.y, 0.81 * ground); draw(3.3, 1.12, false); }
+    for (float i = 0.0; i < floor(n * 0.1); i += 1.0) { swim(i + 100.0, 10.0, 0.18 * grid.y, 0.71 * ground); draw(7.2, 1.3, true); }
+}
+#else
+// ---- the deep
+void jelly(float i, float n) {
+    vec4 h = four(i, 4.0, 0.0);
+    bool tall = grid.y > 1.05 * grid.x;
+    float pulse = wave(167.0, i * 2.0), r = unit * (0.058 + 0.024 * h.x) * (1.0 + 0.09 * pulse + 0.2 * thump);
+    vec2 d = c - floor(vec2(grid.x * (0.16 + 0.92 * i / n) + wave(31.0, i) * 5.0, grid.y * (tall ? 0.03 + 0.11 * mod(i * 2.0 + 2.0, 5.0) : 0.3 + 0.17 * mod(i, 2.0)) + wave(47.0, i * 2.0) * 0.08 * unit - pulse));
+    if (abs(d.x) > r + 3.0 || d.y < -r - 1.0 || d.y > 2.0 * r) return;
+    float high = sqrt(max(r * r - d.x * d.x, 0.0)), up = -d.y;
+    if (abs(d.x) <= r && up >= 0.0 && up < high) v = up > high - 1.6 ? 1.45 : 0.3 + 0.35 * up / r;
+    if (d.y >= 0.0) for (float j = -3.0; j <= 3.0; j += 1.0)
+        if (d.y < r * (1.9 - abs(j) * 0.12) && d.x == floor(j * r * 0.27 + 0.5 - wave(250.0, -d.y * 0.35 - j) * d.y * 0.09)) v = max(v, 1.0 - d.y / (r * 2.1));
+}
+void vent(float f, float tall) {
+    float x = spot(f), low = floor(ground + 0.06 * unit), up = low - c.y;
+    if (abs(c.x - x) > 14.0 || up < 0.0) return;
+    if (up > 0.0 && up <= tall) box(x - 3.0 + up * 0.08, c.y, 6.0 - up * 0.16, 1.0, 0.24 + 0.12 * hash(up, 3.0));
+    box(x - 1.0, low - tall, 3.0, 1.0, 1.7);
+    float rise = up - tall, k = 0.4 * unit;
+    if (rise >= 0.0 && rise <= k) for (float i = 0.0; i < 34.0; i += 1.0) {       // smoke
+        float u = fract(time * 85.0 / LAP + i / 34.0);
+        if (rise == floor(u * k) && c.x == floor(x + sin(u * 9.0 + i) * u * 7.0 + u * 5.0)) v = max(v, 0.6 * (1.0 - u));
+    }
+    v = min(2.0, v + 0.5 * halo(vec2(x, low - tall), 7.0));
+}
+void worms(float f) {
+    float x = spot(f), up = floor(ground + 0.06 * unit) - c.y;
+    if (up < -1.0 || up > 17.0 || abs(c.x - x) > 13.0) return;
+    for (float i = 0.0; i < 7.0; i += 1.0) {
+        float high = floor(8.0 + 7.0 * hash(i, f * 90.0)), at = x + i * 3.0 - 9.0;
+        if (up >= 0.0 && up < high && c.x == floor(at + wave(83.0, up * 0.2 + i))) v = 0.45;
+        if (abs(c.x - floor(at + wave(83.0, high * 0.2 + i))) + abs(up - high) <= 1.0) v = 1.2 + 0.7 * wave(94.0, i + f * 9.0);
+    }
+}
+void floor_() {
+    vent(0.2, 17.0); vent(0.27, 11.0); vent(0.71, 20.0);
+    worms(0.1); worms(0.42); worms(0.5); worms(0.86);
+}
+void scene() {
+    v = 0.02;
+    // specks drifting down, one in each square of twenty dots
+    float col = floor(c.x / 20.0), y = c.y - floor(time * 320.0 * (2.0 + floor(3.0 * hash(col, 90.0))) / LAP);
+    vec4 h = four(col, mod(floor(y / 20.0), 16.0), 91.0);
+    if (mod(y, 20.0) == floor(h.y * 20.0) && mod(c.x, 20.0) == floor(3.5 + 13.0 * h.x + 3.0 * wave(42.0, h.z * TAU))) v = 0.35;
+    float n = max(4.0, floor(grid.x / 50.0 + 0.5));
+    for (float i = 0.0; i < n; i += 1.0) jelly(i, n);
+    float sand = floor(ground + unit * (0.06 - 0.1 * noise(vec2(c.x * 0.04, 8.0), 4096.0) - 0.06 * noise(vec2(c.x * 0.13, 2.0), 4096.0)));
+    if (c.y >= sand) v = c.y < sand + 1.0 ? 0.4 : 0.1 + 0.1 * hash(c.x, c.y);
+    float beds = max(1.0, floor(grid.x / 200.0 + 0.4)), mine; stretch = grid.x / beds; mine = floor(c.x / stretch);
+    if (beds > 1.0) { bed = mine + (fract(c.x / stretch) < 0.5 ? -1.0 : 1.0); if (bed >= 0.0 && bed < beds) floor_(); }
+    bed = mine; floor_();
+    for (float i = 0.0; i < max(2.0, floor(grid.x / 66.0)); i += 1.0) {       // anglerfish
+        swim(i + 200.0, 7.0, 0.56 * grid.y, 0.95 * ground); draw(7.0, 0.5, false);
+        vec2 lamp = fish + vec2(facing * 10.85, -4.3);
+        if (abs(c.x - lamp.x) > 12.0 || abs(c.y - lamp.y) > 9.0) continue;
+        line(fish + vec2(facing * 3.5, -2.8), lamp, 0.4);
+        v = min(2.0, v + 0.45 * halo(lamp, 7.0));
+        if (length(c - floor(lamp)) <= 1.5 + thump) v = 1.9;
+    }
+}
+#endif
+
+void main() {
+    c = floor(qt_TexCoord0 * grid);
+    unit = min(grid.y, 0.8 * grid.x);
+    ground = floor(grid.y - 0.16 * min(grid.y, 1.25 * unit));
+    scene();
+    // from the drawing's numbers to what dots.frag makes the same colours of
+    v = v < 0.3 ? 1.25 * max(v - 0.03, 0.0) : v < 1.0 ? 0.3375 + 0.3425 * (v - 0.3) / 0.7 : min(0.68 + 0.31 * (v - 1.0), 0.985);
+    v = -log(1.0 - max(v, 0.0)) / 2.6;
+    fragColor = vec4(mix(v, texture(prev, qt_TexCoord0).r, keep), 0.0, 0.0, 1.0);
+}

@@ -40,6 +40,19 @@ Canvas {
             var u = X % 0.52, w = (Y - 0.09) % 0.56, one = Math.floor(X / 0.52) + 3 * Math.floor((Y - 0.09) / 0.56) + (second ? 7 : 0)
             return u > 0.12 && u < 0.45 && w > 0.12 && w < 0.46 ? [1, 0.75, 0.12, 0.9, 0.6][one % 5] : 0.16
         }
+        if (pattern === "reef") {
+            var one = [[-0.75, -0.45, 1], [0.7, -0.6, -1], [0.15, 0, 1], [1.2, 0.05, -1]].some(f => { var u = (x - f[0]) * f[2] / 0.34, h = Math.abs(y - f[1]) / 0.34; return u > -0.75 ? Math.hypot(u, h * 1.8) < 0.8 : u > -1.3 && h < (-u - 0.55) * 0.8 })
+            if (one) return 1
+            if (y > 0.65 + 0.05 * Math.sin(x * 4)) return 0.35
+            return [[-1.25, -0.5], [-0.5, 0.2], [1.45, -0.2]].some(k => y > k[1] && Math.abs(x - k[0] - 0.12 * Math.sin(y * 4 + k[0])) < ((y * 5 + 9) % 1 < 0.5 ? 0.16 : 0.06)) ? 0.5 : 0.14 * (1 - y) * (0.6 + 0.4 * Math.sin((x + y * 0.5) * 3))     // kelp, and light from above
+        }
+        if (pattern === "deepsea") {
+            var jelly = [[-0.95, -0.25, 0.42], [0.35, -0.45, 0.34]].map(j => { var X = (x - j[0]) / j[2], Y = (y - j[1]) / j[2], R = Math.hypot(X, Y); return Y < 0 ? (R < 0.8 ? 0.45 : R < 1.05 ? 1 : 0) : Math.abs(X) < 1 && Y < 1.7 && Math.abs(Math.sin(X * 6 + Math.sin(Y * 3) * 0.6)) > 0.7 ? 0.8 - 0.4 * Y : 0 })
+            if (jelly[0] + jelly[1] > 0) return jelly[0] + jelly[1]
+            if (Math.hypot(x - 0.62, y - 0.22) < 0.12) return 1                   // the anglerfish's lamp
+            if (Math.hypot((x - 1.12) / 0.4, (y - 0.4) / 0.22) < 1 || x > 1.4 && x < 1.65 && Math.abs(y - 0.4) < (x - 1.3) * 0.8) return 0.4
+            return y > 0.78 + 0.07 * Math.sin(x * 3) ? 0.3 : hash > 0.975 ? 0.35 : 0
+        }
         // the black hole, seen from the side; "dive" ends in its disc, seen from above
         var d = pattern === "dive" ? r : Math.hypot(x, (y - x * 0.18) * 2.4)
         if (r < 0.3) return pattern === "dive" || y < 0.12 ? 0 : 0.8
