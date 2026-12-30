@@ -22,6 +22,9 @@
   <a href="#uninstall"><b>Uninstall</b></a>
 </p>
 
+<img src="preview/worlds-moving.webp" width="100%" alt="Two moving wallpapers drawn in dots: a city at night with the moon glittering on the river, then a train window with the countryside going by and a cat asleep on the table">
+<p align="center"><sub>Riverwalk and Train window, two of the moving wallpapers</sub></p>
+
 > [!NOTE]
 > **Made with AI.** Dotware was built with [Claude Code](https://claude.com/claude-code). Claude wrote most of the code and helped with the icons and documentation. I designed it
 > and decided what to add, keep and cut. I use it every day on my Framework 13 Pro, and I'll soon be focusing on my desktop.
