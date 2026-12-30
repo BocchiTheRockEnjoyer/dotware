@@ -334,7 +334,7 @@ QQC2.ApplicationWindow {
     readonly property bool alive: moves === "ripple" || moves === "music"
     readonly property bool moving: still || s.wallpaper === "video" && /\.(gif|webp)$/i.test(s["wp.Video"] || "")      // a picture: no sound, no parts
     readonly property string filmName: scene ? "scene" : webPage ? "page" : moving ? "picture" : "video"
-    readonly property bool scenery: s.wallpaper === "dots" && ["lake"].indexOf(s["wp.Pattern"]) >= 0       // patterns with seasons and weather of their own
+    readonly property bool scenery: s.wallpaper === "dots" && ["lake", "train"].indexOf(s["wp.Pattern"]) >= 0       // patterns with seasons and weather of their own
     readonly property bool film: s.wallpaper === "video" || webPage
     property var films: []
     property bool filmsRead: false
@@ -1823,7 +1823,7 @@ QQC2.ApplicationWindow {
                             shown: app.loaded && app.hit("wallpaper preview change favourite next settings " + (app.s["wp.Title"] || ""))
                             readonly property bool live: shown
                             readonly property string file: app.film ? app.s["wp.Preview"] || "" : ""
-                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life", rain: "Rain", stars: "Starfield", waves: "Ocean waves", houses: "Old brick houses", riverwalk: "Riverwalk", reef: "Reef", deepsea: "Deep sea", lake: "Lake camp" })
+                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life", rain: "Rain", stars: "Starfield", waves: "Ocean waves", houses: "Old brick houses", riverwalk: "Riverwalk", reef: "Reef", deepsea: "Deep sea", lake: "Lake camp", train: "Train window" })
                             readonly property int cost: app.webPage ? Number(app.s["wp.WebCost"] || -1) : -1
                             spacing: 8
                             GridLayout {
@@ -2058,8 +2058,8 @@ QQC2.ApplicationWindow {
                                 shown: app.s.wallpaper === "dots"; name: "Pattern"
                                 QQC2.ComboBox {
                                     id: pat
-                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea", "lake"]
-                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life", "Rain", "Starfield", "Ocean waves", "Old brick houses", "Riverwalk", "Reef", "Deep sea", "Lake camp"]; implicitWidth: 220
+                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea", "lake", "train"]
+                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life", "Rain", "Starfield", "Ocean waves", "Old brick houses", "Riverwalk", "Reef", "Deep sea", "Lake camp", "Train window"]; implicitWidth: 220
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.Pattern"] || "blackhole"))
                                     enabled: app.busy === 0
                                     onActivated: i => app.set("wp.Pattern", values[i])
@@ -2093,6 +2093,24 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting { shown: app.scenery; name: "Animals"; about: "Those of the season, passing by."; Toggle { key: "wp.SceneAnimals" } }
+                            Setting {
+                                shown: app.s.wallpaper === "dots" && app.s["wp.Pattern"] === "train"; name: "On the table"; about: "What you have with you on the train."
+                                also: "mug tea teapot books laptop plant headphones cat lamp scone jam cream phone water bottle"
+                                GridLayout {
+                                    id: table
+                                    readonly property var there: (app.s["wp.SceneTable"] || "").split(",")
+                                    columns: 3; columnSpacing: 12; rowSpacing: 0
+                                    Repeater {
+                                        model: [["mug", "Mug of tea"], ["teapot", "Teapot"], ["books", "Books"], ["laptop", "Laptop"], ["plant", "Plant"], ["headphones", "Headphones"],
+                                                ["cat", "Sleeping cat"], ["lamp", "Lamp"], ["scone", "Scone"], ["phone", "Phone"], ["bottle", "Water bottle"]]
+                                        QQC2.CheckBox {
+                                            required property var modelData
+                                            text: modelData[1]; checked: table.there.indexOf(modelData[0]) >= 0; enabled: app.busy === 0
+                                            onToggled: { var on = table.there.filter(k => k && k !== "none" && k !== modelData[0]); if (checked) on.push(modelData[0]); app.set("wp.SceneTable", on.join(",") || "none") }
+                                        }
+                                    }
+                                }
+                            }
                             Setting {
                                 shown: app.film; name: "Look"; also: "ascii text typed characters"; about: "Drawn in dots, it matches the rest of the theme. In letters, it's typed in characters from light to dense."
                                 Choice {

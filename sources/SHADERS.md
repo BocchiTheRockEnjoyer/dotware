@@ -6,7 +6,7 @@ still compiles, without any error, and quietly drops whatever it's missing.
 
 | Source | Ships as | Targets |
 | --- | --- | --- |
-| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `rain.frag`, `stars.frag`, `waves.frag`, `houses.frag`, `lake.frag`, `riverwalk.frag`, `sea.frag` (twice, see below), `film.frag`, `letters.frag`, `alive.frag`, `colour.frag`, `soften.frag`, `turn.frag`, `over.frag`, `flock.vert`, `flock.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
+| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `rain.frag`, `stars.frag`, `waves.frag`, `houses.frag`, `train.frag`, `lake.frag`, `riverwalk.frag`, `sea.frag` (twice, see below), `film.frag`, `letters.frag`, `alive.frag`, `colour.frag`, `soften.frag`, `turn.frag`, `over.frag`, `flock.vert`, `flock.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
 | `wallpaper/dots.frag` | same folder | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
 | `glow/glow.frag`, `glow/glow.vert` | `kwin-scripts/framework_dots_glow/contents/ui/shaders/` | `--glsl "100 es,120,150,300 es,330"` (KWin needs the vertex shader too) |
 | `lyrics/*.frag` | `plasmoids/local.dotlyrics/contents/ui/` | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
@@ -46,6 +46,7 @@ Example: `qsb --glsl "300 es,330" --hlsl 50 --msl 12 -o wallpapers/plugin/framew
 9. In `Dots.qml`: its name in `pattern`, its `density`, `trail` and `size`, and ten frames a second (`rate`), which is the real saving.
 
 `riverwalk.frag` shows how to do a reflection: work out which dot of the scene above the water shows here, and paint that one. Its
+
 towers are found by walking along the row (rule 4's exception), so the skyline is the approved drawing's: `chance()` is the drawing's own.
 `sea.frag` is two scenes in one, as they share their fish: `reef.frag.qsb`, and with `-D DEEP` added `deepsea.frag.qsb`. What it adds:
 
@@ -54,3 +55,7 @@ towers are found by walking along the row (rule 4's exception), so the skyline i
   fish is drawn that much narrower. Give a fish a jump in `facing` and it flips, which looks wrong at once.
 - `lure` and `drift` (`follow()` in `Dots.qml`) are all it hears of the pointer: where the fish gather and how far they've come.
 - Fifteen frames a second for the reef, whose fish swim up to fifteen dots a second, so none skips a dot; ten in the deep, where all is slower.
+
+`train.frag` moves sideways without end, which needs more care: `Dots.qml` counts how far it has come (`way`) and starts over after `ride`, and
+everything that passes at speed `v` has to come round a whole number of times in it. `grain`, `ripple` and `cells` round their steps so that it
+does; use those rather than a noise or a wave of `way` itself. Near things cross the screen quickly, so it runs at the full rate that's set.

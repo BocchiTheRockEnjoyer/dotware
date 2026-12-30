@@ -40,10 +40,11 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper of your own)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|minimal)  fastfetch.logo (os: your system's own|framework|tuxedo|system76|thinkpad)  size (smaller|normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
-      wallpaper (dots|video|web|scene|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life|rain|stars|waves|houses|riverwalk|reef|deepsea|lake)  wp.Fps (10-60)  wp.Speed (25-200)
+      wallpaper (dots|video|web|scene|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life|rain|stars|waves|houses|riverwalk|reef|deepsea|lake|train)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)
       wp.SceneTime (day|night: whether the brick houses and the riverwalk and the lake camp follow the day outside, or it's always night)
       wp.SceneSeason (real|spring|summer|autumn|winter)  wp.SceneWeather (real|clear|cloudy|rain|storm|snow|fog)  wp.SceneAnimals (on|off): in the lake camp
+      wp.SceneTable (what's on the table by the train window, or none: mug,teapot,books,laptop,plant,headphones,cat,lamp,scone,phone,bottle)
       wp.FollowDay (on|off: dots in your accent get warmer at dawn and dusk, dimmer and cooler at night)
       wp.DotClock (on|off: the wallpaper's dots tell the time; only on wallpapers in dots)
       wp.DotClockStyle (woven|starlings|fireflies)  wp.DotClockHours (auto|12|24)  wp.DotClockPlace (centre|top|low)  wp.DotClockSize (small|medium|large)
@@ -273,7 +274,7 @@ BOARDS = ["local.dotboard", "local.dotcalendar", "local.dotcountdown", "local.do
 DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "local.dotdictate", "local.dotplaying", "local.dotsysmon", "local.dottimer"]
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
-WALL_DEFAULTS = {"Pattern": "blackhole", "SceneTime": "day", "SceneSeason": "real", "SceneWeather": "real", "SceneAnimals": True, "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
+WALL_DEFAULTS = {"Pattern": "blackhole", "SceneTime": "day", "SceneSeason": "real", "SceneWeather": "real", "SceneAnimals": True, "SceneTable": "mug,books,plant,headphones,cat,lamp,scone", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
                  "ShowWeather": False, "FollowDay": False, "DotClock": False, "DotClockStyle": "woven", "DotClockHours": "auto", "DotClockPlace": "centre", "DotClockSize": "medium", "Welcome": True,
                  "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoMove": "still", "VideoSound": False, "VideoLevel": True, "Volume": 50, "VideoFrom": 0, "VideoTo": 0, "ShuffleEnd": 0,
                  "Contrast": 100, "Saturation": 100, "Warmth": 0, "Blur": 0,
@@ -330,6 +331,12 @@ def wall_set(key, value, then={}, only="true", **more):
     r = plasma('var n = 0; ' + ("desktops()" if key in ("WebOptions", "ShuffleEnd") else desks()) + '.forEach(function (d) { if (d.wallpaperPlugin == %s) { d.currentConfigGroup = ["Wallpaper", %s, "General"]; if (!(%s)) return;'
                '%s n++ } }); print("n=" + n)' % (js(WALL), js(WALL), only, write))
     if not any(re.match("n=[1-9]", l) for l in r): raise Fail("No desktop uses the moving dot wallpaper.")
+
+TABLE = ("mug", "teapot", "books", "laptop", "plant", "headphones", "cat", "lamp", "scone", "phone", "bottle")
+def table(v):
+    """what's on the table by the train window: names from TABLE, or none"""
+    named = [] if v == "none" else [pick(x, *TABLE) for x in v.split(",")]
+    return ",".join(x for x in TABLE if x in named) or "none"
 
 def wall_online(v):
     """lets the page use the internet, or stops it. With other pages on other screens, only the one get() names is let out.
@@ -2042,7 +2049,7 @@ def match_clean():
 
 
 # ---- reading and changing settings ----
-PATTERNS = {"blackhole": "Black hole", "swirl": "Swirl", "dunes": "Dunes", "dive": "Black hole \u2192 Disc", "jet": "Jet", "life": "Life", "rain": "Rain", "stars": "Starfield", "waves": "Ocean waves", "houses": "Old brick houses", "riverwalk": "Riverwalk", "reef": "Reef", "deepsea": "Deep sea", "lake": "Lake camp"}
+PATTERNS = {"blackhole": "Black hole", "swirl": "Swirl", "dunes": "Dunes", "dive": "Black hole \u2192 Disc", "jet": "Jet", "life": "Life", "rain": "Rain", "stars": "Starfield", "waves": "Ocean waves", "houses": "Old brick houses", "riverwalk": "Riverwalk", "reef": "Reef", "deepsea": "Deep sea", "lake": "Lake camp", "train": "Train window"}
 def screen_words(looks):
     """{screen: what it shows, in a few words}, from plasma_get's plugin or kind, then file or pattern."""
     found = {}
@@ -2139,10 +2146,11 @@ KEYS = {
     "doctor.weekly": lambda v: weekly(is_on(v)),
     "doctor.notify": lambda v: mark(STATE + "/off.doctor-notify", not is_on(v)),
     "news": lambda v: mark(NEWS_OFF, not is_on(v)),
-    "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea", "lake")),
+    "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea", "lake", "train")),
     "wp.SceneTime": lambda v: wall_set("SceneTime", pick(v, "day", "night")),
     "wp.SceneSeason": lambda v: wall_set("SceneSeason", pick(v, "real", "spring", "summer", "autumn", "winter")),
     "wp.SceneWeather": lambda v: wall_set("SceneWeather", pick(v, "real", "clear", "cloudy", "rain", "storm", "snow", "fog")),
+    "wp.SceneTable": lambda v: wall_set("SceneTable", table(v)),
     "wp.Fps": lambda v: wall_set("Fps", num(v, 10, 60)),
     "wp.Speed": lambda v: wall_set("Speed", num(v, 25, 200)),
     "wp.Brightness": lambda v: wall_set("Brightness", num(v, 40, 250)),
@@ -2195,7 +2203,7 @@ def change(key, v):
 # changes how things look (LOOK_KEYS), and using one sets each through change(), so a shared file can't do anything else.
 LOOKS, READY, BEFORE = CONF + "/looks", STATE + "/looks", STATE + "/look-before.json"
 BEFORE_MODES = STATE + "/look-before-modes.json"      # day and night wallpapers as they were then
-LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.SceneTime", "wp.SceneSeason", "wp.SceneWeather", "wp.SceneAnimals", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.FollowDay", "wp.DotClock", "wp.DotClockStyle", "wp.DotClockPlace", "wp.DotClockSize", "wp.Welcome", "wp.Lyrics",
+LOOK_KEYS = ["mode", "accent", "accent.wallpaper", "wallpaper", "wp.Pattern", "wp.SceneTime", "wp.SceneSeason", "wp.SceneWeather", "wp.SceneAnimals", "wp.SceneTable", "wp.Speed", "wp.Brightness", "wp.HearMusic", "wp.ShowWeather", "wp.FollowDay", "wp.DotClock", "wp.DotClockStyle", "wp.DotClockPlace", "wp.DotClockSize", "wp.Welcome", "wp.Lyrics",
              "wp.VideoLook", "wp.VideoColour", "wp.VideoDots", "wp.VideoMove", "wp.VideoFit", "wp.VideoKeep", "glow", "glow.beat", "glow.resize", "gaps", "gap", *("fx." + x for x in KDE_FX), "alttab", "titlebars", "boards", "dense", "dense.bar"] \
           + ["w.%s.%s" % (w, k) for w, o in WOPTS.items() for k in o if k.startswith(("show", "tile")) or k == "layout"]
 
@@ -3276,7 +3284,7 @@ def setup_line():
     if s.get("accent.wallpaper") == "on": a += ["--accent", "wallpaper"]
     elif re.fullmatch("#[0-9a-fA-F]{6}", s.get("accent", "")): a += ["--accent", "'" + s["accent"].lower() + "'"]
     if s.get("wallpaper") in MOVING:       # (a video is a file of yours, so this can only say the dots)
-        add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea", "lake", "jet")
+        add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea", "lake", "train", "jet")
         if s.get("wp.Lyrics") == "off": a.append("--no-lyrics")
         if s.get("wp.HearMusic") == "off": a.append("--no-wallpaper-music")
         for o, k in (("--wallpaper-speed", "wp.Speed"), ("--wallpaper-brightness", "wp.Brightness")):
