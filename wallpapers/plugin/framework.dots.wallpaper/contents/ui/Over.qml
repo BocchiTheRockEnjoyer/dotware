@@ -1,7 +1,7 @@
 import QtQuick
 
-// What lies over the wallpaper's dots, for the patterns (Dots.qml) and whatever is drawn in dots (Video.qml) alike: the clock, and the
-// dots flying in after unlocking. While there's nothing, the dots are drawn by shaders that know nothing of it. "map" is a picture with one pixel per dot that their shaders look up (over.frag says what's in it).
+// What lies over the wallpaper's dots, for the patterns (Dots.qml) and whatever is drawn in dots (Video.qml) alike: the clock, the
+// dots flying in after unlocking, and the ripple when Dot Search opens. While there's nothing, the dots are drawn by shaders that know nothing of it. "map" is a picture with one pixel per dot that their shaders look up (over.frag says what's in it).
 // It's only drawn again when something in it changes. Another effect that bends or lights the dots is one more item in the sheet.
 Item {
     id: over
@@ -15,11 +15,11 @@ Item {
     property bool filmic: false
     property real lightness: 0
     readonly property alias map: held
-    readonly property bool active: clock || come < 1
-    readonly property bool busy: since >= 0 || come < 1
+    readonly property bool active: clock || come < 1 || rung
+    readonly property bool busy: since >= 0 || come < 1 || wave >= 0 || halo !== haloTo
     onMovesChanged: if (!moves) rest()
     onShownChanged: { rest(); look(true) }
-    function rest() { come = 1; since = -1; loose = 0 }      // everything in its place
+    function rest() { come = 1; since = -1; loose = 0; wave = -1; haloTo = 0; halo = 0 }      // everything in its place
     Timer {
         interval: Math.round(1000 / over.fps); repeat: true; running: over.busy && over.shown && over.moves && !over.driven
         property double last: 0
@@ -28,6 +28,8 @@ Item {
     }
     function step(dt) {
         if (come < 1) come = Math.min(1, come + dt / 2.5)
+        if (wave >= 0) { wave += dt; if (wave > 2.6) wave = -1 }
+        if (halo !== haloTo) halo = haloTo ? Math.min(1, halo + dt * 3) : Math.max(0, halo - dt * 4)
         if (since < 0) return
         var was = since; since += dt; clockwork = (clockwork + dt) % 6283
         if (since < scatter) loose = since / scatter
@@ -41,6 +43,15 @@ Item {
     property real come: 1
     function welcome() { if (shown && moves) come = 0 }
     Timer { interval: 5000; running: over.come < 1; onTriggered: over.come = 1 }      // whatever happens, the wallpaper is back by then
+
+    // Dot Search: one soft ripple runs out from its box, and a little light stays round it until it closes
+    property rect box: Qt.rect(0, 0, 0, 0)       // in parts of the screen
+    property real wave: -1               // seconds since the ripple set off, or -1
+    property real halo: 0
+    property real haloTo: 0
+    readonly property bool rung: wave >= 0 || halo > 0 || haloTo > 0
+    function ring(at) { if (shown && moves) { box = at; wave = 0; haloTo = 1 } }
+    function unring() { haloTo = 0 }
 
     // The clock. It's drawn once a minute; in between, the wallpaper's own frames carry it along
     property bool clock: false
@@ -120,6 +131,16 @@ Item {
             mesh: GridMesh { resolution: Qt.size((4 * 19 + 2) * 36 * 4 - 1, 1) }
             vertexShader: Qt.resolvedUrl("../shaders/flock.vert.qsb")
             fragmentShader: Qt.resolvedUrl("../shaders/flock.frag.qsb")
+        }
+        ShaderEffect {
+            anchors.fill: parent
+            visible: over.rung
+            property size grid: Qt.size(over.gw, over.gh)
+            property vector4d box: Qt.vector4d(over.box.x * over.gw, over.box.y * over.gh, over.box.width * over.gw, over.box.height * over.gh)
+            property real since: over.wave
+            property real halo: over.ease(over.halo)
+            property real fade: over.haloTo > 0 ? 1 : over.ease(over.halo)
+            fragmentShader: Qt.resolvedUrl("../shaders/ring.frag.qsb")
         }
     }
     ShaderEffectSource { id: nothing; visible: false; sourceItem: Item { width: 1; height: 1 } }
