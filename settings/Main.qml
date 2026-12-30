@@ -1823,7 +1823,7 @@ QQC2.ApplicationWindow {
                             shown: app.loaded && app.hit("wallpaper preview change favourite next settings " + (app.s["wp.Title"] || ""))
                             readonly property bool live: shown
                             readonly property string file: app.film ? app.s["wp.Preview"] || "" : ""
-                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life", rain: "Rain", stars: "Starfield", waves: "Ocean waves", houses: "Old brick houses" })
+                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life", rain: "Rain", stars: "Starfield", waves: "Ocean waves", houses: "Old brick houses", lake: "Lake camp" })
                             readonly property int cost: app.webPage ? Number(app.s["wp.WebCost"] || -1) : -1
                             spacing: 8
                             GridLayout {
@@ -2058,8 +2058,8 @@ QQC2.ApplicationWindow {
                                 shown: app.s.wallpaper === "dots"; name: "Pattern"
                                 QQC2.ComboBox {
                                     id: pat
-                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses"]
-                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life", "Rain", "Starfield", "Ocean waves", "Old brick houses"]; implicitWidth: 220
+                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "lake"]
+                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life", "Rain", "Starfield", "Ocean waves", "Old brick houses", "Lake camp"]; implicitWidth: 220
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.Pattern"] || "blackhole"))
                                     enabled: app.busy === 0
                                     onActivated: i => app.set("wp.Pattern", values[i])

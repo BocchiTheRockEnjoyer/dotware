@@ -40,7 +40,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       accent (#rrggbb, a preset or reset)  accent.wallpaper (on|off: match a wallpaper of your own)  dict.mode (accurate|live)  dict.language (auto, en, de, ...)
       dict.fan (10-100 or no)  dict.cool (yes|no)  fastfetch (dots|minimal)  fastfetch.logo (os: your system's own|framework|tuxedo|system76|thinkpad)  size (smaller|normal|large|larger)  mode (dark|light)
       mode.auto (off | sun: light by day, dark by night | 07:00-19:00: light between those times)
-      wallpaper (dots|video|web|scene|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life|rain|stars|waves|houses)  wp.Fps (10-60)  wp.Speed (25-200)
+      wallpaper (dots|video|web|scene|picture|other: what you had before)  wp.Pattern (blackhole|swirl|dunes|dive|jet|life|rain|stars|waves|houses|lake)  wp.Fps (10-60)  wp.Speed (25-200)
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)
       wp.SceneTime (day|night: whether the brick houses and the lake camp follow the day outside, or it's always night)
       wp.SceneSeason (real|spring|summer|autumn|winter)  wp.SceneWeather (real|clear|cloudy|rain|storm|snow|fog)  wp.SceneAnimals (on|off): in the lake camp
@@ -2042,7 +2042,7 @@ def match_clean():
 
 
 # ---- reading and changing settings ----
-PATTERNS = {"blackhole": "Black hole", "swirl": "Swirl", "dunes": "Dunes", "dive": "Black hole \u2192 Disc", "jet": "Jet", "life": "Life", "rain": "Rain", "stars": "Starfield", "waves": "Ocean waves", "houses": "Old brick houses"}
+PATTERNS = {"blackhole": "Black hole", "swirl": "Swirl", "dunes": "Dunes", "dive": "Black hole \u2192 Disc", "jet": "Jet", "life": "Life", "rain": "Rain", "stars": "Starfield", "waves": "Ocean waves", "houses": "Old brick houses", "lake": "Lake camp"}
 def screen_words(looks):
     """{screen: what it shows, in a few words}, from plasma_get's plugin or kind, then file or pattern."""
     found = {}
@@ -2139,7 +2139,7 @@ KEYS = {
     "doctor.weekly": lambda v: weekly(is_on(v)),
     "doctor.notify": lambda v: mark(STATE + "/off.doctor-notify", not is_on(v)),
     "news": lambda v: mark(NEWS_OFF, not is_on(v)),
-    "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses")),
+    "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "lake")),
     "wp.SceneTime": lambda v: wall_set("SceneTime", pick(v, "day", "night")),
     "wp.SceneSeason": lambda v: wall_set("SceneSeason", pick(v, "real", "spring", "summer", "autumn", "winter")),
     "wp.SceneWeather": lambda v: wall_set("SceneWeather", pick(v, "real", "clear", "cloudy", "rain", "storm", "snow", "fog")),
@@ -3276,7 +3276,7 @@ def setup_line():
     if s.get("accent.wallpaper") == "on": a += ["--accent", "wallpaper"]
     elif re.fullmatch("#[0-9a-fA-F]{6}", s.get("accent", "")): a += ["--accent", "'" + s["accent"].lower() + "'"]
     if s.get("wallpaper") in MOVING:       # (a video is a file of yours, so this can only say the dots)
-        add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life", "rain", "stars", "waves", "houses", "jet")
+        add("--wallpaper", "wp.Pattern", "blackhole", "swirl", "dunes", "dive", "life", "rain", "stars", "waves", "houses", "lake", "jet")
         if s.get("wp.Lyrics") == "off": a.append("--no-lyrics")
         if s.get("wp.HearMusic") == "off": a.append("--no-wallpaper-music")
         for o, k in (("--wallpaper-speed", "wp.Speed"), ("--wallpaper-brightness", "wp.Brightness")):

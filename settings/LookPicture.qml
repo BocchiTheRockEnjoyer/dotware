@@ -40,6 +40,15 @@ Canvas {
             var u = X % 0.52, w = (Y - 0.09) % 0.56, one = Math.floor(X / 0.52) + 3 * Math.floor((Y - 0.09) / 0.56) + (second ? 7 : 0)
             return u > 0.12 && u < 0.45 && w > 0.12 && w < 0.46 ? [1, 0.75, 0.12, 0.9, 0.6][one % 5] : 0.16
         }
+        if (pattern === "lake") {
+            var peak = Math.min(0.9 * Math.abs(x + 0.75) - 0.55, 0.9 * Math.abs(x - 0.55) - 0.65)      // two mountains, the water, a tent and a fire
+            if (y > 0.35 && Math.abs(x - 0.95) < (y - 0.12) * 0.75 && y < 0.75) return Math.abs(x - 0.9) < (y - 0.3) * 0.3 ? 1 : 0.4
+            if (Math.abs(x + 0.15) < 0.14 - Math.abs(y - 0.6) * 0.35 && y > 0.25 && y < 0.78) return 0.75 + 0.25 * hash
+            if (y > 0.62) return 0.22 + 0.3 * Math.exp(-Math.hypot(x + 0.15, y - 0.8) * 2)
+            if (y > 0.2) return Math.sin(y * 30 + x) > 0.4 ? 0.3 : 0.12
+            if (y > peak) return y < peak + 0.16 ? 0.5 : 0.17
+            return Math.hypot(x + 0.1, y + 0.62) < 0.15 ? 0.85 : hash > 0.96 ? 0.5 : 0
+        }
         // the black hole, seen from the side; "dive" ends in its disc, seen from above
         var d = pattern === "dive" ? r : Math.hypot(x, (y - x * 0.18) * 2.4)
         if (r < 0.3) return pattern === "dive" || y < 0.12 ? 0 : 0.8

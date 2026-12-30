@@ -175,6 +175,13 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
   cooking, a cat, a fish tank or a dance behind them; late in the evening they go dark, and a few stay on. The dancers move with your
   music. **Time of day** makes it follow the day outside (Night Light's place or your clock's city; without either, 7:00 to 19:00) or
   keeps it always night: `set wp.SceneTime night`.
+- **Lake camp:** two people in camping chairs by a fire, with a tent, a lake and mountains. It has the season and the weather you're having,
+  and everybody dresses for it: T-shirts in summer, raincoats and umbrellas in the rain, bobble hats in the snow, and in a storm they shelter in
+  the tent. Two more paddle a canoe; in winter the lake freezes over and somebody fishes through the ice. Animals of the season come by: ducks and a rabbit, a deer
+  with its fawn, a fox and geese, a white hare and a snowy owl. The season goes by the date (and your half of the world, if you've
+  set a city), the weather by your weather board, without which it's clear. Or pick one: `set wp.SceneSeason winter`, `set wp.SceneWeather snow`;
+  `set wp.SceneAnimals off` leaves the animals out. **Time of day** is as for the houses. Its rain and snow are its own, so the
+  **Weather** switch below isn't there for it.
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
 
