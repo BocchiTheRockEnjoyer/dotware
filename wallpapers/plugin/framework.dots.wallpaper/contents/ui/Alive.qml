@@ -69,5 +69,7 @@ ShaderEffect {
     property real saturation: look.saturation
     property real warmth: look.warmth
     property real soft: look.soft
-    fragmentShader: Qt.resolvedUrl(shapes ? "../shaders/letters.frag.qsb" : "../shaders/alive.frag.qsb")
+    property var over: look.over
+    property size overGrid: look.overGrid
+    fragmentShader: Qt.resolvedUrl(shapes ? "../shaders/letters.frag.qsb" : look.over !== look.film ? "../shaders/alive-over.frag.qsb" : "../shaders/alive.frag.qsb")
 }

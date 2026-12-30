@@ -65,6 +65,10 @@ Item {
     readonly property real pitch: Math.max(3, Math.round(width * dpr / across))      // pixels per dot
     // a letter's: a whole number, and never too small to read as one
     readonly property size cell: { var w = Math.max(6, Math.round(width * dpr / across)); return letters ? Qt.size(w, Math.round(w * 1.75)) : Qt.size(pitch, pitch) }
+    readonly property int gw: Math.ceil(width * dpr / pitch)
+    readonly property int gh: Math.ceil(height * dpr / pitch)
+    property Item over: null             // what lies over the dots (Over.qml), or nothing
+    readonly property alias picture: small
     property bool quiet: false           // lyrics are showing: a little darker, so they read clearly
     readonly property real dpr: Screen.devicePixelRatio || 1
 
@@ -133,7 +137,9 @@ Item {
         property real saturation: v.saturation
         property real warmth: v.warmth
         property real soft: v.soft
-        fragmentShader: Qt.resolvedUrl("../shaders/film.frag.qsb")
+        property var over: v.over || small
+        property size overGrid: Qt.size(v.gw, v.gh)
+        fragmentShader: Qt.resolvedUrl(v.over ? "../shaders/film-over.frag.qsb" : "../shaders/film.frag.qsb")
     }
     Loader {
         id: letters_

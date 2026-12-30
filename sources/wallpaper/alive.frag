@@ -1,4 +1,5 @@
 #version 440
+// (built twice: with OVER defined it's alive-over.frag.qsb, for when something lies over the dots: over.frag)
 // A still picture in dots, moving (Alive.qml): film.frag's dots, kept the same as there, with waves or the music passing
 // through them. Every dot stays inside its own cell, and with nothing passing the picture is exactly film.frag's.
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -23,8 +24,14 @@ layout(std140, binding = 0) uniform buf {
     float swell;     // the music's loudness, 0 .. 1
     vec4 ringAge;    // the last four beats: how far each ring has come, 0 .. 1, and how strong it is
     vec4 ringPow;
+#ifdef OVER
+    vec2 overGrid;   // the size of "over"
+#endif
 };
 layout(binding = 1) uniform sampler2D film;
+#ifdef OVER
+layout(binding = 2) uniform sampler2D over;      // another dot to show here, light to add, and how much to leave out (over.frag)
+#endif
 const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
 // contrast (round mid grey), saturation, and warmth that leaves white's lightness as it is
 vec3 adjust(vec3 c) {
@@ -66,11 +73,21 @@ vec3 passing(vec2 at) {
 }
 void main() {
     vec2 px = qt_TexCoord0 * res;
+#ifdef OVER
+    vec2 c = floor(px / pitch) + 0.5;
+    vec4 o = texture(over, c / overGrid);
+    float own = own * (1.0 - min(1.0, o.b * 1.5));      // added light is in the accent
+    vec3 s = piece(min((c + floor(o.rg + 0.5)) * pitch / res, vec2(1.0)));
+#else
     vec3 s = piece(min((floor(px / pitch) + 0.5) * pitch / res, vec2(1.0)));
+#endif
     if (contrast != 1.0 || saturation != 1.0 || warmth != 0.0) s = adjust(s);
     float l = dot(s, luma);
     // steep, so a bright video keeps its shapes instead of lighting every dot
     float v = 1.0 - exp(-pow(mix(l, 1.0 - l, lightness), 2.2) * gain);
+#ifdef OVER
+    v = min(1.0, v * (1.0 - o.a) + o.b);
+#endif
     vec3 w = passing((floor(px / pitch) + 0.5) * pitch);
     float r = mix(0.18, 0.92, pow(v, 0.8));
     // the biggest dots fill their cell already: those only shrink, and hardly move

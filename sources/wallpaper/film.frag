@@ -1,4 +1,5 @@
 #version 440
+// (built twice: with OVER defined it's film-over.frag.qsb, for when something lies over the dots: over.frag)
 // My video, dotted: each dot is as big and bright as the piece of video behind it (as dark, in light mode), in the accent
 // colour or the video's own.
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -18,8 +19,14 @@ layout(std140, binding = 0) uniform buf {
     float saturation;
     float warmth;
     float soft;      // the blur's sigma, of the height
+#ifdef OVER
+    vec2 overGrid;   // the size of "over"
+#endif
 };
 layout(binding = 1) uniform sampler2D film;
+#ifdef OVER
+layout(binding = 2) uniform sampler2D over;      // another dot to show here, light to add, and how much to leave out (over.frag)
+#endif
 const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
 // contrast (round mid grey), saturation, and warmth that leaves white's lightness as it is
 vec3 adjust(vec3 c) {
@@ -40,11 +47,21 @@ vec3 piece(vec2 at) {
 }
 void main() {
     vec2 px = qt_TexCoord0 * res;
+#ifdef OVER
+    vec2 c = floor(px / pitch) + 0.5;
+    vec4 o = texture(over, c / overGrid);
+    float own = own * (1.0 - min(1.0, o.b * 1.5));      // added light is in the accent
+    vec3 s = piece(min((c + floor(o.rg + 0.5)) * pitch / res, vec2(1.0)));
+#else
     vec3 s = piece(min((floor(px / pitch) + 0.5) * pitch / res, vec2(1.0)));
+#endif
     if (contrast != 1.0 || saturation != 1.0 || warmth != 0.0) s = adjust(s);
     float l = dot(s, luma);
     // steep, so a bright video keeps its shapes instead of lighting every dot
     float v = 1.0 - exp(-pow(mix(l, 1.0 - l, lightness), 2.2) * gain);
+#ifdef OVER
+    v = min(1.0, v * (1.0 - o.a) + o.b);
+#endif
     float dd = length(abs(fract(px / pitch) - 0.5) * 2.0);
     float r = mix(0.18, 0.92, pow(v, 0.8));
     float a = smoothstep(-0.9, 0.9, (r - dd) * pitch * 0.5);        // softly edged dots

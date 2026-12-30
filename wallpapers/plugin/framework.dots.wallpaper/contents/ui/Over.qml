@@ -1,0 +1,132 @@
+import QtQuick
+
+// What lies over the wallpaper's dots, for the patterns (Dots.qml) and whatever is drawn in dots (Video.qml) alike: the clock, and the
+// dots flying in after unlocking. While there's nothing, the dots are drawn by shaders that know nothing of it. "map" is a picture with one pixel per dot that their shaders look up (over.frag says what's in it).
+// It's only drawn again when something in it changes. Another effect that bends or lights the dots is one more item in the sheet.
+Item {
+    id: over
+    property int gw: 224                 // the wallpaper's dots, across and down
+    property int gh: 140
+    property bool shown: false           // the desktop can be seen
+    property bool moves: false           // and things may move
+    property int fps: 20
+    property bool driven: false          // the pattern's own frames call step(): then there are none of our own
+    property Item picture: null          // what the dots are drawn from: a pixel per dot, or (filmic) a picture
+    property bool filmic: false
+    property real lightness: 0
+    readonly property alias map: held
+    readonly property bool active: clock || come < 1
+    readonly property bool busy: since >= 0 || come < 1
+    onMovesChanged: if (!moves) rest()
+    onShownChanged: { rest(); look(true) }
+    function rest() { come = 1; since = -1; loose = 0 }      // everything in its place
+    Timer {
+        interval: Math.round(1000 / over.fps); repeat: true; running: over.busy && over.shown && over.moves && !over.driven
+        property double last: 0
+        onRunningChanged: last = 0
+        onTriggered: { var n = Date.now(); over.step(last ? Math.min(0.1, (n - last) / 1000) : 1 / over.fps); last = n }
+    }
+    function step(dt) {
+        if (come < 1) come = Math.min(1, come + dt / 2.5)
+        if (since < 0) return
+        var was = since; since += dt; clockwork = (clockwork + dt) % 6283
+        if (since < scatter) loose = since / scatter
+        else if (since < scatter + roam) loose = 1
+        else if (since < scatter + roam + gather) { if (was < scatter + roam) put(read()); loose = 1 - ease((since - scatter - roam) / gather) }
+        else { rest(); look(true) }
+    }
+    function ease(t) { return t * t * (3 - 2 * t) }
+
+    // Welcome back: the dots fly in from everywhere and form the picture
+    property real come: 1
+    function welcome() { if (shown && moves) come = 0 }
+    Timer { interval: 5000; running: over.come < 1; onTriggered: over.come = 1 }      // whatever happens, the wallpaper is back by then
+
+    // The clock. It's drawn once a minute; in between, the wallpaper's own frames carry it along
+    property bool clock: false
+    property string style: "woven"       // or "starlings", "fireflies": these scatter when the minute changes, fly and come together again
+    property string hours: "auto"        // or "12", "24"
+    property string place: "centre"      // or "top", "low"
+    property string size: "medium"       // or "small", "large"
+    readonly property bool woven: style !== "starlings" && style !== "fireflies"
+    readonly property bool twelve: hours === "12" || hours !== "24" && /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))
+    readonly property real scatter: 1.8  // seconds
+    readonly property real roam: 3.5
+    readonly property real gather: 2.2
+    property real since: -1              // seconds since they took off, or -1
+    property real loose: 0               // 0: they're the time, 1: they all fly
+    property real clockwork: 0
+    property vector4d digits: Qt.vector4d(10, 10, 10, 10)      // 10: none
+    function read() {
+        var d = new Date(), h = twelve ? (d.getHours() + 11) % 12 + 1 : d.getHours(), m = d.getMinutes()
+        return Qt.vector4d(twelve && h < 10 ? 10 : Math.floor(h / 10), h % 10, Math.floor(m / 10), m % 10)
+    }
+    function put(d) { digits = d }
+    function look(now) {
+        if (!clock || !shown) return
+        var d = read()
+        if (now || woven || !moves) { if (since < 0 || now) put(d) } else if (since < 0 && (d.x !== digits.x || d.y !== digits.y || d.z !== digits.z || d.w !== digits.w)) take(0)
+    }
+    function take(from) { clockwork = Math.random() * 1000; since = from; loose = from > 0 ? 1 : 0 }
+    onTwelveChanged: look(true)
+    onClockChanged: begin()
+    onStyleChanged: begin()
+    // just chosen: they come together from the air
+    function begin() { since = -1; loose = 0; look(true); if (clock && !woven && shown && moves) take(scatter + roam - 1) }
+    // (never more than ten seconds away: a timer stands still while the computer sleeps)
+    Timer {
+        repeat: true; running: over.clock && over.shown
+        function next() { interval = Math.min(10000, 60000 - Date.now() % 60000 + 20) }
+        onRunningChanged: if (running) next()
+        onTriggered: { over.look(false); next() }
+    }
+    readonly property bool tall: gh > gw * 1.05
+    readonly property int cell: Math.max(2, Math.round(gw * (tall ? { small: 0.5, large: 0.86 }[size] || 0.68 : { small: 0.3, large: 0.7 }[size] || 0.46) / 25))
+    readonly property real middle: ({ top: 0.21, low: 0.74 })[place] || 0.5
+    readonly property point at: Qt.point(Math.floor((gw - (digits.x > 9 ? 31 : 25) * cell) / 2), Math.floor(gh * middle - 3.5 * cell))
+
+    Item {
+        id: sheet
+        width: over.gw; height: over.gh
+        ShaderEffect {
+            anchors.fill: parent; blending: false
+            property size grid: Qt.size(over.gw, over.gh)
+            property vector4d digits: over.digits
+            property point at: over.at
+            property real cell: over.cell
+            property real solid: flock.visible ? 0 : 1
+            property real woven: over.woven ? 1 : 0
+            property real quiet: over.clock ? (over.woven ? 0.55 : 0.75) * (1 - over.loose) : 0
+            property real dim: over.clock ? 0.5 * over.loose : 0
+            property real come: over.come
+            property real filmic: over.filmic ? 1 : 0
+            property real lightness: over.lightness
+            property var pic: over.come < 1 ? over.picture : nothing    // (only then, or every new frame of it would draw this again)
+            fragmentShader: Qt.resolvedUrl("../shaders/over.frag.qsb")
+        }
+        ShaderEffect {
+            id: flock
+            anchors.fill: parent
+            visible: over.clock && !over.woven && over.since >= 0
+            property size grid: Qt.size(over.gw, over.gh)
+            property vector4d digits: over.digits
+            property point at: over.at
+            property real cell: over.cell
+            property real columns: flock.mesh.resolution.width
+            property real loose: over.loose
+            property real kind: over.style === "fireflies" ? 1 : 0
+            property real t: over.clockwork
+            // 19 cells of 6 x 6 squares for each of the four digits and two for the colon, four columns for each square
+            mesh: GridMesh { resolution: Qt.size((4 * 19 + 2) * 36 * 4 - 1, 1) }
+            vertexShader: Qt.resolvedUrl("../shaders/flock.vert.qsb")
+            fragmentShader: Qt.resolvedUrl("../shaders/flock.frag.qsb")
+        }
+    }
+    ShaderEffectSource { id: nothing; visible: false; sourceItem: Item { width: 1; height: 1 } }
+    ShaderEffectSource {
+        id: held
+        sourceItem: sheet; hideSource: true; visible: false; live: true; smooth: false
+        format: ShaderEffectSource.RGBA16F
+        textureSize: Qt.size(over.gw, over.gh)
+    }
+}

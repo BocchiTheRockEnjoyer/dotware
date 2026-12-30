@@ -20,7 +20,8 @@ Item {
     readonly property bool houses: pattern === "houses"
     property var day: null
     // Scenes change little from frame to frame: ten a second look the same as more, unless rain or snow falls in front of them
-    readonly property real rate: houses && weather === 0 ? Math.min(10, fps) : fps
+    readonly property real rate: houses && weather === 0 && !hurry ? Math.min(10, fps) : fps
+    property bool hurry: false           // something flies over them (Over.qml): their full rate until it has landed
     property int tonight: 0
     readonly property bool tall: height > width * 1.05
     // Life: Conway's Game of Life (life.frag), a few generations a second. It starts over when its picture is new.
@@ -114,7 +115,10 @@ Item {
     property bool storm: false
     property real flash: 0
     property real time2: 3               // the dunes' clock, while diving
-    property real step: 1 / rate          // real seconds since the last frame
+    property real step: 1 / rate         // real seconds since the last frame
+    property Item over: null             // what lies over the dots (Over.qml), or nothing
+    readonly property alias picture: feedback
+    signal ticked(real dt)               // a frame, for what moves along with these
 
     Timer {
         interval: Math.round(1000 / root.rate); repeat: true; running: root.running && root.visible
@@ -143,6 +147,7 @@ Item {
             var hurry = 1 + 1.8 * root.gale + 1.6 * root.ear * root.lvl     // the dunes run faster with music
             if (root.storm && root.flash < 0.02 && Math.random() < dt / 9) root.flash = 1      // about every 9 s
             root.flash *= Math.exp(-dt * (root.flash > 0.6 ? 4 : 9))
+            root.ticked(dt)
             root.step = dt; root.time = (root.time + dt * root.speed * (root.dunes || root.jet ? hurry : 1)) % (root.dunes || root.jet ? root.lap : 655.36)     // the hole and the swirl repeat seamlessly there
             if (root.diving) {
                 var held = (n - root.musicSince) / 1000
@@ -265,6 +270,8 @@ Item {
         property real weather: root.rain ? 0 : root.weather      // rain has its own
         property real wet: root.wet
         property real flash: root.flash
-        fragmentShader: Qt.resolvedUrl("../shaders/dots.frag.qsb")
+        property var over: root.over || feedback
+        property size overGrid: grid
+        fragmentShader: Qt.resolvedUrl(root.over ? "../shaders/dots-over.frag.qsb" : "../shaders/dots.frag.qsb")
     }
 }
