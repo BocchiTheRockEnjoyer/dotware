@@ -40,7 +40,7 @@
 
 ## Install
 
-You need **KDE Plasma 6** ([will it work on my computer?](#will-it-work-on-my-computer)). Paste this in a terminal:
+Paste this in a terminal:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/dotware/main/get.sh | bash
