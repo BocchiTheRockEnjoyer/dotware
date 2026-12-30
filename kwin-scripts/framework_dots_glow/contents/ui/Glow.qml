@@ -380,6 +380,11 @@ Item {
     }
     // The reverse, when the window goes (minimised, closed, or filling the screen) and no other takes the glow: the band breaks up
     // and its dots fly off to the edges. If a window does take it, now or on the way, they turn round and fly there instead.
+    // Maximising and back: the dots ride on the window's edge, in the time and with the easing of framework_dots_maximize (300 ms at
+    // KDE's normal animation speed, which is 1.5 times Kirigami's long one)
+    readonly property real rideTime: Math.max(0.05, Kirigami.Units.longDuration * 1.5 / 1000)
+    property double rideAt: 0
+    property var filled: null                     // the window that last filled the screen
     property bool leaving: false
     property vector4d leftAt: Qt.vector4d(0, 0, 0, 0)
     function inAir(list, r) { return list.map(function (b) { var p = b.x !== undefined ? b : edgePoint(r, b.s, b.out); return { s: b.s, x: p.x, y: p.y } }) }
@@ -388,10 +393,23 @@ Item {
         var from = spread > 0 ? inAir(spreadBees, r) : beesOut && bees.length && !bees[0].p0 ? inAir(bees, beeA) : null
         resetSpread(); fadeIn.stop(); fx.opacity = 1
         leaving = true; leftAt = r
+        // (not when you've only just switched to a window that was big already: that one doesn't grow)
+        if (win && win === lastWin && !win.minimized && fills(win) && !(beesOut && beeStart === time)) {
+            var g = rectOf(win)
+            rectA = nowhere; rectB = nowhere
+            fly(r, g, from ? from.length : maxBees, rideTime, from, true); return
+        }
         rectA = from ? nowhere : r; rectB = nowhere; flyLen = flight; flyStart = time
         fly(r, sides(r), from ? from.length : maxBees, screenFlight, from)
         bees.forEach(function (b) { b.wait = true; b.delay *= 0.5 })        // seen from the start: the band turns into them
         moveBees()
+    }
+    // from filling the screen back to a window
+    function rideBack() {
+        var from = leaving && beesOut ? inAir(bees, leftAt) : null, m = Workspace.clientArea(KWin.MaximizeArea, win)
+        leaving = false; resetSpread(); fadeIn.stop(); fx.opacity = 1
+        rectA = nowhere; flyLen = rideTime + 0.024; flyStart = time
+        fly(Qt.vector4d(m.x - area.x, m.y - area.y, m.width, m.height), rectB, from ? from.length : maxBees, rideTime, from, true)
     }
     function comeBack() {
         var early = time - beeStart < 0.12, from = early ? null : inAir(bees, leftAt)
@@ -429,6 +447,7 @@ Item {
         if (big) {
             // (at once for a game or a video, and when you switch desktops: the next one's window brings its own swarm)
             var atOnce = !!win && win.fullScreen || justSwitched()
+            if (win && !win.minimized) filled = win
             if (!atOnce && (was || spread > 0)) { leave(); return }
             if (!atOnce && leaving) return
             leaving = false; resetSpread(); fadeIn.stop(); layer.hide(); return
@@ -441,7 +460,8 @@ Item {
         }
         if (!was) {
             if (win) { rectB = v(rel); rectA = rectB }
-            if (leaving && beesOut) comeBack()
+            if (win && win === filled && started && !justSwitched() && spread <= 0) { filled = null; rideBack(); layer.show() }
+            else if (leaving && beesOut) comeBack()
             else if (spread > 0) { spreadTarget = 0; fadeIn.stop(); fx.opacity = 1; layer.show() }      // swarm back
             else if (win && started) { fadeIn.stop(); fx.opacity = 1; screenSwarm(); layer.show() }   // (showing draws at once: the band would flash first)
             else { fx.opacity = 0; layer.show(); fadeIn.restart() }
@@ -469,14 +489,17 @@ Item {
     }
     function nearest(r, p) { return Qt.point(Math.min(Math.max(p.x, r.x), r.x + r.z), Math.min(Math.max(p.y, r.y), r.y + r.w)) }
     // from: loose bees that carry on from where they are, instead of new ones lifting off
-    function fly(a, b, n, secs, from) {
-        var list = []
+    // ride: all together on the window's edge, instead of each in its own time (24 ms in: KWin's animation starts with the
+    // window's next picture; measured)
+    function fly(a, b, n, secs, from, ride) {
+        var list = []; rideAt = Date.now()
         for (var i = 0; i < n; i++) {
             var o = from ? from[i] : null, s = o ? o.s : (i + Math.random()) / n, k = Math.random(), out = 2 + Math.random() * 5, p = edgePoint(a, s, out)
             list.push({ s: s, run: (Math.random() - 0.5) * 0.16, out: out, dx: o ? o.x - p.x : 0, dy: o ? o.y - p.y : 0, wait: !!o,
                         r: 5 + 42 * k * k, w: (Math.random() < 0.5 ? -1 : 1) * (3 + 5 * Math.random()), ph: Math.random() * 6.3,
                         delay: Math.random() * (o ? 0.12 : 0.25), len: 0.62 + Math.random() * 0.12,
                         buzzF: 20 + Math.random() * 16, buzzP: Math.random() * 6.3, buzzA: 1 + Math.random() * 2 })
+            if (ride) { var l = list[i]; l.ride = l.wait = true; l.delay = 0.024 / secs; l.len = 0.97 + Math.random() * 0.03; l.run = 0; l.r = 1 + 9 * k * k }
         }
         beeA = a; beeB = b; beeStart = time; beeFlight = secs; bees = list; beesOut = true
         for (var j = 0; j < swarm.count; j++) { var it = swarm.itemAt(j); if (it) { it.width = it.height = 3; it.radius = 1.5 } }
@@ -551,14 +574,14 @@ Item {
     property real beeStart: -100
     property real beeFlight: 1
     function moveBees() {
-        var t = (time - beeStart) / beeFlight, any = false
+        var t = (time - beeStart) / beeFlight, rode = (Date.now() - rideAt) / 1000 / beeFlight, any = false      // (rode: by the clock, to keep up with the window)
         for (var i = 0; i < swarm.count; i++) {
             var it = swarm.itemAt(i), b = bees[i]; if (!it) continue
             if (!b) { it.visible = false; continue }
-            var u = Math.min(1, Math.max(0, (t - b.delay) / b.len))
+            var u = Math.min(1, Math.max(0, ((b.ride ? rode : t) - b.delay) / b.len))
             if (u <= 0 && !b.wait || u >= 1) { it.visible = false; if (u <= 0) any = true; continue }
             any = true
-            var e = u * u * (3 - 2 * u), q = 1 - e, a = time * b.w + b.ph, loose = Math.sin(Math.PI * u) * b.r
+            var e = b.ride ? 1 - Math.pow(1 - u, 3) : u * u * (3 - 2 * u), q = 1 - e, a = time * b.w + b.ph, loose = Math.sin(Math.PI * u) * b.r
             var x, y
             if (b.p0) {              // a small stream
                 var mid = 3 * q * e

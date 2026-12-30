@@ -144,7 +144,8 @@ is. It runs on your computer with [whisper.cpp](https://github.com/ggml-org/whis
 Optional (tick it on the installer's page). A band of dots hugs the window you're using.
 
 - Switch windows and it flies over like a swarm of bees.
-- Minimise, maximise or close a window and the swarm flies off to the sides of the screen. Bring it back and they fly in again.
+- Minimise or close a window and the swarm flies off to the sides of the screen. Bring it back and they fly in again. When you maximise
+  a window, they ride out on its edge.
 - Drag or resize a window and the bees break loose and chase it, then settle back round it when you let go. To keep them on the
   edge while you resize, set **While resizing** to **Stay** (Dot Settings → Windows).
 - Swipe to another desktop and they follow your fingers to the window waiting there.
