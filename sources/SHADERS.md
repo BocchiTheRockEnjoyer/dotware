@@ -6,7 +6,7 @@ still compiles, without any error, and quietly drops whatever it's missing.
 
 | Source | Ships as | Targets |
 | --- | --- | --- |
-| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `rain.frag`, `stars.frag`, `waves.frag`, `houses.frag`, `riverwalk.frag`, `sea.frag` (twice, see below), `film.frag`, `letters.frag`, `alive.frag`, `colour.frag`, `soften.frag`, `turn.frag`, `over.frag`, `flock.vert`, `flock.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
+| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `rain.frag`, `stars.frag`, `waves.frag`, `houses.frag`, `lake.frag`, `riverwalk.frag`, `sea.frag` (twice, see below), `film.frag`, `letters.frag`, `alive.frag`, `colour.frag`, `soften.frag`, `turn.frag`, `over.frag`, `flock.vert`, `flock.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
 | `wallpaper/dots.frag` | same folder | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
 | `glow/glow.frag`, `glow/glow.vert` | `kwin-scripts/framework_dots_glow/contents/ui/shaders/` | `--glsl "100 es,120,150,300 es,330"` (KWin needs the vertex shader too) |
 | `lyrics/*.frag` | `plasmoids/local.dotlyrics/contents/ui/` | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
@@ -37,7 +37,13 @@ Example: `qsb --glsl "300 es,330" --hlsl 50 --msl 12 -o wallpapers/plugin/framew
 4. Find things by dividing (`floor(x / wide)`), not by looping over them. Sizes are in dots; bigger screens get more, never stretched.
 5. Chance comes from `four()`, by the thing's place, so it stays the same from frame to frame. Anything that repeats uses `wave()`.
 6. The hour comes in as `sunUp`, `sunTurn`, `homes` and `tonight` (`Day.qml`, or a fixed evening for **Always night**).
-7. In `Dots.qml`: its name in `pattern`, its `density`, `trail` and `size`, and ten frames a second (`rate`), which is the real saving.
+7. Seasons and weather come in as `season`, `outdoors`, `falling` and `animals` (the settings `SceneSeason`, `SceneWeather` and `SceneAnimals`, or the
+   real ones from `Day.qml` and `Weather.qml`). A scene that uses them goes into the `scenery` lists in `Dots.qml`, `config.qml` and `settings/Main.qml`,
+   and draws its own rain and snow.
+8. Figures too detailed for bits in a number come from a picture beside the shader, a pixel a dot: `lake.frag`'s people, deer and leafy tree are
+   in `lake.png`, made by `python3 sources/wallpaper/lake.py wallpapers/plugin/framework.dots.wallpaper/contents/shaders/lake.png [a bigger copy to look at]`. Where each
+   figure sits in it is written in both.
+9. In `Dots.qml`: its name in `pattern`, its `density`, `trail` and `size`, and ten frames a second (`rate`), which is the real saving.
 
 `riverwalk.frag` shows how to do a reflection: work out which dot of the scene above the water shows here, and paint that one. Its
 towers are found by walking along the row (rule 4's exception), so the skyline is the approved drawing's: `chance()` is the drawing's own.

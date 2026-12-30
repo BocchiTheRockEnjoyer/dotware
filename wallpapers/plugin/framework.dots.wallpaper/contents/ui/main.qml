@@ -107,13 +107,16 @@ WallpaperItem {
     readonly property bool pauses: root.calm ? false : root.wantVideo ? (root.web ? root.cfg.WebPauseBattery : root.cfg.VideoPauseBattery) : root.cfg.PauseBattery
     Loader { id: power; active: root.pauses || (root.web && root.cfg.WebSlowBattery); source: "Battery.qml" }
     readonly property bool onBattery: !!(power.item && power.item.onBattery)
-    Loader { id: sky; active: root.cfg.ShowWeather && !root.video; source: "Weather.qml" }
+    Loader { id: sky; active: (root.cfg.ShowWeather || root.scenery && root.cfg.SceneWeather === "real") && !root.video; source: "Weather.qml" }
     // Follow the day (Day.qml): warmer and softer at dawn and dusk, dimmer and cooler at night, for whatever is in dots of the accent.
     // The accent itself moves a little, its brightest dots more.
     readonly property bool accented: !root.video || (root.dottedVideo && root.now.VideoColour !== "own")
     // (also while paused on battery: another colour is one frame a minute)
-    Loader { id: day; active: root.cfg.FollowDay || root.outside; source: "Day.qml"; onLoaded: item.playing = Qt.binding(() => root.seen && root.accented) }
-    readonly property bool outside: !root.video && ["houses", "riverwalk"].indexOf(root.pattern) >= 0 && root.cfg.SceneTime !== "night"       // a pattern that has the real day
+    Loader { id: day; active: root.cfg.FollowDay || root.outside || root.scenery && root.cfg.SceneSeason === "real"; source: "Day.qml"; onLoaded: item.playing = Qt.binding(() => root.seen && root.accented) }
+    readonly property bool outside: !root.video && (["houses", "riverwalk"].indexOf(root.pattern) >= 0 || root.scenery) && root.cfg.SceneTime !== "night"       // a pattern that has the real day
+    // Patterns with seasons and weather of their own (and their own rain and snow: the usual ones stay away). The real season and
+    // weather come from what's already on this computer (Day.qml, Weather.qml)
+    readonly property bool scenery: !root.video && dots.scenery
     readonly property real glow: root.cfg.FollowDay && accented && day.item ? day.item.glow : 0
     readonly property real night: root.cfg.FollowDay && accented && day.item ? day.item.night : 0
     readonly property real daylight: (1 - 0.14 * glow) * (1 - 0.25 * night)
@@ -123,7 +126,7 @@ WallpaperItem {
         var hot = mix(mix(scheme.accent, "white", 0.38), mix(scheme.accent, "black", 0.3), mode)
         return glow + night > 0 ? mix(mix(hot, mix("#ffe2ac", "#a85a00", mode), (0.55 - 0.15 * mode) * tan * glow), mix("#b4c6ff", "#34488c", mode), 0.28 * night) : hot
     }
-    readonly property string chosen: ["swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
+    readonly property string chosen: ["swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea", "lake"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     // Auto: a tall (portrait) screen shows the jet, whatever is picked for the wide ones
     readonly property bool tall: root.height > root.width * 1.05
     readonly property string pattern: root.cfg.AutoTall && tall ? "jet" : chosen
@@ -346,9 +349,14 @@ WallpaperItem {
         bass: ears.item ? ears.item.bass : 0
         pointerPx: root.pointer
         day: root.outside ? day.item : null
-        weather: sky.item ? sky.item.kind : 0
+        weather: sky.item && !scenery ? sky.item.kind : 0
         wet: sky.item ? sky.item.wet : 0
-        storm: !!(sky.item && sky.item.storm)
+        storm: !!(sky.item && sky.item.storm) && !scenery
+        season: { var i = ["spring", "summer", "autumn", "winter"].indexOf(root.cfg.SceneSeason); return i >= 0 ? i : day.item ? day.item.season : 0 }
+        readonly property int picked: ["clear", "cloudy", "rain", "storm", "snow", "fog"].indexOf(root.cfg.SceneWeather)
+        outdoors: picked >= 0 ? picked : sky.item ? sky.item.outdoors : 0
+        falling: picked >= 0 || !sky.item ? 0.7 : sky.item.wet
+        animals: root.cfg.SceneAnimals
         over: root.over; hurry: !!(overs.item && overs.item.busy)
         onTicked: dt => { if (overs.item) overs.item.step(dt) }
     }

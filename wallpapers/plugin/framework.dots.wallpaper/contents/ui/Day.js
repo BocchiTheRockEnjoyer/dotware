@@ -41,10 +41,13 @@ function homes(up, hour) {
     return (1 - ease(-7, 4, up)) * (a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (hour - a[0]) / (b[0] - a[0]))))
 }
 
+// 0 spring, 1 summer, 2 autumn, 3 winter: by the month (0 is January), half a year on south of the equator
+function season(month, south) { return (Math.floor((month + 10) % 12 / 3) + (south ? 2 : 0)) % 4 }
+
 function here(lat, lon) { return isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat: lat, lon: lon } : null }
 
 // Whose day it is, from what Day.qml reads: the times or the place set for Night Light (and for switching between light and dark), else
-// the city of the clock, else the weather board's, else 7 to 19 o'clock
+// the city of the clock, else the weather board's, else 7 to 19 o'clock. "south": below the equator, as far as that's known
 function place(text) {
     var group = "", v = {}
     String(text).split("\n").forEach(l => {
@@ -53,11 +56,12 @@ function place(text) {
     })
     function hour(key, other) { var m = /^(\d\d?):(\d\d)/.exec(v["Times." + key] || other); return m ? Number(m[1]) + m[2] / 60 : NaN }
     function pair(t) { var p = /^(-?[\d.]+) (-?[\d.]+)$/.exec(t || ""); return p ? here(Number(p[1]), Number(p[2])) : null }
+    var there = (v["Location.Automatic"] === "false" && here(parseFloat(v["Location.Latitude"]), parseFloat(v["Location.Longitude"])))
+        || pair(v["Boards.clock"]) || pair(v["Boards.weather"]), south = !!there && there.lat < 0
     if (v["General.Source"] === "Times") {
         var half = Number(v["Times.TransitionDuration"] || 1800) / 7200      // Plasma switches halfway through Night Light's fade
         var rise = hour("SunriseStart", "06:00") + half, set = hour("SunsetStart", "18:00") + half
-        if (isFinite(rise) && isFinite(set)) return { rise: rise, set: set }
+        if (isFinite(rise) && isFinite(set)) return { rise: rise, set: set, south: south }
     }
-    return (v["Location.Automatic"] === "false" && here(parseFloat(v["Location.Latitude"]), parseFloat(v["Location.Longitude"])))
-        || pair(v["Boards.clock"]) || pair(v["Boards.weather"]) || { rise: 7, set: 19 }
+    return there ? { lat: there.lat, lon: there.lon, south: south } : { rise: 7, set: 19, south: false }
 }

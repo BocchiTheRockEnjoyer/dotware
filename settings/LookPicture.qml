@@ -46,6 +46,7 @@ Canvas {
             if (h > [0, -0.45, 0.1, -0.2, -0.6, 0.05, -0.3][tower * 5 % 7]) return (hash > 0.8 ? 0.9 : 0.32) * (water ? 0.5 : 1)
             if (Math.hypot(x - 0.1, y + 0.7) < 0.17) return 0.85
             return water && Math.abs(x - 0.1) < 0.12 + (y - 0.5) * 0.4 && hash > 0.35 ? 0.8 : water ? 0.1 : hash > 0.96 ? 0.5 : 0
+        }
         if (pattern === "reef") {
             var one = [[-0.75, -0.45, 1], [0.7, -0.6, -1], [0.15, 0, 1], [1.2, 0.05, -1]].some(f => { var u = (x - f[0]) * f[2] / 0.34, h = Math.abs(y - f[1]) / 0.34; return u > -0.75 ? Math.hypot(u, h * 1.8) < 0.8 : u > -1.3 && h < (-u - 0.55) * 0.8 })
             if (one) return 1
@@ -58,6 +59,15 @@ Canvas {
             if (Math.hypot(x - 0.62, y - 0.22) < 0.12) return 1                   // the anglerfish's lamp
             if (Math.hypot((x - 1.12) / 0.4, (y - 0.4) / 0.22) < 1 || x > 1.4 && x < 1.65 && Math.abs(y - 0.4) < (x - 1.3) * 0.8) return 0.4
             return y > 0.78 + 0.07 * Math.sin(x * 3) ? 0.3 : hash > 0.975 ? 0.35 : 0
+        }
+        if (pattern === "lake") {
+            var peak = Math.min(0.9 * Math.abs(x + 0.75) - 0.55, 0.9 * Math.abs(x - 0.55) - 0.65)      // two mountains, the water, a tent and a fire
+            if (y > 0.35 && Math.abs(x - 0.95) < (y - 0.12) * 0.75 && y < 0.75) return Math.abs(x - 0.9) < (y - 0.3) * 0.3 ? 1 : 0.4
+            if (Math.abs(x + 0.15) < 0.14 - Math.abs(y - 0.6) * 0.35 && y > 0.25 && y < 0.78) return 0.75 + 0.25 * hash
+            if (y > 0.62) return 0.22 + 0.3 * Math.exp(-Math.hypot(x + 0.15, y - 0.8) * 2)
+            if (y > 0.2) return Math.sin(y * 30 + x) > 0.4 ? 0.3 : 0.12
+            if (y > peak) return y < peak + 0.16 ? 0.5 : 0.17
+            return Math.hypot(x + 0.1, y + 0.62) < 0.15 ? 0.85 : hash > 0.96 ? 0.5 : 0
         }
         // the black hole, seen from the side; "dive" ends in its disc, seen from above
         var d = pattern === "dive" ? r : Math.hypot(x, (y - x * 0.18) * 2.4)

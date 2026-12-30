@@ -334,6 +334,7 @@ QQC2.ApplicationWindow {
     readonly property bool alive: moves === "ripple" || moves === "music"
     readonly property bool moving: still || s.wallpaper === "video" && /\.(gif|webp)$/i.test(s["wp.Video"] || "")      // a picture: no sound, no parts
     readonly property string filmName: scene ? "scene" : webPage ? "page" : moving ? "picture" : "video"
+    readonly property bool scenery: s.wallpaper === "dots" && ["lake"].indexOf(s["wp.Pattern"]) >= 0       // patterns with seasons and weather of their own
     readonly property bool film: s.wallpaper === "video" || webPage
     property var films: []
     property bool filmsRead: false
@@ -1822,7 +1823,7 @@ QQC2.ApplicationWindow {
                             shown: app.loaded && app.hit("wallpaper preview change favourite next settings " + (app.s["wp.Title"] || ""))
                             readonly property bool live: shown
                             readonly property string file: app.film ? app.s["wp.Preview"] || "" : ""
-                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life", rain: "Rain", stars: "Starfield", waves: "Ocean waves", houses: "Old brick houses", riverwalk: "Riverwalk", reef: "Reef", deepsea: "Deep sea" })
+                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life", rain: "Rain", stars: "Starfield", waves: "Ocean waves", houses: "Old brick houses", riverwalk: "Riverwalk", reef: "Reef", deepsea: "Deep sea", lake: "Lake camp" })
                             readonly property int cost: app.webPage ? Number(app.s["wp.WebCost"] || -1) : -1
                             spacing: 8
                             GridLayout {
@@ -2057,22 +2058,41 @@ QQC2.ApplicationWindow {
                                 shown: app.s.wallpaper === "dots"; name: "Pattern"
                                 QQC2.ComboBox {
                                     id: pat
-                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea"]
-                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life", "Rain", "Starfield", "Ocean waves", "Old brick houses", "Riverwalk", "Reef", "Deep sea"]; implicitWidth: 220
+                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea", "lake"]
+                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life", "Rain", "Starfield", "Ocean waves", "Old brick houses", "Riverwalk", "Reef", "Deep sea", "Lake camp"]; implicitWidth: 220
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.Pattern"] || "blackhole"))
                                     enabled: app.busy === 0
                                     onActivated: i => app.set("wp.Pattern", values[i])
                                 }
                             }
                             Setting {
-                                shown: app.s.wallpaper === "dots" && ["houses", "riverwalk"].indexOf(app.s["wp.Pattern"]) >= 0; name: "Time of day"; also: "houses riverwalk city night dusk sunset windows"
-                                about: "As it is outside: the windows light up at dusk and go dark late in the evening, by the sun at Night Light's place or your clock's city. Without either, the day is from 7:00 to 19:00."
+                                shown: app.s.wallpaper === "dots" && ["houses", "riverwalk"].indexOf(app.s["wp.Pattern"]) >= 0 || app.scenery; name: "Time of day"; also: "houses riverwalk city night dusk sunset windows"
+                                about: "As it is outside: " + (app.scenery ? "light by day and dark at night" : "the windows light up at dusk and go dark late in the evening") + ", by the sun at Night Light's place or your clock's city. Without either, the day is from 7:00 to 19:00."
                                 Choice {
                                     names: ["As it is outside", "Always night"]; current: Math.max(0, ["day", "night"].indexOf(app.s["wp.SceneTime"]))
                                     enabled: app.busy === 0
                                     onPicked: i => app.set("wp.SceneTime", ["day", "night"][i])
                                 }
                             }
+                            Setting {
+                                shown: app.scenery; name: "Season"; also: "spring summer autumn winter snow"; about: "The real one goes by the date, on your half of the world if you've set a city."
+                                QQC2.ComboBox {
+                                    readonly property var values: ["real", "spring", "summer", "autumn", "winter"]
+                                    model: ["The real one", "Spring", "Summer", "Autumn", "Winter"]; implicitWidth: 220
+                                    currentIndex: Math.max(0, values.indexOf(app.s["wp.SceneSeason"])); enabled: app.busy === 0
+                                    onActivated: i => app.set("wp.SceneSeason", values[i])
+                                }
+                            }
+                            Setting {
+                                shown: app.scenery; name: "Weather"; also: "clear clouds rain storm snow fog"; about: "The real one is the weather where you are, from the Dot Board Weather widget with your city set. Without it, the sky is clear."
+                                QQC2.ComboBox {
+                                    readonly property var values: ["real", "clear", "cloudy", "rain", "storm", "snow", "fog"]
+                                    model: ["The real one", "Clear", "Cloudy", "Rain", "Storm", "Snow", "Fog"]; implicitWidth: 220
+                                    currentIndex: Math.max(0, values.indexOf(app.s["wp.SceneWeather"])); enabled: app.busy === 0
+                                    onActivated: i => app.set("wp.SceneWeather", values[i])
+                                }
+                            }
+                            Setting { shown: app.scenery; name: "Animals"; about: "Those of the season, passing by."; Toggle { key: "wp.SceneAnimals" } }
                             Setting {
                                 shown: app.film; name: "Look"; also: "ascii text typed characters"; about: "Drawn in dots, it matches the rest of the theme. In letters, it's typed in characters from light to dense."
                                 Choice {
@@ -2148,7 +2168,7 @@ QQC2.ApplicationWindow {
                                     onPressedChanged: if (!pressed) app.set("wp.Brightness", Math.round(value))
                                 }
                             }
-                            Setting { shown: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: (app.s["wp.Pattern"] === "rain" ? "Heavier rain when it rains where you are." : "Rain and snow where you are.") + " Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
+                            Setting { shown: app.s.wallpaper === "dots" && !app.scenery; name: "Weather (beta)"; about: (app.s["wp.Pattern"] === "rain" ? "Heavier rain when it rains where you are." : "Rain and snow where you are.") + " Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
                             Setting {
                                 shown: app.s["wp.FollowDay"] !== undefined && (app.s.wallpaper === "dots" || app.film && app.drawn && app.s["wp.VideoColour"] !== "own")
                                 name: "Follow the day"; also: "sunrise sunset dawn dusk night time sun"
