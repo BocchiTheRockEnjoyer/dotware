@@ -40,6 +40,13 @@ Canvas {
             var u = X % 0.52, w = (Y - 0.09) % 0.56, one = Math.floor(X / 0.52) + 3 * Math.floor((Y - 0.09) / 0.56) + (second ? 7 : 0)
             return u > 0.12 && u < 0.45 && w > 0.12 && w < 0.46 ? [1, 0.75, 0.12, 0.9, 0.6][one % 5] : 0.16
         }
+        if (pattern === "riverwalk") {
+            var water = y > 0.5, h = water ? 0.7 - (y - 0.5) * 1.6 : y, tower = Math.floor((x + 2) / 0.3)       // towers, the wall in front, and the moon above and in the water
+            if (!water && y > 0.3) return y < 0.38 ? 0.7 : 0.3
+            if (h > [0, -0.45, 0.1, -0.2, -0.6, 0.05, -0.3][tower * 5 % 7]) return (hash > 0.8 ? 0.9 : 0.32) * (water ? 0.5 : 1)
+            if (Math.hypot(x - 0.1, y + 0.7) < 0.17) return 0.85
+            return water && Math.abs(x - 0.1) < 0.12 + (y - 0.5) * 0.4 && hash > 0.35 ? 0.8 : water ? 0.1 : hash > 0.96 ? 0.5 : 0
+        }
         // the black hole, seen from the side; "dive" ends in its disc, seen from above
         var d = pattern === "dive" ? r : Math.hypot(x, (y - x * 0.18) * 2.4)
         if (r < 0.3) return pattern === "dive" || y < 0.12 ? 0 : 0.8

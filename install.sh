@@ -12,7 +12,7 @@
 #   --in-bar=LIST                what the new bar has besides the menu, workspaces and clock: shortcuts meters music timer claude battery, or none
 #   --dock-apps=LIST             the apps pinned to the new dock: files, browser, or a menu entry's name like org.kde.kate
 #   --replace-panel              takes off the panels on the bar's screen; uninstalling puts them back. --replace-panel=top,left: only those
-#   --wallpaper blackhole|swirl|dunes|dive|life|rain|stars|waves|houses|still|none   (all but the last two move; dots is the black hole)
+#   --wallpaper blackhole|swirl|dunes|dive|life|rain|stars|waves|houses|riverwalk|still|none   (all but the last two move; dots is the black hole)
 #   --look Dotware|Phosphor|Quiet|Tide   a ready-made look: accent colour, wallpaper and glow
 #   --mode dark|light|sun|07:00-19:00   light or dark windows (sun: light by day, dark by night; or light between two times)
 #   --accent COLOUR              #rrggbb, or orange red pink purple blue cyan green lime yellow white, or wallpaper (match yours)
@@ -48,7 +48,7 @@ usage() { sed -n '2,43s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 # ---- the choices with more than two answers: what each can be ----
 usual="clock,music,weather"      # the widgets --layout and --widgets add; without them, a new desktop starts empty
 options() { case "$1" in
-  look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun times" ;; wall) echo "blackhole swirl dunes dive life rain stars waves houses still none" ;; ff) echo "dots minimal" ;; logo) echo "os framework tuxedo system76 thinkpad" ;;
+  look) echo "Dotware Phosphor Quiet Tide" ;; mode) echo "dark light sun times" ;; wall) echo "blackhole swirl dunes dive life rain stars waves houses riverwalk still none" ;; ff) echo "dots minimal" ;; logo) echo "os framework tuxedo system76 thinkpad" ;;
   menu) echo "rail search index lists small kde" ;; bstyle) echo "card bare paper round" ;; temps) echo "c f both" ;; clock) echo "12 24" ;; oldpanel) echo "top bottom left right" ;; gap) echo "0 6 10 16" ;; power) echo "laptop pc auto" ;;
   color) echo "#f3531a #ff3b3b #ff4fa3 #a970ff #4c8dff #22d3ee #39d353 #39ff14 #ffd60a #f2f2f2 wallpaper" ;;
   barat) echo "top bottom" ;; screen) seq -s ' ' "$nscreens" ;; size) echo "smaller normal large larger" ;; speed) echo "50 100 150" ;; bright) echo "70 100 140" ;;
