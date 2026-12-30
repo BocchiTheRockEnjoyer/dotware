@@ -183,12 +183,13 @@ Kirigami.FormLayout {
                 { text: "Life (dots that live, spread and die by simple rules)", value: "life" },
                 { text: "Rain (drops and ripples on wet ground)", value: "rain" }, { text: "Starfield (a slow drift through the stars)", value: "stars" },
                 { text: "Ocean waves (swells rolling in under a low sun)", value: "waves" },
-                { text: "Old brick houses (the neighbours, from dusk till late)", value: "houses" }]
+                { text: "Old brick houses (the neighbours, from dusk till late)", value: "houses" },
+                { text: "Riverwalk (a city across the river, and the sun and moon in the water)", value: "riverwalk" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_Pattern))
         onActivated: page.cfg_Pattern = currentValue
     }
     QQC2.ComboBox {
-        visible: !page.film && page.cfg_Pattern === "houses"; Kirigami.FormData.label: "Time of day:"
+        visible: !page.film && ["houses", "riverwalk"].indexOf(page.cfg_Pattern) >= 0; Kirigami.FormData.label: "Time of day:"
         textRole: "text"; valueRole: "value"
         model: [{ text: "As it is outside", value: "day" }, { text: "Always night", value: "night" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_SceneTime))

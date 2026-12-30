@@ -175,6 +175,9 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
   cooking, a cat, a fish tank or a dance behind them; late in the evening they go dark, and a few stay on. The dancers move with your
   music. **Time of day** makes it follow the day outside (Night Light's place or your clock's city; without either, 7:00 to 19:00) or
   keeps it always night: `set wp.SceneTime night`.
+- **Riverwalk:** a city across a river, with cars, trees and lamps along the wall and a boat going by. The sun and the moon cross the sky as
+  they do outside and glitter on the water, and the windows light up at dusk. The bass ripples the water, and the pointer puts lights
+  on. **Time of day** works here too.
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
 
