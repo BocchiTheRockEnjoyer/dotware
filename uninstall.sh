@@ -373,6 +373,7 @@ fi
 for x in $TOOLS framework-dots-symbols; do rm -f "$HOME/.local/bin/$x"; done
 rm -f "$S/applications/framework-dots-next-wallpaper.desktop" "$S/applications/framework-dots-accent.desktop" "$S/applications/framework-dots-settings.desktop" "$S/applications/framework.dots.qml.desktop" "$C/framework-dots/wallpaper-accent"; rmdir "$C/framework-dots" 2>/dev/null
 for x in rates symbols bookmarks; do rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/framework-dots/$x.json"; done
+rm -f "$HOME/.cache/framework-dots/place" "$HOME/.cache/framework-dots/weather"        # the wallpaper's: where the weather is for, roughly
 # Claude Code: the status line comes back out if the installer added it and it's still ours
 [ ! -f "$state/claude-statusline" ] || claude_line off
 if grep -qs 'claude-usage' "$HOME/.claude/settings.json"; then echo "Note: ~/.claude/settings.json still mentions claude-usage. Remove that statusLine yourself."; fi

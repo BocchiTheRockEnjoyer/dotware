@@ -173,6 +173,12 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
 
+**Follow the day** (off by default): the dots turn warmer and softer at dawn and dusk and dimmer and cooler at night; around midday they're
+plainly your accent. It goes for the moving dots, and for videos, pictures, pages and scenes drawn in dots of your accent; anything else stays
+as it is. Sunrise and sunset are worked out on your computer: from the times or place you gave Night Light or **Switch by itself**, or else
+the city of your clock or weather board. Without any of those, the day is from 7:00 to 19:00. Turn it on in Dot Settings → **Wallpaper**, or with
+`set wp.FollowDay on`.
+
 **My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video or picture**. Pick one of your Wallpaper Engine videos or any other video
 file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own, with four steps of dot density. Its sound is off until you turn it on, and then has its own **Volume**.
 Videos, pages and scenes you choose

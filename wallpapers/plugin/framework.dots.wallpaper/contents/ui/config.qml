@@ -20,6 +20,8 @@ Kirigami.FormLayout {
     property alias cfg_AutoTall: autoTall.checked
     property alias cfg_ShowWeather: sky.checked
     property bool cfg_ShowWeatherDefault
+    property alias cfg_FollowDay: day.checked
+    property bool cfg_FollowDayDefault
     property alias cfg_Lyrics: lyrics.checked
     property bool cfg_LyricsDefault
     property string cfg_LyricsPlace; property string cfg_LyricsPlaceDefault
@@ -173,6 +175,7 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: pauseGame; text: "Pause while a game is full screen" }
     QQC2.CheckBox { id: autoTall; visible: !page.film; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
     QQC2.CheckBox { id: sky; visible: !page.film; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
+    QQC2.CheckBox { id: day; visible: !page.film || page.cfg_VideoLook === "dots" && page.cfg_VideoColour !== "own"; Kirigami.FormData.label: "Day and night:"; text: "Follow the day: warmer dots at dawn and dusk, dimmer and cooler ones at night" }
     QQC2.CheckBox { id: hear; visible: !page.film; Kirigami.FormData.label: "Music:"; text: "Move with the beat: all but the black hole and Swirl (listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: lyrics; Kirigami.FormData.label: "Lyrics:"; text: "Show the playing song's lyrics (from lrclib.net)" }
     QQC2.ComboBox {

@@ -13,6 +13,7 @@
     <entry name="HearMusic" type="Bool"><default>true</default></entry>
     <entry name="AutoTall" type="Bool"><default>true</default></entry>
     <entry name="ShowWeather" type="Bool"><default>false</default></entry>
+    <entry name="FollowDay" type="Bool"><default>false</default></entry>
     <entry name="Lyrics" type="Bool"><default>true</default></entry>
     <entry name="LyricsPlace" type="String"><default>middle</default></entry>
     <entry name="LyricsSize" type="Int"><default>100</default></entry>

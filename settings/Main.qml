@@ -2077,6 +2077,12 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting { shown: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: (app.s["wp.Pattern"] === "rain" ? "Heavier rain when it rains where you are." : "Rain and snow where you are.") + " Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
+                            Setting {
+                                shown: app.s["wp.FollowDay"] !== undefined && (app.s.wallpaper === "dots" || app.film && app.s["wp.VideoLook"] === "dots" && app.s["wp.VideoColour"] !== "own")
+                                name: "Follow the day"; also: "sunrise sunset dawn dusk night time sun"
+                                about: "The dots turn warmer and softer at dawn and dusk, and dimmer and cooler at night. The sun is worked out here, for Night Light's place or your clock's city; without either, the day is from 7:00 to 19:00."
+                                Toggle { key: "wp.FollowDay" }
+                            }
                             Setting { name: "Smooth changes"; about: "A new video, web page or scene shows through the old one as it breaks into dots. Never with KDE's animation speed set to instant."; Toggle { key: "wp.Smooth" } }
                             Setting {
                                 shown: app.on("wp.Smooth") && app.s["wp.SmoothLook"] !== undefined; name: "Change effect"; also: "transition dots wipe spiral honeycomb surprise"
