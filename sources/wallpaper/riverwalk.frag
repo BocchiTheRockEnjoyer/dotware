@@ -17,6 +17,7 @@ layout(std140, binding = 0) uniform buf {
     float sunTurn;  // how far round it is: 0 at its highest, -0.5 and 0.5 about where it rises and sets, -1 and 1 at midnight
     float homes;    // how many windows are lit, 0..1
     float tonight;  // which night it is: other windows are lit
+    float pale;     // 0 dark mode, 1 light, where more lit is more ink: so there a light is bare paper, and the towers are ink
 };
 layout(binding = 1) uniform sampler2D prev;
 
@@ -49,6 +50,7 @@ void sky() {
                 + noise(vec2(at.x * 0.09 + time * 64.0 / LAP, at.y * 0.2), vec2(64.0, 4096.0)) * 0.32;
     v = day * (0.12 + 0.26 * at.y / top) + dusk * 0.75 * exp((at.y - top) / (0.2 * grid.y))
         + day * 0.5 * clamp((cloud - 0.56) * 4.0, 0.0, 1.0) * clamp((top * 0.62 - at.y) / 12.0, 0.0, 1.0);
+    v *= 1.0 - 0.55 * pale;
     float star = chance(at.x, at.y + 500.0);
     if (star < 0.011 && at.y < 0.8 * top) v = max(v, 0.9 * clamp(0.5 - 0.075 * sunUp, 0.0, 1.0) * (0.35 + 59.0 * star) * (0.75 + 0.25 * wave(209.0, star * 9000.0)));
     if (sunUp > -6.0 && length(at - sun) <= 0.055 * tall) v = 1.75;
@@ -61,7 +63,7 @@ void block(float x, float y, float w, float h, float body, float i, float seed, 
     v = body;
     vec2 n = vec2(at.x - x - 1.0, at.y - floor(y) - 2.0);
     if (near && n.x >= 0.0 && n.y >= 0.0 && at.x < x + w - 1.0 && at.y <= y + h && at.y < top - 1.0 && mod(n.x, 2.0) == 0.0 && mod(n.y, 3.0) == 0.0)
-        v = chance(at.x * 7.0 + i, at.y + seed + 997.0 * tonight) < homes * 0.55 || length(at - pointer) < 6.0 ? 0.6 + 0.9 * chance(at.x, at.y) : body + 0.07;       // the pointer puts lights on
+        v = chance(at.x * 7.0 + i, at.y + seed + 997.0 * tonight) < homes * 0.55 || length(at - pointer) < 6.0 ? (0.6 + 0.9 * chance(at.x, at.y)) * (1.0 - pale) : mix(body + 0.07, 0.8, pale);       // the pointer puts lights on
 }
 
 // a row of towers, some with a stepped top and a mast, some with a water tank
@@ -96,8 +98,8 @@ void city() {
     float walk = bank - 5.0, wall = 0.27 + 0.1 * day;
     if (at.y < top) {
         sky();
-        towers(71.0, 0.12, 0.42, 0.13 + 0.1 * day, false);
-        towers(24.0, 0.08, 0.5, 0.06, true);
+        towers(71.0, 0.12, 0.42, mix(0.13 + 0.1 * day, 0.2, pale), false);
+        towers(24.0, 0.08, 0.5, mix(0.06, 0.48, pale), true);
     } else if (at.y < top + 3.0) v = at.y == top ? 0.3 : 0.1;
     else if (at.y < walk) {
         float row = at.y - top, apart = grid.x / max(2.0, floor(grid.x / 72.0 + 0.5)), j = row - 3.0;       // the wall, and the steps down it
@@ -122,8 +124,9 @@ void city() {
     } else {
         if (d.x == 0.0 && d.y >= -9.0 && d.y < 0.0) v = 0.45;
         float far = length(d + vec2(0.0, 9.0)), glow = 1.0 - min(far / 7.0, 1.0);
-        v = min(v + 0.5 * night * glow * glow, 2.0);
-        if (far <= 1.0) v = max(0.4, 1.9 * night);
+        glow *= glow * night;
+        v = mix(min(v + 0.5 * glow, 2.0), v * (1.0 - glow), pale);
+        if (far <= 1.0) v = mix(max(0.4, 1.9 * night), 0.9 - 0.9 * night, pale);
     }
 }
 
@@ -154,7 +157,7 @@ void main() {
         at = c;
         float x = floor(mod(laps(2.6, grid.x + 40.0), grid.x + 40.0)) - 20.0, y = floor(grid.y * 0.88 + wave(104.0, 0.0) * 0.6);
         box(x - 9.0, y, 19.0, 3.0, 0.5); box(x - 7.0, y + 3.0, 15.0, 1.0, 0.35); box(x - 5.0, y - 4.0, 11.0, 4.0, 0.38);
-        if (at.x >= x - 4.0 && at.x < x + 7.0 && mod(at.x - x + 4.0, 3.0) < 2.0) box(at.x, y - 3.0, 1.0, 2.0, 1.6);
+        if (at.x >= x - 4.0 && at.x < x + 7.0 && mod(at.x - x + 4.0, 3.0) < 2.0) box(at.x, y - 3.0, 1.0, 2.0, 1.6 * (1.0 - pale));
         box(x - 1.0, y - 8.0, 1.0, 4.0, 0.5); box(x - 1.0, y - 9.0, 1.0, 1.0, 1.8);
     }
 
