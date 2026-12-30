@@ -39,7 +39,7 @@ float bright(vec2 dot_) {
 // swaying, until each of its dots is in its place, so it can be worked out backwards: which dots of that group are here now (many
 // while it's small: up to four are looked at)? The brightest one shows.
 vec4 arriving(vec2 c) {
-    float q = 0.4 + come * 2.7, best = -1.0, soon = 0.0;
+    float q = 0.55 + come * 2.55, best = -1.0, soon = 0.0;
     vec2 from = vec2(0.0);
     for (float j = 0.0; j < LAYERS; j += 1.0) {
         float a = 6.2831853 * fract(j * 0.618034), r = fract(j * 0.754878 + 0.37), k = ease((q - r * 0.9) / 2.2);
