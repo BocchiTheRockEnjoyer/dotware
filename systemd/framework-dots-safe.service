@@ -1,0 +1,7 @@
+[Unit]
+Description=Dotware's safe mode: says that Plasma kept crashing, and what was switched off
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=-%h/.local/bin/framework-dots-settings safe tell

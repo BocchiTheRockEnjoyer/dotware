@@ -2,10 +2,11 @@
 # Dotware Doctor: checks that Dotware is installed and working, for Dot Settings' Doctor page and for bug reports.
 # It only looks; it changes nothing. One line per check, tab-separated:
 #   ok|warn|bad|info   what was checked   what was found   a fix Dot Settings can run: "" | reinstall | plasma | unit:NAME
-#                      | fx:NAME,NAME (load window effects) | script:NAME | krunner | fonts | charge | extras
+#                      | fx:NAME,NAME (load window effects) | script:NAME | krunner | fonts | charge | safe | extras
 #   framework-dots-doctor            the checks
 #   framework-dots-doctor --report   the same as plain text with private details removed, to paste into a bug report
 #   framework-dots-doctor --notify   a notification, only if something needs a look (Dot Settings runs it after updating)
+#   framework-dots-doctor --weekly   the same, only for what wasn't wrong last time (framework-dots-doctor.timer runs it)
 S="${XDG_DATA_HOME:-$HOME/.local/share}"; C="${XDG_CONFIG_HOME:-$HOME/.config}"; state="$HOME/.local/share/framework-dots"
 
 say() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}"; }
@@ -78,6 +79,7 @@ gpu() {
 # how busy the desktop keeps the graphics chip, over two seconds. Linux counts it for each program (fdinfo), so this is
 # Plasma alone: the wallpaper and widgets, not your games or browser
 graphics() {
+  [ -z "${FD_QUICK:-}" ] || return 0
   local pid; pid="$(pgrep -u "$(id -u)" -xo "$shell_re")" || return 0
   python3 -I - "$pid" 2>/dev/null <<'PY'
 import glob, os, re, sys, time
@@ -120,15 +122,18 @@ checks() {
   v="$(cat "$state/commit" 2>/dev/null)"; v="${v:0:7}"
   say info "Dotware" "${v:-version unknown}"
   os="$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")"
-  plasma="$(plasmashell --version 2>/dev/null | awk '{print $2}')"
+  [ -n "${FD_QUICK:-}" ] || plasma="$(plasmashell --version 2>/dev/null | awk '{print $2}')"
   qtv="$(qtp --qt-version)"      # Debian and Ubuntu come without qtpaths: the library's file name says it too
   [ -n "$qtv" ] || for q in /usr/lib/libQt6Core.so.6.* /usr/lib64/libQt6Core.so.6.* /usr/lib/*-linux-gnu/libQt6Core.so.6.*; do [ ! -e "$q" ] || qtv="${q##*.so.}"; done
   say info "System" "$os, Plasma ${plasma:-unknown}, Qt ${qtv:-unknown}, ${XDG_SESSION_TYPE:-unknown session}"
-  gpu
+  [ -n "${FD_QUICK:-}" ] || gpu
 
   # ---- Plasma and KWin running ----
   if pgrep -u "$(id -u)" -x "$shell_re" >/dev/null; then say ok "Plasma desktop" "Running"
   else say bad "Plasma desktop" "Not running" plasma; fi
+  local safe=""; [ ! -e "$S/framework-dots/safe-mode.json" ] || safe="$("$HOME/.local/bin/framework-dots-settings" safe 2>/dev/null)"
+  case "$safe" in both) safe="the moving wallpaper and the window glow are" ;; wallpaper) safe="the moving wallpaper is" ;; glow) safe="the window glow is" ;; *) safe="" ;; esac
+  [ -z "$safe" ] || say warn "Safe mode" "On: Plasma crashed three times within 10 minutes, so $safe off, in case that was why." safe
 
   # ---- Python, which Dot Settings, Dot Search and the accent colours run on ----
   if ! command -v python3 >/dev/null; then say bad "Python" "python3 is missing: Dot Settings, Dot Search and the accent colours need it"
@@ -365,7 +370,41 @@ report() {
   done
 }
 
+# a notification that opens the Doctor: TITLE, and the names of what needs a look, one per line
+tell() {
+  local a text; text="$(paste -sd, <<< "$2" | sed 's/,/, /g')."
+  command -v notify-send >/dev/null || { busctl --user call -- org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications \
+    Notify 'susssasa{sv}i' "Dot Settings" 0 dialog-warning "$1" "$text Dot Settings, Doctor says more." 0 0 -1 >/dev/null; return; }
+  a="$(timeout 3600 notify-send -a "Dot Settings" -i dialog-warning -A default="Open Doctor" -A open="Open Doctor" "$1" "$text" 2>/dev/null)"
+  case "$a" in open|default) ;; *) return 0 ;; esac
+  # (a window of its own, not at the weekly check's low priority)
+  systemd-run --user --quiet --collect "$HOME/.local/bin/framework-dots-settings" open Doctor 2>/dev/null || exec "$HOME/.local/bin/framework-dots-settings" open Doctor
+}
+# what's wrong, one per line: its name, then what tells it from another fault there (without numbers, which change)
+last="$state/doctor-last"
+wrong() { awk -F'\t' '($1 == "warn" || $1 == "bad") && $2 != "" && $2 != "Safe mode" { f = $3; gsub(/[0-9.]+/, "", f); if ($2 ~ /^(Errors|Sleep|Charge limit)$/) f = ""; print $2 "\t" f }' | sort -u; }
+
+weekly() {
+  local pid up now new
+  [ -z "$(find "$last" -mmin -9900 2>/dev/null)" ] || return 0         # it's been less than a week
+  busctl --user status org.kde.KWin >/dev/null 2>&1 || return 0      # no desktop now: tomorrow, then
+  # not in the middle of logging in
+  pid="$(pgrep -u "$(id -u)" -xo "$shell_re")"; up="$(ps -o etimes= -p "${pid:-0}" 2>/dev/null | tr -d ' ')"
+  [ "${up:-0}" -ge 300 ] || sleep "${FD_WAIT:-300}"
+  now="$(FD_QUICK=1 checks | wrong)"
+  new="$(comm -23 <(printf '%s\n' "$now") <(cat "$last" 2>/dev/null))"
+  if [ -n "$new" ]; then      # once more: it may only have been busy
+    sleep "${FD_WAIT:-30}"; now="$(comm -12 <(printf '%s\n' "$now") <(FD_QUICK=1 checks | wrong))"
+    new="$(comm -23 <(printf '%s\n' "$now") <(cat "$last" 2>/dev/null))"
+  fi
+  printf '%s\n' "$now" > "$last"
+  [ -n "$new" ] || return 0
+  new="$(cut -f1 <<< "$new" | sort -u)"
+  if [ "$(wc -l <<< "$new")" -eq 1 ]; then tell "Something in Dotware needs a look" "$new"; else tell "$(wc -l <<< "$new") things in Dotware need a look" "$new"; fi
+}
+
 case "${1:-}" in
+  --weekly) export LC_ALL=C.UTF-8; weekly ;;
   --report)
     text="$(report)"
     if command -v python3 >/dev/null && clean="$(python3 -I -c "$(cleaner)" <<< "$text")"; then echo "$clean"
@@ -374,13 +413,11 @@ case "${1:-}" in
       echo "       (The rest is left out: python3 is needed to take private details out of it.)"
     fi ;;
   --notify)
-    bad="$(checks | awk -F'\t' '($1 == "warn" || $1 == "bad") && $2 != "" {print $2}')"
+    found="$(checks)"; LC_ALL=C.UTF-8 wrong <<< "$found" > "$last"
+    bad="$(awk -F'\t' '($1 == "warn" || $1 == "bad") && $2 != "" {print $2}' <<< "$found")"
     [ -n "$bad" ] || exit 0
     n="$(wc -l <<< "$bad")"; [ "$n" -eq 1 ] && t="Dotware updated, but one thing needs a look" || t="Dotware updated, but $n things need a look"
-    command -v notify-send >/dev/null || { exec busctl --user call -- org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications \
-      Notify 'susssasa{sv}i' "Dot Settings" 0 dialog-warning "$t" "$(paste -sd, <<< "$bad" | sed 's/,/, /g'). Dot Settings, Doctor says more." 0 0 -1 >/dev/null; }
-    a="$(notify-send -a "Dot Settings" -i dialog-warning -A open="Open Doctor" "$t" "$(paste -sd, <<< "$bad" | sed 's/,/, /g')." 2>/dev/null)"
-    [ "$a" != open ] || exec "$HOME/.local/bin/framework-dots-settings" open Doctor ;;
+    tell "$t" "$bad" ;;
   "") checks ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

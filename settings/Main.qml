@@ -113,6 +113,15 @@ QQC2.ApplicationWindow {
             checking = false
         })
     }
+    // safe mode (Plasma kept crashing): what's off because of it, and putting that back
+    readonly property string safe: s.safe === undefined || s.safe === "off" ? "" : s.safe
+    function safeOff() {
+        busy++; message = ""
+        run(tool + " safe off", (code, out, err) => {
+            busy--; if (code !== 0) message = err.trim() || "That didn't work."
+            refresh(); if (pages[page] === "Doctor") checkHealth()
+        })
+    }
     // Report a problem: GitHub's bug form, filled in. Nothing is sent from here: the browser opens the address, and
     // nothing is posted until you press the button on GitHub
     property var problem: null          // { distro, plasma, session, gpu, doctor }, once it's read
@@ -146,6 +155,7 @@ QQC2.ApplicationWindow {
         else if (fix === "krunner") run("systemctl --user daemon-reload; systemctl --user try-restart plasma-krunner; true", () => checkHealth())
         else if (fix === "fonts") run("fc-cache -f \"$HOME/.local/share/fonts\"", () => checkHealth())
         else if (fix === "charge") run(tool + " charge-apply", () => checkHealth())
+        else if (fix === "safe") safeOff()
         else if (fix === "extras") page = pages.indexOf("Updates")
     }
     readonly property var healthColour: ({ ok: "#7fb069", warn: "#f6aa3c", bad: "#ed4646" })      // the title bar buttons' colours
@@ -238,7 +248,7 @@ QQC2.ApplicationWindow {
             if (code !== 0) return
             out.trim().split("\n").forEach(l => {
                 var at = l.indexOf(" ")
-                goTo(l.slice(at + 1))
+                goTo(l.slice(at + 1)); if (loaded && busy === 0) refresh()
                 run('rm -f "$FD_SETTINGS_PIPE.' + Number(l.slice(0, at)) + '"')      // says it was heard
             })
             listen()
@@ -1898,6 +1908,16 @@ QQC2.ApplicationWindow {
                             }
                         }
                         Section {
+                            title: "Safe mode"
+                            shown: app.safe !== ""
+                            Setting {
+                                name: app.safe === "both" ? "The moving wallpaper and the window glow are off" : app.safe === "glow" ? "The window glow is off" : "The moving wallpaper is off"
+                                also: "safe mode crash"
+                                warn: "Plasma crashed three times within 10 minutes. This is in case that was why."
+                                DotButton { label: app.safe === "both" ? "Put both back" : "Put it back"; enabled: app.busy === 0; onClicked: app.safeOff() }
+                            }
+                        }
+                        Section {
                             title: "Wallpaper"
                             Setting {
                                 shown: app.screensNow.length > 1; name: "Screen"
@@ -1998,6 +2018,34 @@ QQC2.ApplicationWindow {
                                 about: "Light mode and dark mode each keep their own wallpaper. What you choose while in one belongs to it."
                                 Toggle { key: "wallpaper.modes" }
                             }
+                        }
+                        Section {
+                            title: "On battery or with a monitor"
+                            about: "Another wallpaper for as long as that lasts. Afterwards the usual one comes back, on each screen. If you choose one yourself in the meantime, that one stays, also afterwards. With a monitor plugged in on battery, the monitor's is used. Shuffle waits meanwhile."
+                            shown: app.s["wallpaper.monitor"] !== undefined
+                            component When: Setting {
+                                id: wh
+                                property string when
+                                readonly property string now: app.s["wallpaper." + when] || "off"
+                                readonly property var picks: {
+                                    var l = [["No change", "off"], ["The one showing now", "now"]]
+                                    Object.keys(hero.patterns).forEach(k => l.push([hero.patterns[k], k]))
+                                    l.push(["Black hole picture", "picture"])
+                                    app.favs.forEach(f => { if (f.there) l.push([f.title, f.file]) })
+                                    if (!l.some(x => x[1] === now)) l.splice(1, 0, [app.s["wallpaper." + when + ".title"] || now, now])
+                                    return l
+                                }
+                                info: app.s["wallpaper.when"] === when ? "On now" : ""
+                                also: "situation wallpaper switch"
+                                QQC2.ComboBox {
+                                    model: wh.picks.map(x => x[0]); implicitWidth: 220; Accessible.name: wh.name
+                                    currentIndex: wh.picks.findIndex(x => x[1] === wh.now)
+                                    enabled: app.busy === 0
+                                    onActivated: i => { var v = wh.picks[i][1]; if (v !== wh.now) app.set("wallpaper." + wh.when, v); currentIndex = Qt.binding(() => wh.picks.findIndex(x => x[1] === wh.now)) }
+                                }
+                            }
+                            When { when: "battery"; name: "On battery"; shown: app.s.battery === "yes" }
+                            When { when: "monitor"; name: app.s.battery === "no" ? "With a second screen" : "With a monitor"; about: "Your favourites are in the list too. For any other wallpaper, show it first, then pick <b>The one showing now</b>." }
                         }
                         Section {
                             title: "Picture"
@@ -2246,6 +2294,7 @@ QQC2.ApplicationWindow {
                             Setting {
                                 name: "Glow around the window you're using"
                                 about: "A band of dots in your accent colour. It flies over when you switch windows, follows a window you drag, and fills up while the Focus Timer runs. About half a watt."
+                                warn: app.safe === "both" || app.safe === "glow" ? "Safe mode switched it off, because Plasma kept crashing. The Doctor page says more." : ""
                                 Toggle { key: "glow" }
                             }
                             Setting {
@@ -2932,6 +2981,12 @@ QQC2.ApplicationWindow {
                                     QQC2.BusyIndicator { running: app.checking; visible: app.checking; implicitWidth: 28; implicitHeight: 28 }
                                 }
                             }
+                            Setting {
+                                shown: app.s["doctor.weekly"] !== undefined
+                                name: "Check once a week"; also: "doctor weekly notification"
+                                about: "Quietly, while plugged in. It tells you only if something needs a look that was fine the last time. It uses no internet."
+                                Toggle { key: "doctor.weekly" }
+                            }
                             Repeater {
                                 model: app.health
                                 delegate: Block {
@@ -2955,7 +3010,7 @@ QQC2.ApplicationWindow {
                                         QQC2.Button {
                                             readonly property string fix: found.modelData[3] || ""
                                             visible: fix !== "" && found.status !== "ok"
-                                            text: fix === "reinstall" ? "Reinstall" : fix === "plasma" ? "Start Plasma" : fix === "extras" ? "Open" : fix.indexOf("unit:") === 0 ? "Restart" : "Fix"
+                                            text: fix === "reinstall" ? "Reinstall" : fix === "safe" ? (app.safe === "both" ? "Put both back" : "Put it back") : fix === "plasma" ? "Start Plasma" : fix === "extras" ? "Open" : fix.indexOf("unit:") === 0 ? "Restart" : "Fix"
                                             onClicked: app.healthFix(fix)
                                         }
                                     }

@@ -12,7 +12,7 @@ OLD_KITTY=a687bc540153b51bceec08a7db95a2af2a0d7278e399cebcbac0e692db7b52d4      
 TOOLS="claude-usage framework-dots-mode framework-dots-accent framework-dots-search framework-dots-bookmarks framework-dots-recent
   framework-dots-picks framework-dots-peek framework-dots-find framework-dots-apps framework-dots-clipboard framework-dots-rates framework-dots-answer framework-dots-battery-report
   framework-dots-slack framework-dots-contacts framework-dots-dictate framework-dots-fan-access framework-dots-settings
-  framework-dots-doctor framework-dots-beat framework-dots-touchpad framework-dots-wallaccent framework-dots-qml"
+  framework-dots-doctor framework-dots-beat framework-dots-touchpad framework-dots-wallaccent framework-dots-qml framework-dots-safe"
 # our Plasma widgets, without the "local." in front (dotdense: an old one, now a setting of dotboard)
 WIDGETS="dotboard dotmedia dotclock dotsysmon dotplaying dottimer dotkeys dotdesktops dotbatterypercent dotcenter dotlauncher dotmenu dotweather
   dotcalendar dotcountdown dotnotes dotphone dotsystem dotvisual dotlyrics dotdense dotnetwork dotdictate claudeusage"

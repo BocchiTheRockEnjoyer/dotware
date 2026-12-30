@@ -262,6 +262,19 @@ Deleting a playlist keeps your favourites. From a terminal: `framework-dots-sett
 **Day and night wallpapers:** switch this on and light mode and dark mode each remember their own wallpaper: whatever you choose in one
 belongs to it, and comes back when the mode changes, by hand or by itself. From a terminal: `framework-dots-settings set wallpaper.modes on`.
 
+**On battery or with a monitor:** choose another wallpaper for while the laptop runs on battery, and one for while a monitor is plugged in (on
+a computer without its own screen, a second one). Both start as **No change**. Pick a pattern, the black hole picture or a favourite; for any
+other wallpaper, show it first and pick **The one showing now**. It takes a few seconds to change, and needs Dotware's battery widget in the
+bar, which notices the charger and the screens (as for looks). Who wins:
+
+- With a monitor plugged in and on battery, the monitor's wallpaper is used
+- It goes over a look's. If a look switches by itself meanwhile, its wallpaper is the one that comes back afterwards
+- Choose another wallpaper yourself meanwhile and yours is used. It stays afterwards too, and the next time the choice applies again
+- Shuffle waits, and goes on afterwards. **Next** still works: that's choosing one yourself
+- With **Day and night** on, light and dark mode change which wallpaper comes back. **Follow the day** goes on as usual
+
+From a terminal: `framework-dots-settings set wallpaper.battery rain`, `set wallpaper.monitor FILE`, `now`, `picture` or `off`.
+
 **The song playing:** web pages and scenes made to show it get its title, artist, album and cover (**Show the song playing**). A page
 you've let use the internet never gets it, as it could pass on what you listen to. Pages that sign in to Spotify themselves don't use this.
 
@@ -299,6 +312,17 @@ It pauses when windows cover the desktop. Prefer a still picture? Pick `dot-matr
   settings stay, but ones the older version doesn't know yet may be forgotten. From a terminal: `framework-dots-settings update back`
 - **Early versions** gets you new things before everyone else, when there are any. They've been tested less. Switch it off and **Updates**
   offers the normal version again
+
+## If Plasma keeps crashing
+
+When Plasma's desktop crashes three times within 10 minutes while a Dotware wallpaper is up, **safe mode** shows a still picture instead
+and switches the window glow off, in case one of them was why. A notification says so, and **Put both back** there, in **Dot Settings** →
+**Wallpaper** or on the **Doctor** page puts them back exactly as they were. Restarting Plasma, updating and logging out don't count.
+Nothing changes the wallpaper by itself while it's on. It needs Plasma to be started by systemd, which is the normal way everywhere. From
+a terminal: `framework-dots-settings safe off`.
+
+**The Doctor** also looks once a week, while plugged in, and tells you only if something needs a look that was fine the last time. It uses no
+internet. To switch that off: **Dot Settings** → **Doctor** → **Check once a week**.
 
 ## On your distro
 

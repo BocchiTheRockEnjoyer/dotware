@@ -740,7 +740,7 @@ esac
 mkdir -p "$state/fastfetch-styles/os"
 sed -E 's/"logo": \{ "type": "file", "source": "[^"]*", "color": \{[^}]*\}, /"logo": { "type": "builtin", /; /^ *\/\/ In kitty/d; s/ In kitty, .*//' "$state/fastfetch-styles/dots.jsonc" > "$state/fastfetch-styles/os/dots.jsonc"
 units_off=""      # background parts you've switched off yourself
-for u in mode.path mode.service wallaccent.path dictate.service beat.socket; do u="framework-dots-$u"
+for u in mode.path mode.service wallaccent.path dictate.service beat.socket doctor.timer; do u="framework-dots-$u"
   if [ -z "$fresh" ] && [ -e "$C/systemd/user/$u" ] && [ "$(systemctl --user is-enabled "$u" 2>/dev/null)" = disabled ]; then units_off="$units_off $u "; fi; done
 unit() { case "$units_off" in *" $1 "*) return 1 ;; esac; }
 mkdir -p "$C/systemd/user"; cp "$here"/systemd/* "$C/systemd/user/"
@@ -882,6 +882,8 @@ fi
 # A web page or scene wallpaper with sound isn't a music player: without this it shows up as the song playing, and has your media keys
 mkdir -p "$C/systemd/user/plasma-plasmashell.service.d"
 printf '[Service]\nEnvironment=QTWEBENGINE_CHROMIUM_FLAGS=--disable-features=HardwareMediaKeyHandling\n' > "$C/systemd/user/plasma-plasmashell.service.d/dot-web.conf"
+# Safe mode: a look each time Plasma stops, to notice when it keeps crashing. (The "-": whatever happens there never holds Plasma up)
+printf '[Service]\nExecStopPost=-%%h/.local/bin/framework-dots-safe stopped\n' > "$C/systemd/user/plasma-plasmashell.service.d/dot-safe.conf"
 fc-cache -f "$S/fonts" 2>/dev/null || true
 
 # Firefox-based browsers: the theme's two files in each profile's chrome folder, and the setting that lets the browser
@@ -1056,6 +1058,8 @@ unit framework-dots-wallaccent.path && systemctl --user enable --now framework-d
 if unit framework-dots-dictate.service; then systemctl --user enable framework-dots-dictate.service >/dev/null 2>&1 || true; systemctl --user restart framework-dots-dictate.service >/dev/null 2>&1 || true; fi
 # the glow's Pulse to music: systemd starts the listener only when the glow asks (and only if that's switched on)
 unit framework-dots-beat.socket && systemctl --user enable --now framework-dots-beat.socket >/dev/null 2>&1 || true
+# the Doctor's weekly check
+off doctor-weekly || { unit framework-dots-doctor.timer && systemctl --user enable --now framework-dots-doctor.timer >/dev/null 2>&1; } || true
 echo "Restarting the taskbar ..."
 step 65 "Restarting the taskbar"
 shell_do restart || echo "Couldn't restart the taskbar. Logging out and back in will do it."

@@ -1,0 +1,29 @@
+#!/bin/sh
+# Safe mode: notices when Plasma keeps crashing. systemd runs this each time plasmashell has stopped, for whatever reason, and
+# says why (plasma-plasmashell.service.d/dot-safe.conf). At the third crash within 10 minutes, the moving wallpaper and the window
+# glow go off before Plasma starts again (framework-dots-settings, safe_start). It must never get in Plasma's way: it's quick,
+# and systemd ignores how it ends.
+[ "${1:-}" = stopped ] || { sed -n '2,5s/^# //p' "$0"; exit 2; }
+# only a real crash. Without a crash catcher on the system, KDE's own handler makes it end with 255
+case "${SERVICE_RESULT:-} ${EXIT_STATUS:-}" in
+  "core-dump "SEGV|"core-dump "ABRT|"core-dump "BUS|"core-dump "FPE|"core-dump "ILL|"core-dump "TRAP|"core-dump "SYS) ;;
+  "signal "SEGV|"signal "ABRT|"signal "BUS|"signal "FPE|"signal "ILL|"signal "TRAP|"signal "SYS|"oom-kill "*|"exit-code 255") ;;
+  *) exit 0 ;;
+esac
+# not while it's being stopped or restarted on purpose, or you're logging out: programs that are told to stop can crash too
+case "$(systemctl --user is-system-running 2>/dev/null)" in stopping) exit 0 ;; esac
+case "$(systemctl --user list-jobs --plain --no-legend 2>/dev/null | awk '$2 == "plasma-plasmashell.service" { print $3 }')" in *stop*|*restart*) exit 0 ;; esac
+# nor when KWin went first (everything on the screen goes with it), or came back only just now
+pid="$(busctl --user status org.kde.KWin 2>/dev/null | sed -n 's/^PID=//p')"
+[ -n "$pid" ] || exit 0
+up="$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ')"
+[ "${up:-99}" -ge 5 ] || exit 0
+
+state="${XDG_DATA_HOME:-$HOME/.local/share}/framework-dots"; log="$state/crashes"; now="$(date +%s)"
+[ -d "$state" ] || exit 0
+recent="$({ cat "$log" 2>/dev/null; echo "$now"; } | awk -v now="$now" '/^[0-9]+$/ && $1 <= now && $1 > now - 600')"
+printf '%s\n' "$recent" > "$log"
+[ "$(printf '%s\n' "$recent" | wc -l)" -ge 3 ] || exit 0
+"$HOME/.local/bin/framework-dots-settings" safe start >/dev/null 2>&1 || exit 0      # (none of our wallpapers is up: it isn't that)
+rm -f "$log"
+systemctl --user restart --no-block framework-dots-safe.service
