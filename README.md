@@ -69,7 +69,7 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 ## Features
 
 - **Everything in dots:** icons, pointer, title bars, bar, dock, app launcher and desktop boards, in dark or light and any accent colour
-- **Wallpapers that move:** drawn in dots, or your own videos, web pages and Wallpaper Engine ones. Many follow your music
+- **Wallpapers that move:** drawn in dots, or your own pictures, videos, web pages and Wallpaper Engine ones. Many follow your music
 - **Dot Search:** Alt+Space finds apps, files, settings and more
 - **Windows made of dots:** they form, dissolve and pour into the dock
 - **Dictation:** talk anywhere and it's typed for you, on your own computer
@@ -80,7 +80,7 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 
 ## Live wallpapers
 
-Besides Dotware's own moving dots, your wallpaper can be a **video** (or a moving GIF or WebP), a **web page** or a **Wallpaper Engine scene**. Choose one in
+Besides Dotware's own moving dots, your wallpaper can be a **picture**, a **video** (or a moving GIF or WebP), a **web page** or a **Wallpaper Engine scene**. Choose one in
 **Dot Settings** → **Wallpaper**, or drop a file onto that window.
 
 <img src="preview/wallpapers.webp" width="100%" alt="Four desktops: a pixel city, red waves, a purple sunset, and the same sunset drawn in dots, each with the bar and boards in a matching colour">
@@ -98,6 +98,7 @@ From the Steam Workshop: <a href="https://steamcommunity.com/sharedfiles/filedet
 <tr><td colspan="2" align="center" valign="top"><img src="preview/wallpaper-settings.webp" width="100%" alt="The Wallpaper page in Dot Settings, showing a scene called Singularity, with shuffle and favourites below it"><br><sub>Wallpaper in Dot Settings (scene: <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3644403720">Singularity</a>)</sub></td></tr>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/search-start.webp" width="100%" alt="Dot Search before you type"><br><sub>Dot Search before you type</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/swirl.webp" width="100%" alt="Swirl wallpaper"><br><sub>Swirl wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/dunes.webp" width="100%" alt="Dunes wallpaper"><br><sub>Dunes wallpaper</sub></td></tr>
+<tr><td width="50%" align="center" valign="top"><img src="preview/rain.webp" width="100%" alt="Rain wallpaper"><br><sub>Rain wallpaper</sub></td><td width="50%" align="center" valign="top"><img src="preview/waves.webp" width="100%" alt="Ocean waves wallpaper"><br><sub>Ocean waves wallpaper</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/windows.webp" width="100%" alt="Title bars, fastfetch, visualiser and btop"><br><sub>Title bars, fastfetch, visualiser and btop</sub></td><td width="50%" align="center" valign="top"><img src="preview/looks.webp" width="100%" alt="Looks in Dot Settings"><br><sub>Looks in Dot Settings</sub></td></tr>
 <tr><td colspan="2" align="center" valign="top"><img src="preview/boards-more.webp" width="100%" alt="Calendar and notes boards"><br><sub>Calendar and notes boards</sub></td></tr>
 <tr><td width="50%" align="center" valign="top"><img src="preview/boards-new.webp" width="100%" alt="System and countdown boards"><br><sub>System and countdown boards</sub></td><td width="50%" align="center" valign="top"><img src="preview/weather.webp" width="100%" alt="Weather and calendar"><br><sub>Weather and calendar</sub></td></tr>
@@ -131,9 +132,9 @@ Click a line to open it. Tips for every part are in the [guide](docs/USAGE.md).
   usage
 - **Dock and launcher:** a floating dotted dock and a full-screen app launcher
 - **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser
-- **Moving wallpaper:** a black hole, swirl, dunes, jet, Game of Life or the weather. Most move with your music, with the song's lyrics
+- **Moving wallpaper:** a black hole, swirl, dunes, jet, Game of Life, rain, a starfield or ocean waves, with your weather if you like. Most move with your music, with the song's lyrics
   in time
-- **[Live wallpapers](#live-wallpapers):** your own videos and web pages, and your Wallpaper Engine ones, scenes included
+- **[Live wallpapers](#live-wallpapers):** your own pictures, videos and web pages, and your Wallpaper Engine ones, scenes included
 - **Windows:** they form from dots, dissolve, and pour into the dock, with an optional [glow](docs/USAGE.md#window-glow) around the one
   you're using
 - **[Dot Search](docs/USAGE.md#dot-search):** apps, files and what's inside them, settings, bookmarks, maths, timers and more, with a
@@ -151,7 +152,8 @@ Click a line to open it. Tips for every part are in the [guide](docs/USAGE.md).
 <details>
 <summary><b>More about live wallpapers</b></summary>
 
-- **As it is or in dots:** any of them can be redrawn in dots, in your accent colour or its own
+- **As it is or in dots:** any of them can be redrawn in dots, in your accent colour or its own. A picture in dots can ripple, or move with your music
+- **Follow the day:** the dots get warmer at dawn and dusk, and dimmer and cooler at night, if you switch it on
 - **Your way:** contrast, saturation, warmth and blur, which part of a video plays, and the same loudness for all of them
 - **Wallpaper Engine:** the ones you've downloaded are listed for you. Those made for it follow your mouse and your music, and most of
   their own settings work too
