@@ -6,7 +6,7 @@ still compiles, without any error, and quietly drops whatever it's missing.
 
 | Source | Ships as | Targets |
 | --- | --- | --- |
-| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `rain.frag`, `stars.frag`, `waves.frag`, `film.frag`, `alive.frag`, `colour.frag`, `soften.frag`, `turn.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.frag.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
+| `wallpaper/field.frag`, `swirl.frag`, `disc.frag`, `dunes.frag`, `jet.frag`, `life.frag`, `rain.frag`, `stars.frag`, `waves.frag`, `houses.frag`, `film.frag`, `alive.frag`, `colour.frag`, `soften.frag`, `turn.frag` | `wallpapers/plugin/framework.dots.wallpaper/contents/shaders/*.frag.qsb` | `--glsl "300 es,330" --hlsl 50 --msl 12` |
 | `wallpaper/dots.frag` | same folder | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
 | `glow/glow.frag`, `glow/glow.vert` | `kwin-scripts/framework_dots_glow/contents/ui/shaders/` | `--glsl "100 es,120,150,300 es,330"` (KWin needs the vertex shader too) |
 | `lyrics/*.frag` | `plasmoids/local.dotlyrics/contents/ui/` | `--glsl "100 es,120,150" --hlsl 50 --msl 12` |
@@ -17,3 +17,17 @@ still compiles, without any error, and quietly drops whatever it's missing.
 Example: `qsb --glsl "300 es,330" --hlsl 50 --msl 12 -o wallpapers/plugin/framework.dots.wallpaper/contents/shaders/field.frag.qsb sources/wallpaper/field.frag`
 
 `alive.frag` draws the same dots as `film.frag`, moving: a change to how the dots look goes into both.
+
+## Scenes
+
+`houses.frag` is the first pattern that shows a place, and how the next ones (a riverside, a camp, a reef) can be made:
+
+1. One shader, no picture made beforehand. Each dot asks what it's part of: which house, which window, where in it. That runs once per
+   dot, not per pixel, so it costs little beside `dots.frag`, and there's nothing to redraw when a screen changes or wakes up.
+2. Paint in order, later over earlier, with `box()`, `sprite()` and `halo()` on `v`, as you would on paper. Set `at` to the dot, or to
+   where it is inside a thing, first. Small figures are bits in a number, one a dot.
+3. Say how lit things are as 0 unlit, 1 accent, 2 nearly white; the last lines of `main` turn that into what `dots.frag` expects.
+4. Find things by dividing (`floor(x / wide)`), not by looping over them. Sizes are in dots; bigger screens get more, never stretched.
+5. Chance comes from `four()`, by the thing's place, so it stays the same from frame to frame. Anything that repeats uses `wave()`.
+6. The hour comes in as `sunUp`, `sunTurn`, `homes` and `tonight` (`Day.qml`, or a fixed evening for **Always night**).
+7. In `Dots.qml`: its name in `pattern`, its `density`, `trail` and `size`, and ten frames a second (`rate`), which is the real saving.

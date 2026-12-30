@@ -32,6 +32,14 @@ Canvas {
             for (var w = 3; w >= 0; w--) { var under = y - [-0.1, 0.1, 0.4, 0.8][w] + 0.05 * (w + 1) * Math.sin(x * (4.5 - w * 0.7) + w * 2.1); if (under >= 0) return Math.max(0.15, 1 - under * 6) }
             return 0.15
         }
+        if (pattern === "houses") {
+            var second = x > 0.12, X = second ? x - 0.24 : x + 1.62, Y = y - (second ? -0.5 : -0.2)       // two houses, with a gap and the moon between
+            if (Y < 0 || X < 0) return Math.hypot(x + 0.15, y + 0.68) < 0.17 ? 0.8 : Y < 0 && hash > 0.96 ? 0.5 : 0
+            if (!second && x > -0.1) return 0
+            if (Y < 0.09) return 0.45
+            var u = X % 0.52, w = (Y - 0.09) % 0.56, one = Math.floor(X / 0.52) + 3 * Math.floor((Y - 0.09) / 0.56) + (second ? 7 : 0)
+            return u > 0.12 && u < 0.45 && w > 0.12 && w < 0.46 ? [1, 0.75, 0.12, 0.9, 0.6][one % 5] : 0.16
+        }
         // the black hole, seen from the side; "dive" ends in its disc, seen from above
         var d = pattern === "dive" ? r : Math.hypot(x, (y - x * 0.18) * 2.4)
         if (r < 0.3) return pattern === "dive" || y < 0.12 ? 0 : 0.8

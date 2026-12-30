@@ -1810,7 +1810,7 @@ QQC2.ApplicationWindow {
                             shown: app.loaded && app.hit("wallpaper preview change favourite next settings " + (app.s["wp.Title"] || ""))
                             readonly property bool live: shown
                             readonly property string file: app.film ? app.s["wp.Preview"] || "" : ""
-                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life", rain: "Rain", stars: "Starfield", waves: "Ocean waves" })
+                            readonly property var patterns: ({ blackhole: "Black hole", swirl: "Swirl", dunes: "Dunes", dive: "Black hole → Disc", jet: "Jet", life: "Life", rain: "Rain", stars: "Starfield", waves: "Ocean waves", houses: "Old brick houses" })
                             readonly property int cost: app.webPage ? Number(app.s["wp.WebCost"] || -1) : -1
                             spacing: 8
                             GridLayout {
@@ -2007,11 +2007,20 @@ QQC2.ApplicationWindow {
                                 shown: app.s.wallpaper === "dots"; name: "Pattern"
                                 QQC2.ComboBox {
                                     id: pat
-                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves"]
-                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life", "Rain", "Starfield", "Ocean waves"]; implicitWidth: 220
+                                    readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses"]
+                                    model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life", "Rain", "Starfield", "Ocean waves", "Old brick houses"]; implicitWidth: 220
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.Pattern"] || "blackhole"))
                                     enabled: app.busy === 0
                                     onActivated: i => app.set("wp.Pattern", values[i])
+                                }
+                            }
+                            Setting {
+                                shown: app.s.wallpaper === "dots" && app.s["wp.Pattern"] === "houses"; name: "Time of day"; also: "houses night dusk sunset windows"
+                                about: "As it is outside: the windows light up at dusk and go dark late in the evening, by the sun at Night Light's place or your clock's city. Without either, the day is from 7:00 to 19:00."
+                                Choice {
+                                    names: ["As it is outside", "Always night"]; current: Math.max(0, ["day", "night"].indexOf(app.s["wp.SceneTime"]))
+                                    enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.SceneTime", ["day", "night"][i])
                                 }
                             }
                             Setting {

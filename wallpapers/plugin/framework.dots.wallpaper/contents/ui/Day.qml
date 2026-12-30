@@ -3,13 +3,17 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
 import "Day.js" as Sun
 
-// Follow the day: how much of dawn or dusk, and of night, the dots should show now. Looked at once a minute, only while there
+// The day outside: how much of dawn or dusk, and of night, the dots should show now (Follow the day), and for the patterns with a sky
+// where the sun is and how many windows are lit. Looked at once a minute, only while there
 // are dots to see, and straight away when they come back.
 Item {
     id: day
     property bool playing: false
     property real glow: 0
     property real night: 0
+    property real up: 0                  // see sun() in Day.js
+    property real turn: 0
+    property real homes: 0
     property var place: null             // not read yet
     property double read: 0
     property double skew: 0
@@ -17,13 +21,16 @@ Item {
     property bool big: false
     Behavior on glow { enabled: day.big; NumberAnimation { duration: 2000; easing.type: Easing.InOutSine } }
     Behavior on night { enabled: day.big; NumberAnimation { duration: 2000; easing.type: Easing.InOutSine } }
+    Behavior on up { enabled: day.big; NumberAnimation { duration: 2000; easing.type: Easing.InOutSine } }
+    Behavior on homes { enabled: day.big; NumberAnimation { duration: 2000; easing.type: Easing.InOutSine } }
     function look(jump) {
-        if (!place) return
-        if (place.rise !== undefined) Date.timeZoneUpdated()         // you may have travelled; the sun itself doesn't care
+        var there = place || { rise: 7, set: 19 }                    // a guess, for the moment it takes to read
+        if (there.rise !== undefined) Date.timeZoneUpdated()         // you may have travelled; the sun itself doesn't care
         var ms = Date.now() + skew, d = new Date(ms)
-        var l = Sun.light(place.rise !== undefined ? Sun.fixed(d.getHours() + d.getMinutes() / 60, place.rise, place.set) : Sun.sun(ms, place.lat, place.lon))
+        var hour = d.getHours() + d.getMinutes() / 60, s = there.rise !== undefined ? Sun.fixed(hour, there.rise, there.set) : Sun.sun(ms, there.lat, there.lon), l = Sun.light(s)
         big = !jump && Kirigami.Units.longDuration > 1 && Math.abs(l.glow - glow) + Math.abs(l.night - night) > 0.15
-        glow = l.glow; night = l.night
+        if (place) { glow = l.glow; night = l.night }
+        up = s.up; turn = s.turn; homes = Sun.homes(s.up, hour)
     }
     function ask() {
         var n = Date.now()
