@@ -148,7 +148,8 @@ Optional (tick it on the installer's page). A band of dots hugs the window you'r
   a window, they ride out on its edge.
 - Drag or resize a window and the bees break loose and chase it, then settle back round it when you let go. To keep them on the
   edge while you resize, set **While resizing** to **Stay** (Dot Settings → Windows).
-- Swipe to another desktop and they follow your fingers to the window waiting there.
+- Swipe to another desktop and they follow your fingers to the window waiting there. If that desktop is empty, they fly off to the sides, and
+  come back in when you return.
 - During a focus round it fills up like a progress ring, and bursts when time's up.
 - Dots fly to new notifications, and to windows that need your attention.
 - It blinks red when the battery is low.

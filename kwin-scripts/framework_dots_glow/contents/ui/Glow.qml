@@ -355,14 +355,17 @@ Item {
     }
 
     // ---- switching desktops ----
-    // The window the glow was on stays behind: let go of it at once (an empty desktop gets no glow), and the next
-    // window comes in with the screen swarm below instead of just fading in.
+    // The window the glow was on stays behind: let go of it at once, and the next window comes in with the screen swarm
+    // below instead of just fading in. On an empty desktop the dots fly off to the sides, as when a window is closed.
     property double deskAt: 0
     function deskSwitch() {
         deskAt = Date.now()
-        if (swiping) { if (win && !win.deleted && !onDesk(win)) letGo.restart() }      // the bees wait for the new window
+        var gone = win && !win.deleted && !onDesk(win)
+        if (swiping && gone && deskEmpty()) { swiping = false; swipeDone.stop(); letGo.stop(); win = null }
+        else if (swiping) { if (gone) letGo.restart() }      // the bees wait for the new window
         else if (win && !win.deleted && !onDesk(win)) { letGo.stop(); win = null }
     }
+    function deskEmpty() { return !Workspace.stackingOrder.some(function(w) { return !w.deleted && usable(w) && onDesk(w) }) }
     readonly property real screenFlight: 1.1
     // the outline of the screen a rectangle is on, just out of sight
     function sides(b) {
@@ -445,8 +448,8 @@ Item {
         var was = shown
         shown = !big && !dragging
         if (big) {
-            // (at once for a game or a video, and when you switch desktops: the next one's window brings its own swarm)
-            var atOnce = !!win && win.fullScreen || justSwitched()
+            // (at once for a game or a video, and when you switch to a desktop with windows: the next one brings its own swarm)
+            var atOnce = !!win && win.fullScreen || justSwitched() && !(!win && deskEmpty())
             if (win && !win.minimized && fills(win)) filled = win          // (asked again: `big` can be a moment behind)
             else if (win && win.minimized) filled = null
             if (!atOnce && (was || spread > 0)) { leave(); return }

@@ -1,4 +1,5 @@
 [
+  {"version": "3.3", "fixes": "Switch to an empty desktop and the window glow's dots fly off to the sides of the screen, instead of just vanishing."},
   { "version": "3.2", "pages": [
     { "title": "New in 3.2: pictures", "text": "Your own photos and art, right beside your videos.", "items": [
       ["My picture", "Any photo or drawing works as the wallpaper, as it is or drawn in dots, with the same colour settings as videos.", "Wallpaper"],
