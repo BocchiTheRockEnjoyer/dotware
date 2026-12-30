@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Window
 
-// My video, or a web page: as it is or redrawn as dots (sources/wallpaper/film.frag)
+// My video, or a web page: as it is or redrawn as dots (sources/wallpaper/film.frag) or letters (letters.frag)
 Item {
     id: v
     property bool web: false             // a web page (Web.qml), not a video (FadePlayer.qml)
@@ -45,6 +45,7 @@ Item {
     property string fit: "fill"          // fill (cropped), fit (all of it, bars around), stretch
     property string keep: "middle"       // filling: the part that's kept (middle, top, bottom, left, right)
     property bool dotted: false
+    property bool letters: false         // dotted, with letters in place of the dots (Letters.qml)
     property bool own: false             // the dots take the video's own colours, not the accent
     property color accent: "#f3531a"
     property color hotColor: "#ff8f57"
@@ -60,8 +61,10 @@ Item {
     Behavior on warmth { NumberAnimation { duration: 250 } }
     Behavior on blur { NumberAnimation { duration: 250 } }
     readonly property real soft: 0.02 * blur      // the blur's sigma, of the screen's height
-    property int across: 224             // dots across the screen
+    property int across: 224             // dots across the screen, or letters
     readonly property real pitch: Math.max(3, Math.round(width * dpr / across))      // pixels per dot
+    // a letter's: a whole number, and never too small to read as one
+    readonly property size cell: { var w = Math.max(6, Math.round(width * dpr / across)); return letters ? Qt.size(w, Math.round(w * 1.75)) : Qt.size(pitch, pitch) }
     property bool quiet: false           // lyrics are showing: a little darker, so they read clearly
     readonly property real dpr: Screen.devicePixelRatio || 1
 
@@ -105,20 +108,21 @@ Item {
             item.film = film
         }
     }
-    // four by four samples a dot, averaged on the graphics card (the third mipmap)
+    // four by four samples a dot or letter, averaged on the graphics card (the third mipmap)
     ShaderEffectSource {
         id: small
         sourceItem: v.dotted ? film : null
         hideSource: v.dotted; live: true; visible: false; mipmap: true; smooth: true
-        textureSize: Qt.size(Math.ceil(v.width * v.dpr / v.pitch) * 4, Math.ceil(v.height * v.dpr / v.pitch) * 4)
+        textureSize: Qt.size(Math.ceil(v.width * v.dpr / v.cell.width) * 4, Math.ceil(v.height * v.dpr / v.cell.height) * 4)
     }
     ShaderEffect {
         id: dots
         anchors.fill: parent
-        visible: v.dotted && !alive_.item
+        visible: v.dotted && !v.letters && !alive_.item
         property var film: small
         property size res: Qt.size(width * v.dpr, height * v.dpr)
         property real pitch: v.pitch
+        readonly property size cell: v.cell
         property real gain: 2.6 * v.gain
         property real own: v.own ? 1 : 0
         property real lightness: v.lightness
@@ -132,11 +136,18 @@ Item {
         fragmentShader: Qt.resolvedUrl("../shaders/film.frag.qsb")
     }
     Loader {
+        id: letters_
+        anchors.fill: parent
+        active: v.dotted && v.letters; visible: !alive_.item
+        Component.onCompleted: setSource("Letters.qml", { look: dots })
+    }
+    Loader {
         id: alive_
         anchors.fill: parent
         active: v.alive
         Component.onCompleted: setSource("Alive.qml", { look: dots })
         onLoaded: {
+            item.shapes = Qt.binding(() => letters_.item ? letters_.item.shapes : null)
             item.kind = Qt.binding(() => v.move); item.playing = Qt.binding(() => v.playing)
             item.fps = Qt.binding(() => v.moveFps); item.speed = Qt.binding(() => v.rate)
             item.heard = Qt.binding(() => v.heard); item.level = Qt.binding(() => v.loud); item.bass = Qt.binding(() => v.bass)

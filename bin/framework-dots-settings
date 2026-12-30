@@ -50,8 +50,8 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.VideoFrom wp.VideoTo (milliseconds: the part of a video that plays; 0: from the very start, to the very end)
       wp.Contrast (50-150)  wp.Saturation (0-200)  wp.Warmth (-100 to 100: cooler to warmer)  wp.Blur (0-100): videos, pages and scenes
       wp.VideoFit (fill|fit|stretch)  wp.VideoKeep (middle|top|bottom|left|right: the part kept when filling)
-      wp.Video (a video file: shows it)  wp.VideoLook (plain|dots)  wp.VideoColour (accent|own)  wp.VideoDots (low|normal|high|highest)  wp.VideoSound wp.VideoPauseBattery (on|off)
-      wp.VideoMove (still|ripple|music: how a still picture in dots moves; music also needs wp.HearMusic)
+      wp.Video (a video file: shows it)  wp.VideoLook (plain|dots|letters)  wp.VideoColour (accent|own)  wp.VideoDots (low|normal|high|highest)  wp.VideoSound wp.VideoPauseBattery (on|off)
+      wp.VideoMove (still|ripple|music: how a still picture in dots or letters moves; music also needs wp.HearMusic)
       wp.Web (a web page's .html: shows it)  wp.WebOnline (on|off: let it use the internet; "on FILE" only if that page is still up)  wp.WebSound wp.WebPauseBattery (on|off)  wp.WebFps (10-60)
       wp.WebSlowBattery (on|off: at most 15 frames a second if it plays on battery)
       wp.WebSong (on|off: tells web pages and scenes which song is playing; never a page that may go online)
@@ -791,7 +791,7 @@ def is_still(path):
 
 def drawn_once(w):
     """a still picture shows on that screen and doesn't move: there's nothing to pause (main.qml: calm)"""
-    return w.get("wallpaper") == "video" and is_still(w.get("wp.Video") or "") and not (w.get("wp.VideoLook") == "dots" and w.get("wp.VideoMove", "still") != "still")
+    return w.get("wallpaper") == "video" and is_still(w.get("wp.Video") or "") and not (w.get("wp.VideoLook") in ("dots", "letters") and w.get("wp.VideoMove", "still") != "still")
 
 def still_check(path):
     """a still picture: by its first bytes, so that a file with the wrong name is told apart. Qt reads the rest"""
@@ -2144,7 +2144,7 @@ KEYS = {
     "wp.WebOnline": wall_online,
     **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "SoundYields", "VideoLevel", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "FollowDay", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong", "Smooth")},
     "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
-    "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots")),
+    "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots", "letters")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
     "wp.VideoDots": lambda v: wall_set("VideoDots", pick(v, "low", "normal", "high", "highest")),
     "wp.SmoothLook": lambda v: wall_set("SmoothLook", pick(v, "dots", "wipe", "spiral", "honeycomb", "surprise")),
@@ -2813,7 +2813,7 @@ UNDO, BACKUP_VERSION, BACKUP_MAX = STATE + "/backup-before.json", 1, 2 * 1024 * 
 NOT_MOVED = ("charge", "speakers", "touchpad.click", "touchpad.haptic", "power", "hz60", "size", "city", "dict.fan", "dict.cool",
              "wp.Video", "wp.Web", "wp.Scene", "wp.WebOnline", "shuffle.list", "wallpaper.battery", "wallpaper.monitor")
 LAST = ("wallpaper", "wallpaper.modes", "shuffle")       # loaded in their own way, after the rest
-PER_OK = {"VideoLook": ("plain", "dots"), "VideoColour": ("accent", "own"), "VideoDots": ("low", "normal", "high", "highest"), "VideoMove": ("still", "ripple", "music"),
+PER_OK = {"VideoLook": ("plain", "dots", "letters"), "VideoColour": ("accent", "own"), "VideoDots": ("low", "normal", "high", "highest"), "VideoMove": ("still", "ripple", "music"),
           "VideoFit": ("fill", "fit", "stretch"), "VideoKeep": ("middle", "top", "bottom", "left", "right"),
           "Brightness": range(40, 251), "Speed": range(25, 201), "Volume": range(0, 101), "VideoFrom": range(10**8), "VideoTo": range(10**8), "WebFps": range(10, 61),
           "Contrast": range(50, 151), "Saturation": range(0, 201), "Warmth": range(-100, 101), "Blur": range(0, 101),

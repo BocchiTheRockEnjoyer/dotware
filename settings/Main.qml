@@ -328,7 +328,9 @@ QQC2.ApplicationWindow {
     readonly property bool webPage: s.wallpaper === "web" || scene        // (a scene is played by a web page, and has the same settings)
     readonly property var filmKeys: ({ video: "wp.Video", web: "wp.Web", scene: "wp.Scene" })
     readonly property bool still: s.wallpaper === "video" && s["wp.Still"] === "on"      // a still picture: nothing plays
-    readonly property string moves: still && s["wp.VideoLook"] === "dots" ? s["wp.VideoMove"] || "still" : ""      // unless its dots move
+    readonly property bool lettered: s["wp.VideoLook"] === "letters"
+    readonly property bool drawn: lettered || s["wp.VideoLook"] === "dots"
+    readonly property string moves: still && drawn ? s["wp.VideoMove"] || "still" : ""      // unless its dots move
     readonly property bool alive: moves === "ripple" || moves === "music"
     readonly property bool moving: still || s.wallpaper === "video" && /\.(gif|webp)$/i.test(s["wp.Video"] || "")      // a picture: no sound, no parts
     readonly property string filmName: scene ? "scene" : webPage ? "page" : moving ? "picture" : "video"
@@ -2063,15 +2065,15 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                shown: app.film; name: "Look"; about: "Drawn in dots, it matches the rest of the theme."
+                                shown: app.film; name: "Look"; also: "ascii text typed characters"; about: "Drawn in dots, it matches the rest of the theme. In letters, it's typed in characters from light to dense."
                                 Choice {
-                                    names: ["As it is", "Drawn in dots"]; current: Math.max(0, ["plain", "dots"].indexOf(app.s["wp.VideoLook"]))
+                                    names: ["As it is", "In dots", "In letters"]; current: Math.max(0, ["plain", "dots", "letters"].indexOf(app.s["wp.VideoLook"]))
                                     enabled: app.busy === 0
-                                    onPicked: i => app.set("wp.VideoLook", ["plain", "dots"][i])
+                                    onPicked: i => app.set("wp.VideoLook", ["plain", "dots", "letters"][i])
                                 }
                             }
                             Setting {
-                                shown: app.film && app.s["wp.VideoLook"] === "dots"; name: "Dot colours"; about: "The wallpaper's: every dot takes the colour of the picture where it sits."
+                                shown: app.film && app.drawn; name: app.lettered ? "Letter colours" : "Dot colours"; about: "The wallpaper's: every " + (app.lettered ? "letter" : "dot") + " takes the colour of the picture where it sits."
                                 Choice {
                                     names: ["Your accent", "The wallpaper's"]; current: Math.max(0, ["accent", "own"].indexOf(app.s["wp.VideoColour"]))
                                     enabled: app.busy === 0
@@ -2079,7 +2081,7 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                shown: app.film && app.s["wp.VideoLook"] === "dots"; name: "Dot density"; about: "More dots are smaller and show more detail."
+                                shown: app.film && app.drawn; name: app.lettered ? "Letter density" : "Dot density"; about: "More " + (app.lettered ? "letters" : "dots") + " are smaller and show more detail."
                                 Choice {
                                     readonly property var values: ["low", "normal", "high", "highest"]
                                     names: ["Low", "Normal", "High", "Highest"]; current: values.indexOf(app.s["wp.VideoDots"] || "normal")
@@ -2089,7 +2091,7 @@ QQC2.ApplicationWindow {
                             }
                             Setting {
                                 shown: app.moves !== ""; name: "Movement"; also: "living picture animate waves ripple music beat"
-                                about: "<b>Ripple</b>: slow waves pass through the dots. <b>With the music</b>: they swell with it, a ring spreads on the beat, and without music they rest."
+                                about: "<b>Ripple</b>: slow waves pass through the " + (app.lettered ? "letters" : "dots") + ". <b>With the music</b>: they swell with it, a ring spreads on the beat, and without music they rest."
                                 warn: app.moves === "music" && !app.on("wp.HearMusic") ? "Move with the beat is off, under Sound and music, so it stays still." : ""
                                 Choice {
                                     readonly property var values: ["still", "ripple", "music"]
@@ -2139,7 +2141,7 @@ QQC2.ApplicationWindow {
                             }
                             Setting { shown: app.s.wallpaper === "dots"; name: "Weather (beta)"; about: (app.s["wp.Pattern"] === "rain" ? "Heavier rain when it rains where you are." : "Rain and snow where you are.") + " Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
                             Setting {
-                                shown: app.s["wp.FollowDay"] !== undefined && (app.s.wallpaper === "dots" || app.film && app.s["wp.VideoLook"] === "dots" && app.s["wp.VideoColour"] !== "own")
+                                shown: app.s["wp.FollowDay"] !== undefined && (app.s.wallpaper === "dots" || app.film && app.drawn && app.s["wp.VideoColour"] !== "own")
                                 name: "Follow the day"; also: "sunrise sunset dawn dusk night time sun"
                                 about: "The dots turn warmer and softer at dawn and dusk, and dimmer and cooler at night. The sun is worked out here, for Night Light's place or your clock's city; without either, the day is from 7:00 to 19:00."
                                 Toggle { key: "wp.FollowDay" }
@@ -2160,8 +2162,8 @@ QQC2.ApplicationWindow {
                             id: tints
                             title: "Colour"; fold: true
                             shown: app.film && app.s["wp.Contrast"] !== undefined
-                            // saturation and warmth don't show in dots of your accent
-                            readonly property bool hues: app.s["wp.VideoLook"] !== "dots" || app.s["wp.VideoColour"] === "own"
+                            // saturation and warmth don't show in dots or letters of your accent
+                            readonly property bool hues: !app.drawn || app.s["wp.VideoColour"] === "own"
                             readonly property var knobs: [["Contrast", "wp.Contrast", 50, 150, 100, "%", true], ["Saturation", "wp.Saturation", 0, 200, 100, "%", hues],
                                                          ["Warmth", "wp.Warmth", -100, 100, 0, "", hues], ["Blur", "wp.Blur", 0, 100, 0, "%", true]]
                             readonly property var changed: knobs.filter(r => app.s[r[1]] !== undefined && Number(app.s[r[1]]) !== r[4])

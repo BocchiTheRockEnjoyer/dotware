@@ -1,7 +1,7 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 
-// A still picture in dots that moves (sources/wallpaper/alive.frag): waves pass through it, or the music does. Only the dots
+// A still picture in dots or letters that moves (sources/wallpaper/alive.frag, letters.frag): waves pass through it, or the music does. Only the dots
 // are drawn again: the small picture they're made from (Video.qml) stays as it is.
 ShaderEffect {
     id: root
@@ -57,6 +57,8 @@ ShaderEffect {
     property var film: look.film
     property size res: look.res
     property real pitch: look.pitch
+    property size cell: look.cell
+    property var shapes: null            // the letters' (Letters.qml), or it's in dots
     property real gain: look.gain
     property real own: look.own
     property real lightness: look.lightness
@@ -67,5 +69,5 @@ ShaderEffect {
     property real saturation: look.saturation
     property real warmth: look.warmth
     property real soft: look.soft
-    fragmentShader: Qt.resolvedUrl("../shaders/alive.frag.qsb")
+    fragmentShader: Qt.resolvedUrl(shapes ? "../shaders/letters.frag.qsb" : "../shaders/alive.frag.qsb")
 }

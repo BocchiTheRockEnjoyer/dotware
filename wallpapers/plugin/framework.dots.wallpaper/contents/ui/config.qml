@@ -71,7 +71,9 @@ Kirigami.FormLayout {
     property alias cfg_WebSlowBattery: webSlow.checked; property bool cfg_WebSlowBatteryDefault
     property alias cfg_WebFps: webFps.value; property int cfg_WebFpsDefault
     readonly property bool film: showVideo.checked || paged
-    readonly property bool living: showVideo.checked && cfg_VideoLook === "dots" && /\.(gif|webp|png|jpe?g|bmp|avif|jxl)$/i.test(video.text)
+    readonly property bool lettered: cfg_VideoLook === "letters"
+    readonly property bool drawn: lettered || cfg_VideoLook === "dots"
+    readonly property bool living: showVideo.checked && drawn && /\.(gif|webp|png|jpe?g|bmp|avif|jxl)$/i.test(video.text)
     readonly property bool paged: showWeb.checked || showScene.checked
     property alias cfg_ShowScene: showScene.checked; property bool cfg_ShowSceneDefault
     property alias cfg_Scene: scene.text; property string cfg_SceneDefault
@@ -119,19 +121,19 @@ Kirigami.FormLayout {
     QQC2.ComboBox {
         visible: page.film
         textRole: "text"; valueRole: "value"
-        model: [{ text: "As it is", value: "plain" }, { text: "Drawn in dots", value: "dots" }]
+        model: [{ text: "As it is", value: "plain" }, { text: "Drawn in dots", value: "dots" }, { text: "Drawn in letters", value: "letters" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoLook))
         onActivated: page.cfg_VideoLook = currentValue
     }
     QQC2.ComboBox {
-        visible: page.film && page.cfg_VideoLook === "dots"
+        visible: page.film && page.drawn
         textRole: "text"; valueRole: "value"
-        model: [{ text: "Dots in your accent colour", value: "accent" }, { text: "Dots in the video's own colours", value: "own" }]
+        model: [{ text: "In your accent colour", value: "accent" }, { text: "In the video's own colours", value: "own" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoColour))
         onActivated: page.cfg_VideoColour = currentValue
     }
     QQC2.ComboBox {
-        visible: page.film && page.cfg_VideoLook === "dots"; Kirigami.FormData.label: "Dot density:"
+        visible: page.film && page.drawn; Kirigami.FormData.label: page.lettered ? "Letter density:" : "Dot density:"
         textRole: "text"; valueRole: "value"
         model: [{ text: "Low", value: "low" }, { text: "Normal", value: "normal" }, { text: "High", value: "high" }, { text: "Highest", value: "highest" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_VideoDots))
@@ -184,7 +186,7 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: pauseGame; text: "Pause while a game is full screen" }
     QQC2.CheckBox { id: autoTall; visible: !page.film; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
     QQC2.CheckBox { id: sky; visible: !page.film; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
-    QQC2.CheckBox { id: day; visible: !page.film || page.cfg_VideoLook === "dots" && page.cfg_VideoColour !== "own"; Kirigami.FormData.label: "Day and night:"; text: "Follow the day: warmer dots at dawn and dusk, dimmer and cooler ones at night" }
+    QQC2.CheckBox { id: day; visible: !page.film || page.drawn && page.cfg_VideoColour !== "own"; Kirigami.FormData.label: "Day and night:"; text: "Follow the day: warmer dots at dawn and dusk, dimmer and cooler ones at night" }
     QQC2.CheckBox { id: hear; visible: !page.film || page.living && page.cfg_VideoMove === "music"; Kirigami.FormData.label: "Music:"; text: (page.film ? "Move with the beat (" : "Move with the beat: all but the black hole and Swirl (") + "listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: lyrics; Kirigami.FormData.label: "Lyrics:"; text: "Show the playing song's lyrics (from lrclib.net)" }
     QQC2.ComboBox {
