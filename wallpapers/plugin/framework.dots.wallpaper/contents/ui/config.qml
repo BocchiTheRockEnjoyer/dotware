@@ -71,14 +71,14 @@ Kirigami.FormLayout {
     property alias cfg_ShowScene: showScene.checked; property bool cfg_ShowSceneDefault
     property alias cfg_Scene: scene.text; property string cfg_SceneDefault
 
-    QQC2.CheckBox { id: showVideo; onToggled: if (checked) showWeb.checked = showScene.checked = false; Kirigami.FormData.label: "My video:"; text: "Show a video instead of the moving dots" }
+    QQC2.CheckBox { id: showVideo; onToggled: if (checked) showWeb.checked = showScene.checked = false; Kirigami.FormData.label: "My video or picture:"; text: "Show it instead of the moving dots" }
     RowLayout {
         visible: showVideo.checked
-        QQC2.TextField { id: video; placeholderText: "Choose a video"; Layout.preferredWidth: Kirigami.Units.gridUnit * 16 }
+        QQC2.TextField { id: video; placeholderText: "Choose a video or a picture"; Layout.preferredWidth: Kirigami.Units.gridUnit * 16 }
         QQC2.Button { icon.name: "document-open"; text: "Choose…"; onClicked: pick.open() }
         FileDialog {
             id: pick
-            nameFilters: ["Videos (*.mp4 *.m4v *.webm *.mkv *.mov *.avi *.wmv *.MP4 *.MOV)", "All files (*)"]
+            nameFilters: ["Videos and pictures (*.mp4 *.m4v *.webm *.mkv *.mov *.avi *.wmv *.gif *.webp *.png *.jpg *.jpeg *.bmp *.avif *.jxl *.MP4 *.MOV *.PNG *.JPG *.JPEG)", "All files (*)"]
             onAccepted: video.text = decodeURIComponent(String(selectedFile).replace(/^file:\/\//, ""))
         }
     }

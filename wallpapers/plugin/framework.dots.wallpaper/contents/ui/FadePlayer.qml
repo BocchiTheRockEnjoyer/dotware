@@ -29,9 +29,9 @@ Item {
     property var pending: null           // still loading
     property var current: null           // on top
     property var old: null               // under it, until the new one has faded in
-    // A video (VideoPlayer.qml) or a moving picture (AnimPlayer.qml). Made by name, so that without Qt Multimedia only videos fail
+    // A video (VideoPlayer.qml), a moving picture (AnimPlayer.qml) or a still one (StillPlayer.qml). Made by name, so that without Qt Multimedia only videos fail
     function make() {
-        var c = Qt.createComponent(/\.(gif|webp)$/i.test(String(file)) ? "AnimPlayer.qml" : "VideoPlayer.qml")
+        var c = Qt.createComponent(/\.(gif|webp)$/i.test(String(file)) ? "AnimPlayer.qml" : /\.(png|jpe?g|bmp|avif|jxl)$/i.test(String(file)) ? "StillPlayer.qml" : "VideoPlayer.qml")
         var p = c.status === Component.Ready ? c.createObject(root, { file: file, from: from, to: to, visible: false }) : null
         if (!p) { console.warn(c.errorString()); return null }
         p.anchors.fill = root

@@ -169,7 +169,7 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Jet:** for portrait screens (used automatically on any tall screen)
 - **Weather** (beta, off by default): rain and snow where you are
 
-**My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video**. Pick one of your Wallpaper Engine videos or any other video
+**My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video or picture**. Pick one of your Wallpaper Engine videos or any other video
 file, and choose whether it's shown as it is or drawn in dots, in your accent colour or its own, with four steps of dot density. Its sound is off until you turn it on, and then has its own **Volume**.
 Videos, pages and scenes you choose
 or drop yourself join that list, with a picture taken from the video (needs ffmpeg); the bin on one takes it off the list and leaves the file alone.
@@ -182,6 +182,9 @@ seconds after that stops; **Quiet while other sound plays** turns that off.
 **Fit** says what happens to a video that isn't your screen's shape: it fills the screen (and **Keep** picks the part that stays), shows all of
 it with bars around, or stretches. While a game is full screen, the wallpaper on every screen pauses, the moving dots too;
 **Pause while a game is full screen** turns that off.
+
+**My picture:** choose or drop a photo or drawing (PNG, JPEG, WebP, GIF, BMP, AVIF or JPEG XL) the same way. It can be drawn in dots, and has the same
+fit, colour settings, favourites and shuffle as a video. It's drawn once, so it uses no power afterwards. Shuffle's **When the video ends** gives it half an hour.
 
 **Moving pictures:** an animated GIF or WebP is a video here too: the same list, fit, speed, looks, favourites, shuffle and pausing. It
 has no sound and plays all of itself. It doesn't need Qt Multimedia (WebP needs `qt6-imageformats` on Arch). It takes several times as much
@@ -199,7 +202,7 @@ pages are heavy: Dot Settings shows what yours costs after a minute, and it paus
 with the scenes downloaded, and Qt WebEngine. Scenes are kept apart like web pages, and never get the internet. Most work, but some have parts
 missing, and clicks don't reach them.
 
-**Drop a file in:** drag a video, a moving GIF or WebP, a web page (.html), a Wallpaper Engine scene (scene.pkg) or a whole Wallpaper Engine folder from Dolphin
+**Drop a file in:** drag a video, a picture, a web page (.html), a Wallpaper Engine scene (scene.pkg) or a whole Wallpaper Engine folder from Dolphin
 onto Dot Settings and it becomes your wallpaper. Still pictures can't be set this way. A dropped web page doesn't get the internet unless you've
 allowed that page before. From a terminal: `framework-dots-settings drop FILE`.
 

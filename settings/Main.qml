@@ -317,7 +317,8 @@ QQC2.ApplicationWindow {
     readonly property bool scene: s.wallpaper === "scene"
     readonly property bool webPage: s.wallpaper === "web" || scene        // (a scene is played by a web page, and has the same settings)
     readonly property var filmKeys: ({ video: "wp.Video", web: "wp.Web", scene: "wp.Scene" })
-    readonly property bool moving: s.wallpaper === "video" && /\.(gif|webp)$/i.test(s["wp.Video"] || "")      // a moving picture: no sound, no parts
+    readonly property bool still: s.wallpaper === "video" && s["wp.Still"] === "on"      // a still picture: nothing plays
+    readonly property bool moving: still || s.wallpaper === "video" && /\.(gif|webp)$/i.test(s["wp.Video"] || "")      // a picture: no sound, no parts
     readonly property string filmName: scene ? "scene" : webPage ? "page" : moving ? "picture" : "video"
     readonly property bool film: s.wallpaper === "video" || webPage
     property var films: []
@@ -479,15 +480,15 @@ QQC2.ApplicationWindow {
     }
     FileDialog {
         id: filmFile
-        title: ({ web: "Choose a web page", scene: "Choose a scene (scene.pkg)" })[app.kind] || "Choose a video"
-        nameFilters: app.kind === "scene" ? ["Scenes (*.pkg scene.json)"] : app.kind === "web" ? ["Web pages (*.html *.htm)"] : ["Videos and moving pictures (*.mp4 *.m4v *.webm *.mkv *.mov *.avi *.wmv *.gif *.webp *.MP4 *.MOV *.GIF *.WEBP)", "All files (*)"]
+        title: ({ web: "Choose a web page", scene: "Choose a scene (scene.pkg)" })[app.kind] || "Choose a video or a picture"
+        nameFilters: app.kind === "scene" ? ["Scenes (*.pkg scene.json)"] : app.kind === "web" ? ["Web pages (*.html *.htm)"] : ["Videos and pictures (*.mp4 *.m4v *.webm *.mkv *.mov *.avi *.wmv *.gif *.webp *.png *.jpg *.jpeg *.bmp *.avif *.jxl *.MP4 *.MOV *.GIF *.WEBP *.PNG *.JPG *.JPEG)", "All files (*)"]
         onAccepted: app.setFilm(app.filmKeys[app.kind], decodeURIComponent(String(selectedFile).replace(/^file:\/\//, "")))
     }
     QQC2.Dialog {
         id: filmBox
         anchors.centerIn: parent; width: Math.min(app.width - 60, 780); height: app.height - 70
         modal: true; padding: 14
-        title: !app.filmsRead ? "Looking…" : app.kind === "fav" ? "Your favourites (" + app.favs.length + ")" : "Your " + ({ web: "web pages (", scene: "scenes (" }[app.kind] || "videos (") + app.films.length + ")"
+        title: !app.filmsRead ? "Looking…" : app.kind === "fav" ? "Your favourites (" + app.favs.length + ")" : "Your " + ({ web: "web pages (", scene: "scenes (" }[app.kind] || "videos and pictures (") + app.films.length + ")"
         contentItem: ColumnLayout {
             spacing: 10
             RowLayout {
@@ -1850,7 +1851,7 @@ QQC2.ApplicationWindow {
                                     }
                                     QQC2.Label {
                                         Layout.fillWidth: true; Layout.preferredWidth: 1; wrapMode: Text.Wrap; opacity: 0.65; Layout.bottomMargin: 8
-                                        text: (({ dots: "Moving dots", video: "Video", web: "Web page", scene: "Scene", picture: "Picture", other: "Something else" })[app.s.wallpaper] || "")
+                                        text: (({ dots: "Moving dots", video: app.still ? "My picture" : "Video", web: "Web page", scene: "Scene", picture: "Picture", other: "Something else" })[app.s.wallpaper] || "")
                                               + (app.screensNow.length < 2 ? "" : app.wallScreen >= 0 ? ", on this screen" : app.s["screens.differ"] === "on" ? ", on " + app.screensNow[0].name + " (they differ)" : ", on every screen")
                                     }
                                     Flow {
@@ -1918,11 +1919,11 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                name: "Kind of wallpaper"; also: "wallpaper moving dots video web page scene black hole picture"
+                                name: "Kind of wallpaper"; also: "wallpaper moving dots video web page scene black hole picture photo image my own"
                                 warn: app.s.wallpaper === "other" ? "Something else is on the desktop now." : ""
                                 QQC2.ComboBox {
                                     readonly property var values: ["dots", "video", "web", "scene", "picture"]
-                                    model: ["Moving dots", "My video", "Web page", "Scene", "Black hole picture"]; implicitWidth: 220
+                                    model: ["Moving dots", "My video or picture", "Web page", "Scene", "Black hole picture"]; implicitWidth: 220
                                     currentIndex: values.indexOf(app.s.wallpaper)
                                     displayText: currentIndex < 0 ? "Choose…" : currentText
                                     enabled: app.busy === 0
@@ -2037,7 +2038,7 @@ QQC2.ApplicationWindow {
                                 }
                             }
                             Setting {
-                                shown: app.film && !app.webPage; name: "Fit"; about: "For a video that isn't your screen's shape: fill the screen, show all of it, or stretch."
+                                shown: app.film && !app.webPage; name: "Fit"; about: "For a " + app.filmName + " that isn't your screen's shape: fill the screen, show all of it, or stretch."
                                 Choice {
                                     names: ["Fill", "Show all", "Stretch"]; current: Math.max(0, ["fill", "fit", "stretch"].indexOf(app.s["wp.VideoFit"]))
                                     enabled: app.busy === 0
@@ -2060,7 +2061,7 @@ QQC2.ApplicationWindow {
                                 DotButton { label: "Choose"; Accessible.name: "Choose the part to play"; enabled: app.busy === 0; onClicked: partBox.start() }
                             }
                             Setting {
-                                shown: !app.webPage; name: "Speed"; info: Math.round(sp.value) + "%"
+                                shown: !app.webPage && !app.still; name: "Speed"; info: Math.round(sp.value) + "%"
                                 QQC2.Slider {
                                     id: sp; from: 25; to: 200; stepSize: 5; implicitWidth: 220
                                     value: Number(app.s["wp.Speed"] || 100); enabled: app.busy === 0
@@ -2145,7 +2146,7 @@ QQC2.ApplicationWindow {
                         }
                         Section {
                             title: "Battery and games"; fold: true
-                            shown: app.s.wallpaper === "dots" || app.film
+                            shown: app.s.wallpaper === "dots" || app.film && !app.still
                             now: app.s.wallpaper === "dots" ? (app.s["wp.Fps"] || 20) + " frames" + (app.on("wp.PauseBattery") ? ", pauses on battery" : "")
                                : !app.webPage ? (app.on("wp.VideoPauseBattery") ? "Pauses on battery" : "Plays on battery")
                                : (app.s["wp.WebFps"] || 30) + " frames" + (app.on("wp.WebPauseBattery") ? ", pauses on battery" : app.on("wp.WebSlowBattery") ? ", 15 on battery" : "")

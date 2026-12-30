@@ -1,4 +1,7 @@
 [
+  { "version": "3.2", "pages": [
+    { "title": "New in 3.2: pictures", "text": "Your own photos and art, right beside your videos.", "items": [
+      ["My picture", "Any photo or drawing works as the wallpaper, as it is or drawn in dots, with the same colour settings as videos.", "Wallpaper"]] }] },
   { "version": "3.1", "pages": [
     { "title": "New in 3.1: wallpapers", "text": "More to do with videos, and new things that can move.", "items": [
       ["Moving GIFs and WebPs", "They work as wallpapers now, just like videos.", "Wallpaper"],

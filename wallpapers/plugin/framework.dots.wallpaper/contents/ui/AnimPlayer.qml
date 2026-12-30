@@ -22,13 +22,14 @@ Item {
     // (some damaged files count as loaded, with nothing in them)
     readonly property bool failed: picture.status === AnimatedImage.Error || picture.status === AnimatedImage.Ready && picture.implicitWidth <= 0
     signal ending()                      // its last frame is up (for shuffle)
+    readonly property bool endless: picture.status === AnimatedImage.Ready && picture.frameCount === 1      // a still one, after all
     // Qt shows a WebP's frames without a delay as fast as it can, using a whole processor core in Plasma's own thread:
     // those are stepped through here, ten a second, as web browsers play them
     property bool rushed: false
     property int shown: 0
     onFileChanged: rushed = false
     Timer {
-        interval: 500; repeat: true; running: root.shouldPlay && !root.rushed
+        interval: 500; repeat: true; running: root.shouldPlay && !root.rushed && !root.endless
         onRunningChanged: root.shown = 0
         onTriggered: { root.rushed = root.shown > 70 * Math.max(1, root.rate); root.shown = 0 }
     }
@@ -43,7 +44,7 @@ Item {
         id: picture
         anchors.fill: parent
         source: root.file
-        cache: false; asynchronous: true
+        cache: false; asynchronous: true; mipmap: root.endless
         speed: Math.max(root.rate, 0.01)
         paused: root.rushed || !root.shouldPlay && !root.firstFrame
         fillMode: root.fit === "fit" ? Image.PreserveAspectFit : root.fit === "stretch" ? Image.Stretch : Image.PreserveAspectCrop
@@ -54,6 +55,6 @@ Item {
         onCurrentFrameChanged: { root.shown++; if (frameCount > 1 && currentFrame === frameCount - 1) root.ending() }
         // a file that says to play once, or so many times, starts again
         onPlayingChanged: if (!playing) Qt.callLater(again)
-        function again() { if (!playing && status === AnimatedImage.Ready && implicitWidth > 0) playing = true }
+        function again() { if (!playing && !root.endless && status === AnimatedImage.Ready && implicitWidth > 0) playing = true }
     }
 }
