@@ -111,12 +111,12 @@ WallpaperItem {
     Loader { id: day; active: root.cfg.FollowDay; source: "Day.qml"; onLoaded: item.playing = Qt.binding(() => root.awake && root.accented) }
     readonly property real glow: accented && day.item ? day.item.glow : 0
     readonly property real night: accented && day.item ? day.item.night : 0
-    readonly property real daylight: (1 - 0.14 * glow) * (1 - 0.4 * night)
+    readonly property real daylight: (1 - 0.14 * glow) * (1 - 0.25 * night)
     readonly property color dayAccent: glow + night > 0 ? mix(mix(scheme.accent, mix("#ffb054", "#c87a10", mode), 0.18 * glow), mix("#6f8cff", "#3a4f9a", mode), 0.15 * night) : scheme.accent
     readonly property color dayHot: {
         var tan = 0.35 + 0.65 * (0.5 + 0.5 * (scheme.accent.r - scheme.accent.b))      // less for a blue, which amber would turn grey
         var hot = mix(mix(scheme.accent, "white", 0.38), mix(scheme.accent, "black", 0.3), mode)
-        return glow + night > 0 ? mix(mix(hot, mix("#ffe2ac", "#a85a00", mode), (0.55 - 0.15 * mode) * tan * glow), mix("#b4c6ff", "#34488c", mode), 0.45 * night) : hot
+        return glow + night > 0 ? mix(mix(hot, mix("#ffe2ac", "#a85a00", mode), (0.55 - 0.15 * mode) * tan * glow), mix("#b4c6ff", "#34488c", mode), 0.28 * night) : hot
     }
     readonly property string chosen: ["swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves"].indexOf(root.cfg.Pattern) >= 0 ? root.cfg.Pattern : "blackhole"
     // Auto: a tall (portrait) screen shows the jet, whatever is picked for the wide ones
