@@ -1,0 +1,10 @@
+[Unit]
+Description=Dotware Doctor's weekly check
+PartOf=graphical-session.target
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=-%h/.local/bin/framework-dots-doctor --weekly

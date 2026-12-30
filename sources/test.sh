@@ -61,7 +61,10 @@ P
   files \( -name '*.qml' -o -name '*.js' \) -not -path '*/webwallgl/*' | tr '\n' '\0' \
     | xargs -0 grep -nE "\b(var|let|const|function|property [A-Za-z]+) $kept\b|, $kept = |[(,] *$kept *(=>|\) *=>)" | grep -vE '^[^:]*:[0-9]+: *//' && fail "names older Qt can't have"
   bash sources/check-copies.sh || fail "shared copies"
+  # what the installer hands to systemd, the uninstaller takes away (a unit without its program would fail at each login)
+  for f in systemd/*; do grep -qF "systemd/user/$(basename "$f")\"" uninstall.sh || grep -qF "/systemd/user/$(basename "$f") " uninstall.sh || fail "uninstall.sh leaves $f"; done
   news
+  crashes
   safe
 }
 
@@ -88,6 +91,30 @@ if want and all[0]["version"] != want: bad.append("this is %s, and the newest ne
 print("\n".join(bad)) if bad else None
 sys.exit(bool(bad))
 P
+}
+
+# safe mode's count, with a pretend systemd and KWin: three real crashes set it off, and nothing else does
+crashes() {
+  local t r; t="$(mktemp -d)"; mkdir -p "$t/bin" "$t/.local/bin" "$t/.local/share/framework-dots"
+  printf '#!/bin/sh\ncase "$*" in *is-system*) echo running ;; *list-jobs*) echo "$JOBS" ;; *) echo "$*" >> "$HOME/asked" ;; esac\n' > "$t/bin/systemctl"
+  printf '#!/bin/sh\n[ -n "$NOKWIN" ] || echo PID=%s\n' "$$" > "$t/bin/busctl"
+  printf '#!/bin/sh\necho 99\n' > "$t/bin/ps"
+  printf '#!/bin/sh\necho "$*" >> "$HOME/asked"\n' > "$t/.local/bin/framework-dots-settings"
+  chmod +x "$t"/bin/* "$t/.local/bin/framework-dots-settings"
+  ends() { local n="$1" w="$2"; shift 2; rm -f "$t/asked"; for ((r = 0; r < n; r++)); do env -i HOME="$t" PATH="$t/bin:/usr/bin:/bin" "$@" sh bin/framework-dots-safe stopped || fail "framework-dots-safe failed: $*"; done
+    [ "$([ -e "$t/asked" ] && echo yes || echo no)" = "$w" ] || fail "safe mode after $n times $* (it should be: $w)"; rm -f "$t/.local/share/framework-dots/crashes"; }
+  ends 2 no SERVICE_RESULT=core-dump EXIT_STATUS=SEGV
+  ends 3 yes SERVICE_RESULT=core-dump EXIT_STATUS=SEGV
+  ends 3 yes SERVICE_RESULT=exit-code EXIT_STATUS=255
+  ends 4 no SERVICE_RESULT=success EXIT_STATUS=0
+  ends 4 no SERVICE_RESULT=signal EXIT_STATUS=KILL
+  ends 4 no SERVICE_RESULT=exit-code EXIT_STATUS=1
+  ends 4 no SERVICE_RESULT=core-dump EXIT_STATUS=SEGV "JOBS=7 plasma-plasmashell.service restart running"
+  ends 4 no SERVICE_RESULT=core-dump EXIT_STATUS=ABRT NOKWIN=1
+  echo "$(($(date +%s) - 700))
+$(($(date +%s) - 650))" > "$t/.local/share/framework-dots/crashes"
+  ends 1 no SERVICE_RESULT=core-dump EXIT_STATUS=SEGV
+  rm -rf "$t"
 }
 
 # things that would be unsafe, looked for by how they're written. It can't replace reading the code

@@ -10,6 +10,7 @@ from a terminal:
   framework-dots-settings look save|use|delete NAME    look undo (back to before the last one)    look import FILE.json
   framework-dots-settings look save --no-name NAME    (a saved look names your Workshop wallpaper, for sharing; this doesn't)
   framework-dots-settings look rules [JSON]    the looks that switch by themselves (Dot Settings → Looks → By itself)
+  framework-dots-settings safe [off]           says whether safe mode is on (Plasma kept crashing); off puts back what it switched off
   framework-dots-settings update check|now|back    look for a newer version on GitHub, install it, or put back the one before
   framework-dots-settings setup                print the command that installs this same setup on another computer
   framework-dots-settings remove               open the uninstaller, which shows what it does first
@@ -66,6 +67,8 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       only while it plays; web pages and scenes have no end, and change after this or 30 minutes, whichever is longer)
       wallpaper.key (on|off: Super+Shift+W shows another favourite, like shuffle next)
       wallpaper.modes (on|off: light mode and dark mode each keep their own wallpaper)
+      wallpaper.battery wallpaper.monitor (off | now: the one showing now | picture | a pattern | a file: the wallpaper while on
+      battery, or while a monitor is plugged in; afterwards the usual one comes back)
       With two screens or more, --screen N before get or set wallpaper/wp.* means that screen only (0 is the first one).
       --screen N shuffle next moves that screen alone; set wallpaper same puts its wallpaper (without --screen, the first
       screen's) on every screen. --screen at:X,Y is the screen starting at X,Y when screens differ, and all of them when not.
@@ -83,6 +86,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       alttab titlebars (on|off: the dotted ones or KDE's)  bell (on|off: KDE's own bell in the tray)
       early (on|off: updates from the early branch, before everyone else gets them)
       doctor.notify (on|off: a notification after updating if something needs a look)
+      doctor.weekly (on|off: the Doctor checks once a week, and says so only if something new needs a look)
       appmenu (dot|kde: which app menu is in the bar)
       w.WIDGET.KEY: a widget's option, e.g. w.dotbatterypercent.showWeek off, w.dottimer.focusMid 30 (the list is WOPTS below)
 Everything it changes is a setting the installer already makes, so the uninstaller still undoes it."""
@@ -583,14 +587,14 @@ def screen_rate(low):
         if best["id"] != cur["id"]: quiet("kscreen-doctor", "output.%s.mode.%s" % (o["name"], best["id"]))
 
 def power_tick():
-    """60 Hz on battery; Auto: Laptop on battery, PC plugged in; the looks that switch by themselves; and a new city for light by day. The battery widget
+    """60 Hz on battery; Auto: Laptop on battery, PC plugged in; the looks and wallpapers that switch by themselves; and a new city for light by day. The battery widget
     runs it when the charger or a screen goes in or out, and after logging in."""
     if has(HZ60): screen_rate(low=not plugged())
     if has(AUTO):
         want = "pc" if plugged() else "laptop"
         if power_now(plasma_get()) != want: power_apply(want)
     sun_tick()
-    looks_tick()
+    situations_tick()
 
 def power(v):
     pick(v, "laptop", "pc", "auto")
@@ -681,6 +685,7 @@ WALL_WAS = STATE + "/wallpaper-was.json"
 
 def wallpaper_keep():
     """what you had is kept for each screen until you have something else of your own there"""
+    if has(SAFE): return          # (what's up may be safe mode's, not yours)
     now = next((l for l in plasma("""var all = [], own = false; """ + desks() + """.forEach(function (d) { var p = d.wallpaperPlugin, i = "";
       if (p == "org.kde.image") { d.currentConfigGroup = ["Wallpaper", p, "General"]; i = String(d.readConfig("Image") || "") }
       if (p != %s && i.indexOf("dot-matrix-blackhole") < 0) { own = true; all.push([d.id, p, i]) } }); print(own ? JSON.stringify(all) : "")""" % js(WALL)) if l.startswith("[")), "")
@@ -1394,6 +1399,8 @@ def shuffle_go(st, hand):
     moving = [(i, w) for i, w in views if film(w) and (hand or not resting(w))]
     if hand and not any(film(w) for _, w in views): moving = [(-1, first)]
     if one >= 0: moving = [(i, w) for i, w in views if i == one and (hand or film(w) and not resting(w))]
+    held = {} if hand or not has(WHEN_ON) else when_held(on_screens())       # a wallpaper for a situation stays until that ends
+    if held: moving = [(i, w) for i, w in moving if i >= 0 and str(i) not in held]
     on, why, moved = {i: film(w) for i, w in views}, "", False       # what each screen shows, as they move on
     for i, w in moving:
         seen = set(st["seen"]) | {f["file"] for f in there if os.path.realpath(f["file"]) in on.values()}
@@ -1607,11 +1614,12 @@ def daynight_swap():
     True if it had changed. Call it with shuffle_lock held"""
     global SCREEN
     d, mode = daynight_read(), mode_now()
-    if d is None or not mode or d.get("now") == mode: return False
+    if d is None or not mode or d.get("now") == mode or safe_holds(): return False
     screen, SCREEN = SCREEN, -1
     try:
         cur = on_screens()
         if not cur: return False             # Plasma isn't answering: next time
+        under = when_held(cur); cur = {**cur, **under}       # under a wallpaper for a situation, the usual one changes
         old, kept = d.get("now"), d.pop("kept", {})
         if old: d[old] = {**d.get(old, {}), **{s: n for s, n in cur.items() if kept.get(s) != n}}
         d["now"] = mode
@@ -1619,6 +1627,7 @@ def daynight_swap():
         want = d.get(mode, {})
         if len({json.dumps(n, sort_keys=True) for n in want.values()}) == 1: want = dict.fromkeys(cur, next(iter(want.values())))
         todo = {s: n for s, n in want.items() if s in cur and cur[s] != ({**n, "light": is_light()} if n["kind"] == "picture" else n)}
+        if any(s in todo for s in under): when_under({s: todo.pop(s) for s in under if s in todo})
         # the same for every screen: set them all at once; otherwise each by itself
         all_ = len(todo) == len(cur) and not spare() and len({json.dumps(n, sort_keys=True) for n in todo.values()}) == 1
         failed = {}
@@ -2079,6 +2088,7 @@ def get():
         "shuffle": shuffle_now(), "shuffle.min": shuffle_min(), "favs": len(favs_there()), "shuffle.list": use, "playlists": json.dumps(lists), "wallpaper.modes": onoff(has(DAYNIGHT)), "wallpaper.key": onoff(has(KEY_FILE)),
         "picker.sort": sort_now(),
         "early": onoff(has(EARLY)), "update.before": (last_one() or ("", ""))[1],
+        **when_get(), "safe": safe_now(), "doctor.weekly": onoff(has(C + "/systemd/user/timers.target.wants/" + WEEKLY)),
         "doctor.notify": onoff(not has(STATE + "/off.doctor-notify")), "news": onoff(not has(NEWS_OFF)), "battery": "yes" if battery_here() else "no",
         "backup.before": "yes" if has(UNDO) else "no",
     }
@@ -2119,6 +2129,8 @@ KEYS = {
     "fastfetch": fastfetch, "fastfetch.logo": logo, "size": size,
     "picker.sort": lambda v: write(SORT, pick(v, *SORTS) + "\n"),
     "early": lambda v: mark(EARLY, is_on(v)),
+    "wallpaper.battery": lambda v: when_set("battery", v), "wallpaper.monitor": lambda v: when_set("monitor", v),
+    "doctor.weekly": lambda v: weekly(is_on(v)),
     "doctor.notify": lambda v: mark(STATE + "/off.doctor-notify", not is_on(v)),
     "news": lambda v: mark(NEWS_OFF, not is_on(v)),
     "wp.Pattern": lambda v: wall_set("Pattern", pick(v, "blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves")),
@@ -2143,6 +2155,11 @@ KEYS = {
     **{"match." + a: lambda v, a=a: match(a, is_on(v)) for a in MATCH},
 }
 
+WEEKLY = "framework-dots-doctor.timer"
+def weekly(on):
+    if units("enable" if on else "disable", "--now", WEEKLY): raise Fail("systemd didn't switch the weekly check %s." % onoff(on))
+    mark(STATE + "/off.doctor-weekly", not on)          # (the installer leaves it off then)
+
 def change(key, v):
     if key.startswith("w."): return widget_option(key[2:], v)
     if key not in KEYS: raise Bad
@@ -2151,9 +2168,11 @@ def change(key, v):
             daynight_swap()             # a change of mode still waiting goes first: this choice is the new mode's
             KEYS[key](v)
             if key[3:] in PER: keep_setups()
+            if key in PICKS or key == "wp.Pattern": when_hand()
             if key in PICKS and shuffle_now() != "off": st = shuffled_read(); restart_count(st); shuffled_write(st)
     else: KEYS[key](v)
     if key in ("mode", "mode.auto"): daynight_tick()
+    if key == "glow" and has(SAFE): safe_forget("glow")
     # remember what's switched off, so the installer leaves it off when you update
     if key in ("alttab", "titlebars") or key.startswith("fx."): mark(STATE + "/off." + key, v == "off")
 
@@ -2226,24 +2245,26 @@ def wall_todo(part, cur):
 
 def wall_put(todo, cur):
     """puts them up by the same ways as choosing by hand; "" or one sentence saying why a screen kept its own"""
+    with shuffle_lock(): return wall_up(todo, cur)
+
+def wall_up(todo, cur):
+    """the same, with shuffle_lock held"""
     global SCREEN
-    why = ""
-    with shuffle_lock():
-        screen = SCREEN
-        for s, n in [("-1", next(iter(todo.values())))] if len(todo) == len(cur) and alike(todo) else todo.items():
-            SCREEN = int(s)
-            try:
-                kind, mine = n["kind"], n.get("set", {})
-                if kind in FILMS:
-                    if not os.path.isfile(n.get("file", "")): raise Fail("That wallpaper isn't on this computer any more, so yours stays.")
-                    show(FILMS[kind], CHECKS[kind](n["file"]), mine)
-                else:
-                    note_show(n)
-                    if kind == "dots" and mine: first = next(iter(mine)); wall_set(first, mine[first], **{k: v for k, v in mine.items() if k != first})
-                keep_setups()
-            except (Fail, Bad, OSError) as e: why = str(e) or "The look's wallpaper couldn't be shown, so yours stays."
-        SCREEN = screen
-        if shuffle_now() != "off": st = shuffled_read(); restart_count(st); shuffled_write(st)
+    why, screen = "", SCREEN
+    for s, n in [("-1", next(iter(todo.values())))] if len(todo) == len(cur) and alike(todo) else todo.items():
+        SCREEN = int(s)
+        try:
+            kind, mine = n["kind"], n.get("set", {})
+            if kind in FILMS:
+                if not os.path.isfile(n.get("file", "")): raise Fail("That wallpaper isn't on this computer any more, so yours stays.")
+                show(FILMS[kind], CHECKS[kind](n["file"]), mine)
+            else:
+                note_show(n)
+                if kind == "dots" and mine: first = next(iter(mine)); wall_set(first, mine[first], **{k: v for k, v in mine.items() if k != first})
+            keep_setups()
+        except (Fail, Bad, OSError) as e: why = str(e) or "The look's wallpaper couldn't be shown, so yours stays."
+    SCREEN = screen
+    if shuffle_now() != "off": st = shuffled_read(); restart_count(st); shuffled_write(st)
     return why
 
 def look_read(path):
@@ -2428,7 +2449,7 @@ def look(verb, name, named=True):
     elif verb == "undo":
         d = look_read(BEFORE)
         if not d: raise Fail("There's nothing to go back to.")
-        look_use(d, True, wall_ok(json_read(BEFORE_WALL))); os.remove(BEFORE); mark(BEFORE_WALL, False)
+        look_use(d, True, wall_ok(json_read(BEFORE_WALL))); when_hand("wallpaper" in d); os.remove(BEFORE); mark(BEFORE_WALL, False)
         daynight_back(daynight_read(BEFORE_MODES))
     elif verb == "save":
         name = look_name(name); old = same_look(name)
@@ -2449,7 +2470,7 @@ def look(verb, name, named=True):
         if not n: raise Fail('There\'s no look called "%s".' % name)
         if verb == "use":
             d, part, missing = (d, None, None) if ready else look_wanted(n, d)
-            look_use(d, part=part)
+            look_use(d, part=part); when_hand("wallpaper" in d)
             if missing: look_missing(missing)
         elif ready: raise Fail("That one came with Dotware, so it stays.")
         else: os.remove(LOOKS + "/" + n + ".json"); look_wall(n, None)
@@ -2486,43 +2507,59 @@ def rule_applies(when):
     now = now.tm_hour * 60 + now.tm_min
     return bool(t) and (t[0] <= now < t[1] if t[0] < t[1] else now >= t[0] or now < t[1])     # 22:00-06:00 runs past midnight
 
-def looks_tick():
-    if not has(RULES) and not has(ON): return
+def situations_tick():
+    """the looks and the wallpapers that go with where you are. A wallpaper lies on top of a look's: it comes off while the look changes"""
+    if not any(map(has, (RULES, ON, WHENS, WHEN_ON))) or safe_holds(): return
     os.makedirs(STATE, exist_ok=True)
     with open(STATE + "/look-auto.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)        # the timer and the battery widget can both ask at once
-        all_ = looks()
-        named = {n.lower(): d for n, _, d in all_}
-        rule = next((r for r in rules_read() if r["look"].lower() in named and rule_applies(r["when"])), None)
-        on = json_read(ON)
-        if (rule or {}) == on.get("rule", {}): return
-        now = get()
-        if "wallpaper" not in now: raise Fail("Plasma isn't ready yet.")     # the next tick tries again
-        was, base = on.get("set", {}), on.get("base", {})
-        same = lambda k, v: now.get(k, "").lower() == v.lower()
-        want = {k: base[k] for k, v in was.items() if k in base and same(k, v)}      # back to how it was, where you left it alone
-        cur, noted, wallbase = wall_note(), wall_ok(on.get("wall")), wall_ok(on.get("wallbase"))
-        left = bool(noted) and same_films(cur, noted)
-        if noted and not left:        # you've chosen another wallpaper since: it and its settings stay
-            want = {k: v for k, v in want.items() if k != "wallpaper" and k not in PER_KEYS | {"wp.Pattern"}}
-        new, part, missing = {}, None, None
-        if rule:
-            new = named[rule["look"].lower()]
-            name, ready = next((n, r) for n, r, _ in all_ if n.lower() == rule["look"].lower())
-            if not ready: new, part, missing = look_wanted(name, new)
-        # the one from before comes back, if the last rule changed it and the next doesn't ask for another kind
-        if not part and left and wallbase and not same_films(noted, wallbase) and new.get("wallpaper") in [None, *(n["kind"] for n in wallbase.values())]:
-            part = wallbase
-        if rule:
-            base = {k: want.get(k, now.get(k, "")) for k in {**want, **new}}
-            base = {k: v for k, v in base.items() if settable(k, v, True)}
-            want.update(new)
-            kept = {"rule": rule, "set": want, "base": base, "modes": on.get("modes") or daynight_read(), "wall": cur, "wallbase": wallbase if left else cur}
-            write(ON, json.dumps(kept) + "\n")
-        look_use(want, True, part, tell=True)
-        if missing: look_missing(missing, True)
-        if rule: write(ON, json.dumps({**kept, "wall": wall_note()}) + "\n")
-        if not rule and has(ON): daynight_back(on.get("modes")); os.remove(ON)
+        mine = {}
+        if looks_due():
+            mine = when_lift()
+            try: looks_tick()
+            finally: when_tick(mine)
+        else: when_tick()
+
+def looks_due():
+    """(the looks, the rule for now or None, what's on), or None when that's as it should be"""
+    if not has(RULES) and not has(ON): return None
+    all_ = looks(); names = {n.lower() for n, _, _ in all_}
+    rule = next((r for r in rules_read() if r["look"].lower() in names and rule_applies(r["when"])), None)
+    on = json_read(ON)
+    return None if (rule or {}) == on.get("rule", {}) else (all_, rule, on)
+
+def looks_tick():
+    due = looks_due()
+    if not due: return
+    all_, rule, on = due
+    named = {n.lower(): d for n, _, d in all_}
+    now = get()
+    if "wallpaper" not in now: raise Fail("Plasma isn't ready yet.")     # the next tick tries again
+    was, base = on.get("set", {}), on.get("base", {})
+    same = lambda k, v: now.get(k, "").lower() == v.lower()
+    want = {k: base[k] for k, v in was.items() if k in base and same(k, v)}      # back to how it was, where you left it alone
+    cur, noted, wallbase = wall_note(), wall_ok(on.get("wall")), wall_ok(on.get("wallbase"))
+    left = bool(noted) and same_films(cur, noted)
+    if noted and not left:        # you've chosen another wallpaper since: it and its settings stay
+        want = {k: v for k, v in want.items() if k != "wallpaper" and k not in PER_KEYS | {"wp.Pattern"}}
+    new, part, missing = {}, None, None
+    if rule:
+        new = named[rule["look"].lower()]
+        name, ready = next((n, r) for n, r, _ in all_ if n.lower() == rule["look"].lower())
+        if not ready: new, part, missing = look_wanted(name, new)
+    # the one from before comes back, if the last rule changed it and the next doesn't ask for another kind
+    if not part and left and wallbase and not same_films(noted, wallbase) and new.get("wallpaper") in [None, *(n["kind"] for n in wallbase.values())]:
+        part = wallbase
+    if rule:
+        base = {k: want.get(k, now.get(k, "")) for k in {**want, **new}}
+        base = {k: v for k, v in base.items() if settable(k, v, True)}
+        want.update(new)
+        kept = {"rule": rule, "set": want, "base": base, "modes": on.get("modes") or daynight_read(), "wall": cur, "wallbase": wallbase if left else cur}
+        write(ON, json.dumps(kept) + "\n")
+    look_use(want, True, part, tell=True)
+    if missing: look_missing(missing, True)
+    if rule: write(ON, json.dumps({**kept, "wall": wall_note()}) + "\n")
+    if not rule and has(ON): daynight_back(on.get("modes")); os.remove(ON)
 
 def rules_set(text):
     try: rules = [{"when": str(r["when"]), "look": look_name(str(r["look"]))} for r in json.loads(text)]
@@ -2540,10 +2577,230 @@ def rules_set(text):
         units("daemon-reload"); units("enable", TIMER.rsplit("/", 1)[1]); units("restart", TIMER.rsplit("/", 1)[1])
     elif has(TIMER):
         units("disable", "--now", TIMER.rsplit("/", 1)[1]); os.remove(TIMER); units("daemon-reload")
-    looks_tick()
+    situations_tick()
 
 def rules_show():
     print(json.dumps({"rules": rules_read(), "on": json_read(ON).get("rule")}))
+
+
+# ---- a wallpaper for a situation: on battery, or with a monitor plugged in ----
+# WHENS holds {"monitor": note, "battery": note}, each a wallpaper as on_screens() notes it; the monitor's wins. While one is on,
+# WHEN_ON remembers which, what it put on each screen ("put"), the usual wallpapers underneath ("base"), and the screens where you've
+# chosen something else since ("hand"): those are yours and stay, also afterwards. Shuffle leaves a screen alone while a
+# situation's wallpaper is on it; light and dark mode, and looks, change what's underneath.
+SITUATIONS = ("monitor", "battery")
+WHENS, WHEN_ON = CONF + "/wallpaper-when.json", STATE + "/wallpaper-when-on.json"
+
+def when_read():
+    d = json_read(WHENS)
+    return {k: n for k in SITUATIONS if (n := wall_ok({"0": d.get(k)}).get("0"))}
+
+def when_on():
+    d = json_read(WHEN_ON)
+    return {"when": d["when"] if d.get("when") in SITUATIONS else "", "note": wall_ok({"0": d.get("note")}).get("0"), "put": wall_ok(d.get("put")),
+            "base": wall_ok(d.get("base")), "hand": [s for s in d["hand"] if isinstance(s, str)] if isinstance(d.get("hand"), list) else []}
+
+def as_shown(n): return {k: v for k, v in n.items() if k not in ("light", "set")}
+
+def when_held(cur, on=None):
+    """{screen: its usual wallpaper} for the screens where a situation's is up and still the one that was put there"""
+    if not on and not has(WHEN_ON): return {}
+    on = on or when_on()
+    return {s: on["base"][s] for s, n in cur.items() if s in on["put"] and s in on["base"] and s not in on["hand"] and as_shown(n) == as_shown(on["put"][s])}
+
+def when_under(new):
+    """another usual wallpaper for these screens, for when the situation ends"""
+    on = when_on(); on["base"].update(new); write(WHEN_ON, json.dumps(on) + "\n")
+
+def plugged_in():
+    """how many screens there are now"""
+    return next((int(l[2:]) for l in plasma('print("n=" + screenCount)') if re.fullmatch("n=[0-9]+", l)), 0)
+
+def when_hand(chose=True):
+    """you've just chosen a wallpaper yourself: it's yours, even if it's the very one the situation had put there"""
+    if not chose or not has(WHEN_ON): return
+    on = when_on()
+    if not on["when"]: return
+    n = plugged_in()
+    mine = [s for s in on["put"] if (int(s) == SCREEN if SCREEN >= 0 else int(s) < n)]
+    write(WHEN_ON, json.dumps({**on, "hand": sorted({*on["hand"], *mine})}) + "\n")
+
+def when_go(when, note, mine={}):
+    """from the situation that's on to this one ("": none). mine: {screen: a wallpaper you chose during it}, left alone if still there.
+    Call it with shuffle_lock held"""
+    global SPARE
+    on, cur = when_on(), on_screens()
+    if not cur: return                          # Plasma isn't answering: next time
+    held, base = when_held(cur, on), {**on["base"], **cur}
+    base.update(held)
+    if on["when"] and on["base"]:               # a new screen starts with a copy of the first one's wallpaper: the usual one is under it
+        first = on["base"][min(on["base"], key=int)]
+        base.update({s: first for s, n in cur.items() if s not in on["put"] and any(as_shown(n) == as_shown(p) for p in on["put"].values())})
+    why, away = "", [s for s in on["put"] if s not in cur and s not in on["hand"]]
+    if when:
+        hand = [s for s in on["hand"] if s in cur] if (when, note) == (on["when"], on["note"]) else [s for s in mine if s in cur and as_shown(cur[s]) == as_shown(mine[s])]
+        n = plugged_in()
+        todo = {s: note for s in cur if int(s) < n and s not in hand and ((when, note) != (on["when"], on["note"]) or s not in on["put"])}
+        if not todo: return
+        new = {"when": when, "note": note, "put": {**on["put"], **todo}, "base": base, "hand": hand}
+        write(WHEN_ON, json.dumps(new) + "\n")  # first, so that the usual one can't get lost
+        change_ = {s: x for s, x in todo.items() if as_shown(cur[s]) != as_shown(x)}
+        if change_: why = wall_up(change_, cur)
+        now = on_screens() or cur
+        write(WHEN_ON, json.dumps({**new, "put": {**new["put"], **{s: now[s] for s in todo if s in now}}}) + "\n")
+    else:
+        todo = {s: n for s, n in held.items() if as_shown(n) != as_shown(cur[s])}
+        if todo: why = wall_up(todo, cur)
+        if away: write(WHEN_ON, json.dumps({"when": "", "put": {s: on["put"][s] for s in away}, "base": {s: on["base"][s] for s in away if s in on["base"]}, "hand": []}) + "\n")      # a screen that's away: once it's back
+        else: mark(WHEN_ON, False)
+    SPARE = None
+    if why: print(why); notify("Wallpaper", why.replace("yours stays", "the one you have stays"))
+
+def when_tick(mine={}):
+    if not has(WHENS) and not has(WHEN_ON): return
+    own = when_read(); when = next((k for k in SITUATIONS if k in own and rule_applies(k)), "")
+    if when: screens_fill()                     # a new screen first gets the first one's, so that's what it goes back to
+    with shuffle_lock():
+        daynight_swap()                         # a change of mode still waiting goes first
+        when_go(when, own.get(when), mine)
+
+def when_lift():
+    """takes a situation's wallpaper off; the ones you chose meanwhile, {screen: what}, stay"""
+    if not has(WHEN_ON): return {}
+    with shuffle_lock():
+        on, cur = when_on(), on_screens(); held = when_held(cur, on)
+        when_go("", None)
+        return {s: n for s, n in cur.items() if on["when"] and s in on["put"] and s not in held}
+
+def when_get():
+    """for Dot Settings: each choice, and what to call it; and the one that's on"""
+    own, d = when_read(), {"wallpaper.when": when_on()["when"] if has(WHEN_ON) else ""}
+    for k in SITUATIONS:
+        n = own.get(k, {}); kind = n.get("kind")
+        d["wallpaper." + k] = n.get("file", "") if kind in FILMS else n.get("pattern", "") if kind == "dots" else "own" if kind == "other" else kind or "off"
+        d["wallpaper.%s.title" % k] = film_title(n.get("file", ""))[:80] if kind in FILMS else PATTERNS.get(n.get("pattern"), "Moving dots") if kind == "dots" \
+            else "Black hole picture" if kind == "picture" else "One of KDE's" if kind else "No change"
+    return d
+
+def when_set(when, v):
+    own = when_read()
+    if v == "off": own.pop(when, None)
+    elif v == "now":
+        cur = on_screens()
+        if not cur: raise Fail("Plasma isn't answering.")
+        own[when] = cur[min(cur, key=int)]
+    elif v in PATTERNS: own[when] = {"kind": "dots", "pattern": v}
+    elif v == "picture": own[when] = {"kind": "picture"}
+    else:
+        path = os.path.expanduser(v); kind = kind_of(path)
+        if not kind: raise Bad
+        own[when] = {"kind": kind, "file": CHECKS[kind](path)}
+    if own: write(WHENS, json.dumps(own, indent=1) + "\n")
+    else: mark(WHENS, False)
+    situations_tick()
+
+
+# ---- safe mode: Plasma keeps crashing ----
+# framework-dots-safe (run by systemd each time plasmashell has stopped) counts the crashes. At the third within 10 minutes it runs
+# "safe start", while Plasma is down: its own settings file then says a still picture instead of our wallpaper. All the
+# wallpaper's settings stay in there. "safe tell" (framework-dots-safe.service) sees that Plasma comes up and says what happened.
+# SAFE: {"walls": {desktop's id: the picture KDE's own wallpaper had there}, "still": the one it has now, "glow": it was on}
+SAFE, SAFE_TOLD, CRASHES, SHELL = STATE + "/safe-mode.json", STATE + "/safe-told", STATE + "/crashes", "plasma-plasmashell.service"
+
+def safe_read():
+    d = json_read(SAFE)
+    walls = {i: v for i, v in d["walls"].items() if i.isdigit() and isinstance(v, str)} if isinstance(d.get("walls"), dict) else {}
+    return {"walls": walls, "still": str(d.get("still") or ""), "glow": d.get("glow") is True}
+
+def safe_write(d): write(SAFE, json.dumps(d) + "\n") if d["walls"] or d["glow"] else mark(SAFE, False)
+def safe_forget(what): safe_write({**safe_read(), what: {} if what == "walls" else False})
+
+def safe_holds():
+    """safe mode's still picture is up, so nothing changes the wallpaper by itself. A desktop where you've chosen another is yours again"""
+    if not has(SAFE): return False
+    d = safe_read()
+    if not d["walls"]: return False
+    r = plasma("""print("still=" + JSON.stringify(desktops().filter(function (d) { if (d.wallpaperPlugin != "org.kde.image") return false;
+      d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; return String(d.readConfig("Image") || "") == %s }).map(function (d) { return String(d.id) })))""" % js(d["still"]))
+    there = next((json.loads(l[6:]) for l in r if l.startswith("still=[")), None)
+    if there is None: return True               # Plasma isn't answering
+    walls = {i: v for i, v in d["walls"].items() if i in there}
+    if walls != d["walls"]: safe_write({**d, "walls": walls})
+    return bool(walls)
+
+def safe_now():
+    """what's off because of it: "wallpaper", "glow", "both", or "off" for nothing"""
+    wall = safe_holds(); glow = has(SAFE) and safe_read()["glow"]
+    return "both" if wall and glow else "wallpaper" if wall else "glow" if glow else "off"
+
+def safe_start():
+    """1 when it's no use: none of our wallpapers is up"""
+    path = os.path.realpath(C + "/plasma-org.kde.plasma.desktop-appletsrc")
+    try:
+        with open(path, "rb") as f: parts = re.split(rb"^(?=\[)", f.read(), flags=re.M)
+    except OSError: return 1
+    name = lambda p: p.split(b"\n", 1)[0].strip()
+    ours = [m[1] for p in parts if (m := re.fullmatch(rb"\[Containments\]\[(\d+)\]", name(p))) and re.search(rb"^wallpaperplugin=%s\s*$" % WALL.encode(), p, re.M)]
+    if not ours: return 1
+    f = HOME + "/Pictures/Wallpapers/dot-matrix-blackhole%s.png" % ("-light" if is_light() else "")
+    still = "file://" + f if has(f) else ""     # (without it: KDE's own picture)
+    old = safe_read(); walls = {}
+    for i in ours:
+        head = b"[Containments][%s]" % i; group = head + b"[Wallpaper][org.kde.image][General]"
+        n = next(n for n, p in enumerate(parts) if name(p) == head)
+        parts[n] = re.sub(rb"^wallpaperplugin=.*$", b"wallpaperplugin=org.kde.image", parts[n], flags=re.M)
+        at = next((n for n, p in enumerate(parts) if name(p) == group), None)
+        if at is None: parts.append(b"\n" + group + b"\n"); at = len(parts) - 1
+        was = re.search(rb"^Image=(.*)$", parts[at], re.M)
+        walls[i.decode()] = was[1].decode("utf-8", "replace") if was else ""
+        body = re.sub(rb"^Image=.*\n?", b"", parts[at], flags=re.M)
+        parts[at] = body.replace(group + b"\n", group + b"\n" + (b"Image=" + still.encode() + b"\n" if still else b""), 1)
+    glow = kr("Plugins", "framework_dots_glowEnabled", "false") == "true"
+    safe_write({"walls": {**(old["walls"] if old["still"] == still else {}), **walls}, "still": still, "glow": glow or old["glow"]})
+    part = "%s.%d.part" % (path, os.getpid())
+    try:
+        with open(part, "wb") as f: os.fchmod(f.fileno(), os.stat(path).st_mode & 0o7777); f.write(b"".join(parts))
+        os.replace(part, path)
+    finally:
+        if os.path.lexists(part): os.remove(part)
+    if glow: kw("Plugins", "framework_dots_glowEnabled", "false")      # (it's unloaded by safe_tell)
+
+def safe_tell():
+    if not has(SAFE): return
+    if safe_read()["glow"] and has(S + "/kwin/scripts/framework_dots_glow"): script("glow", "off")
+    up = lambda: quiet("busctl", "--user", "status", "org.kde.plasmashell") == 0
+    for n in range(60):                         # three starts in a minute is all systemd allows: this clears its count
+        if up(): break
+        if n % 10 == 2 and out("systemctl", "--user", "is-active", SHELL) in ("failed", "inactive"): units("reset-failed", SHELL); units("start", SHELL)
+        time.sleep(1)
+    time.sleep(3)                               # (its notifications come a little later)
+    what = safe_now()
+    if what == "off": return
+    title = "Plasma kept crashing, so safe mode is on"
+    text = {"both": "The moving wallpaper and the window glow are", "wallpaper": "The moving wallpaper is", "glow": "The window glow is"}[what] \
+        + " off for now, in case that was why. You can put %s back here, or in Dot Settings, Doctor." % ("both" if what == "both" else "it")
+    if not shutil.which("notify-send"): return notify(title, text)      # (no button then)
+    with subprocess.Popen(["notify-send", "-p", "-a", "Dotware", "-i", "dialog-warning", "-u", "critical", "-A", "back=Put %s back" % ("both" if what == "both" else "it"), title, text],
+                          stdin=DEVNULL, stdout=PIPE, stderr=DEVNULL, text=True) as p:
+        n = p.stdout.readline().strip()
+        if n.isdigit(): write(SAFE_TOLD, n + "\n")
+        said = p.stdout.read().strip()
+    mark(SAFE_TOLD, False)
+    if said == "back": safe_end()
+
+def safe_end():
+    """puts the wallpaper and the glow back exactly as they were"""
+    if not has(SAFE): return
+    safe_holds(); d = safe_read()               # (not over a wallpaper you've chosen since)
+    if d["walls"]:
+        r = plasma("""var was = %s; desktops().forEach(function (d) { if (was[d.id] === undefined) return; d.wallpaperPlugin = %s;
+          d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; d.writeConfig("Image", was[d.id]); d.reloadConfig() }); print("safe=off")""" % (js(d["walls"]), js(WALL)))
+        if "safe=off" not in r: raise Fail("Plasma isn't answering. Try again in a moment.")
+    if d["glow"]: script("glow", "on")
+    mark(SAFE, False); mark(CRASHES, False)
+    if (n := read(SAFE_TOLD)).isdigit():        # put back in Dot Settings: the notification has nothing left to offer
+        mark(SAFE_TOLD, False); quiet("busctl", "--user", "call", "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "CloseNotification", "u", n)
+    daynight_tick(); situations_tick()          # what waited meanwhile
 
 
 # ---- back up and move: every choice in one file, to load on another computer or after a reinstall ----
@@ -2554,7 +2811,7 @@ def rules_show():
 # UNDO holds how things were before the last load.
 UNDO, BACKUP_VERSION, BACKUP_MAX = STATE + "/backup-before.json", 1, 2 * 1024 * 1024
 NOT_MOVED = ("charge", "speakers", "touchpad.click", "touchpad.haptic", "power", "hz60", "size", "city", "dict.fan", "dict.cool",
-             "wp.Video", "wp.Web", "wp.Scene", "wp.WebOnline", "shuffle.list")
+             "wp.Video", "wp.Web", "wp.Scene", "wp.WebOnline", "shuffle.list", "wallpaper.battery", "wallpaper.monitor")
 LAST = ("wallpaper", "wallpaper.modes", "shuffle")       # loaded in their own way, after the rest
 PER_OK = {"VideoLook": ("plain", "dots"), "VideoColour": ("accent", "own"), "VideoDots": ("low", "normal", "high", "highest"), "VideoMove": ("still", "ripple", "music"),
           "VideoFit": ("fill", "fit", "stretch"), "VideoKeep": ("middle", "top", "bottom", "left", "right"),
@@ -2671,6 +2928,7 @@ def clean(d):
             "favourites": clean_favs(d.get("favourites")), "playlists": clean_playlists(d.get("playlists")),
             "wallpaper_settings": clean_setups(d.get("wallpaper_settings")), "looks": clean_looks(d.get("looks")),
             "look_rules": clean_rules(d.get("look_rules")),
+            "wallpaper_when": {k: w["0"] for k in SITUATIONS if (w := clean_wall({"0": as_dict(d.get("wallpaper_when")).get(k)}))},
             "look_wallpapers": {no_tags(n).lower(): w for n, v in list(as_dict(d.get("look_wallpapers")).items())[:200] if plain(n) and (w := clean_wall(v))},
             "look_shops": {no_tags(n).lower(): w for n, v in list(as_dict(d.get("look_shops")).items())[:200] if plain(n) and (w := shop_ok(v))},
             "day_night": {m: w for m in ("light", "dark") if (w := clean_wall(as_dict(d.get("day_night")).get(m)))}}
@@ -2685,6 +2943,7 @@ def with_paths(data, path):
     d["wallpaper_settings"] = {n if n == "dots" else path(n): s for n, s in d["wallpaper_settings"].items()}
     d["look_wallpapers"] = {n: wall(w) for n, w in d["look_wallpapers"].items()}
     d["day_night"] = {m: wall(w) for m, w in d["day_night"].items()}
+    d["wallpaper_when"] = wall(d["wallpaper_when"])
     return d
 
 def put_file(path, text, replace=True):
@@ -2709,8 +2968,9 @@ def backup_save(path, replace):
     now = get()
     mine = {n: d for n, ready, d in looks() if not ready}
     dn = daynight_read() or {}
-    if dn.get("now"): dn[dn["now"]] = on_screens()
-    raw = {"settings": settings_now(now), "wallpaper": wall_note(),
+    cur, wall = on_screens(), wall_note(); under = when_held(cur)      # (the usual one, not one that's only for now)
+    if dn.get("now"): dn[dn["now"]] = {**cur, **under}
+    raw = {"settings": settings_now(now), "wallpaper": {**wall, **under}, "wallpaper_when": when_read(),
            "favourites": as_list(any_json(FAVS)), "playlists": json_read(PLAYLISTS), "wallpaper_settings": setups_read(),
            "looks": mine, "look_rules": rules_read(), "look_wallpapers": json_read(WALLS), "day_night": dn,
            "look_shops": {n.lower(): w for n, d in mine.items() if (w := look_shop(LOOKS + "/" + n + ".json", d))}}
@@ -2781,7 +3041,7 @@ def not_set(failed):
     names = list(dict.fromkeys(k.rsplit(".", 1)[0] if k.startswith("w.") else k for k in failed))
     print("Couldn't set here: " + ", ".join(names[:8]) + (" and %d more" % (len(names) - 8) if len(names) > 8 else "") + ".")
 
-def undo_files(): return [FAVS, PLAYLISTS, SETUPS, WALLS, RULES, DAYNIGHT]
+def undo_files(): return [FAVS, PLAYLISTS, SETUPS, WALLS, RULES, DAYNIGHT, WHENS]
 
 def state_now(looks_to_change):
     keep_setups()
@@ -2828,6 +3088,7 @@ def backup_load(path):
             try: rules_set(json.dumps(data["look_rules"]))
             except (Fail, OSError): failed.append("look rules")
 
+        if data["wallpaper_when"]: write(WHENS, json.dumps({**when_read(), **data["wallpaper_when"]}, indent=1) + "\n")
         with shuffle_lock():
             if daynight == "on": write(DAYNIGHT, json.dumps({"now": mode_now(), **notes}) + "\n")
         finish({"shuffle": shuffle}, failed)
@@ -2895,6 +3156,15 @@ def update_check():
     now = read(STATE + "/commit") or "unknown"
     print("update.latest=%s\nupdate.date=%s\nupdate.title=%s\nupdate.installed=%s\nupdate.early=%s\nupdate.onearly=%s" % (sha, date, title, now, onoff(early), onoff(read(EARLY_HAS) == now)))
 
+def too_new(theme):
+    """after going back: takes out the background parts that the version in that folder doesn't have (and so couldn't look after)"""
+    gone = [u for u in (WEEKLY, "framework-dots-doctor.service", "framework-dots-safe.service") if not has(theme + "/systemd/" + u) and has(C + "/systemd/user/" + u)]
+    for u in gone:
+        units("disable", "--now", u); os.remove(C + "/systemd/user/" + u); mark(C + "/systemd/user/timers.target.wants/" + u, False)
+    if "framework-dots-safe.service" in gone:
+        for f in (C + "/systemd/user/plasma-plasmashell.service.d/dot-safe.conf", BIN + "framework-dots-safe"): mark(f, False)
+    if gone: units("daemon-reload")
+
 def update_run(back=False):
     """downloads that exact version and runs its installer, which keeps the Dot Settings choices"""
     if back and not last_one(): raise Fail("There's no version to go back to yet: it's noted at the next update.")
@@ -2905,8 +3175,11 @@ def update_run(back=False):
         if quiet("curl", "-fsSL", "--max-time", "300", "-o", tar, "https://github.com/%s/archive/%s.tar.gz" % (REPO, sha)) \
            or quiet("tar", "-xzf", tar, "-C", theme, "--strip-components=1") or not has(theme + "/install.sh"):
             raise Fail("The download failed. Nothing was changed.")
+        if back: when_lift(); mark(WHEN_ON, False)          # the version before may not know how to put your usual wallpaper back
         with open(STATE + "/update.log", "w") as log:
             r = subprocess.call(["bash", theme + "/install.sh", "--yes"], env={**os.environ, "FD_COMMIT": sha}, stdin=DEVNULL, stdout=log, stderr=log)
+        if back and not r: too_new(theme)
+        elif back: situations_tick()
     if r: raise Fail("%s stopped partway: see ~/.local/share/framework-dots/update.log" % ("Going back" if back else "The update"))
     if early: write(EARLY_HAS, sha)
     if back: mark(LAST_ONE, False)      # (the one it came from is what Update now offers)
@@ -3184,10 +3457,12 @@ def main(a):
     elif cmd == "problem": print(json.dumps(problem()))
     elif cmd == "doctor": os.execv(BIN + "framework-dots-doctor", ["framework-dots-doctor", *a[1:]])
     elif cmd == "look" and arg == "rules": rules_set(a[2]) if len(a) > 2 else rules_show()
-    elif cmd == "look" and arg == "tick": looks_tick()
+    elif cmd == "look" and arg == "tick": situations_tick()
     elif cmd == "look" and arg == "save" and a[2:3] == ["--no-name"]: look(arg, " ".join(a[3:]), named=False)
     elif cmd == "look" and arg in ("list", "json", "undo", "save", "use", "delete", "import"): look(arg, " ".join(a[2:]))
     elif cmd == "look": print("Use: look list | save NAME | use NAME | delete NAME | undo | import FILE | rules [JSON]", file=sys.stderr); return 2
+    elif cmd == "safe" and arg in ("", "off", "start", "tell"): return {"": lambda: print(safe_now()), "off": safe_end, "start": safe_start, "tell": safe_tell}[arg]() or 0
+    elif cmd == "safe": print("Use: safe | safe off", file=sys.stderr); return 2
     elif cmd == "update" and arg == "check": update_check()
     elif cmd == "update" and arg in ("now", "back"): update_run(arg == "back")
     elif cmd == "update": print("Use: update check | update now | update back", file=sys.stderr); return 2

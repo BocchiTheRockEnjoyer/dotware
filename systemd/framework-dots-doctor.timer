@@ -1,0 +1,11 @@
+[Unit]
+Description=Dotware Doctor's weekly check (it asks every day, so that a day on battery only puts it off)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30min
+AccuracySec=10min
+
+[Install]
+WantedBy=timers.target
