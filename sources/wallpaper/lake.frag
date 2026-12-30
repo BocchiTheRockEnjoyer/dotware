@@ -232,7 +232,7 @@ void main() {
     S = tall ? min(grid.y * 0.6, grid.x) : min(grid.y, grid.x * 0.5);
     float E = grid.y - S, i, u, x, y, wide = grid.x, low = grid.y;
     gd = floor(low - 0.2 * S - 0.2 * E); by = floor(low - 0.15 * S - (tall ? 0.18 : 0.12) * E); wt = floor(gd - 0.2 * S - 0.15 * E); cx = floor(wide * 0.47);
-    float tx = floor(wide * (tall ? 0.82 : 0.75)), tb = tall ? gd + 9.0 : by + 2.0, treeX = floor(wide * 0.925), treeB = tall ? tb - 2.0 : by + 7.0, near = low - 2.0;
+    float tx = floor(wide * (tall ? 0.82 : 0.75)), tb = tall ? gd + 9.0 : by + 2.0, treeX = floor(wide * 0.925), treeB = tall ? tb - 2.0 : by + 7.0, near = floor(low - 0.075 * S);      // clear of a bar at the bottom
     day = clamp1(sunUp / 14.0 + 0.35); dusk = exp(-pow(sunUp / 7.0, 2.0)); night = 1.0 - smoothstep(-9.0, -2.0, sunUp);
     u = fract(run(87.0)) * 7.5;
     flash = outdoors != 3.0 ? 0.0 : u < 0.12 || u > 0.24 && u < 0.42 ? 1.0 : u < 0.9 ? max(0.0, 0.5 - u * 0.55) : 0.0;
@@ -340,7 +340,7 @@ void main() {
         if (season == 1.0) for (i = 0.0; i < 2.0; i += 1.0) {
             u = floor(4.0 * smoothstep(0.35, 0.653, 0.5 + 0.5 * wave(0.35, i * 1.75)) + 0.5);
             if (mod(u, 4.0) == 0.0 && fract(run(218.0) + i * 0.6) < 0.067) u = u > 0.0 ? 6.0 : 5.0;             // an ear flicks
-            y = floor(low - 0.07 * S);
+            y = floor(low - 0.125 * S);
             if (i < 0.5) figure(vec2(44.0 * u, 430.0), vec2(44.0, 40.0), floor(wide * 0.055 + 0.5) - 9.0, y - (tall ? 30.0 : 41.0), 1.0, 1.0, blink(0.2));
             else figure(vec2(28.0 * u, 470.0), vec2(28.0, 20.0), floor(wide * (tall ? 0.36 : 0.205) + 0.5) - 19.0, y - 14.0, 1.0, 1.0, blink(0.7));
         }

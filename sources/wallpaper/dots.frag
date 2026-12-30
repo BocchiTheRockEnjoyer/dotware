@@ -109,6 +109,9 @@ void main() {
     vec3 off = bg.rgb + vec3(mix(0.11, -0.14, lt)) * unlit;
     vec3 low = mix(col.rgb * 0.38, mix(bg.rgb, col.rgb, 0.72), lt);
     vec3 k = v < 0.22 ? mix(off, low, v / 0.22) : v < 0.68 ? mix(low, col.rgb, (v - 0.22) / 0.46) : mix(col.rgb, hot.rgb, (v - 0.68) / 0.32);
+#ifdef OVER
+    k = mix(k, fv.g > 0.5 ? mix(col.rgb, bg.rgb, 0.75) : k * 0.55, lt * min(1.0, o.b * 1.6));      // light mode: what is added is darker than the picture around it, and pale on the black hole
+#endif
     float vis = max(step(0.004, v), step(0.001, unlit)) * (1.0 - shadow);     // the shadow hides even the unlit dots
     // light mode: the hole stays dark, so the shape still reads as a black hole
     float h = step(0.5, fv.g) * lt;

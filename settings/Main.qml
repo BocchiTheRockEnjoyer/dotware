@@ -158,7 +158,7 @@ QQC2.ApplicationWindow {
         else if (fix === "safe") safeOff()
         else if (fix === "extras") page = pages.indexOf("Updates")
     }
-    readonly property var healthColour: ({ ok: "#7fb069", warn: "#f6aa3c", bad: "#ed4646" })      // the title bar buttons' colours
+    readonly property var healthColour: ({ ok: "#7fb069", warn: lightNow ? "#7a4300" : "#f6aa3c", bad: "#ed4646" })      // the title bar buttons' colours
 
     // extras that need the password once (system-extras.sh): what's missing here, and which ones are ticked
     property var xMissing: []
@@ -1880,7 +1880,7 @@ QQC2.ApplicationWindow {
                                             QQC2.ToolTip.visible: hovered; QQC2.ToolTip.text: Accessible.name
                                             onClicked: app.toggleFav({ kind: app.s.wallpaper, title: app.s["wp.Title"] || app.shownFile.split("/").pop(), file: app.shownFile, preview: app.s["wp.Preview"] || "" })
                                         }
-                                        DotButton { visible: app.film && app.s.shuffle !== undefined; label: "Next"; enabled: app.busy === 0 && app.poolCount >= 2; onClicked: app.shuffleNext() }
+                                        DotButton { visible: app.film && app.s.shuffle !== undefined && app.poolCount >= 2; label: "Next"; enabled: app.busy === 0; onClicked: app.shuffleNext() }
                                         DotButton { visible: app.film && app.optRows.length > 0; label: "Settings"; onClicked: optBox.open() }
                                     }
                                 }

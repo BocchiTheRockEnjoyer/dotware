@@ -270,7 +270,7 @@ WallpaperItem {
             item.lightness = Qt.binding(() => root.mode)
             item.fps = Qt.binding(() => dots.fps); item.driven = Qt.binding(() => dots.running && dots.visible)
             item.shown = Qt.binding(() => root.seen); item.moves = Qt.binding(() => root.awake && Kirigami.Units.longDuration > 1)
-            item.hours = Qt.binding(() => root.cfg.DotClockHours); item.place = Qt.binding(() => root.cfg.DotClockPlace); item.size = Qt.binding(() => root.cfg.DotClockSize)
+            item.hours = Qt.binding(() => root.cfg.DotClockHours); item.place = Qt.binding(() => root.clockPlace); item.size = Qt.binding(() => root.cfg.DotClockSize)
             item.style = Qt.binding(() => root.cfg.DotClockStyle); item.clock = Qt.binding(() => root.cfg.DotClock)
         }
     }
@@ -379,6 +379,8 @@ WallpaperItem {
     // Where the icon layer doesn't reach (strips beside panels that hide), the wallpaper does get the pointer. This takes it there, so
     // a web page doesn't hear it from the browser engine in those strips only.
     MouseArea { id: edge; anchors.fill: parent; enabled: root.web; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+    // In the middle there's room for the clock or the lyrics: while a song's words show, the clock makes way
+    readonly property string clockPlace: root.cfg.DotClockPlace === "centre" && root.cfg.LyricsPlace === "middle" && words.item && words.item.showing ? (words.item.following ? "low" : "top") : root.cfg.DotClockPlace
     // The lyrics, drawn here so they take no room on the desktop
     Loader {
         id: words

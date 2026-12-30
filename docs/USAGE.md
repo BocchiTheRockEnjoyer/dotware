@@ -206,7 +206,7 @@ the city of your clock or weather board. Without any of those, the day is from 7
 **Clock in the dots** (off by default): the wallpaper's own dots tell the time, on the moving patterns and on anything drawn in dots. **Woven in**
 lets the digits glow through the picture. With **Starlings** and **Fireflies** the dots scatter when the minute changes, fly for a few seconds (as one
 flock, or drifting and blinking) and come together as the new time, which then stands still until the next minute. Choose where it goes (top, centre
-or lower third), how big it is and 12 or 24 hours in Dot Settings → **Wallpaper**, or with `set wp.DotClock on`, `wp.DotClockStyle starlings`,
+or lower third; while a song's lyrics show in the middle, a clock there makes way), how big it is and 12 or 24 hours in Dot Settings → **Wallpaper**, or with `set wp.DotClock on`, `wp.DotClockStyle starlings`,
 `wp.DotClockPlace low`, `wp.DotClockSize large` and `wp.DotClockHours 24`. With animations set to instant, or while the wallpaper is paused on
 battery, the time simply changes. If the wallpaper's lyrics are in the middle too, put the clock at the top.
 
