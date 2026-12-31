@@ -19,7 +19,7 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void main() {
     vec2 c = floor(qt_TexCoord0 * grid);
     float show = smoothstep(0.0, 0.5, t) * (1.0 - smoothstep(len - 0.7, len, t));
-    float wide = floor(min(grid.x * 0.5, 110.0 * max(1.0, grid.y / 140.0)) * 0.5) * 2.0, high = max(9.0, floor(wide * 0.1) * 2.0 - 1.0);
+    float wide = floor(min(grid.x * 0.45, 62.0 * max(1.0, max(grid.x, grid.y) / 224.0)) * 0.5) * 2.0, high = max(9.0, floor(wide * 0.17) * 2.0 - 1.0);
     vec2 at = floor(vec2((grid.x - wide) * 0.5, grid.y * 0.5)), p = c - at;
     float light = 0.0, dim = 0.45 * show, full = smoothstep(0.5, len * 0.55, t) * level;
     bool inside = p.x >= 0.0 && p.x < wide && p.y >= 0.0 && p.y < high;
@@ -44,7 +44,7 @@ void main() {
         }
     }
     // the number
-    float cell = max(1.0, floor(wide / 40.0)), n = digits.w, span = (n * 6.0 + 5.0) * cell;
+    float cell = max(1.0, floor(wide / 26.0)), n = digits.w, span = (n * 6.0 + 5.0) * cell;
     vec2 q = (c + 0.5 - vec2(floor((grid.x - span) * 0.5), at.y - 11.0 * cell)) / cell;
     if (q.x > -1.0 && q.y > -1.0 && q.x < n * 6.0 + 6.0 && q.y < 8.0) {
         dim = max(dim, 0.85 * show);
