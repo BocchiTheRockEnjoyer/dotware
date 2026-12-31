@@ -27,12 +27,13 @@ void main() {
         dim = show;
         bool edge = p.x < 1.0 || p.y < 1.0 || p.x >= wide - 1.0 || p.y >= high - 1.0;
         float room = wide - 4.0, x = p.x - 2.0;
-        if (edge) light = 0.5;
+        if (edge) light = 0.72;
         else if (x >= 0.0 && x < room && p.y >= 2.0 && p.y < high - 2.0) {
             float front = full * room + (hash(vec2(p.y, 3.0)) - 0.5) * 5.0 * step(0.001, level - full);      // uneven while it fills
             if (x < front) light = 0.66 + 0.3 * exp(-pow((x - fract(t * 0.55) * (room + 30.0) + 10.0) / 7.0, 2.0));      // a gleam runs along it
         }
-    } else if (p.x >= wide && p.x < wide + 2.0 && abs(p.y - (high - 1.0) * 0.5) < high * 0.2) { dim = show; light = 0.5; }
+    } else if (p.x >= wide && p.x < wide + 3.0 && abs(p.y - (high - 1.0) * 0.5) < high * 0.2) { dim = show; light = 0.72; }
+    else if (p.x >= -2.0 && p.x < wide + 5.0 && p.y >= -2.0 && p.y < high + 2.0) dim = show;      // a gap, so that it stands out from the picture
     else if (p.y >= 1.0 && p.y < high - 1.0) {
         // the ones on their way: each row its own few, faster as they get there
         float side = p.x < 0.0 ? 0.0 : 1.0, away = side < 0.5 ? -p.x : p.x - wide - 1.0, path = max(at.x, 1.0);
