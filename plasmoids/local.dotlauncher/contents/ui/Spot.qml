@@ -1241,10 +1241,14 @@ Kicker.DashboardWindow {
         readonly property bool gathers: spot.entrance === "gather" && glowing
         function enter() {
             swell.stop(); grown = 1; if (spot.entrance === "off") return
-            swell.from = gathers ? 0.985 : 0.91; swell.restart()
+            swell.from = gathers ? 0.985 : 0.91; swell.restart(); if (spot.entrance === "gather") stir.restart()
             glowOn.connectSource(glowOn.cmd); ringSoon.late = false; ringSoon.interval = 120; ringSoon.restart()
         }
-        function leave() { ringSoon.stop(); swell.stop(); opening.stop(); ripple.since = -1; if (wall.item) wall.item.shut() }
+        function leave() { stir.stop(); ringSoon.stop(); swell.stop(); opening.stop(); ripple.since = -1; if (wall.item) wall.item.shut() }
+        // On a screen with adaptive sync, a full-screen window like this one decides when the screen is drawn: while it draws nothing new, KWin
+        // puts off what's above it, over and over, and the glow's flight freezes the whole screen. So it keeps drawing until they've landed
+        Rectangle { id: speck; width: 1; height: 1; color: page.dark ? "#000000" : "#f4f4f4"; opacity: 0.02 }
+        NumberAnimation { id: stir; target: speck; property: "opacity"; from: 0.02; to: 1; duration: 1400 }
         Timer {
             id: ringSoon
             property bool late: false
