@@ -94,6 +94,8 @@ Item {
     // Windows move in many small steps: look again a moment after the first. (The models start this and never restart it:
     // a window that renames itself all the time, a terminal with a spinner say, would put it off for ever.)
     Timer { id: later; interval: 300; onTriggered: { cv.check(); cv.lookForGame() } }
+    // Now and then a change isn't reported, and the wallpaper would run on behind a window, or stand still with none over it, until the next one
+    Timer { interval: 5000; repeat: true; running: true; onTriggered: if (!later.running) { cv.check(); cv.lookForGame() } }
     onScreenChanged: later.restart()
     Component.onCompleted: later.restart()
 

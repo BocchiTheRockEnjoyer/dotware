@@ -49,6 +49,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.DotClock (on|off: the wallpaper's dots tell the time; only on wallpapers in dots)
       wp.DotClockStyle (woven|starlings|fireflies)  wp.DotClockHours (auto|12|24)  wp.DotClockPlace (centre|top|low)  wp.DotClockSize (small|medium|large)
       wp.Welcome (on|off: the dots fly in and form the picture after you unlock the screen)
+      wp.AutoTall (on|off: a tall screen shows the Jet, whichever pattern is picked)
       wp.PauseGame (on|off: every screen's wallpaper pauses while a game is full screen)
       wp.Volume (0-100: how loud a video, web page or scene is, when its sound is on)
       wp.SoundYields (on|off: a wallpaper with sound goes quiet while another program plays sound)
@@ -275,7 +276,7 @@ DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "lo
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "SceneTime": "day", "SceneSeason": "real", "SceneWeather": "real", "SceneAnimals": True, "SceneTable": "mug,books,plant,headphones,cat,lamp,scone", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
-                 "ShowWeather": False, "FollowDay": False, "DotClock": False, "DotClockStyle": "woven", "DotClockHours": "auto", "DotClockPlace": "centre", "DotClockSize": "medium", "Welcome": True,
+                 "ShowWeather": False, "FollowDay": False, "DotClock": False, "DotClockStyle": "woven", "DotClockHours": "auto", "DotClockPlace": "centre", "DotClockSize": "medium", "Welcome": True, "AutoTall": True,
                  "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoMove": "still", "VideoSound": False, "VideoLevel": True, "Volume": 50, "VideoFrom": 0, "VideoTo": 0, "ShuffleEnd": 0,
                  "Contrast": 100, "Saturation": 100, "Warmth": 0, "Blur": 0,
                  "VideoFit": "fill", "VideoKeep": "middle", "PauseGame": True, "SoundYields": True,
@@ -1151,7 +1152,7 @@ def film_title(path):
     return os.path.basename(path) if path.lower().endswith(VIDEOS) else "/".join(path.split("/")[-2:])
 
 # every setting that says what a screen shows and how, for copying it to another
-SAME = [*WALL_DEFAULTS, "ShowVideo", "ShowWeb", "ShowScene", "FollowMode", "PauseCovered", "AutoTall", "LyricsPlace", "LyricsSize",
+SAME = [*WALL_DEFAULTS, "ShowVideo", "ShowWeb", "ShowScene", "FollowMode", "PauseCovered", "LyricsPlace", "LyricsSize",
         "LyricsStyle", "LyricsBack", "LyricsOffset", "WebOptions"]
 def same_as(n, targets):
     """puts screen n's wallpaper, with all its settings, on the desktops in targets (a Plasma script giving a list)"""
@@ -2160,7 +2161,7 @@ KEYS = {
     "wp.Volume": lambda v: wall_set("Volume", num(v, 0, 100)),
     "wp.VideoFrom": lambda v: wall_set("VideoFrom", num(v, 0, 10**8 - 1)), "wp.VideoTo": lambda v: wall_set("VideoTo", num(v, 0, 10**8 - 1)),
     "wp.WebOnline": wall_online,
-    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("PauseGame", "SoundYields", "VideoLevel", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "SceneAnimals", "FollowDay", "DotClock", "Welcome", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong", "Smooth")},
+    **{"wp." + k: lambda v, k=k: wall_set(k, is_on(v)) for k in ("AutoTall", "PauseGame", "SoundYields", "VideoLevel", "PauseBattery", "ReactPointer", "HearMusic", "ShowWeather", "SceneAnimals", "FollowDay", "DotClock", "Welcome", "Lyrics", "VideoSound", "VideoPauseBattery", "WebSound", "WebPauseBattery", "WebSlowBattery", "WebSong", "Smooth")},
     "wp.Web": web_page, "wp.Scene": scene, "wp.WebFps": lambda v: wall_set("WebFps", num(v, 10, 60)),
     "wp.Video": video, "wp.VideoLook": lambda v: wall_set("VideoLook", pick(v, "plain", "dots", "letters")),
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),

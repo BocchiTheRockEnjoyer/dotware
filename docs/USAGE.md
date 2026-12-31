@@ -200,7 +200,7 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
   `set wp.SceneAnimals off` leaves out the sheep and birds. **On the table** says what you have with you:
   `set wp.SceneTable mug,books,cat` (`mug teapot books laptop plant headphones cat lamp scone phone bottle`, or `none`). Its rain and snow are its own,
   so the **Weather** switch below isn't there for it.
-- **Jet:** for portrait screens (used automatically on any tall screen)
+- **Jet:** for portrait screens. A tall screen shows it whichever pattern you pick; turn off **Jet on tall screens** (`set wp.AutoTall off`) to see your own there
 - **Weather** (beta, off by default): rain and snow where you are
 
 **Follow the day** (off by default): the dots turn warmer and softer at dawn and dusk and dimmer and cooler at night; around midday they're

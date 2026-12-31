@@ -2194,6 +2194,11 @@ QQC2.ApplicationWindow {
                                 Toggle { key: "wp.FollowDay" }
                             }
                             Setting {
+                                shown: app.s.wallpaper === "dots" && app.s["wp.AutoTall"] !== undefined; name: "Jet on tall screens"; also: "portrait vertical rotated monitor"
+                                about: "A screen that's taller than it is wide shows the Jet. Turn it off to see the pattern you picked there too."
+                                Toggle { key: "wp.AutoTall" }
+                            }
+                            Setting {
                                 shown: clockSets.there; name: "Clock in the dots"; also: "time hours minutes digits"
                                 about: "The wallpaper's own dots tell the time."
                                 Toggle { id: clockSets; readonly property bool there: app.s["wp.DotClock"] !== undefined && (app.s.wallpaper === "dots" || app.film && app.s["wp.VideoLook"] === "dots"); key: "wp.DotClock" }
