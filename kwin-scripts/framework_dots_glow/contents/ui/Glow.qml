@@ -230,7 +230,7 @@ Item {
     property var attnLast: ({})
     function watchAttention(w) {
         if (!w || !w.normalWindow || !w.demandsAttentionChanged) return
-        w.demandsAttentionChanged.connect(function () { if (w.demandsAttention) root.attentionBees(w) })
+        w.demandsAttentionChanged.connect(function () { if (root && w.demandsAttention) root.attentionBees(w) })      // (no root: a copy of this from before it was switched off or updated)
     }
     function attentionBees(w) {
         if (!w || w.deleted || w === Workspace.activeWindow) return
@@ -499,7 +499,7 @@ Item {
     function boxRect() { var g = boxWin.frameGeometry, p = boxPart; return Qt.rect(g.x + g.width * p[0], g.y + g.height * p[1], g.width * p[2], g.height * p[3]) }
     function lookForBox(w) {
         if (!w || String(w.resourceClass).indexOf("plasmashell") < 0 || String(w.caption).indexOf("Dot Search") !== 0) return
-        w.captionChanged.connect(function () { root.readBox(w) }); readBox(w)
+        w.captionChanged.connect(function () { if (root) root.readBox(w) }); readBox(w)
     }
     function readBox(w) {
         var m = w.deleted ? null : /^Dot Search ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)( under)?/.exec(String(w.caption))

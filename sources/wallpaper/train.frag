@@ -553,7 +553,7 @@ void main() {
     vec2 n = vec2(0.0), sum = vec2(0.0);
     for (int i = 0; i < 11; i++) if ((picked >> uint(i) & 1u) == 1u) { int row = int(low_ >> uint(i) & 1u); n[row] += 1.0; sum[row] += WIDE[i]; }
     vec2 room = grid.x * 0.93 / max(sum + n * 5.0, vec2(1.0));
-    z = min(grid.x / (tall ? 170.0 : 250.0), min(room.x, room.y));
+    z = min(min(grid.x / (tall ? 170.0 : 250.0), (floor(grid.y * (tall ? 0.8 : 0.88)) - corner.y - H - 5.0) / 42.0), min(room.x, room.y));      // (and no higher than the window's edge; only the plant and the steam are)
     vec2 gap = (grid.x - sum * z) / (n + 1.0), x = gap;
     if (c.y > top - 90.0 * z) for (int j = 0; j < (tall ? 22 : 11); j++) {
         int i = j < 11 ? j : j - 11, row = j < 11 ? 0 : 1;
