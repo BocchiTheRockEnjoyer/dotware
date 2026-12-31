@@ -16,18 +16,19 @@ Item {
     property real lightness: 0
     readonly property alias map: held
     readonly property bool active: clock || come < 1 || rung
-    readonly property bool busy: since >= 0 || come < 1 || wave >= 0 || halo !== haloTo
+    readonly property bool busy: since >= 0 || come < 1 && !waiting || wave >= 0 || halo !== haloTo
+    readonly property bool rush: come < 1 && !waiting || wave >= 0      // moves fast, and not for long: at least 60 frames a second, whatever the wallpaper's own are
     onMovesChanged: if (!moves) rest()
     onShownChanged: { rest(); look(true) }
-    function rest() { come = 1; since = -1; loose = 0; wave = -1; haloTo = 0; halo = 0 }      // everything in its place
+    function rest() { come = waiting ? 0 : 1; since = -1; loose = 0; wave = -1; haloTo = 0; halo = 0 }      // everything in its place
     Timer {
-        interval: Math.round(1000 / over.fps); repeat: true; running: over.busy && over.shown && over.moves && !over.driven
+        interval: Math.round(1000 / (over.rush ? Math.max(60, over.fps) : over.fps)); repeat: true; running: over.busy && over.shown && over.moves && !over.driven
         property double last: 0
         onRunningChanged: last = 0
         onTriggered: { var n = Date.now(); over.step(last ? Math.min(0.1, (n - last) / 1000) : 1 / over.fps); last = n }
     }
     function step(dt) {
-        if (come < 1) come = Math.min(1, come + dt / 2.5)
+        if (come < 1 && !waiting) come = Math.min(1, come + dt / 2.5)
         if (wave >= 0) { wave += dt; if (wave > 2.6) wave = -1 }
         if (halo !== haloTo) halo = haloTo ? Math.min(1, halo + dt * 3) : Math.max(0, halo - dt * 4)
         if (since < 0) return
@@ -39,10 +40,16 @@ Item {
     }
     function ease(t) { return t * t * (3 - 2 * t) }
 
-    // Welcome back: the dots fly in from everywhere and form the picture
+    // Welcome back: the dots fly in from everywhere and form the picture. They get ready behind the lock screen (wait), so that nothing has to
+    // be loaded, and the whole picture isn't seen, as it goes
     property real come: 1
-    function welcome() { if (shown && moves) come = 0 }
-    Timer { interval: 5000; running: over.come < 1; onTriggered: over.come = 1 }      // whatever happens, the wallpaper is back by then
+    property bool waiting: false
+    property bool hidden: false          // they waited, so the picture needn't fade first
+    onComeChanged: if (come >= 1) hidden = false
+    function wait() { waiting = hidden = true; come = 0 }
+    function welcome() { var was = waiting; waiting = false; if (shown && moves) come = 0; else if (was) come = 1 }
+    function skip() { if (waiting) { waiting = false; come = 1 } }
+    Timer { interval: 5000; running: over.come < 1 && !over.waiting; onTriggered: over.come = 1 }      // whatever happens, the wallpaper is back by then
 
     // Dot Search: one soft ripple runs out from its box, and a little light stays round it until it closes
     property rect box: Qt.rect(0, 0, 0, 0)       // in parts of the screen
@@ -112,6 +119,7 @@ Item {
             property real come: over.come
             property real filmic: over.filmic ? 1 : 0
             property real lightness: over.lightness
+            property real hidden: over.hidden ? 1 : 0
             property var pic: over.come < 1 ? over.picture : nothing    // (only then, or every new frame of it would draw this again)
             fragmentShader: Qt.resolvedUrl("../shaders/over.frag.qsb")
         }

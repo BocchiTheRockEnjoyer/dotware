@@ -40,8 +40,9 @@ Item {
     readonly property int things: ["mug", "teapot", "books", "laptop", "plant", "headphones", "cat", "lamp", "scone", "phone", "bottle"].reduce((n, k, i) => n + (table.split(",").indexOf(k) >= 0 ? 1 << i : 0), 0)
     // Scenes change little from frame to frame: ten a second look the same as more, unless rain or snow falls in front of them
     // (the reef's fish swim up to fifteen dots a second: at fifteen frames they never skip one, and an even four refreshes apart. No rain falls down there)
-    readonly property real rate: hurry ? fps : sea ? Math.min(pattern === "reef" ? 15 : 10, fps) : city && weather === 0 || scenery && !train && (outdoors < 2 || outdoors > 4) ? Math.min(10, fps) : fps
+    readonly property real rate: rush ? Math.max(60, fps) : hurry ? fps : sea ? Math.min(pattern === "reef" ? 15 : 10, fps) : city && weather === 0 || scenery && !train && (outdoors < 2 || outdoors > 4) ? Math.min(10, fps) : fps
     property bool hurry: false           // something flies over them (Over.qml): their full rate until it has landed
+    property bool rush: false            // and it's quick (Welcome back, Dot Search's ripple)
     property int tonight: 0
     readonly property bool tall: height > width * 1.05
     // Life: Conway's Game of Life (life.frag), a few generations a second. It starts over when its picture is new.

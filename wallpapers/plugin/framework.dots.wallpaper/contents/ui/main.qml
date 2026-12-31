@@ -253,10 +253,14 @@ WallpaperItem {
     Connections {
         target: lock.item
         // (Plasma 6.3 says it seconds later, LockAsk.qml: too late to start hiding the wallpaper)
-        function onLockedChanged() { if (!lock.item.locked && lock.item.prompt === true) Qt.callLater(root.greet) }
+        function onLockedChanged() { if (lock.item.prompt !== true) return; if (lock.item.locked) root.getReady(); else Qt.callLater(root.greet) }
     }
+    readonly property bool canGreet: greets && Kirigami.Units.longDuration > 1 && !turn.active && !!cover.item && !cover.item.shut && !cover.item.gameOn && (!video || arrived)
+    function getReady() { if (canGreet && !(pauses && onBattery)) { greeting = true; if (overs.item) overs.item.wait() } }
+    // whatever happens, the wallpaper is back soon after the lock screen has gone
+    Timer { interval: 1500; running: !root.away && !!overs.item && overs.item.waiting; onTriggered: { overs.item.skip(); root.greeting = false } }
     function greet() {
-        if (!greets || !awake || Kirigami.Units.longDuration <= 1 || turn.active || !cover.item || cover.item.shut || cover.item.gameOn || (video && !arrived)) return
+        if (!canGreet || !awake) { if (overs.item) overs.item.skip(); greeting = false; return }
         greeting = true
         if (overs.item) overs.item.welcome()
         if (!overs.item || !overs.item.busy) greeting = false
@@ -368,7 +372,7 @@ WallpaperItem {
         falling: picked >= 0 || !sky.item ? 0.7 : sky.item.wet
         animals: root.cfg.SceneAnimals
         table: root.cfg.SceneTable
-        over: root.over; hurry: !!(overs.item && overs.item.busy)
+        over: root.over; hurry: !!(overs.item && overs.item.busy); rush: !!(overs.item && overs.item.rush)
         onTicked: dt => { if (overs.item) overs.item.step(dt) }
     }
     }

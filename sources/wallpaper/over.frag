@@ -24,6 +24,7 @@ layout(std140, binding = 0) uniform buf {
     float come;      // the dots flying in: 0 .. 1, 1 when they're all there
     float filmic;    // 1: "pic" is a picture to be drawn in dots, 0: one with a pixel per dot
     float lightness;
+    float hidden;    // 1: the picture wasn't on show before they came, so there's nothing to fade
 };
 layout(binding = 1) uniform sampler2D pic;
 #include "clock.glsl"
@@ -56,7 +57,7 @@ vec4 arriving(vec2 c) {
             if (b > best) { best = b; from = t; soon = 1.0 - k; }
         }
     }
-    if (best < 0.0) return vec4(0.0, 0.0, 0.0, min(1.0, come * 12.0));      // nothing here: what was there fades
+    if (best < 0.0) return vec4(0.0, 0.0, 0.0, max(hidden, min(1.0, come * 12.0)));      // nothing here: what was there fades
     return vec4(from - c, 0.3 * soon * smoothstep(0.03, 0.15, best), 0.0);
 }
 void main() {
