@@ -274,9 +274,36 @@ WallpaperItem {
         return true
     }
     function unring() { if (ringing && overs.item) overs.item.unring() }
+    // Fireworks: at New Year, when a countdown ends (shared/Party.qml), or to try them (Dot Settings sets "Show")
+    readonly property bool free: dotted && awake && Kirigami.Units.longDuration > 1 && !turn.active && !greeting && !(cover.item && (cover.item.shut || cover.item.gameOn)) && (!video || arrived)
+    property bool partying: false
+    function party(year, length) { if (!free) return false; partying = true; return !!overs.item && overs.item.party(year, length) }
+    Timer {
+        // On the stroke of midnight, or else the first time the desktop is seen on New Year's Day. (Never more than ten minutes away: a timer
+        // stands still while the computer sleeps)
+        property real skew: 0
+        interval: 1500; repeat: true; running: root.cfg.Party && root.dotted
+        onTriggered: {
+            var now = new Date(Date.now() + skew), y = now.getFullYear(), late = now - new Date(y, 0, 1)
+            if (late < 86400000 && root.cfg.PartyYear < y) { if (root.party(y, late < 60000 ? 60 : 24)) root.note("PartyYear", y); interval = 3000 }
+            else interval = Math.max(20, Math.min(600000, new Date(y + 1, 0, 1) - now))
+        }
+    }
+    // The charger plugged in: dots run in and show how full the battery is
+    property bool charging: false
+    function charge(percent) { if (!free || percent < 0) return false; charging = true; return !!overs.item && overs.item.charge(percent) }
+    Loader { id: plug; active: root.cfg.Charging && root.dotted; source: "Plug.qml" }
+    Connections { target: plug.item; function onPlugged() { root.charge(plug.item.percent) } }
+    readonly property string show: root.cfg.Show        // "fireworks" or "charging", and when that was asked
+    onShowChanged: {
+        var s = show.split(" ")
+        if (Math.abs(Date.now() / 1000 - Number(s[1])) > 15) return
+        if (s[0] === "fireworks") party(new Date(Date.now() + 86400000 * 20).getFullYear(), 14)
+        else if (s[0] === "charging") charge(plug.item && plug.item.percent >= 0 ? plug.item.percent : 80)
+    }
     Loader {
         id: overs
-        active: root.dotted && (root.cfg.DotClock || root.greeting || root.ringing); source: "Over.qml"
+        active: root.dotted && (root.cfg.DotClock || root.greeting || root.ringing || root.partying || root.charging); source: "Over.qml"
         onLoaded: {
             item.gw = Qt.binding(() => root.filmed ? film.item.gw : dots.gw); item.gh = Qt.binding(() => root.filmed ? film.item.gh : dots.gh)
             item.picture = Qt.binding(() => root.filmed ? film.item.picture : dots.picture); item.filmic = Qt.binding(() => root.filmed)
@@ -288,6 +315,8 @@ WallpaperItem {
         }
     }
     Connections { target: overs.item; function onComeChanged() { if (overs.item.come >= 1) Qt.callLater(() => root.greeting = false) }
+        function onPartyingChanged() { if (!overs.item.partying) Qt.callLater(() => { if (!overs.item || !overs.item.partying) root.partying = false }) }
+        function onChargingChanged() { if (!overs.item.charging) Qt.callLater(() => { if (!overs.item || !overs.item.charging) root.charging = false }) }
         function onRungChanged() { if (!overs.item.rung) Qt.callLater(() => { if (!overs.item || !overs.item.rung) root.ringing = false }) } }
     readonly property Item over: overs.item && overs.item.active ? overs.item.map : null
     Item {

@@ -2241,6 +2241,18 @@ QQC2.ApplicationWindow {
                                 about: "After you unlock the screen, the dots fly in and form the picture. Never behind windows, or with KDE's animation speed set to instant."
                                 Toggle { key: "wp.Welcome" }
                             }
+                            Setting {
+                                shown: clockSets.there && app.s["wp.Party"] !== undefined; name: "Fireworks"; also: "new year celebration countdown party"
+                                about: "At midnight on New Year's Eve, or the first time you see your desktop on New Year's Day, and when a countdown on the desktop ends. Never behind windows that cover it."
+                                DotButton { label: "Try it"; Accessible.name: "Try the fireworks"; enabled: app.busy === 0; onClicked: app.set("wp.Show", "fireworks") }
+                                Toggle { key: "wp.Party" }
+                            }
+                            Setting {
+                                shown: clockSets.there && app.s.battery === "yes" && app.s["wp.Charging"] !== undefined; name: "Charging"; also: "plug in charger battery animation"
+                                about: "Plug in the charger, and dots run in from the sides and show how full the battery is. Never behind windows that cover the desktop."
+                                DotButton { label: "Try it"; Accessible.name: "Try the charging animation"; enabled: app.busy === 0; onClicked: app.set("wp.Show", "charging") }
+                                Toggle { key: "wp.Charging" }
+                            }
                             Setting { name: "Smooth changes"; about: "A new video, web page or scene shows through the old one as it breaks into dots. Never with KDE's animation speed set to instant."; Toggle { key: "wp.Smooth" } }
                             Setting {
                                 shown: app.on("wp.Smooth") && app.s["wp.SmoothLook"] !== undefined; name: "Change effect"; also: "transition dots wipe spiral honeycomb surprise"

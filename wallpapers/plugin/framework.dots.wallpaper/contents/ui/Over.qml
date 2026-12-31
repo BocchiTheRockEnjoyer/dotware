@@ -15,12 +15,12 @@ Item {
     property bool filmic: false
     property real lightness: 0
     readonly property alias map: held
-    readonly property bool active: clock || come < 1 || rung
-    readonly property bool busy: since >= 0 || come < 1 && !waiting || wave >= 0 || halo !== haloTo
-    readonly property bool rush: come < 1 && !waiting || wave >= 0      // moves fast, and not for long: at least 60 frames a second, whatever the wallpaper's own are
+    readonly property bool active: clock || come < 1 || rung || partying || charging
+    readonly property bool busy: since >= 0 || come < 1 && !waiting || wave >= 0 || halo !== haloTo || partying || charging
+    readonly property bool rush: come < 1 && !waiting || wave >= 0 || partying || charging      // moves fast, and not for long: at least 60 frames a second, whatever the wallpaper's own are
     onMovesChanged: if (!moves) rest()
     onShownChanged: { rest(); look(true) }
-    function rest() { come = waiting ? 0 : 1; since = -1; loose = 0; wave = -1; haloTo = 0; halo = 0 }      // everything in its place
+    function rest() { come = waiting ? 0 : 1; since = -1; loose = 0; wave = -1; haloTo = 0; halo = 0; bang = -1; plug = -1 }      // everything in its place
     Timer {
         interval: Math.round(1000 / (over.rush ? Math.max(60, over.fps) : over.fps)); repeat: true; running: over.busy && over.shown && over.moves && !over.driven
         property double last: 0
@@ -31,6 +31,8 @@ Item {
         if (come < 1 && !waiting) come = Math.min(1, come + dt / 2.5)
         if (wave >= 0) { wave += dt; if (wave > 2.6) wave = -1 }
         if (halo !== haloTo) halo = haloTo ? Math.min(1, halo + dt * 3) : Math.max(0, halo - dt * 4)
+        if (bang >= 0) { bang += dt; if (bang > partyLength + 4) bang = -1 }
+        if (plug >= 0) { plug += dt; if (plug > chargeLength) plug = -1 }
         if (since < 0) return
         var was = since; since += dt; clockwork = (clockwork + dt) % 6283
         if (since < scatter) loose = since / scatter
@@ -59,6 +61,26 @@ Item {
     readonly property bool rung: wave >= 0 || halo > 0 || haloTo > 0
     function ring(at) { if (shown && moves) { box = at; wave = 0; haloTo = 1 } }
     function unring() { haloTo = 0 }
+
+    // Fireworks (party.frag), for so many seconds, with a year written under them or 0
+    property real bang: -1               // seconds since the first rocket, or -1
+    property real partyLength: 14
+    property real partySeed: 0
+    property vector4d year: none
+    readonly property vector4d none: Qt.vector4d(10, 10, 10, 10)
+    readonly property bool partying: bang >= 0
+    function party(y, length) {
+        if (!shown || !moves) return false
+        year = y ? Qt.vector4d(Math.floor(y / 1000) % 10, Math.floor(y / 100) % 10, Math.floor(y / 10) % 10, y % 10) : none
+        partySeed = Math.random(); partyLength = length; bang = 0
+        return true
+    }
+    // The charger has been plugged in (charge.frag)
+    property real plug: -1               // seconds since, or -1
+    readonly property real chargeLength: 4
+    property int percent: 0
+    readonly property bool charging: plug >= 0
+    function charge(p) { if (!shown || !moves) return false; percent = Math.max(0, Math.min(100, p)); plug = 0; return true }
 
     // The clock. It's drawn once a minute; in between, the wallpaper's own frames carry it along
     property bool clock: false
@@ -149,6 +171,27 @@ Item {
             property real halo: over.ease(over.halo)
             property real fade: over.haloTo > 0 ? 1 : over.ease(over.halo)
             fragmentShader: Qt.resolvedUrl("../shaders/ring.frag.qsb")
+        }
+        ShaderEffect {
+            anchors.fill: parent
+            visible: over.partying
+            property size grid: Qt.size(over.gw, over.gh)
+            property vector4d digits: over.year
+            property real t: over.bang
+            property real len: over.partyLength
+            property real every: 0.6
+            property real seed: over.partySeed
+            fragmentShader: Qt.resolvedUrl("../shaders/party.frag.qsb")
+        }
+        ShaderEffect {
+            anchors.fill: parent
+            visible: over.charging
+            property size grid: Qt.size(over.gw, over.gh)
+            property vector4d digits: { var d = String(over.percent).split("").map(Number); return Qt.vector4d(d[0], d.length > 1 ? d[1] : 10, d.length > 2 ? d[2] : 10, d.length) }
+            property real level: over.percent / 100
+            property real t: over.plug
+            property real len: over.chargeLength
+            fragmentShader: Qt.resolvedUrl("../shaders/charge.frag.qsb")
         }
     }
     ShaderEffectSource { id: nothing; visible: false; sourceItem: Item { width: 1; height: 1 } }

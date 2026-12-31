@@ -23,7 +23,19 @@ PlasmoidItem {
     property var dots: []
     // on each minute, and at least every 10 s (a timer stands still while the laptop sleeps); it redraws only if something changed
     property string shown: ""
-    Timer { interval: 10; running: true; onTriggered: { root.build(); interval = Math.min(10000, 60000 - Date.now() % 60000 + 20); start() } }
+    Timer { interval: 10; running: true; onTriggered: { root.build(); root.cheer(); interval = Math.min(10000, 60000 - Date.now() % 60000 + 20); start() } }
+
+    // Over: fireworks on the wallpaper, once, as soon as the desktop can be seen (for twelve hours; on a day without a time, all day)
+    function cheer() {
+        var c = Plasmoid.configuration, key = c.date + " " + c.time
+        if (!c.date || c.cheered === key) return
+        var late = Date.now() - say(new Date()).goal, set = Number(c.since) || 0
+        if (late < 0 || late > (c.time ? 43200000 : 86400000) || set > Date.now() - late) return
+        wall.active = true
+        if (wall.item && wall.item.start()) c.cheered = key
+    }
+    // the wallpaper's own file: it knows the wallpapers on every screen. Without that wallpaper there are none
+    Loader { id: wall; active: false; source: "../../../../wallpapers/framework.dots.wallpaper/contents/ui/shared/Party.qml" }
 
     // what to say at a moment: { big: "12" | "TODAY" | "4:05", unit: ["DAYS", "AGO"], part: how much of the wait is over }
     function say(now) {

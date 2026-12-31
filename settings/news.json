@@ -8,11 +8,13 @@
       ["Old brick houses", "A new pattern: the neighbours' windows light up at dusk and go dark late at night. They dance if you play music.", "Wallpaper"]] },
     { "title": "New in 3.3: the dots get busy", "text": "They tell the time, greet you, and gather where you type.", "items": [
       ["Clock in the dots", "The wallpaper's own dots tell the time: woven in, or as starlings or fireflies that re-form every minute.", "Wallpaper"],
+      ["Fireworks", "In dots, at midnight on New Year's Eve and when a countdown on your desktop ends.", "Wallpaper"],
       ["Welcome back", "Unlock your screen, and the dots fly in and form the picture.", "Wallpaper"],
       ["Search box entrance", "The window glow's dots fly over and settle round Dot Search when you open it, or it pops up softly.", "Dot Search"],
       ["In letters", "Your picture, video, page or scene typed in characters from light to dense, like old ASCII art.", "Wallpaper"]] },
     { "title": "New in 3.3: looking after itself", "text": "The right wallpaper for where you are, and help if something goes wrong.", "items": [
       ["On battery or with a monitor", "Another wallpaper for as long as that lasts. Your usual one comes back afterwards.", "Wallpaper"],
+      ["Charging", "Plug in, and dots run in from the sides and show how full the battery is.", "Wallpaper"],
       ["Safe mode", "If Plasma keeps crashing, the moving wallpaper and the window glow go off until you put them back.", "Doctor"],
       ["A weekly check", "The Doctor has a quiet look once a week, and speaks up only if something new is wrong.", "Doctor"]] }] },
   { "version": "3.2", "pages": [

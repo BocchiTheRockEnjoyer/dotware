@@ -25,6 +25,10 @@
     <entry name="DotClockPlace" type="String"><default>centre</default></entry>
     <entry name="DotClockSize" type="String"><default>medium</default></entry>
     <entry name="Welcome" type="Bool"><default>true</default></entry>
+    <entry name="Party" type="Bool"><default>true</default></entry>
+    <entry name="PartyYear" type="Int"><default>0</default></entry>
+    <entry name="Charging" type="Bool"><default>true</default></entry>
+    <entry name="Show" type="String"><default></default></entry>
     <entry name="Lyrics" type="Bool"><default>true</default></entry>
     <entry name="LyricsPlace" type="String"><default>middle</default></entry>
     <entry name="LyricsSize" type="Int"><default>100</default></entry>

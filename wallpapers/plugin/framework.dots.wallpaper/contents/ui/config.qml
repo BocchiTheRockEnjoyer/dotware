@@ -34,6 +34,10 @@ Kirigami.FormLayout {
     property string cfg_DotClockPlace; property string cfg_DotClockPlaceDefault
     property string cfg_DotClockSize; property string cfg_DotClockSizeDefault
     property alias cfg_Welcome: welcome.checked; property bool cfg_WelcomeDefault
+    property alias cfg_Party: party.checked; property bool cfg_PartyDefault
+    property alias cfg_Charging: charging.checked; property bool cfg_ChargingDefault
+    property int cfg_PartyYear; property int cfg_PartyYearDefault
+    property string cfg_Show; property string cfg_ShowDefault
     readonly property bool dotted: !film || cfg_VideoLook === "dots"
     property alias cfg_Lyrics: lyrics.checked
     property bool cfg_LyricsDefault
@@ -272,6 +276,8 @@ Kirigami.FormLayout {
         onActivated: page.cfg_DotClockHours = currentValue
     }
     QQC2.CheckBox { id: welcome; visible: page.dotted; Kirigami.FormData.label: "Welcome back:"; text: "After unlocking the screen, the dots fly in and form the picture" }
+    QQC2.CheckBox { id: party; visible: page.dotted; Kirigami.FormData.label: "Fireworks:"; text: "At New Year, and when a countdown on the desktop ends" }
+    QQC2.CheckBox { id: charging; visible: page.dotted; Kirigami.FormData.label: "Charging:"; text: "Plug in, and dots run in and show how full the battery is" }
     QQC2.CheckBox { id: hear; visible: !page.film || page.living && page.cfg_VideoMove === "music"; Kirigami.FormData.label: "Music:"; text: (page.film ? "Move with the beat (" : "Move with the beat: all but the black hole and Swirl (") + "listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: lyrics; Kirigami.FormData.label: "Lyrics:"; text: "Show the playing song's lyrics (from lrclib.net)" }
     QQC2.ComboBox {

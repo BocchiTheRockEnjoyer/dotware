@@ -220,6 +220,12 @@ battery, the time simply changes. If the wallpaper's lyrics are in the middle to
 Not when windows cover the desktop, while the wallpaper is paused, with animations set to instant, or on Plasma 6.3. The lock screen itself isn't
 touched. `set wp.Welcome off` turns it off. On a wallpaper that isn't in dots, neither of these does anything.
 
+**Fireworks** (on by default): rockets in dots at midnight on New Year's Eve, with the new year under them. If you can't see your desktop then, they wait
+until the first time you do on New Year's Day. A countdown on the desktop gets some too when it ends. `set wp.Party off` turns them off.
+
+**Charging** (on by default): plug in the charger, and dots run in from both sides and show how full the battery is. `set wp.Charging off` turns it off.
+Both are for wallpapers in dots, and never play behind windows that cover the desktop. **Try it** in Dot Settings shows them right away.
+
 **My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video or picture**. Pick one of your Wallpaper Engine videos or any other video
 file, and choose whether it's shown as it is or drawn in dots or in letters, in your accent colour or its own, with four steps of density. Its sound is off until you turn it on, and then has its own **Volume**.
 Videos, pages and scenes you choose
