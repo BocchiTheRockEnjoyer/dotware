@@ -245,7 +245,7 @@ Kirigami.FormLayout {
     QQC2.CheckBox { id: battery; visible: !page.film; text: "On battery" }
     QQC2.CheckBox { id: pauseGame; text: "Pause while a game is full screen" }
     QQC2.CheckBox { id: autoTall; visible: !page.film; Kirigami.FormData.label: "Tall screens:"; text: "Auto: show the Jet on tall (portrait) screens" }
-    QQC2.CheckBox { id: sky; visible: !page.film && !page.scenery; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
+    QQC2.CheckBox { id: sky; visible: !page.film && !page.scenery && ["reef", "deepsea"].indexOf(page.cfg_Pattern) < 0; Kirigami.FormData.label: "Weather:"; text: "Rain and snow where you are (beta; needs the Dot Board Weather widget)" }
     QQC2.CheckBox { id: day; visible: !page.film || page.drawn && page.cfg_VideoColour !== "own"; Kirigami.FormData.label: "Day and night:"; text: "Follow the day: warmer dots at dawn and dusk, dimmer and cooler ones at night" }
     QQC2.CheckBox { id: dotClock; visible: page.dotted; Kirigami.FormData.label: "Clock in the dots:"; text: "The wallpaper's own dots tell the time" }
     QQC2.ComboBox {

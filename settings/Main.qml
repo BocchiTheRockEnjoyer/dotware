@@ -342,6 +342,7 @@ QQC2.ApplicationWindow {
     readonly property bool moving: still || s.wallpaper === "video" && /\.(gif|webp)$/i.test(s["wp.Video"] || "")      // a picture: no sound, no parts
     readonly property string filmName: scene ? "scene" : webPage ? "page" : moving ? "picture" : "video"
     readonly property bool scenery: s.wallpaper === "dots" && ["lake", "train"].indexOf(s["wp.Pattern"]) >= 0       // patterns with seasons and weather of their own
+    readonly property bool undersea: s.wallpaper === "dots" && ["reef", "deepsea"].indexOf(s["wp.Pattern"]) >= 0       // no rain falls there
     readonly property bool film: s.wallpaper === "video" || webPage
     property var films: []
     property bool filmsRead: false
@@ -2204,7 +2205,7 @@ QQC2.ApplicationWindow {
                                     onPressedChanged: if (!pressed) app.set("wp.Brightness", Math.round(value))
                                 }
                             }
-                            Setting { shown: app.s.wallpaper === "dots" && !app.scenery; name: "Weather (beta)"; about: (app.s["wp.Pattern"] === "rain" ? "Heavier rain when it rains where you are." : "Rain and snow where you are.") + " Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
+                            Setting { shown: app.s.wallpaper === "dots" && !app.scenery && !app.undersea; name: "Weather (beta)"; about: (app.s["wp.Pattern"] === "rain" ? "Heavier rain when it rains where you are." : "Rain and snow where you are.") + " Needs the Dot Board Weather widget with your city set."; Toggle { key: "wp.ShowWeather" } }
                             Setting {
                                 shown: app.s["wp.FollowDay"] !== undefined && (app.s.wallpaper === "dots" || app.film && app.drawn && app.s["wp.VideoColour"] !== "own")
                                 name: "Follow the day"; also: "sunrise sunset dawn dusk night time sun"
@@ -2254,7 +2255,7 @@ QQC2.ApplicationWindow {
                                     onPicked: i => app.set("wp.DotClockHours", values[i])
                                 }
                             }
-                            Setting { shown: app.s.wallpaper === "dots" && ["reef", "deepsea"].includes(app.s["wp.Pattern"]); name: "Fish follow the mouse"; also: "pointer cursor reef deep sea"; about: "Move it over empty desktop and they come to see it. They lose interest once it has kept still for a while."; Toggle { key: "wp.ReactPointer" } }
+                            Setting { shown: app.undersea; name: "Fish follow the mouse"; also: "pointer cursor reef deep sea"; about: "Move it over empty desktop and they come to see it. They lose interest once it has kept still for a while."; Toggle { key: "wp.ReactPointer" } }
                             Setting {
                                 shown: clockSets.there && app.s["wp.Welcome"] !== undefined; name: "Welcome back"; also: "unlock lock screen gather"
                                 about: "After you unlock the screen, the dots fly in and form the picture. Never behind windows, or with KDE's animation speed set to instant."
