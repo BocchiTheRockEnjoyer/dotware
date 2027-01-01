@@ -216,10 +216,11 @@ QQC2.ApplicationWindow {
         }
     }
     function run(cmd, cb) { var c = cmd; while (sh.cbs[c] !== undefined) c += " "; sh.cbs[c] = cb || null; sh.connectSource(c) }
+    property int asks: 0              // counts up with each reading and each change: an answer from before the last one is old
     function refresh() {
-        var at = onScreen
+        var at = onScreen, n = ++asks
         run(tool + at + " get", (code, out) => {
-            if (at !== onScreen) return          // you've picked another screen since
+            if (at !== onScreen || n !== asks) return          // you've picked another screen or changed something since
             var silent = "Plasma isn't answering. This window tries again by itself."
             if (code !== 0) { message = silent; return }
             if (message === silent) message = ""
@@ -231,7 +232,7 @@ QQC2.ApplicationWindow {
         })
     }
     function set(key, value, done) {
-        busy++; message = ""
+        busy++; asks++; message = ""
         run(tool + (key === "wallpaper" || key.indexOf("wp.") === 0 ? onScreen : "") + " set " + key + " " + quote(value), (code, out, err) => {
             busy--
             if (code !== 0) message = err.trim() || "That didn't work."
