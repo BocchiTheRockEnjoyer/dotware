@@ -742,6 +742,8 @@ sed -E 's/"logo": \{ "type": "file", "source": "[^"]*", "color": \{[^}]*\}, /"lo
 units_off=""      # background parts you've switched off yourself
 for u in mode.path mode.service wallaccent.path dictate.service beat.socket doctor.timer; do u="framework-dots-$u"
   if [ -z "$fresh" ] && [ -e "$C/systemd/user/$u" ] && [ "$(systemctl --user is-enabled "$u" 2>/dev/null)" = disabled ]; then units_off="$units_off $u "; fi; done
+# (one that stopped partway had put them there without switching them on: what it found still counts)
+if [ -e "$state/units-off" ]; then units_off="$(cat "$state/units-off")"; else echo "$units_off" > "$state/units-off"; fi
 unit() { case "$units_off" in *" $1 "*) return 1 ;; esac; }
 mkdir -p "$C/systemd/user"; cp "$here"/systemd/* "$C/systemd/user/"
 if [ "$kitty" = y ]; then mkdir -p "$C/kitty"
@@ -1060,6 +1062,7 @@ if unit framework-dots-dictate.service; then systemctl --user enable framework-d
 unit framework-dots-beat.socket && systemctl --user enable --now framework-dots-beat.socket >/dev/null 2>&1 || true
 # the Doctor's weekly check
 off doctor-weekly || { unit framework-dots-doctor.timer && systemctl --user enable --now framework-dots-doctor.timer >/dev/null 2>&1; } || true
+rm -f "$state/units-off"
 echo "Restarting the taskbar ..."
 step 65 "Restarting the taskbar"
 shell_do restart || echo "Couldn't restart the taskbar. Logging out and back in will do it."
