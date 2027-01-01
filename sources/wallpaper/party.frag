@@ -18,6 +18,11 @@ layout(std140, binding = 0) uniform buf {
 const float RISE = 1.0, LIFE = 3.9, TAU = 6.2831853;
 float hash(float n) { return fract(sin(n * 127.1 + seed * 311.7) * 43758.5453); }
 float soft(float d) { return 1.0 - smoothstep(0.6, 1.35, d); }
+// the year's four digits, without a colon, from their top left dot: is a dot part of them
+bool written(vec2 c, vec2 from, float cell) {
+    ivec2 h = ivec2(floor((c - from) / cell)); int which = h.x / 6;
+    return h.x >= 0 && h.y >= 0 && h.y < 7 && which < 4 && on(digit(which), h.x - which * 6, h.y);
+}
 void main() {
     vec2 c = floor(qt_TexCoord0 * grid) + 0.5;
     float S = min(grid.x, grid.y), light = 0.0, sky = 0.0, last = floor(t / every);
@@ -60,16 +65,19 @@ void main() {
         sky = max(sky, exp(-a * 2.2) * 0.22 * exp(-r * r / (0.05 * S * S)));
     }
     float on_ = smoothstep(0.0, 0.8, t) * (1.0 - smoothstep(len + 2.6, len + LIFE, t)), dim = 0.5 * on_;
-    // the year, four digits without a colon
     if (digits.x < 9.5) {
         float cell = max(1.0, floor(grid.x * (grid.y > grid.x ? 0.6 : 0.34) / 23.0)), show = smoothstep(2.2, 3.4, t) * (1.0 - smoothstep(len + 1.0, len + 2.4, t));
-        vec2 p = (c - floor(vec2((grid.x - 23.0 * cell) * 0.5, grid.y * 0.62 - 3.5 * cell))) / cell;
-        if (show > 0.0 && p.x > -1.0 && p.y > -1.0 && p.x < 24.0 && p.y < 8.0) {
-            ivec2 h = ivec2(floor(p)); int which = clamp(h.x / 6, 0, 3);
-            // dot by dot, in no order
-            float mine = fract(sin(dot(c, vec2(39.346, 11.135))) * 43758.5453);
-            if (h.x >= 0 && h.y >= 0 && h.y < 7 && on(digit(which), h.x - which * 6, h.y)) { if (mine < show) { light = max(light, 0.92); dim = 1.0; } }
-            else dim = max(dim, 0.8 * show);
+        vec2 from = floor(vec2((grid.x - 23.0 * cell) * 0.5, grid.y * 0.62 - 3.5 * cell)), size = vec2(23.0, 7.0) * cell;
+        float step_ = max(1.0, cell * 0.6), far = 3.0 * step_ + 1.0;
+        if (show > 0.0 && all(greaterThan(c, from - far)) && all(lessThan(c, from + size + far))) {
+            // they come dot by dot, in no order, with a soft shadow in their own shape behind them (never a box)
+            float mine = fract(sin(dot(c, vec2(39.346, 11.135))) * 43758.5453), sum = 0.0;
+            if (written(c, from, cell)) { if (mine < show) { light = max(light, 0.92); dim = 1.0; } }
+            else {
+                for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++)
+                    if (written(c + floor(vec2(x, y) * step_ + 0.5), from, cell)) sum += float((4 - abs(x)) * (4 - abs(y)));
+                dim = mix(dim, 1.0, min(0.7, sum / 256.0 * 2.4) * show);
+            }
         }
     }
     fragColor = vec4(0.0, 0.0, min(1.0, light + sky * on_), dim) * qt_Opacity;
