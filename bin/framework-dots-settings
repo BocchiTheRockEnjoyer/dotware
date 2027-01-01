@@ -2331,7 +2331,7 @@ def same_look(name):
 
 def settable(key, v, own=False):
     """"none", "mixed" and "other" say that something isn't there to set, or is your own (which only an undo can put back)"""
-    return v not in ("", "none", "mixed", "other") or (own and key == "wallpaper" and v == "other")
+    return v not in ("", "none", "mixed", "other") or (key, v) == ("wp.SceneTable", "none") or (own and key == "wallpaper" and v == "other")
 
 # A look you share may name its wallpaper, when that's one from Wallpaper Engine's Workshop: {"id", "kind", "title"} beside
 # "look", and nothing else of it. An older Dotware reads only "look". The file is a stranger's: all three are checked.
@@ -2428,8 +2428,8 @@ def look_use(d, undo=False, part=None, tell=False):
     skip, why = set(), ""
     if part:      # it brings the file and settings; screens that differ keep their own over the look's one set
         skip = {"wallpaper"} | (set() if alike(part) else PER_KEYS | {"wp.Pattern"})
-    # a pattern can only be set once the moving wallpaper is there, so the order is LOOK_KEYS'
-    def differ(wall): return [k for k in LOOK_KEYS if k in d and k not in skip and d[k].lower() != now.get(k, "").lower() and (now.get(k) != "none")
+    # a pattern can only be set once the moving wallpaper is there, so the order is LOOK_KEYS'. "none" isn't there to set, but for the train's table it's an empty one
+    def differ(wall): return [k for k in LOOK_KEYS if k in d and k not in skip and d[k].lower() != now.get(k, "").lower() and (now.get(k) != "none" or k == "wp.SceneTable")
                               and not (k.startswith("w.") and now.get(k, "mixed") == "mixed")    # not there, or two with a layout each: left alone
                               and (wall in MOVING or not k.startswith("wp."))]
     todo = differ(d.get("wallpaper", now["wallpaper"]))
@@ -2934,7 +2934,7 @@ def clean_setups(d):
 
 def clean_values(d, allowed):
     """settings by name; change() checks each value itself, all but the accent, which goes straight to its own tool"""
-    return {k: v for k, v in as_dict(d).items() if allowed(k) and plain(v, 80) and v not in ("", "none", "mixed", "other", "edited")
+    return {k: v for k, v in as_dict(d).items() if allowed(k) and plain(v, 80) and (settable(k, v) and v != "edited")
             and (k != "accent" or re.fullmatch("#[0-9a-fA-F]{6}", v))}
 
 def clean_looks(d):
