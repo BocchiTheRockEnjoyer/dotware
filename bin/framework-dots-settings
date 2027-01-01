@@ -2480,7 +2480,7 @@ def look(verb, name, named=True):
     elif verb == "undo":
         d = look_read(BEFORE)
         if not d: raise Fail("There's nothing to go back to.")
-        look_use(d, True, wall_ok(json_read(BEFORE_WALL))); when_hand("wallpaper" in d); os.remove(BEFORE); mark(BEFORE_WALL, False)
+        look_use(d, True, wall_ok(json_read(BEFORE_WALL))); when_hand("wallpaper" in d, True); os.remove(BEFORE); mark(BEFORE_WALL, False)
         daynight_back(daynight_read(BEFORE_MODES))
     elif verb == "save":
         name = look_name(name); old = same_look(name)
@@ -2647,14 +2647,17 @@ def plugged_in():
     """how many screens there are now"""
     return next((int(l[2:]) for l in plasma('print("n=" + screenCount)') if re.fullmatch("n=[0-9]+", l)), 0)
 
-def when_hand(chose=True):
-    """you've just chosen a wallpaper yourself: it's yours, even if it's the very one the situation had put there"""
+def when_hand(chose=True, back=False):
+    """you've just chosen a wallpaper yourself: it's yours, even if it's the very one the situation had put there. back: a look
+    was undone, so if that one is up again, the situation still has it"""
     if not chose or not has(WHEN_ON): return
     on = when_on()
     if not on["when"]: return
     n = plugged_in()
     mine = [s for s in on["put"] if (int(s) == SCREEN if SCREEN >= 0 else int(s) < n)]
-    write(WHEN_ON, json.dumps({**on, "hand": sorted({*on["hand"], *mine})}) + "\n")
+    cur = on_screens() if back else {}
+    again = [s for s in mine if s in cur and as_shown(cur[s]) == as_shown(on["put"][s])]
+    write(WHEN_ON, json.dumps({**on, "hand": sorted({*on["hand"], *mine} - {*again})}) + "\n")
 
 def when_go(when, note, mine={}):
     """from the situation that's on to this one ("": none). mine: {screen: a wallpaper you chose during it}, left alone if still there.
