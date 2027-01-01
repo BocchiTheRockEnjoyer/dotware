@@ -240,7 +240,7 @@ Still stuck? In **Dot Settings** → **Doctor**, press **Report a problem**: it 
 - **Intel graphics:** a Framework Laptop 13 Pro (Intel Arc, 2880x1920 at 200%) with Plasma 6.8.4 on Wayland. Dotware is made and tested on this one.
 - **AMD graphics:** a Radeon RX 570 (4 GB), with an Intel Core i3-7100 and 24 GB of memory, on NixOS with Plasma 6.8.4 on Wayland. Used every
   day just before 3.0. The live wallpapers came after that, so they haven't been tried on AMD yet.
-- **NVIDIA graphics:** not been tested yet, but should be just fine.
+- **NVIDIA graphics:** not tested yet.
 
 The virtual machines had Plasma 6.3 to 6.8. Window animations were tried on some of them, with the Framework's Intel graphics.
 
@@ -352,6 +352,7 @@ So far we only know of two real computers it runs on. If you run Dotware on **NV
 - Fonts: [Space Mono](https://fonts.google.com/specimen/Space+Mono), [Newsreader](https://github.com/productiontype/Newsreader)
   by Production Type, and **FD Dots**, modified from [Doto](https://github.com/oliverlalan/Doto) by Óliver Lalan. All SIL Open
   Font License; see each folder in `fonts`.
+- Framework logo shape from [Simple Icons](https://simpleicons.org)
 - The Framework 13 Pro speaker preset is tuned from [stirlingsilver](https://github.com/stirlingsilver/fw13pro-customizations)'s
   V2 Loudness preset, shared on r/framework for others to build on
 
