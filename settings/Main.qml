@@ -1431,7 +1431,7 @@ QQC2.ApplicationWindow {
         // the keys that turn pages, when nothing else wants them (Home and End move the cursor while you type)
         Keys.onPressed: e => {
             var l = scroll.contentItem, by = l.height * 0.85, to = { [Qt.Key_PageDown]: roller.goal + by, [Qt.Key_PageUp]: roller.goal - by, [Qt.Key_End]: l.contentHeight, [Qt.Key_Home]: l.originY }[e.key]
-            if (to !== undefined && !e.modifiers) { roller.jump(to); e.accepted = true }
+            if (to !== undefined && !(e.modifiers & ~Qt.KeypadModifier)) { roller.jump(to); e.accepted = true }
         }
         Rectangle {
             Layout.fillHeight: true; Layout.preferredWidth: 190
