@@ -118,8 +118,7 @@ void main() {
     vec3 mine = col.rgb, most = hot.rgb;
     if (paint > 0.0 && fa.b > 0.5) {
         mine = mix(mine, own(fa), paint);
-        float pale = mix(0.84, 0.6, clamp(3.0 * (max(mine.r, max(mine.g, mine.b)) - min(mine.r, min(mine.g, mine.b))), 0.0, 1.0));
-        most = mix(mix(mine, vec3(1.0), 0.72), mine * mix(vec3(pale), vec3(0.97, 0.76, 0.5), clamp(2.5 * (min(mine.r, mine.g) - mine.b), 0.0, 1.0)), lt);      // (gold gets darker as amber, not as mud, and snow stays light)
+        most = mix(mix(mine, vec3(1.0), 0.72), mine * 0.6, lt);
     }
     vec3 low = mix(mine * 0.38, mix(bg.rgb, mine, 0.72), lt);
     vec3 k = v < 0.22 ? mix(off, low, v / 0.22) : v < 0.68 ? mix(low, mine, (v - 0.22) / 0.46) : mix(mine, most, (v - 0.68) / 0.32);

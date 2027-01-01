@@ -11,7 +11,9 @@ WallpaperItem {
     Item { id: scheme; Kirigami.Theme.inherit: false; Kirigami.Theme.colorSet: Kirigami.Theme.Window
         readonly property color accent: Kirigami.Theme.highlightColor
         readonly property color bg: Kirigami.Theme.backgroundColor }
-    readonly property bool light: root.cfg.FollowMode && 0.299 * scheme.bg.r + 0.587 * scheme.bg.g + 0.114 * scheme.bg.b > 0.5
+    // (the patterns that show a place stay dark: in light mode they'd look like negatives)
+    readonly property bool place: !root.video && ["houses", "riverwalk", "reef", "deepsea", "lake", "train"].indexOf(root.pattern) >= 0
+    readonly property bool light: root.cfg.FollowMode && !root.place && 0.299 * scheme.bg.r + 0.587 * scheme.bg.g + 0.114 * scheme.bg.b > 0.5
     property real mode: light ? 1 : 0
     Behavior on mode { NumberAnimation { duration: 450; easing.type: Easing.InOutSine } }
     function mix(a, b, t) { a = Qt.color(a); b = Qt.color(b); return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }

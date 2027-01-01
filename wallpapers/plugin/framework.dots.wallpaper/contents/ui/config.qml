@@ -317,6 +317,6 @@ Kirigami.FormLayout {
     RowLayout { enabled: lyrics.checked; QQC2.Label { text: "Timing" } QQC2.SpinBox { id: loffset; from: -5000; to: 5000; stepSize: 250 } QQC2.Label { text: "ms (more shows lines later)"; opacity: 0.7 } }
     QQC2.Label { text: "To place the lyrics anywhere, or on another wallpaper, add the Dot Board Lyrics widget instead: these step aside while it's there."; opacity: 0.7; wrapMode: Text.Wrap; Layout.maximumWidth: Kirigami.Units.gridUnit * 24 }
     QQC2.CheckBox { id: pointer; visible: page.paged; Kirigami.FormData.label: "Pointer:"; text: "Let it follow the mouse, if it was made to" }
-    QQC2.CheckBox { id: follow; Kirigami.FormData.label: "Colours:"; text: "Follow the desktop: light on a light Plasma theme (Dotware's own stays dark)" }
+    QQC2.CheckBox { id: follow; visible: !page.painted; Kirigami.FormData.label: "Colours:"; text: "Follow the desktop: light on a light Plasma theme (Dotware's own stays dark)" }
     QQC2.Label { text: "The dots use your accent colour."; opacity: 0.7 }
 }

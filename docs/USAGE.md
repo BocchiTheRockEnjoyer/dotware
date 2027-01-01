@@ -202,7 +202,7 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
   `set wp.SceneTable mug,books,cat` (`mug teapot books laptop plant headphones cat lamp scone phone bottle`, or `none`). Its rain and snow are its own,
   so the **Weather** switch below isn't there for it.
 - **Colours**, for the six above that show a place (from Old brick houses to Train window): all in your colour, in **Full paint** (everything its own
-  colour) or in **Soft paint** (those mixed with yours): `set wp.ScenePaint full`
+  colour) or in **Soft paint** (those mixed with yours): `set wp.ScenePaint full`. These six stay dark in light mode too
 - **Jet:** for portrait screens. A tall screen shows it whichever pattern you pick; turn off **Jet on tall screens** (`set wp.AutoTall off`) to see your own there
 - **Weather** (beta, off by default): rain and snow where you are
 

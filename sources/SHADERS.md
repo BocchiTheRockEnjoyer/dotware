@@ -44,6 +44,7 @@ Example: `qsb --glsl "300 es,330" --hlsl 50 --msl 12 -o wallpapers/plugin/framew
    and draws its own rain and snow.
    One with colours of its own (`ScenePaint`) puts them in green and blue, as `packed_()` in each of them does and `own()` in `dots.frag` undoes:
    paint a thing, then `made(was, colour)` gives its colour to the dots that changed. `lake.png` says in green what a dot is made of.
+   Places stay dark in light mode (`place` in `main.qml`), so `pale` and `light` only matter while one pattern fades into another.
 8. Figures too detailed for bits in a number come from a picture beside the shader, a pixel a dot: `lake.frag`'s people, deer and leafy tree are
    in `lake.png`, made by `python3 sources/wallpaper/lake.py wallpapers/plugin/framework.dots.wallpaper/contents/shaders/lake.png [a bigger copy to look at]`. Where each
    figure sits in it is written in both.
