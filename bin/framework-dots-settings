@@ -843,7 +843,7 @@ def webp_has():
 # It's in the config folder, with the favourites: these are choices of yours. The most recent SETUPS_MAX stay.
 SETUPS, SETUPS_MAX = CONF + "/wallpaper-settings.json", 200
 PER = ("VideoLook", "VideoColour", "VideoDots", "VideoMove", "VideoFit", "VideoKeep", "Brightness", "Speed", "Volume", "VideoFrom", "VideoTo", "Contrast", "Saturation", "Warmth", "Blur", "VideoSound", "WebSound", "WebFps", "WebOnline", "ReactPointer")
-PER_DOTS = ("Brightness", "Speed")
+PER_DOTS = ("Brightness", "Speed", "ReactPointer")      # (the last for the fish)
 
 def setups_read():
     """{file or "dots": {key: value}}; whatever in the file makes no sense is left out"""
@@ -1214,7 +1214,7 @@ def wallpaper(v):
     wallpaper_keep()
     if v == "dots":
         wallpaper_ours()
-        dots = setups_read().get("dots")      # the dots' own Brightness and Speed; never saved yet: a film's don't carry over
+        dots = setups_read().get("dots")      # the dots' own settings; never saved yet: a film's don't carry over
         if dots is not None or any(n != "dots" for n, _ in showing()): dots = {**{k: WALL_DEFAULTS[k] for k in PER_DOTS}, **(dots or {})}
         else: dots = {}
         return wall_set("VideoError", "", WebOnline=False, **dots, **{"Show" + k: False for k in FILMS.values()})
