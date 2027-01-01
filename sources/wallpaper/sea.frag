@@ -1,7 +1,7 @@
 #version 440
 // build: see SHADERS.md (integer hashing, which GLSL 100 es lacks). Built twice: as reef.frag.qsb, and with DEEP defined as deepsea.frag.qsb
-// Under the sea. Reef: kelp, sea grass, corals and a crab on a sandy floor, light from above, fish and garden eels. Deep sea: six kinds of jellyfish,
-// smoking vents, tube worms, a gulper eel and anglerfish with their lamps. "Scenes" in SHADERS.md says how such patterns are made.
+// Under the sea. Reef: kelp, sea grass, corals and a crab on a sandy floor, light from above, fish and garden eels. Deep sea: five kinds of jellyfish,
+// smoking vents, tube worms, sea lilies, glass sponges, corals that flash and anglerfish with their lamps. "Scenes" in SHADERS.md says how such patterns are made.
 // How lit a dot is counts as in the drawing: 0 unlit, 1 the accent, 2 nearly white. Later things are painted over earlier ones.
 // Nothing is remembered from frame to frame: where a fish is follows from the time. All of it goes round a whole number of times in
 // 655.36 seconds, so the clock can start over without a jump.
@@ -261,7 +261,7 @@ void scene() {
 }
 #else
 // ---- the deep
-// Jellyfish: six kinds. Each pushes, then glides. q counts from the middle of the bell's lower edge, down is more; p is how far it is in its push
+// Jellyfish: five kinds. Each pushes, then glides. q counts from the middle of the bell's lower edge, down is more; p is how far it is in its push
 float squeeze(float p) { return p < 0.28 ? smoothstep(0.0, 0.28, p) : 1.0 - smoothstep(0.28, 1.0, p); }
 void strand(vec2 q, float x0, float len, float amp, float wide, float lit, float seed, vec3 of) {
     if (q.y < 0.0 || q.y >= len) return;
@@ -315,17 +315,6 @@ void medusa(float kind, vec2 q, float R, float seed, float p) {
         if (u < 2.0 && abs(h - 0.42) < 0.5 / b + 0.02) put(0.12, A);         // the groove round it
         float j = floor(q.x / 3.0 + 0.5), l = 0.5 + 0.5 * wave(330.0, j * 0.9 + seed);
         if (q.y >= 0.0 && q.y < 2.0 && abs(q.x) <= a && mod(q.x + 300.0, 3.0) < 1.5) put(0.5 + 1.4 * l * l * l, mix(A, B, l));
-    } else if (kind < 5.5) {                // fried egg jelly: a white brim, a yolk, and button tips
-        A = vec3(0.98, 0.92, 0.80); B = vec3(1.0, 0.66, 0.18); float b = R * (0.34 + 0.16 * s); a *= 1.3;
-        for (float j = -6.0; j <= 6.0; j += 1.0) {
-            float len = floor(R * (0.7 + 0.55 * hash(j + 11.0, seed * 9.0)));
-            strand(q, j * a * 0.13, len, 1.6, 0.0, 1.0, seed + j * 0.4, A);
-            vec2 o = q - vec2(floor(j * a * 0.13 * 0.82 + wave(150.0, seed + j * 0.4 - len * 0.19) * 1.6 + 0.5), len);
-            if (abs(o.x) + abs(o.y) <= 1.0) put(1.3, mod(j, 2.0) == 0.0 ? vec3(0.66, 0.46, 1.0) : vec3(0.36, 0.66, 1.0));
-        }
-        dome(q, a, b, 0.95, A, u, h);
-        vec2 o = (q + vec2(0.0, b * 0.75)) / vec2(a * 0.44, R * 0.42);
-        if (length(o) < 1.0 && o.y < 0.35) put(length(o + vec2(0.35, 0.4)) < 0.25 ? 1.75 : 1.0 + 0.25 * -o.y, B);
     } else {                                // lantern: a tall bell with a heart of light, and little ones round it
         A = vec3(0.74, 0.50, 1.0); B = vec3(1.0, 0.56, 0.84); float b = R * (1.12 + 0.25 * s); a *= 0.88;
         for (float j = -3.0; j <= 3.0; j += 1.0) strand(q, j * a * 0.3, R * (1.9 - 0.15 * abs(j)), 3.0, 0.0, 0.95, seed + j * 0.6, A);
@@ -341,9 +330,9 @@ void medusa(float kind, vec2 q, float R, float seed, float p) {
     }
 }
 void jelly(float i, float n) {
-    float kind = mod(i * 2.0 + floor(mod(i, 6.0) / 3.0), 6.0) + 1.0; vec4 h = four(i, 4.0, 0.0);      // all six of them, before one comes twice
+    float kind = mod(i * 2.0, 5.0) + 1.0; vec4 h = four(i, 4.0, 0.0);      // all five of them, before one comes twice
     bool tall = grid.y > 1.05 * grid.x;
-    float R = unit * (0.07 + 0.026 * h.x) * (1.0 + 0.16 * thump) * (kind == 6.0 ? 0.85 : 1.0), p = fract(time / LAP * (150.0 + floor(50.0 * h.y)) + h.z);
+    float R = unit * (0.07 + 0.026 * h.x) * (1.0 + 0.16 * thump) * (kind == 5.0 ? 0.85 : 1.0), p = fract(time / LAP * (150.0 + floor(50.0 * h.y)) + h.z);
     vec2 m = vec2(grid.x * (0.13 + 0.92 * i / n) + wave(31.0, i) * 6.0, grid.y * (tall ? 0.06 + 0.11 * mod(i * 2.0 + 2.0, 5.0) : 0.2 + 0.2 * mod(i, 2.0)) + wave(47.0, i * 2.0) * 0.07 * unit);
     m.y -= 4.0 * (p < 0.5 ? smoothstep(0.05, 0.5, p) : 1.0 - smoothstep(0.5, 1.05, p));        // each push lifts it
     vec2 q = c - floor(m);
@@ -373,30 +362,44 @@ void worms(float f) {
         if (abs(c.x - floor(at + wave(83.0, high * 0.2 + i))) + abs(up - high) <= 1.0) ink = vec3(1.0, 0.30, 0.28), v = 1.2 + 0.7 * wave(94.0, i + f * 9.0);
     }
 }
-// The gulper eel, which really lives down there: nearly all mouth, then a whip of a tail with a light at its tip. Out at one side, back in from there
-void gulper() {
-    const float L = 74.0; const vec3 SKIN = vec3(0.56, 0.46, 0.84);
-    float span = grid.x + 2.0 * L + 30.0, n = time / LAP * floor(LAP * 5.5 / span + 0.5) * 2.0 + 0.42, way = mod(floor(n), 2.0) < 0.5 ? 1.0 : -1.0;
-    float s = ((way > 0.0 ? fract(n) * span - 15.0 : grid.x + 15.0 - fract(n) * span) - c.x) * way, y = c.y - ground + unit * (0.1 - 0.03 * wave(23.0, 0.0));       // from its nose, and from its middle
-    if (s < 0.0 || s > L + 8.0 || abs(y) > 24.0) return;
-    float k = min(s / L, 1.0), d = y - 0.8 * sin(s * 0.13 - TAU * fract(time / LAP * 393.0)) * (1.0 + 6.0 * k);
-    if (s < 21.0) {
-        float g = 1.0 - s / 21.0, upper = -3.0 - 1.5 * g, lower = 2.5 + (2.0 + 11.0 * smoothstep(-0.5, 0.5, wave(66.0, 0.0))) * sin(min(1.0, s / 20.0) * 0.5 * TAU);
-        if (y >= upper && y <= lower) {
-            bool lip = y > lower - 1.2 || y < upper + 1.2;
-            put(lip ? 1.1 : y < -0.5 ? 0.75 : 0.2 + 0.16 * step(0.5, sin(s * 1.3)), y > 0.0 && !lip ? vec3(0.96, 0.44, 0.52) : SKIN);
+float chance(float i) { return four(i, 88.0, 1.0 + bed).x; }
+// Sea lilies, which are animals that stand on a stalk and hold their arms up like a flower, and sponges of glass
+void lilies(float f) {
+    float x = spot(f), base = floor(ground + 0.08 * unit), n = clamp(floor(stretch / 34.0), 4.0, 8.0);
+    if (abs(c.x - x) > n * 6.5 + 20.0 || c.y > base || c.y < base - 50.0) return;
+    for (float i = 0.0; i < n; i += 1.0) {
+        float at_ = x + (i - 0.5 * n + 0.5) * 13.0 + 5.0 * chance(i + 3.0), low = base - floor(4.0 * chance(i + 20.0)); vec2 q = vec2(c.x - floor(at_), low - c.y); if (abs(q.x) > 15.0 || q.y < 0.0 || q.y > 46.0) continue;
+        if (mod(i, 3.0) == 1.0) {                 // a sponge: a vase of glass
+            float t = 15.0 + 8.0 * chance(i), w = 2.2 + 4.2 * sin(min(1.0, q.y / t) * 1.9) * 0.95; if (q.y > t || abs(q.x) > w) continue;
+            bool net = mod(q.x + q.y + 40.0, 4.0) < 1.0 || mod(q.x - q.y + 80.0, 4.0) < 1.0; float g = 0.5 + 0.5 * wave(60.0, q.y * 0.25 + i);
+            put(w - abs(q.x) < 1.1 || q.y > t - 1.2 ? 1.05 : net ? 0.75 : 0.16 + 0.22 * g, mix(vec3(0.74, 0.88, 1.0), vec3(0.50, 1.0, 0.92), g)); continue;
         }
-        if (floor(s) == 3.0 && floor(y) == floor(upper) + 2.0) put(1.9, vec3(0.7, 1.0, 0.9));
-    } else if (s < L) {
-        float thick = 3.3 * pow(1.0 - (s - 20.0) / (L - 20.0), 1.4) + 0.5;
-        if (abs(d) <= thick) put(0.85 - 0.2 * k + (d < 0.6 - thick ? 0.3 : 0.0), SKIN);
+        float t = 15.0 + 15.0 * chance(i), sway = wave(33.0, 0.4 * i) * 3.0 + 1.0; vec3 of = mod(i, 2.0) == 0.0 ? vec3(1.0, 0.80, 0.34) : vec3(0.98, 0.50, 0.62);
+        if (q.y < t && q.x == floor(sway * q.y * q.y / (t * t) + 0.5)) put(mod(q.y, 3.0) == 0.0 ? 0.9 : 0.55, mix(of, vec3(0.9), 0.4));
+        vec2 o = q - vec2(floor(sway + 0.5), floor(t)); if (o.y >= -1.0) for (float j = -3.0; j <= 3.0; j += 1.0) {       // its arms, like a feathery flower
+            float y = o.y, l = 11.0 - abs(j); if (y > l) continue;
+            float ax = floor(j * (1.0 + 2.2 * sin(y / 11.0 * 2.2)) * 0.9 + wave(70.0, j + i - y * 0.2) * y * 0.1 + 0.5); if (o.x == ax) put(1.1, of); else if (abs(o.x - ax) == 1.0 && mod(y, 2.0) == 0.0 && y > 2.0 && v < 0.5) put(0.6, of);
+        }
     }
-    float l = 1.0 - min(length(vec2(s - L + 2.0, d)) / 7.0, 1.0); l *= l * (0.75 + 0.25 * wave(300.0, 0.0));
-    v = min(2.0, v + 1.1 * l); ink = mix(ink, vec3(1.0, 0.46, 0.66), min(1.0, l * 2.0));
+}
+// Bamboo corals, which really flash blue: now and then a wave of light runs up one
+void whips(float f) {
+    float x = spot(f), base = floor(ground + 0.08 * unit), n = clamp(floor(stretch / 40.0), 3.0, 7.0);
+    if (abs(c.x - x) > n * 6.0 + 20.0 || c.y > base || c.y < base - 42.0) return;
+    for (float i = 0.0; i < n; i += 1.0) {
+        float at_ = x + (i - 0.5 * n + 0.5) * 12.0 + 5.0 * chance(i + 40.0), low = base - floor(4.0 * chance(i + 50.0)), t = 14.0 + 20.0 * chance(i + 60.0); vec2 q = vec2(c.x - floor(at_), low - c.y); if (abs(q.x) > 14.0 || q.y < 0.0 || q.y > t + 3.0) continue;
+        float p = fract(time / LAP * 52.0 + i * 0.137), w = p * 90.0 - 4.0;
+        for (float j = 0.0; j < 3.0; j += 1.0) {
+            float from = j * t * 0.28, up = q.y - from, l = t - from - j * 2.0; if (up < 0.0 || up > l) continue;
+            float side = j == 0.0 ? 0.0 : j == 1.0 ? 1.0 : -1.0, bx = side * 6.5 * (1.0 - exp(-up * 0.25)) + wave(29.0, i) * q.y * q.y * 0.0025, curl = j == 0.0 && up > l - 5.0 ? sin((up - l + 5.0) * 0.9) * 1.5 : 0.0;
+            if (q.x == floor(bx + curl + 0.5)) { float g = exp(-pow((q.y - w) / 3.5, 2.0)); put((mod(q.y, 4.0) == 0.0 ? 0.35 : 0.6) + 1.3 * g, mix(vec3(0.66, 0.62, 0.84), vec3(0.34, 0.74, 1.0), min(1.0, 0.25 + g * 1.5))); }
+        }
+        float g = 0.45 * exp(-pow((q.y - w) / 5.0, 2.0)) * max(0.0, 1.0 - abs(q.x) / 7.0) * min(1.0, (t + 3.0 - q.y) / 7.0) * min(1.0, (q.y + 1.0) / 5.0); if (g > 0.01) { v = min(2.0, v + g); ink = mix(ink, vec3(0.34, 0.74, 1.0), min(1.0, g * 3.0)); }
+    }
 }
 void floor_() {
     vent(0.2, 17.0); vent(0.27, 11.0); vent(0.71, 20.0);
-    worms(0.1); worms(0.42); worms(0.5); worms(0.86);
+    worms(0.1); lilies(0.48); whips(0.86);
 }
 void scene() {
     v = 0.02; ink = vec3(0.28, 0.44, 0.80);
@@ -404,14 +407,13 @@ void scene() {
     float col = floor(c.x / 20.0), y = c.y - floor(time * 320.0 * (2.0 + floor(3.0 * hash(col, 90.0))) / LAP);
     vec4 h = four(col, mod(floor(y / 20.0), 16.0), 91.0);
     if (mod(y, 20.0) == floor(h.y * 20.0) && mod(c.x, 20.0) == floor(3.5 + 13.0 * h.x + 3.0 * wave(42.0, h.z * TAU))) { v = 0.35; ink = vec3(0.62, 0.80, 0.96); }
-    float n = max(4.0, floor(grid.x / 50.0 + 0.5));
+    float n = max(4.0, floor(grid.x / 58.0 + 0.5));
     for (float i = 0.0; i < n; i += 1.0) jelly(i, n);
     float sand = floor(ground + unit * (0.06 - 0.1 * noise(vec2(c.x * 0.04, 8.0), 4096.0) - 0.06 * noise(vec2(c.x * 0.13, 2.0), 4096.0)));
     if (c.y >= sand) ink = vec3(0.50, 0.54, 0.76), v = c.y < sand + 1.0 ? 0.4 : 0.1 + 0.1 * hash(c.x, c.y);
     float beds = max(1.0, floor(grid.x / 200.0 + 0.4)), mine; stretch = grid.x / beds; mine = floor(c.x / stretch);
     if (beds > 1.0) { bed = mine + (fract(c.x / stretch) < 0.5 ? -1.0 : 1.0); if (bed >= 0.0 && bed < beds) floor_(); }
     bed = mine; floor_();
-    gulper();
     for (float i = 0.0; i < max(2.0, floor(grid.x / 66.0)); i += 1.0) {       // anglerfish
         swim(i + 200.0, 7.0, 0.56 * grid.y, 0.95 * ground); draw(7.0, 0.5, false, mod(i, 2.0) < 1.0 ? vec3(0.44, 0.62, 0.72) : vec3(0.66, 0.50, 0.62));
         vec2 lamp = fish + vec2(facing * 10.85, -4.3);

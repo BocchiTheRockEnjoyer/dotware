@@ -186,7 +186,7 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
   **Time of day** works here too.
 - **Reef:** fish swimming over a sandy floor with swaying kelp, sea grass and corals, and a crab; light falls in from above. A crowd
   of garden eels stands in the sand: they duck into their holes now and then, and when the pointer comes near
-- **Deep sea:** six kinds of jellyfish, a gulper eel, anglerfish with their lamps, tube worms and smoking vents on the dark sea floor. In both seas the fish come to
+- **Deep sea:** five kinds of jellyfish, anglerfish with their lamps, tube worms, sea lilies, glass sponges, corals that flash blue, and smoking vents on the dark sea floor. In both seas the fish come to
   see the pointer when it moves over the desktop, and swim a little faster with your music. No rain or snow falls there.
 - **Lake camp:** two people in camping chairs by a fire, with a tent, a lake and mountains. It has the season and the weather you're having,
   and everybody dresses for it: T-shirts in summer, raincoats and umbrellas in the rain, bobble hats in the snow, and in a storm they shelter in
