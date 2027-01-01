@@ -33,7 +33,8 @@ PlasmoidItem {
     function switchMode() {
         going = wanted
         var l = going === "light"
-        mode.connectSource("plasma-apply-lookandfeel -a \"$(kreadconfig6 --file kdeglobals --group KDE --key " + (l ? "DefaultLightLookAndFeel" : "DefaultDarkLookAndFeel") + " --default " + (l ? "org.kde.breeze.desktop" : "org.kde.breezedark.desktop") + ")\"")
+        mode.connectSource("plasma-apply-lookandfeel -a \"$(kreadconfig6 --file kdeglobals --group KDE --key " + (l ? "DefaultLightLookAndFeel" : "DefaultDarkLookAndFeel") + " --default " + (l ? "org.kde.breeze.desktop" : "org.kde.breezedark.desktop") + ")\""
+            + "; busctl --user emit /KIconLoader org.kde.KIconLoader iconChanged i 0; busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 0 0")      // open windows stay one switch behind without this
     }
     P5Support.DataSource { id: mode; engine: "executable"
         onNewData: s => { disconnectSource(s); if (root.wanted !== root.going) return root.switchMode(); root.going = ""; settle.restart() } }

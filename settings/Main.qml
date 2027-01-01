@@ -238,6 +238,13 @@ QQC2.ApplicationWindow {
             refresh(); if (done) done(code)
         })
     }
+    // Light or dark, whoever switched it: KDE leaves an open window one switch behind until it's told again (see mode() in framework-dots-settings)
+    readonly property int scheme: Application.styleHints.colorScheme
+    onSchemeChanged: if (loaded) catchUp.restart()
+    Timer {
+        id: catchUp; interval: 400
+        onTriggered: app.run("busctl --user emit /KIconLoader org.kde.KIconLoader iconChanged i 0; busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 0 0", () => { if (app.busy === 0) app.refresh() })
+    }
     onActiveChanged: if (active && loaded && busy === 0) refresh()      // shuffle may have changed the wallpaper meanwhile
     // Opened again while open: that `framework-dots-settings` writes its number and a section into this pipe and
     // raises the window itself. cat sleeps until then, and goes when the window does.
@@ -2238,6 +2245,7 @@ QQC2.ApplicationWindow {
                                     onPicked: i => app.set("wp.DotClockHours", values[i])
                                 }
                             }
+                            Setting { shown: app.s.wallpaper === "dots" && ["reef", "deepsea"].includes(app.s["wp.Pattern"]); name: "Fish follow the mouse"; also: "pointer cursor reef deep sea"; about: "Move it over empty desktop and they come to see it. They lose interest once it has kept still for a while."; Toggle { key: "wp.ReactPointer" } }
                             Setting {
                                 shown: clockSets.there && app.s["wp.Welcome"] !== undefined; name: "Welcome back"; also: "unlock lock screen gather"
                                 about: "After you unlock the screen, the dots fly in and form the picture. Never behind windows, or with KDE's animation speed set to instant."

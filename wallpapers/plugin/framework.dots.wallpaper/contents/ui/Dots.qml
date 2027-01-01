@@ -224,7 +224,7 @@ Item {
         property vector4d sprayAge: root.sprayAge
         property vector4d spraySeed: root.spraySeed
         property vector4d sprayPow: root.sprayPow
-        property point pointer: Qt.point(root.pointerPx.x * root.dpr / root.pitch, root.pointerPx.y * root.dpr / root.pitch)
+        property point pointer: root.sea ? Qt.point(-1e5, -1e5) : Qt.point(root.pointerPx.x * root.dpr / root.pitch, root.pointerPx.y * root.dpr / root.pitch)
         property real stir: root.stir
         property real turn: root.turn ? 1 : 0
         property real sow: root.sow ? 1 : 0
@@ -308,8 +308,8 @@ Item {
         property color hot: root.city || root.sea || root.lake || root.train ? Qt.tint(root.hotColor, Qt.rgba(1, 1, 1, 0.5 * (1 - root.lightness))) : root.hotColor      // lamps are nearly white
         property color bg: root.background
         property point lastPtr: Qt.point(-1e5, -1e5)     // stays put while the effect eases out
-        property point ptr: root.pointerPx.x < -1e4 ? lastPtr : Qt.point(root.pointerPx.x * root.dpr, root.pointerPx.y * root.dpr)
-        onPtrChanged: if (root.pointerPx.x > -1e4) lastPtr = ptr
+        property point ptr: root.sea || root.pointerPx.x < -1e4 ? lastPtr : Qt.point(root.pointerPx.x * root.dpr, root.pointerPx.y * root.dpr)
+        onPtrChanged: if (!root.sea && root.pointerPx.x > -1e4) lastPtr = ptr
         // black hole, swirl and starfield part around the pointer here; dunes, rain, waves and the scenes do it in their own picture
         property real pull: root.dunes || root.jet || root.life || root.rain || root.waves || root.city || root.sea || root.scenery ? 0 : root.near
         property real time: root.time

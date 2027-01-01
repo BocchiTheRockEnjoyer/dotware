@@ -166,8 +166,8 @@ WallpaperItem {
     }
     // decided once the desktop has had the press too: only then does it know whether there's an icon under it
     function grab() { if (!pressAt) return; var at = pressAt; pressAt = null; held = bare(at) }
-    // The dots' reaction to the pointer is switched off for now; set this to true to bring it back. Web pages and scenes get it.
-    readonly property bool pointerFeature: false
+    // Who gets it: web pages, scenes, and the fish in the Reef and Deep sea. (The other dots' reaction to it is switched off for now.)
+    readonly property bool pointerFeature: !root.video && ["reef", "deepsea"].indexOf(root.pattern) >= 0
     readonly property Item desktopRoot: (root.web ? root.video : pointerFeature) && root.cfg.ReactPointer ? root.Window.contentItem : null
     function findItem(it, name, depth) {
         if (!it || depth > 8) return null
@@ -380,7 +380,7 @@ WallpaperItem {
         running: root.awake && !root.video
         fps: Math.max(10, Math.min(60, root.cfg.Fps))
         speed: root.now.Speed / 100
-        gain: 2.6 * root.now.Brightness / 100 * root.daylight
+        gain: 2.6 * root.now.Brightness / 100 * root.daylight * (root.pattern === "train" ? 0.85 : 1)      // the train's window is big and bright
         accent: root.dayAccent
         hotColor: root.dayHot
         background: root.mix("#090909", "#ededed", root.mode)

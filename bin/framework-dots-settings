@@ -67,7 +67,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.WebSlowBattery (on|off: at most 15 frames a second if it plays on battery)
       wp.WebSong (on|off: tells web pages and scenes which song is playing; never a page that may go online)
       wp.Scene (a Wallpaper Engine scene's scene.pkg: shows it, with wp.WebSound, wp.WebPauseBattery, wp.WebSlowBattery and wp.WebFps)
-      wp.ReactPointer (on|off: web pages and scenes follow the mouse)
+      wp.ReactPointer (on|off: web pages, scenes and the fish under the sea follow the mouse)
       wp.Smooth (on|off: from one wallpaper to the next, the old one breaks into dots; off with instant animations)
       wp.SmoothLook (dots|wipe|spiral|honeycomb|surprise: how it does that; surprise: another one each time)
       Each video, web page and scene keeps its own look, dot colours, fit, brightness, speed, sound and volume, frames per second,
