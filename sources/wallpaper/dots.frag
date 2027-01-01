@@ -117,7 +117,11 @@ void main() {
     vec3 off = bg.rgb + vec3(mix(0.11, -0.14, lt)) * unlit;
     vec3 mine = col.rgb, most = hot.rgb;
     if (paint > 0.0 && fa.b > 0.5) {
+#ifdef OVER
+        mine = mix(mine, own(fa), paint * (1.0 - smoothstep(0.02, 0.2, o.b)));     // what is added keeps your colour, whatever it's in front of
+#else
         mine = mix(mine, own(fa), paint);
+#endif
         most = mix(mix(mine, vec3(1.0), 0.72), mine * 0.6, lt);
     }
     vec3 low = mix(mine * 0.38, mix(bg.rgb, mine, 0.72), lt);
