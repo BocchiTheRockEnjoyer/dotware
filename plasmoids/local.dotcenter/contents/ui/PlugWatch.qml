@@ -14,7 +14,8 @@ Item {
     Timer { interval: 8000; running: true; onTriggered: tick.restart() }      // and once after logging in
     Timer {
         id: tick; interval: 3000       // a short wait rides out a wobbly plug
-        onTriggered: sh.connectSource("grep -qsE '^plugin=(" + watch.others.join("|").replace(/\./g, "\\.") + ")$' \"${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc\" || \"$HOME/.local/bin/framework-dots-settings\" tick-power >/dev/null 2>&1; true")
+        // (still busy with the last one: after it, or this change would be missed)
+        onTriggered: if (sh.connectedSources.length) restart(); else sh.connectSource("grep -qsE '^plugin=(" + watch.others.join("|").replace(/\./g, "\\.") + ")$' \"${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc\" || \"$HOME/.local/bin/framework-dots-settings\" tick-power >/dev/null 2>&1; true")
     }
     P5Support.DataSource { id: sh; engine: "executable"; onNewData: s => disconnectSource(s) }
     P5Support.DataSource { id: src; engine: "powermanagement"; connectedSources: ["AC Adapter"] }

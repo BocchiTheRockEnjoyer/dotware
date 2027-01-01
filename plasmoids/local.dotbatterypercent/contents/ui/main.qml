@@ -55,7 +55,11 @@ PlasmoidItem {
     onVeryLowChanged: if (veryLow && Plasmoid.configuration.warnGlow) Plasmoid.configuration.warnAt = String(Date.now())
     // Dot Settings' Auto power mode: Laptop on battery, PC plugged in. A short wait rides out a wobbly plug.
     onChargingChanged: if (present) powerTick.restart()
-    Timer { id: powerTick; interval: 3000; onTriggered: sh.run("\"$HOME/.local/bin/framework-dots-settings\" tick-power >/dev/null 2>&1; true") }
+    Timer {
+        id: powerTick; interval: 3000
+        readonly property string cmd: "\"$HOME/.local/bin/framework-dots-settings\" tick-power >/dev/null 2>&1; true"
+        onTriggered: if (sh.connectedSources.indexOf(cmd) >= 0) restart(); else sh.run(cmd)      // (still busy with the last one: after it, or this change would be missed)
+    }
     // and when a screen is plugged in or out, for looks that switch by themselves
     readonly property int screens: Qt.application.screens.length
     onScreensChanged: powerTick.restart()
