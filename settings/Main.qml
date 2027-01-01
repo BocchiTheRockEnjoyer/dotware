@@ -215,6 +215,13 @@ QQC2.ApplicationWindow {
             if (cb) cb(d["exit code"], String(d.stdout || ""), String(d.stderr || ""))
         }
     }
+    // the keys that turn pages, when nothing else wants them (Home and End move the cursor while you type)
+    function turn(e) {
+        var l = scroll.contentItem, by = l.height * 0.85, to = { [Qt.Key_PageDown]: roller.goal + by, [Qt.Key_PageUp]: roller.goal - by, [Qt.Key_End]: l.contentHeight, [Qt.Key_Home]: l.originY }[e.key]
+        if (to !== undefined && !(e.modifiers & ~Qt.KeypadModifier)) { roller.jump(to); e.accepted = true }
+    }
+    // a drop-down; while it's closed those keys would pick its first or last one, unseen
+    component DropDown: QQC2.ComboBox { id: dropDown; Keys.onPressed: e => { e.accepted = false; if (!dropDown.popup.visible) app.turn(e) } }
     function run(cmd, cb) { var c = cmd; while (sh.cbs[c] !== undefined) c += " "; sh.cbs[c] = cb || null; sh.connectSource(c) }
     property int asks: 0              // counts up with each reading and each change: an answer from before the last one is old
     function refresh() {
@@ -1219,7 +1226,7 @@ QQC2.ApplicationWindow {
             }
             Component {
                 id: list
-                QQC2.ComboBox {
+                DropDown {
                     model: wc.words; implicitWidth: 170; Accessible.name: wc.name
                     currentIndex: wc.at
                     displayText: currentIndex >= 0 ? currentText : app.s[wc.wkey] === "mixed" ? "Mixed" : (app.s[wc.wkey] || "") + wc.unit
@@ -1428,11 +1435,7 @@ QQC2.ApplicationWindow {
 
     RowLayout {
         anchors.fill: parent; spacing: 0; focus: true
-        // the keys that turn pages, when nothing else wants them (Home and End move the cursor while you type)
-        Keys.onPressed: e => {
-            var l = scroll.contentItem, by = l.height * 0.85, to = { [Qt.Key_PageDown]: roller.goal + by, [Qt.Key_PageUp]: roller.goal - by, [Qt.Key_End]: l.contentHeight, [Qt.Key_Home]: l.originY }[e.key]
-            if (to !== undefined && !(e.modifiers & ~Qt.KeypadModifier)) { roller.jump(to); e.accepted = true }
-        }
+        Keys.onPressed: e => app.turn(e)
         Rectangle {
             Layout.fillHeight: true; Layout.preferredWidth: 190
             color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.04)
@@ -1636,7 +1639,7 @@ QQC2.ApplicationWindow {
                                         readonly property bool current: !!app.ruleOn && app.ruleOn.when === modelData.when && app.ruleOn.look === modelData.look
                                         Layout.fillWidth: true; spacing: 8; enabled: app.busy === 0
                                         Item { width: 8; height: 32; Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: rule.current ? app.accent : Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.2); Accessible.name: rule.current ? "On now" : "Not now" } }
-                                        QQC2.ComboBox {
+                                        DropDown {
                                             readonly property var values: ["times", "monitor", "battery"]
                                             model: app.s.battery === "no" ? ["Between", "With a second screen"] : ["Between", "With a monitor", "On battery"]
                                             implicitWidth: 190
@@ -1657,7 +1660,7 @@ QQC2.ApplicationWindow {
                                             id: ruleApply; interval: 900
                                             onTriggered: if (fromAt.value !== toAt.value) app.setRule(rule.index, { when: fromAt.textFromValue(fromAt.value) + "-" + toAt.textFromValue(toAt.value) })
                                         }
-                                        QQC2.ComboBox {
+                                        DropDown {
                                             implicitWidth: 140
                                             model: app.looks.map(l => l.name)
                                             currentIndex: app.looks.findIndex(l => l.name.toLowerCase() === rule.modelData.look.toLowerCase())
@@ -1952,7 +1955,7 @@ QQC2.ApplicationWindow {
                                        : "Change, Next and the settings below go to every screen.")
                                 Row {
                                     spacing: 8
-                                    QQC2.ComboBox {
+                                    DropDown {
                                         model: ["All screens"].concat(app.screensNow.map(c => c.name)); implicitWidth: 220
                                         currentIndex: 1 + app.screensNow.findIndex(c => c.n === app.wallScreen); enabled: app.busy === 0
                                         onActivated: i => { app.wallScreen = i < 1 ? -1 : app.screensNow[i - 1].n; app.refresh() }
@@ -1968,7 +1971,7 @@ QQC2.ApplicationWindow {
                             Setting {
                                 name: "Kind of wallpaper"; also: "wallpaper moving dots video web page scene black hole picture photo image my own"
                                 warn: app.s.wallpaper === "other" ? "Something else is on the desktop now." : ""
-                                QQC2.ComboBox {
+                                DropDown {
                                     readonly property var values: ["dots", "video", "web", "scene", "picture"]
                                     model: ["Moving dots", "My video or picture", "Web page", "Scene", "Black hole picture"]; implicitWidth: 220
                                     currentIndex: values.indexOf(app.s.wallpaper)
@@ -1995,7 +1998,7 @@ QQC2.ApplicationWindow {
                                       + (app.s.shuffle !== "off" && !app.film ? " It waits while the dots or the black hole picture are on the desktop." : "")
                                 Row {
                                     spacing: 8
-                                    QQC2.ComboBox {
+                                    DropDown {
                                         readonly property var values: ["off", "30min", "hour", "day", "end"]
                                         model: ["Off", "Every 30 minutes", "Every hour", "Every day", "When the video ends"]; implicitWidth: 210
                                         Accessible.name: "Shuffle"
@@ -2003,7 +2006,7 @@ QQC2.ApplicationWindow {
                                         enabled: app.busy === 0 && (shuf.enough || app.s.shuffle !== "off")
                                         onActivated: i => app.set("shuffle", values[i])
                                     }
-                                    QQC2.ComboBox {
+                                    DropDown {
                                         readonly property var values: ["1", "5", "15", "30"]
                                         visible: app.s.shuffle === "end"
                                         model: ["After 1 minute or more", "After 5 minutes or more", "After 15 minutes or more", "After 30 minutes or more"]; implicitWidth: 230
@@ -2018,7 +2021,7 @@ QQC2.ApplicationWindow {
                                 shown: app.s.shuffle !== undefined && app.playlists.length > 0
                                 name: "Shuffle from"; also: "playlist favourites"
                                 about: "All your favourites, or only the ones in one playlist. Next follows the same choice."
-                                QQC2.ComboBox {
+                                DropDown {
                                     model: ["All favourites"].concat(app.playlists.map(p => p.name)); implicitWidth: 210
                                     Accessible.name: "Shuffle from"
                                     currentIndex: 1 + app.playlists.indexOf(app.pool)
@@ -2062,7 +2065,7 @@ QQC2.ApplicationWindow {
                                 }
                                 info: app.s["wallpaper.when"] === when ? "On now" : ""
                                 also: "situation wallpaper switch"
-                                QQC2.ComboBox {
+                                DropDown {
                                     model: wh.picks.map(x => x[0]); implicitWidth: 220; Accessible.name: wh.name
                                     currentIndex: wh.picks.findIndex(x => x[1] === wh.now)
                                     enabled: app.busy === 0
@@ -2078,7 +2081,7 @@ QQC2.ApplicationWindow {
                             about: app.film ? "Look, brightness, sound and the like are remembered for this " + app.filmName + " only." : ""
                             Setting {
                                 shown: app.s.wallpaper === "dots"; name: "Pattern"; also: pat.model.join(" ")
-                                QQC2.ComboBox {
+                                DropDown {
                                     id: pat
                                     readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea", "lake", "train"]
                                     model: ["Black hole", "Swirl", "Dunes", "Black hole → Disc", "Jet (tall screens)", "Life", "Rain", "Starfield", "Ocean waves", "Old brick houses", "Riverwalk", "Reef", "Deep sea", "Lake camp", "Train window"]; implicitWidth: 220
@@ -2098,7 +2101,7 @@ QQC2.ApplicationWindow {
                             }
                             Setting {
                                 shown: app.scenery; name: "Season"; also: "spring summer autumn winter snow"; about: "The real one goes by the date, on your half of the world if you've set a city."
-                                QQC2.ComboBox {
+                                DropDown {
                                     readonly property var values: ["real", "spring", "summer", "autumn", "winter"]
                                     model: ["The real one", "Spring", "Summer", "Autumn", "Winter"]; implicitWidth: 220
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.SceneSeason"])); enabled: app.busy === 0
@@ -2107,7 +2110,7 @@ QQC2.ApplicationWindow {
                             }
                             Setting {
                                 shown: app.scenery; name: "Weather"; also: "clear clouds rain storm snow fog"; about: "The real one is the weather where you are, from the Dot Board Weather widget with your city set. Without it, the sky is clear."
-                                QQC2.ComboBox {
+                                DropDown {
                                     readonly property var values: ["real", "clear", "cloudy", "rain", "storm", "snow", "fog"]
                                     model: ["The real one", "Clear", "Cloudy", "Rain", "Storm", "Snow", "Fog"]; implicitWidth: 220
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.SceneWeather"])); enabled: app.busy === 0
@@ -2181,7 +2184,7 @@ QQC2.ApplicationWindow {
                             }
                             Setting {
                                 shown: app.film && !app.webPage && (app.s["wp.VideoFit"] || "fill") === "fill"; name: "Keep"; about: "The part that stays when the edges are cut off."
-                                QQC2.ComboBox {
+                                DropDown {
                                     readonly property var values: ["middle", "top", "bottom", "left", "right"]
                                     model: ["Middle", "Top", "Bottom", "Left", "Right"]; implicitWidth: 160
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.VideoKeep"])); enabled: app.busy === 0
@@ -2286,7 +2289,7 @@ QQC2.ApplicationWindow {
                                 RowLayout {
                                     spacing: 10
                                     DotButton { label: "Try it"; Accessible.name: "Try the charging animation"; enabled: app.busy === 0; onClicked: app.set("wp.Show", "charging") }
-                                    QQC2.ComboBox {
+                                    DropDown {
                                         readonly property var values: ["surprise", "number", "quiet", "counter", "plant", "chest", "pump"]
                                         model: ["Surprise me", "Big number", "Quiet", "Counter", "Plant", "Treasure chest", "Pump"]; implicitWidth: 160; Accessible.name: "Charging animation"
                                         currentIndex: Math.max(0, values.indexOf(app.s["wp.ChargeLook"])); enabled: app.busy === 0
@@ -2298,7 +2301,7 @@ QQC2.ApplicationWindow {
                             Setting {
                                 shown: app.on("wp.Smooth") && app.s["wp.SmoothLook"] !== undefined; name: "Change effect"; also: "transition dots wipe spiral honeycomb surprise"
                                 about: "How the old one goes, for every wallpaper. Surprise me picks another effect each time."
-                                QQC2.ComboBox {
+                                DropDown {
                                     readonly property var values: ["dots", "wipe", "spiral", "honeycomb", "surprise"]
                                     model: ["Dots", "Wipe", "Spiral", "Honeycomb", "Surprise me"]; implicitWidth: 160; Accessible.name: "Change effect"
                                     currentIndex: Math.max(0, values.indexOf(app.s["wp.SmoothLook"])); enabled: app.busy === 0
@@ -2643,7 +2646,7 @@ QQC2.ApplicationWindow {
                                 about: "Bare is only the lit dots, Paper is dark dots on a light card, and Round makes circles (notes and the visualiser stay cards). For one board, right-click it and choose <b>Configure</b>."
                                 info: app.s.boards === "none" ? "There are no Dot Boards on the desktop." : app.s.boards === "mixed" ? "Your boards have different styles now." : ""
                                 enabled: app.loaded && app.s.boards !== "none"
-                                QQC2.ComboBox {
+                                DropDown {
                                     readonly property var values: ["card", "bare", "paper", "round"]
                                     model: ["Card", "Bare", "Paper", "Round"]; implicitWidth: 160
                                     currentIndex: values.indexOf(app.s.boards || "card")
@@ -2772,7 +2775,7 @@ QQC2.ApplicationWindow {
                                 about: app.s.charge === "firmware" || app.s.charge === "setup" ? "" : "Staying below full when you're mostly plugged in helps the battery last for years. The battery pop-up has an 80% switch too."
                                 info: app.s.charge === "firmware" ? "A Framework laptop keeps this in its firmware setup: press F2 while it starts, then <b>Advanced</b> → <b>Battery Charge Limit</b>. It holds even while the laptop is off."
                                     : app.s.charge === "setup" ? "This needs a one-time setup with your password: Updates → Extras → Battery charge limit." : ""
-                                QQC2.ComboBox {
+                                DropDown {
                                     visible: app.s.charge !== "firmware"
                                     readonly property var values: ["100", "90", "80", "70", "60"]
                                     model: ["No limit", "90%", "80%", "70%", "60%"]; implicitWidth: 220
@@ -2877,7 +2880,7 @@ QQC2.ApplicationWindow {
                             Setting {
                                 name: "Logo"; also: "framework tuxedo system76 thinkpad"
                                 about: "Your system's own, or a dotted one of your laptop's brand. It keeps its own colours until you pick an accent colour."
-                                QQC2.ComboBox {
+                                DropDown {
                                     readonly property var values: ["os", "framework", "tuxedo", "system76", "thinkpad"]
                                     model: ["Your system", "Framework", "TUXEDO", "System76", "ThinkPad"]; implicitWidth: 160
                                     currentIndex: values.indexOf(app.s["fastfetch.logo"])
@@ -2923,7 +2926,7 @@ QQC2.ApplicationWindow {
                             Setting {
                                 shown: app.s.dict === "yes"; name: "Language"
                                 about: "Detected by itself, or pick one. Live mode is always English."
-                                QQC2.ComboBox {
+                                DropDown {
                                     id: lang
                                     readonly property var codes: ["auto", "en", "de", "fr", "es", "it", "nl", "pt", "pl", "sv", "ja", "zh", "ko", "hi", "ar", "ru"]
                                     readonly property var names: ["Detect", "English", "German", "French", "Spanish", "Italian", "Dutch", "Portuguese", "Polish", "Swedish", "Japanese", "Chinese", "Korean", "Hindi", "Arabic", "Russian"]
