@@ -3059,10 +3059,12 @@ def load_wall(part):
     return "One of those wallpapers isn't on this computer, so the one you have stays." if gone else why
 
 def apply(settings, part, failed):
-    """settings, then the wallpaper, then the wallpaper's settings. A video's, page's or scene's own come with it"""
+    """settings, then the wallpaper, then the wallpaper's settings. A video's, page's or scene's own come with it, and so does
+    the pattern of one in dots (the one in settings may be a situation's, that was up when it was saved)"""
     set_each({k: v for k, v in settings.items() if not k.startswith("wp.")}, failed)
     why = load_wall(part)
-    set_each({k: v for k, v in settings.items() if k.startswith("wp.") and k not in PER_KEYS and (k != "wp.Pattern" or not part or alike(part))}, failed)
+    drawn = any(n.get("kind") == "dots" for n in part.values())
+    set_each({k: v for k, v in settings.items() if k.startswith("wp.") and k not in PER_KEYS and (k != "wp.Pattern" or not part or alike(part) and not drawn)}, failed)
     return why
 
 def finish(settings, failed):
@@ -3087,6 +3089,7 @@ def state_now(looks_to_change):
 
 def backup_load(path):
     data, newer = backup_read(path)
+    with hushed(): when_lift()                      # the usual wallpaper is what's noted and changed, not one that's only for now
     before = state_now([n + ".json" for n in data["looks"]])
     older = read(UNDO)
     os.makedirs(STATE, exist_ok=True)
@@ -3125,12 +3128,11 @@ def backup_load(path):
         if data["wallpaper_when"]: write(WHENS, json.dumps({**when_read(), **data["wallpaper_when"]}, indent=1) + "\n")
         with shuffle_lock():
             if daynight == "on": write(DAYNIGHT, json.dumps({"now": mode_now(), **notes}) + "\n")
-        if data["wallpaper_when"]:
-            try: situations_tick()                       # (on battery or with a monitor now: that one goes up)
-            except (Fail, OSError): failed.append("wallpaper.battery")
         finish({"shuffle": shuffle}, failed)
         after = state_now(before["new_looks"])
         if older and after == before: put_file(UNDO, older)      # nothing changed: the way back stays the one before
+        try: situations_tick()                           # (on battery or with a monitor now: the wallpaper for that goes up)
+        except (Fail, OSError): failed.append("wallpaper.battery")
     print("Loaded." + (" A newer Dotware saved this file, so only what this one knows was loaded." if newer else ""))
     if why: print(why)
     not_set(failed)
@@ -3145,7 +3147,7 @@ def backup_undo():
     if not d: raise Fail("There's nothing to go back to.")
     settings, files, failed = as_dict(d.get("settings")), as_dict(d.get("files")), []
     with hushed():
-        shuffle_set("off"); daynight_set(False)
+        when_lift(); shuffle_set("off"); daynight_set(False)
         why = apply(settings, as_dict(d.get("wall")), failed)
         for path in undo_files():                        # after the wallpaper: putting it up notes things in these
             if path not in files: continue
