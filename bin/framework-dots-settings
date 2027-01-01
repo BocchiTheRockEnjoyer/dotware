@@ -44,7 +44,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.Brightness (40-250)  wp.PauseBattery wp.HearMusic wp.ShowWeather wp.Lyrics (on|off)
       wp.SceneTime (day|night: whether the brick houses, the riverwalk, the lake camp and the train window follow the day outside, or it's always night)
       wp.SceneSeason (real|spring|summer|autumn|winter)  wp.SceneWeather (real|clear|cloudy|rain|storm|snow|fog)  wp.SceneAnimals (on|off): at the lake camp and by the train window
-      wp.SceneCars (on|off: roads and cars by the train window)  wp.ScenePaint (yours|soft|full: the train window in your colour, in its own mixed with yours, or in its own)
+      wp.SceneCars (on|off: roads and cars by the train window)  wp.ScenePaint (yours|soft|full: the places, from houses to train, in your colour, in their own mixed with yours, or in their own)
       wp.SceneTable (what's on the table by the train window, or none: mug,teapot,books,laptop,plant,headphones,cat,lamp,scone,phone,bottle)
       wp.FollowDay (on|off: dots in your accent get warmer at dawn and dusk, dimmer and cooler at night)
       wp.DotClock (on|off: the wallpaper's dots tell the time; only on wallpapers in dots)

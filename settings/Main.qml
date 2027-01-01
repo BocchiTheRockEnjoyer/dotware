@@ -2120,8 +2120,8 @@ QQC2.ApplicationWindow {
                             Setting { shown: app.scenery; name: "Animals"; about: "Those of the season, passing by."; Toggle { key: "wp.SceneAnimals" } }
                             Setting { shown: app.s.wallpaper === "dots" && app.s["wp.Pattern"] === "train"; name: "Roads and cars"; also: "car bus lorry van tractor motorbike level crossing traffic"; about: "A road beside the line, one along the hills, and a level crossing now and then."; Toggle { key: "wp.SceneCars" } }
                             Setting {
-                                shown: app.s.wallpaper === "dots" && app.s["wp.Pattern"] === "train"; name: "Colours"; also: "paint colourful full soft real accent"
-                                about: "<b>Your colour</b> is the one from Colours. <b>Full paint</b> gives everything its own: green hills, a blue sky, a ginger cat. <b>Soft paint</b> mixes those with yours."
+                                shown: app.scenery || app.undersea || app.s.wallpaper === "dots" && ["houses", "riverwalk"].indexOf(app.s["wp.Pattern"]) >= 0; name: "Colours"; also: "paint colourful full soft real accent"
+                                about: "<b>Your colour</b> is the one from Colours. <b>Full paint</b> gives everything its own, like green hills and a blue sky. <b>Soft paint</b> mixes those with yours."
                                 Choice {
                                     names: ["Your colour", "Soft paint", "Full paint"]; current: Math.max(0, ["yours", "soft", "full"].indexOf(app.s["wp.ScenePaint"]))
                                     enabled: app.busy === 0

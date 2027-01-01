@@ -30,7 +30,7 @@ Item {
     property real falling: 0.7           // how heavy that rain or snow is, 0..1
     property bool animals: true
     property bool cars: true             // the train window's roads, and who's on them
-    property real paint: 0               // how much of a scene's own colours it shows in place of yours, 0..1 (only the train window has any)
+    property real paint: 0               // how much of a scene's own colours it shows in place of yours, 0..1 (the patterns that show a place have them)
     readonly property bool lake: pattern === "lake"
     Image { id: drawn; visible: false; source: root.lake ? "../shaders/lake.png" : "" }      // its people, animals and leafy tree
     // The train window: how far along its ride it is, in the far hills' own measure (train.frag), and what's on the table. It starts wherever
@@ -319,7 +319,7 @@ Item {
         property real weather: root.rain || root.sea || root.scenery ? 0 : root.weather      // these have their own
         property real wet: root.wet
         property real flash: root.sea ? 0 : root.flash
-        property real paint: root.train ? root.paint : 0
+        property real paint: root.scenery || root.city || root.sea ? root.paint : 0
         property var over: root.over || feedback
         property size overGrid: grid
         property real cleared: root.cleared ? 1 : 0

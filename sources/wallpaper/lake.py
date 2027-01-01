@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
 """Draws the figures of the wallpaper's lake camp (lake.frag): the campers and the two in the canoe in each season's clothes,
 the leafy tree and the animals, one pixel a dot. Black is nothing; otherwise a dot's light is (byte - 1) / 124, 0 unlit to
-2 nearly white, and 255 is an eye, which blinks. Usage: lake.py OUT.png [a bigger copy to look at.png]"""
+2 nearly white, and 255 is an eye, which blinks. That's the picture's red; its green says what the dot is made of, for those
+who want its own colour (MADE in lake.frag). Usage: lake.py OUT.png [a bigger copy to look at.png]"""
 import math, struct, sys, zlib
 from math import cos, floor, hypot, sin, sqrt
 
 EYE = -1
+# what things are made of, in the order of MADE in lake.frag
+(_, FACE, DARK, FAIR, RED, BLUE, DENIM, CREAM, WOOD, YELLOW, GREEN, ORANGE, GREY, LEAF, BARK, DEER, HORN, SNOW, TEAL, LAMP, PINK, FUR) = range(22)
+class Of(float):
+    """How lit, and what it's made of, which stays when it gets lighter or darker."""
+    def __new__(cls, v, m): o = float.__new__(cls, v); o.m = m; return o
+    def __mul__(self, k): return Of(float(self) * k, self.m)
+    __rmul__ = __mul__
+def of(v, m): return v if v == EYE else Of(v, getattr(v, "m", 0) or m)
 
 class Sheet:
     def __init__(self, w, h): self.w, self.h, self.d = w, h, {}
@@ -18,10 +27,10 @@ class Sheet:
     def line(self, a, b, c, d, v):
         n = math.ceil(max(abs(c - a), abs(d - b))) or 1
         for i in range(n + 1): self.dot(a + (c - a) * i / n, b + (d - b) * i / n, v)
-    def rows(self, x, y, rows):
+    def rows(self, x, y, rows, made):        # "made": of what, and what a digit means instead
         for j, row in enumerate(rows):
             for i, c in enumerate(row):
-                if c != ".": self.dot(x + i, y + j, 0.04 if c == "x" else EYE if c == "e" else int(c) * 0.2)
+                if c != ".": self.dot(x + i, y + j, 0.04 if c == "x" else EYE if c == "e" else Of(int(c) * 0.2, made.get(c, made[""])))
     def put(self, x, y, other):
         for (i, j), v in other.d.items(): self.dot(x + i, y + j, v)
 
@@ -43,14 +52,14 @@ def chance(x, y=0):          # the same as h() in lake.frag
     return (n ^ n >> 16) / 4294967296
 
 # ---- people
-SKIN = 1.4
+SKIN = Of(1.4, FACE)
 CLOTHES = {      # the first camper's, the second's
-    "spring": [dict(top=1.05, leg=.62, shoe=1.3, hair=.4), dict(top=.75, leg=.55, shoe=1.2, hair=.7, long=1, pattern="stripe", other=1.35)],
-    "summer": [dict(top=1.5, leg=.7, shoe=1, hair=.4, cap=1.1, bare=1, shorts=1), dict(top=.95, leg=.6, shoe=1, hair=.7, long=1, bare=1, shorts=1)],
-    "autumn": [dict(top=.7, leg=.6, shoe=1.2, hair=.4, hat=1, cuff=1.4, scarf=1.5), dict(top=1.1, leg=.55, shoe=1.2, hair=.7, long=1, pattern="check", other=.5)],
-    "winter": [dict(top=1.1, leg=.62, shoe=1.2, hair=.4, hat=.95, cuff=1.6, bobble=1.7, scarf=1.6, pattern="padded", thick=.7),
-               dict(top=.75, leg=.6, shoe=1.3, hair=.7, hat=.6, cuff=1.4, bobble=1.5, scarf=1.3, pattern="padded", thick=.7, long=1)],
-    "rain": [dict(top=1.25, leg=1.1, shoe=1.5, hair=.25, hood=.8), dict(top=.85, leg=.75, shoe=1.3, hair=.5, hood=.95)]}
+    "spring": [dict(top=Of(1.05, GREEN), leg=Of(.62, DENIM), shoe=Of(1.3, CREAM), hair=Of(.4, DARK)), dict(top=Of(.75, PINK), leg=Of(.55, DENIM), shoe=Of(1.2, RED), hair=Of(.7, FAIR), long=1, pattern="stripe", other=Of(1.35, CREAM))],
+    "summer": [dict(top=Of(1.5, YELLOW), leg=Of(.7, BLUE), shoe=Of(1, CREAM), hair=Of(.4, DARK), cap=Of(1.1, RED), bare=1, shorts=1), dict(top=Of(.95, TEAL), leg=Of(.6, CREAM), shoe=Of(1, PINK), hair=Of(.7, FAIR), long=1, bare=1, shorts=1)],
+    "autumn": [dict(top=Of(.7, ORANGE), leg=Of(.6, DENIM), shoe=Of(1.2, WOOD), hair=Of(.4, DARK), hat=Of(1, GREEN), cuff=Of(1.4, CREAM), scarf=Of(1.5, YELLOW)), dict(top=Of(1.1, RED), leg=Of(.55, DENIM), shoe=Of(1.2, WOOD), hair=Of(.7, FAIR), long=1, pattern="check", other=Of(.5, DARK))],
+    "winter": [dict(top=Of(1.1, RED), leg=Of(.62, DENIM), shoe=Of(1.2, WOOD), hair=Of(.4, DARK), hat=Of(.95, BLUE), cuff=Of(1.6, CREAM), bobble=Of(1.7, CREAM), scarf=Of(1.6, YELLOW), pattern="padded", thick=.7),
+               dict(top=Of(.75, TEAL), leg=Of(.6, DENIM), shoe=Of(1.3, WOOD), hair=Of(.7, FAIR), hat=Of(.6, PINK), cuff=Of(1.4, CREAM), bobble=Of(1.5, CREAM), scarf=Of(1.3, PINK), pattern="padded", thick=.7, long=1)],
+    "rain": [dict(top=Of(1.25, YELLOW), leg=Of(1.1, DENIM), shoe=Of(1.5, GREEN), hair=Of(.25, DARK), hood=Of(.8, YELLOW)), dict(top=Of(.85, RED), leg=Of(.75, DENIM), shoe=Of(1.3, BLUE), hair=Of(.5, FAIR), hood=Of(.95, RED))]}
 # where the hip, knee, foot, neck, head, elbow and hand are
 CHAIR = [(0, -6.5), (8.5, -7.6), (12.5, -1), (-3.4, -15), (-2.6, -19.8), (1.2, -9.4), (6.4, -10)]
 PADDLE = [(0, -6), (0, -6), (0, -6), (1.6, -14), (2.8, -18.6), (5, -9.5), (8.5, -11.5)]
@@ -116,12 +125,12 @@ def person(g, X, Y, who, wears, pose, way, breath=0, nod=0, size=1, paddling=Non
         if not far or j <= -4: g.dot(X + way * i, Y + j, v)
     ex, ey = X + way * round_((hx + (1.8 if hood else 1.7)) * size), Y + round_(hy * size)
     g.dot(ex, ey, EYE)
-    if size >= 1: g.dot(ex, ey + 1, .45); g.dot(X + way * round_(hx + 2.4), Y + round_(hy + 2.6), .55)
+    if size >= 1: g.dot(ex, ey + 1, Of(.45, FACE)); g.dot(X + way * round_(hx + 2.4), Y + round_(hy + 2.6), Of(.55, FACE))
     return X + way * round_(hand[0] * size), Y + round_(hand[1] * size)
 
 def chair(g, x, y, way):
-    def bar(a, b, c, d, v): g.line(x + way * a, y + b, x + way * c, y + d, v); g.line(x + way * a + 1, y + b, x + way * c + 1, y + d, v)
-    for j in range(16): g.box(x + way * (-3.6 - j * .26) - 1, y - 5 - j, 3, 1, .55 if j % 4 else .4)
+    def bar(a, b, c, d, v): v = Of(v, GREY); g.line(x + way * a, y + b, x + way * c, y + d, v); g.line(x + way * a + 1, y + b, x + way * c + 1, y + d, v)
+    for j in range(16): g.box(x + way * (-3.6 - j * .26) - 1, y - 5 - j, 3, 1, Of(.55 if j % 4 else .4, BLUE))
     bar(-5, -6, 7, -7, .7); bar(-5, -5, 7, -6, .45); bar(-5, 0, 7, -6, .75); bar(7, 0, -5, -6, .6)
 
 def camper(g, who, wears, breath, nod):
@@ -134,27 +143,27 @@ def camper(g, who, wears, breath, nod):
         x -= way * 2
         for j in range(7):
             w = 11 * sqrt(1 - ((6 - j) / 7) ** 2); i = -w
-            while i <= w: g.dot(x + i, j - 33, (1.05 if floor((i / w + 1) * 2.5) % 2 else .6) - (.15 if j == 6 else 0)); i += 1
-        g.dot(x, -34, 1); g.box(x, -26, 1, 16, .5)
-    elif who: g.line(x, y, -24, -15, .8); g.box(-25, -17, 3, 3, 1.8)         # a marshmallow over the fire
-    else: g.box(x, y - 3, 3, 4, 1.7)                                         # a mug
+            while i <= w: g.dot(x + i, j - 33, Of((1.05 if floor((i / w + 1) * 2.5) % 2 else .6) - (.15 if j == 6 else 0), CREAM if floor((i / w + 1) * 2.5) % 2 else TEAL)); i += 1
+        g.dot(x, -34, Of(1, GREY)); g.box(x, -26, 1, 16, Of(.5, GREY))
+    elif who: g.line(x, y, -24, -15, Of(.8, WOOD)); g.box(-25, -17, 3, 3, Of(1.8, CREAM))         # a marshmallow over the fire
+    else: g.box(x, y - 3, 3, 4, Of(1.7, RED))                                         # a mug
 
 def paddler(g, who, wears, q):
     x, y = person(g, 0, 5, who, wears, PADDLE, 1, size=.72, paddling=q)
-    g.line(x - 1, y - 3, x + 3 - q * 3, 6, .9); g.box(x + 2 - q * 3, 5, 3, 2, 1.1)
+    g.line(x - 1, y - 3, x + 3 - q * 3, 6, Of(.9, WOOD)); g.box(x + 2 - q * 3, 5, 3, 2, Of(1.1, WOOD))
 
 # ---- a leafy tree: in blossom, full, turning, bare
 def tree(g, season, H=84, s=8):
     bare = season == 3
     def branch(X, Y, a, l, n):
         x, y = X + cos(a) * l, Y + sin(a) * l
-        g.line(X, Y, x, y, .42 if bare else .3)
-        if n > 3: g.line(X + 1, Y, x + 1, y, .24)
+        g.line(X, Y, x, y, Of(.42 if bare else .3, BARK))
+        if n > 3: g.line(X + 1, Y, x + 1, y, Of(.24, BARK))
         if bare: tips.append((x, y - 1))
         if n > 1: branch(x, y, a - .42 - .2 * chance(n, s), l * .72, n - 1); branch(x, y, a + .45, l * .7, n - 1)
     tips = []
-    g.box(-1, -H / 2, 3, H / 2, .3); branch(0, -H * .4, -1.57, H * .2, 5)
-    for x, y in tips: g.dot(x, y, .75)
+    g.box(-1, -H / 2, 3, H / 2, Of(.3, BARK)); branch(0, -H * .4, -1.57, H * .2, 5)
+    for x, y in tips: g.dot(x, y, Of(.75, SNOW))
     if bare: return
     R = H * .2
     for cx, cy, k in ((0, -.66, 1.1), (-.27, -.56, .85), (.28, -.58, .85), (-.15, -.82, .9), (.17, -.84, .9), (0, -.98, .7)):
@@ -164,13 +173,13 @@ def tree(g, season, H=84, s=8):
             while i <= R * k * 1.15:
                 q, d = chance(i + s * 7, j + cx * 50), hypot(i / 1.15, j) / (R * k)
                 if d < .72 + .4 * q and q > (.36 if season == 2 else .2) + (.25 if j > R * k * .45 else 0):
-                    leaf = (.7 + .75 * (q > .55), .34 + .3 * q, .5 + .75 * q)[season]
+                    leaf = Of((.7 + .75 * (q > .55), .34 + .3 * q, .5 + .75 * q)[season], LEAF)
                     g.dot(cx * H + i, cy * H + j, leaf * (.5 + .75 * clamp(-j / (R * k) * .7 + .35 - i / (R * k) * .25)) * (1 if i > 0 else 1.15))
                 i += 1
             j += 1
 
 # ---- rounded parts with a dark edge, for the deer and the angler: from x, y to x, y, how thick at either end, how lit
-def rounded(g, way, size, parts, up=0):
+def rounded(g, way, size, parts, up=0, made=DEER):
     for edge in (True, False):
         for a, b, c, d, p, q, v in parts:
             x0, y0, x1, y1, R = a * size, b * size, c * size, d * size, max(p, q) * size + 2
@@ -179,7 +188,7 @@ def rounded(g, way, size, parts, up=0):
                 for x in range(floor(min(x0, x1) - R), floor(max(x0, x1) + R) + 1):
                     u = clamp(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy or 1))
                     if hypot(x - x0 - dx * u, y - y0 - dy * u) > (p + (q - p) * u) * size + (1.05 if edge else .1): continue
-                    if not edge: g.dot(way * x, y - up, v(x / size, y / size) if callable(v) else v)
+                    if not edge: g.dot(way * x, y - up, of(v(x / size, y / size) if callable(v) else v, made))
                     elif y <= 0: g.dot(way * x, y - up, .04)
 def oval(g, X, Y, a, b, v):
     for j in range(-math.ceil(b), math.ceil(b) + 1):
@@ -195,12 +204,12 @@ def deer(g, way, size, up, ear, fawn):
     def at(a, b): return a + (b - a) * up
     nx, ny, hx, hy = at(20, 17.5), at(-5, -23), at(23.5, 22.5), at(-1.8, -22)        # the top of the neck, and the nose
     coat = lambda x, y: .7 if y > -9.6 else 1.6 if fawn and chance(x / 2, floor(y / 2) + 9) > .72 else .95
-    antlers = [(nx, ny - 1.5, nx - 2, ny - 7, .5, .4, 1.35), (nx - 2, ny - 7, nx + 1, ny - 10.5, .4, .4, 1.35), (nx - 1.2, ny - 4.6, nx + 2, ny - 6.8, .4, .4, 1.35),
-               (nx + 1.2, ny - 1.5, nx + 4, ny - 5.5, .4, .4, 1.2), (nx + 4, ny - 5.5, nx + 4.5, ny - 9, .4, .4, 1.2)]
+    antlers = [(nx, ny - 1.5, nx - 2, ny - 7, .5, .4, Of(1.35, HORN)), (nx - 2, ny - 7, nx + 1, ny - 10.5, .4, .4, Of(1.35, HORN)), (nx - 1.2, ny - 4.6, nx + 2, ny - 6.8, .4, .4, Of(1.35, HORN)),
+               (nx + 1.2, ny - 1.5, nx + 4, ny - 5.5, .4, .4, Of(1.2, HORN)), (nx + 4, ny - 5.5, nx + 4.5, ny - 9, .4, .4, Of(1.2, HORN))]
     shadow(g, way * round_(7 * size), 0, round_(13 * size), .06)
     rounded(g, way, size, [
         (2.5, -10, 3.5, -5, 1.3, .8, .62), (3.5, -5, 2.8, 0, .8, .7, .62), (12, -10, 12.6, -5, 1.2, .8, .62), (12.6, -5, 12.2, 0, .8, .7, .62),      # the far legs
-        (-2, -14, -3.4, -11, 1.3, .8, 1.6), (0, -12.5, 13, -13, 4, 3.7, coat),                                                                  # tail, body
+        (-2, -14, -3.4, -11, 1.3, .8, Of(1.6, CREAM)), (0, -12.5, 13, -13, 4, 3.7, coat),                                                                  # tail, body
         (0, -9.5, -.8, -5, 1.8, .9, .95), (-.8, -5, 0, 0, .9, .8, .95), (14.5, -10, 15, -5, 1.5, .9, .95), (15, -5, 14.8, 0, .9, .8, .95),        # the near legs
         (13, -14, nx, ny, 2.9, 1.8, .95), *([] if fawn else antlers),
         (nx - .5, ny - .8, nx - 3.6, ny - 2.6 - ear, 1, .6, 1.2), (nx, ny, hx, hy, 2, 1.3, 1.05), (hx + .8, hy + .1, hx + .8, hy + .1, .6, .6, .1)])     # ear, head, nose
@@ -209,39 +218,39 @@ def deer(g, way, size, up, ear, fawn):
 # ---- a snowman in a hat and scarf, with twigs for arms
 def snowman(g):
     shadow(g, 0, 1, 13, .12)
-    for k in (-1, 1): g.line(k * 6, -17, k * 13, -22, .55); g.line(k * 11, -20.5, k * 12, -24, .55); g.line(k * 11, -20.5, k * 14, -20, .55)
+    for k in (-1, 1): g.line(k * 6, -17, k * 13, -22, Of(.55, BARK)); g.line(k * 11, -20.5, k * 12, -24, Of(.55, BARK)); g.line(k * 11, -20.5, k * 14, -20, Of(.55, BARK))
     for y, a, b in ((-6, 9, 7), (-16, 6.6, 5.8), (-25, 5, 4.6)):
-        oval(g, 0, y, a + 1, b + 1, .05); oval(g, 0, y, a, b, lambda p, q: 1.75 - .5 * clamp(-p * .6 + q * .7))
+        oval(g, 0, y, a + 1, b + 1, .05); oval(g, 0, y, a, b, lambda p, q: Of(1.75 - .5 * clamp(-p * .6 + q * .7), SNOW))
     for y in (-19, -16, -13): g.dot(0, y, .04)
-    g.box(-5, -21, 11, 2, .95); g.box(2, -19, 2, 5, .8)                                       # scarf
-    g.dot(-2, -26, .03); g.dot(2, -26, .03); g.box(1, -24, 4, 1, .95)                         # face
-    g.box(-6, -30, 13, 1, .05); g.box(-5, -29, 11, 1, .5); g.box(-3, -35, 7, 6, .5); g.box(-3, -31, 7, 1, 1.1)      # hat
+    g.box(-5, -21, 11, 2, Of(.95, RED)); g.box(2, -19, 2, 5, Of(.8, RED))                                       # scarf
+    g.dot(-2, -26, .03); g.dot(2, -26, .03); g.box(1, -24, 4, 1, Of(.95, ORANGE))                         # face
+    g.box(-6, -30, 13, 1, .05); g.box(-5, -29, 11, 1, Of(.5, GREY)); g.box(-3, -35, 7, 6, Of(.5, GREY)); g.box(-3, -31, 7, 1, Of(1.1, RED))      # hat
 
 # ---- in a storm: two faces out of one striped blanket, with a lamp between them
 def huddle(g, left, right):
-    oval(g, 0, -3, 14, 8.5, .04); oval(g, 0, -3, 13, 7.5, lambda p, q: (.62 if floor((p + 2) * 7) % 3 else 1.1) * (1 - .25 * clamp(q)))
+    oval(g, 0, -3, 14, 8.5, .04); oval(g, 0, -3, 13, 7.5, lambda p, q: (Of(.62, RED) if floor((p + 2) * 7) % 3 else Of(1.1, CREAM)) * (1 - .25 * clamp(q)))
     for (x, y), v in list(g.s.d.items()):
-        if g.x <= x < g.x + g.w and g.y + g.oy < y < g.y + g.h: g.s.d[x, y] = min(v, .3)      # into the shadow at their feet
-    for k, nod, hair in ((-1, left, .42), (1, right, .72)):
+        if g.x <= x < g.x + g.w and g.y + g.oy < y < g.y + g.h: g.s.d[x, y] = of(min(v, .3), getattr(v, "m", 0))      # into the shadow at their feet
+    for k, nod, hair in ((-1, left, Of(.42, DARK)), (1, right, Of(.72, FAIR))):
         x, y = k * 6, -13 + nod
         oval(g, x, y, 5.4, 5.2, .04)
         if k > 0: oval(g, x, y + 2, 5, 5, hair)
-        oval(g, x, y, 4.4, 4.2, lambda p, q: hair if q < -.35 or abs(p) > .85 and q < .3 or q < -.1 and p * k > .45 else 1.45)
+        oval(g, x, y, 4.4, 4.2, lambda p, q: hair if q < -.35 or abs(p) > .85 and q < .3 or q < -.1 and p * k > .45 else Of(1.45, FACE))
         for o in (-2, 1): g.box(x + o + (1 if k < 0 else 0), y, 1, 2, EYE)
-        g.box(x - (0 if k < 0 else 1), y + 3, 2, 1, .5)
-    g.box(-1, -7, 3, 4, 1.8); g.box(-3, -6, 2, 2, 1.4); g.box(2, -6, 2, 2, 1.4)
+        g.box(x - (0 if k < 0 else 1), y + 3, 2, 1, Of(.5, FACE))
+    g.box(-1, -7, 3, 4, Of(1.8, LAMP)); g.box(-3, -6, 2, 2, Of(1.4, FACE)); g.box(2, -6, 2, 2, Of(1.4, FACE))
 
 # ---- fishing through the ice, on a wooden crate. "up": the rod and its fish, 0 to 1; "bite": None, or where the float is
 def angler(g, up, bite):
     hole, tip, bob, y = -15, -19 - round_(5 * up) + (0 if bite is None else 1), bite or 0, -3 * up
-    oval(g, hole, 1, 5.5, 2.4, 1.1); oval(g, hole, 1, 4, 1.4, .02); shadow(g, 0, 1, 8, .08)
-    g.box(-4, -8, 12, 9, .03); g.box(-3, -7, 10, 7, .42); g.box(-3, -4, 10, 1, .1); g.box(-3, -7, 10, 1, .8); g.box(-3, -7, 1, 7, .62); g.box(6, -7, 1, 7, .62)      # the crate
-    rounded(g, -1, 1, [(-1.5, -8.6, 5.6, -8.6, 1.6, 1.4, .75), (6.4, -8, 7.2, -1, 1.3, 1.1, .75), (7.2, .6, 9, .6, .9, .9, .4), (-2, -10.5, -.4, -16, 2.7, 2.3, 1),       # legs, boot, coat
-                       (.8, -20, .8, -20, 2.5, 2.5, 1.6), (-.4, -22.6, 1.2, -22.6, 2.2, 2, .75), (.2, -25.4, .2, -25.4, .9, .9, 1.8), (-1.4, -17.6, 2, -17.6, .8, .8, 1.5),   # face, hat, scarf
-                       (0, -15, 4, -12.4 + y, 1.3, 1, 1.2), (5, -12.6 + y, 5, -12.6 + y, .9, .9, .4)], up=2)                                                          # arm, glove
-    g.dot(-2, -22, EYE); g.line(-5, -15 + y, hole, tip, 1); g.line(hole, tip, hole, bob - 9 * up, .6)
-    if up > .1: y = -round_(9 * up); g.box(hole - 1, y, 3, 5, 1.7); g.box(hole, y + 5, 1, 1, 1.7); g.box(hole - 1, y + 6, 3, 1, 1.7)      # a fish
-    else: g.dot(hole, -1 + bob, 1.8)
+    oval(g, hole, 1, 5.5, 2.4, Of(1.1, SNOW)); oval(g, hole, 1, 4, 1.4, .02); shadow(g, 0, 1, 8, .08)
+    g.box(-4, -8, 12, 9, .03); g.box(-3, -7, 10, 7, Of(.42, WOOD)); g.box(-3, -4, 10, 1, .1); g.box(-3, -7, 10, 1, Of(.8, WOOD)); g.box(-3, -7, 1, 7, Of(.62, WOOD)); g.box(6, -7, 1, 7, Of(.62, WOOD))      # the crate
+    rounded(g, -1, 1, [(-1.5, -8.6, 5.6, -8.6, 1.6, 1.4, Of(.75, DENIM)), (6.4, -8, 7.2, -1, 1.3, 1.1, Of(.75, DENIM)), (7.2, .6, 9, .6, .9, .9, Of(.4, WOOD)), (-2, -10.5, -.4, -16, 2.7, 2.3, Of(1, GREEN)),       # legs, boot, coat
+                       (.8, -20, .8, -20, 2.5, 2.5, Of(1.6, FACE)), (-.4, -22.6, 1.2, -22.6, 2.2, 2, Of(.75, RED)), (.2, -25.4, .2, -25.4, .9, .9, Of(1.8, CREAM)), (-1.4, -17.6, 2, -17.6, .8, .8, Of(1.5, YELLOW)),   # face, hat, scarf
+                       (0, -15, 4, -12.4 + y, 1.3, 1, Of(1.2, GREEN)), (5, -12.6 + y, 5, -12.6 + y, .9, .9, Of(.4, RED))], up=2)                                                          # arm, glove
+    g.dot(-2, -22, EYE); g.line(-5, -15 + y, hole, tip, Of(1, WOOD)); g.line(hole, tip, hole, bob - 9 * up, Of(.6, GREY))
+    if up > .1: y = -round_(9 * up); g.box(hole - 1, y, 3, 5, Of(1.7, GREY)); g.box(hole, y + 5, 1, 1, Of(1.7, GREY)); g.box(hole - 1, y + 6, 3, 1, Of(1.7, GREY))      # a fish
+    else: g.dot(hole, -1 + bob, Of(1.8, RED))
 
 # ---- the small animals; the hare's light is the rabbit's times 1.33
 ANIMALS = {
@@ -255,6 +264,9 @@ ANIMALS = {
     "leaping": [".......66...", "........66..", "..6666666666", ".66666666x66", "8666666666..", "66.......66.", "6..........6"],
     "landing": ["......66..", ".....66...", "..6666666.", ".66666x666", "8666666666", ".66....66."]}
 
+PELT = {"heron": {"": GREY, "8": YELLOW, "4": YELLOW}, "fox": {"": ORANGE, "7": CREAM, "8": CREAM, "4": WOOD}, "duck": {"": WOOD, "8": YELLOW}, "duckling": {"": YELLOW},
+        "owl": {"": SNOW, "8": YELLOW, "4": YELLOW}}
+
 out = Sheet(352, 556)
 for r, wears in enumerate(CLOTHES):              # campers, 44 by 40: breathing out and in, then with the head down
     for i in range(8):
@@ -265,7 +277,7 @@ for r, wears in enumerate(["spring", "summer", "autumn", "winter"]):     # paddl
 for s in range(4): tree(View(out, s * 88, 320, 88, 100, 42, 99), s)
 x = 0
 for name, rows in ANIMALS.items():
-    View(out, x, 421, len(rows[0]), len(rows), 0, 0).rows(0, 0, rows)
+    View(out, x, 421, len(rows[0]), len(rows), 0, 0).rows(0, 0, rows, PELT.get(name, {"": FUR, "8": CREAM}))
     print("%s: at %d, 421, %d by %d" % (name, x, len(rows[0]), len(rows))); x += len(rows[0]) + 1
 for i in range(7):       # the deer, 44 by 40: five from grazing to looking round, then the first and the last with an ear flicking; the fawn, 28 by 20
     up, ear = (i / 4, 0) if i < 5 else (i - 5, 1)
@@ -279,8 +291,9 @@ if cut: print("cut off:", sorted(cut))
 def chunk(name, data): return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
 def save(name, scale=1):
     def byte(v): return 255 if v == EYE else max(1, min(249, round_(1 + 124 * v)))
-    rows = b"".join((b"\0" + bytes(byte(out.d[x // scale, y]) if (x // scale, y) in out.d else 0 for x in range(out.w * scale))) * scale for y in range(out.h))
+    def dot(v): return (0, 0, 0) if v is None else (byte(v), getattr(v, "m", 0), 0)
+    rows = b"".join((b"\0" + b"".join(bytes(dot(out.d.get((x // scale, y)))) for x in range(out.w * scale))) * scale for y in range(out.h))
     with open(name, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", out.w * scale, out.h * scale, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", out.w * scale, out.h * scale, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
 save(sys.argv[1])
 if len(sys.argv) > 2: save(sys.argv[2], 4)

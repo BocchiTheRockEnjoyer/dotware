@@ -40,17 +40,28 @@ float noise(vec2 p, float round_) {        // goes round after so many steps acr
 float wave(float rounds, float from) { return sin(TAU * (time / LAP * rounds) + from); }
 
 float v;            // the dot being painted
+vec3 ink = vec3(0.8);       // and its own colour, for those who want more than one (dots.frag mixes it with theirs or not)
+void made(float was, vec3 of) { if (v != was) ink = of; }
+// three numbers in two, as dots.frag reads them: hue and saturation in one, and how bright it is below a half in the other
+vec2 packed_(vec3 c) {
+    float top = max(c.r, max(c.g, c.b)), d = top - min(c.r, min(c.g, c.b)), hue = d <= 0.0 ? 0.0 : top == c.r ? mod((c.g - c.b) / d, 6.0) : top == c.g ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0;
+    return vec2(0.49 * top, 1.0 + 31.0 * mod(floor(hue / 6.0 * 64.0 + 0.5), 64.0) + floor(d / max(top, 0.001) * 30.0 + 0.5));
+}
+const vec3 LAMP = vec3(1.0, 0.76, 0.36), WOOD = vec3(0.68, 0.46, 0.30), IRON = vec3(0.50, 0.62, 0.66), SHADE = vec3(0.56, 0.42, 0.44), SCREEN = vec3(0.46, 0.74, 1.0), SAND = vec3(0.88, 0.76, 0.58);
+const vec3 BRICKS[4] = vec3[4](vec3(0.86, 0.44, 0.33), vec3(0.84, 0.60, 0.40), vec3(0.72, 0.38, 0.36), vec3(0.80, 0.52, 0.36));
+const vec3 CLOTH[5] = vec3[5](vec3(0.93, 0.32, 0.29), vec3(0.34, 0.60, 0.94), vec3(0.96, 0.78, 0.30), vec3(0.32, 0.72, 0.52), vec3(0.94, 0.56, 0.72));
 vec2 at;            // where it is: on the screen, or in its window
 vec2 size;          // the window
 bool in_(float x, float y, float w, float h) { return at.x >= floor(x) && at.x < floor(x + w) && at.y >= floor(y) && at.y < floor(y + h); }
 void box(float x, float y, float w, float h, float lit) { if (in_(x, y, w, h)) v = lit; }
+void box(float x, float y, float w, float h, float lit, vec3 of) { if (in_(x, y, w, h)) { v = lit; ink = of; } }
 void sprite(float x, float y, uint what, float w, float h, float lit) {
-    if (in_(x, y, w, h) && ((what >> uint((at.y - floor(y)) * w + at.x - floor(x))) & 1u) == 1u) v = lit;
+    if (in_(x, y, w, h) && ((what >> uint((at.y - floor(y)) * w + at.x - floor(x))) & 1u) == 1u) { v = lit; ink = SHADE; }
 }
 float halo(vec2 c, float r) { float d = 1.0 - min(length(at - c) / r, 1.0); return d * d; }
 
 float dark;         // what stands in a window's light
-void part(float x, float y, float w, float h) { box(x, y, w, h, dark); }
+void part(float x, float y, float w, float h) { box(x, y, w, h, dark, SHADE); }
 void person(float x, float up) { sprite(x, size.y - 6.0 - up, PERSON, 4.0, 6.0, 0.04); }
 
 // Behind a lit window. "at" counts from its top left corner; "kind" says who lives there
@@ -58,14 +69,15 @@ void room(float kind, float id, float lit) {
     float w = size.x, B = size.y, cx = floor(w * 0.5), up, k;
     v = lit * (0.78 + 0.34 * (1.0 - length(at - vec2(w * 0.5, B * 0.25)) / w));
     dark = 0.05;
+    ink = mix(LAMP, mix(vec3(1.0, 0.60, 0.30), vec3(0.98, 0.88, 0.58), fract(id * 0.37)), 0.6);
     if (kind < 1.0) person(1.0 + (wave(36.0, id) * 0.5 + 0.5) * (w - 6.0), 0.0);                       // up and down the room
     else if (kind < 2.0) {                                                                             // a cat on the sill
         k = mod(id, 3.0); sprite(2.0 + k, B - 4.0, CAT, 7.0, 4.0, 0.04);
         part(9.0 + k, B - 4.0 - (wave(209.0, id) > 0.0 ? 2.0 : 1.0), 1.0, 3.0);
     } else if (kind < 3.0) {                                                                           // television in the dark
         k = 0.5 + 0.9 * noise(vec2(time * 5.0, id), 4096.0);
-        v = 0.16 + 0.5 * k * halo(vec2(cx, B * 0.4), floor(w * 0.7));
-        box(cx - 4.0, B * 0.25, 8.0, 5.0, k * 1.3); part(cx - 1.0, B - 3.0, 4.0, 3.0);
+        v = 0.16 + 0.5 * k * halo(vec2(cx, B * 0.4), floor(w * 0.7)); ink = vec3(0.40, 0.58, 0.96);
+        box(cx - 4.0, B * 0.25, 8.0, 5.0, k * 1.3, SCREEN); part(cx - 1.0, B - 3.0, 4.0, 3.0);
     } else if (kind < 4.0) {                                                                           // hanging plants
         for (float i = 0.0; i < 3.0; i += 1.0) {
             k = 2.0 + i * floor(w / 3.0); part(k, 0.0, 1.0, 3.0); part(k - 1.0, 3.0, 3.0, 2.0);
@@ -74,28 +86,28 @@ void room(float kind, float id, float lit) {
     } else if (kind < 5.0) {                                                                           // bookshelves
         for (float j = 0.0; j < 3.0; j += 1.0) {
             float y = 3.0 + j * 4.0; vec4 h = four(at.x, id, j);
-            part(0.0, y + 1.0, w, 1.0); if (h.x > 0.25) box(at.x, y - (h.y > 0.5 ? 3.0 : 2.0), 1.0, 3.0, 0.1 + 0.5 * h.z);
+            part(0.0, y + 1.0, w, 1.0); if (h.x > 0.25) box(at.x, y - (h.y > 0.5 ? 3.0 : 2.0), 1.0, 3.0, 0.1 + 0.5 * h.z, CLOTH[int(h.w * 4.99)]);
         }
     } else if (kind < 6.0) {                                                                           // blinds, half down
         if (at.y < B * 0.55 && mod(at.y, 2.0) == 0.0) v = 0.28;
         box(cx, 0.0, 1.0, B * 0.65, 0.2);
     } else if (kind < 7.0) {                                                                           // curtains and a lamp
         k = at.y < floor(B * 0.6) ? 3.0 + floor(at.y * 0.2) : 1.0;
-        if (at.x < k || at.x >= w - k) v = 0.42;
+        if (at.x < k || at.x >= w - k) { v = 0.42; ink = CLOTH[int(mod(id, 5.0))]; }
         part(cx - 1.0, B - 5.0, 3.0, 5.0); box(cx - 2.0, B - 7.0, 5.0, 2.0, 1.5);
     } else if (kind < 8.0) {                                                                           // at a computer
-        part(0.0, B - 3.0, w, 1.0); person(2.0, 1.0); box(8.0, B - 6.0, 5.0, 3.0, 1.8); part(7.0, B - 4.0, 7.0, 1.0);
+        part(0.0, B - 3.0, w, 1.0); person(2.0, 1.0); box(8.0, B - 6.0, 5.0, 3.0, 1.8, SCREEN); part(7.0, B - 4.0, 7.0, 1.0);
     } else if (kind < 9.0) {                                                                           // cooking
         part(cx, 0.0, 1.0, 3.0); box(cx - 2.0, 3.0, 5.0, 2.0, 1.8); part(cx + 1.0, B - 4.0, 6.0, 3.0); part(cx + 1.0, B - 1.0, w, 1.0);
         person(1.0, 0.0);
-        up = B - 6.0 - at.y; if (up >= 0.0 && up < 5.0) box(cx + 3.0 + wave(209.0, up) * 1.4, at.y, 1.0, 1.0, 0.45);
+        up = B - 6.0 - at.y; if (up >= 0.0 && up < 5.0) box(cx + 3.0 + wave(209.0, up) * 1.4, at.y, 1.0, 1.0, 0.45, vec3(0.90, 0.86, 0.82));
     } else if (kind < 10.0) {                                                                          // dinner for two, by candle
         part(cx - 4.0, B - 4.0, 9.0, 1.0); part(cx, B - 3.0, 1.0, 3.0); person(max(cx - 8.0, 0.0), 0.0); person(min(cx + 5.0, w - 4.0), 0.0);
-        box(cx, B - 6.0, 1.0, 2.0, 1.8);
+        box(cx, B - 6.0, 1.0, 2.0, 1.8, vec3(1.0, 0.62, 0.24));
     } else if (kind < 11.0) {                                                                          // fairy lights
         k = floor(2.0 + abs(sin(at.x * 0.45)) * 2.0); up = at.x / 3.0;
         if (at.y == k) v = 0.4;
-        if (at.y == k + 1.0 && fract(up) < 0.1) v = mod(floor(time * 2.0) + floor(up + 0.1), 2.0) > 0.5 ? 1.9 : 0.7;
+        if (at.y == k + 1.0 && fract(up) < 0.1) v = mod(floor(time * 2.0) + floor(up + 0.1), 2.0) > 0.5 ? 1.9 : 0.7, ink = CLOTH[int(mod(floor(up + 0.1), 5.0))];
         person(3.0 + mod(id, 4.0), 1.6 * thump);
     } else if (kind < 12.0) {                                                                          // dancing: faster to music, higher on the beat
         up = max(mix(abs(wave(313.0, id)), abs(wave(626.0, id)), gale) * 2.0, 2.5 * thump);
@@ -105,10 +117,10 @@ void room(float kind, float id, float lit) {
         v = 0.3 + 0.9 * halo(vec2(w - 4.0, 5.0), 9.0);
         part(w - 4.0, 6.0, 1.0, B); box(w - 6.0, 3.0, 5.0, 3.0, 1.8); part(1.0, B - 5.0, 7.0, 5.0);
     } else if (kind < 14.0) {                                                                          // a picture and an armchair
-        box(3.0, 2.0, 6.0, 5.0, 0.35); box(4.0, 3.0, 4.0, 3.0, 1.6); part(cx + 3.0, B - 5.0, 5.0, 5.0); part(cx + 2.0, B - 3.0, 7.0, 3.0);
+        box(3.0, 2.0, 6.0, 5.0, 0.35, WOOD); box(4.0, 3.0, 4.0, 3.0, 1.6, CLOTH[int(mod(id, 5.0))]); part(cx + 3.0, B - 5.0, 5.0, 5.0); part(cx + 2.0, B - 3.0, 7.0, 3.0);
     } else if (kind < 15.0) {                                                                          // a fish tank
-        v = 0.25; box(2.0, B - 8.0, w - 4.0, 6.0, 0.85);
-        for (float i = 0.0; i < 3.0; i += 1.0) box(3.0 + mod(time * (1.5 + i * 0.6) + i * 4.0, w - 7.0), B - 7.0 + i * 2.0, 2.0, 1.0, 1.9);
+        v = 0.25; ink = vec3(0.36, 0.62, 0.80); box(2.0, B - 8.0, w - 4.0, 6.0, 0.85, vec3(0.24, 0.74, 0.86));
+        for (float i = 0.0; i < 3.0; i += 1.0) box(3.0 + mod(time * (1.5 + i * 0.6) + i * 4.0, w - 7.0), B - 7.0 + i * 2.0, 2.0, 1.0, 1.9, vec3(1.0, 0.56, 0.22));
         part(1.0, B - 2.0, w - 2.0, 2.0);
     } else {                                                                                           // a dog, pleased
         sprite(3.0, B - 4.0, DOG, 8.0, 4.0, 0.04); part(2.0, B - 5.0 - (wave(939.0, id) > 0.0 ? 1.0 : 0.0), 1.0, 2.0);
@@ -118,8 +130,8 @@ void room(float kind, float id, float lit) {
 
 // Behind a dark one: curtains, blinds or, now and then, the cat
 void asleep(float how, float day) {
-    v = 0.03 + 0.07 * day;
-    if (how < 0.33) v = mod(at.x, 3.0) == 1.0 ? 0.07 + 0.08 * day : 0.12 + 0.10 * day;
+    v = 0.03 + 0.07 * day; ink = vec3(0.44, 0.56, 0.80);
+    if (how < 0.33) ink = CLOTH[int(how * 15.1)], v = mod(at.x, 3.0) == 1.0 ? 0.07 + 0.08 * day : 0.12 + 0.10 * day;
     else if (how < 0.66) { if (at.y < size.y * 0.7 && mod(at.y, 2.0) == 0.0) v = 0.13 + 0.12 * day; }
     else if (how < 0.80) sprite(2.0, size.y - 4.0, CAT, 7.0, 4.0, day > 0.4 ? 0.2 : 0.4);
 }
@@ -130,14 +142,18 @@ void sky(vec2 c, float day, float dusk) {
     float low = exp(-max(c.y - roof, 0.0) / (0.3 * grid.y));          // between the houses it's darker further down
     v = (day * (0.20 + 0.10 * min(y / 0.42, 1.0)) * (0.5 + 0.5 / low) + dusk * 0.62 * exp(min(c.y - roof, 0.0) / (0.30 * grid.y))) * low
         + day * 0.5 * clamp((cloud - 0.56) * 4.0, 0.0, 1.0) * clamp((roof - c.y) / 12.0, 0.0, 1.0);
+    float night = 1.0 - smoothstep(-9.0, -2.0, sunUp), was = v;
+    ink = mix(mix(mix(vec3(0.32, 0.66, 0.95), vec3(0.74, 0.48, 0.72), dusk), vec3(0.32, 0.38, 0.80), night), vec3(1.0, 0.54, 0.29), dusk * min(1.0, 1.2 * exp(min(c.y - roof, 0.0) / (0.30 * grid.y))));
+    ink = mix(ink, mix(vec3(0.90, 0.94, 0.98), vec3(1.0, 0.70, 0.58), dusk), day * clamp((cloud - 0.56) * 4.0, 0.0, 1.0) * clamp((roof - c.y) / 12.0, 0.0, 1.0));
     vec4 h = four(c.x, c.y, 77.0);
-    if (h.x < 0.012) v = max(v, (1.0 - smoothstep(-9.0, -2.0, sunUp)) * (0.35 + 0.65 * h.y) * (0.75 + 0.25 * wave(209.0, h.z * TAU)));
+    if (h.x < 0.012) v = max(v, night * (0.35 + 0.65 * h.y) * (0.75 + 0.25 * wave(209.0, h.z * TAU)));
+    made(was, vec3(0.90, 0.92, 1.0));
     // the sun, and the moon across from it
     float big = min(grid.y, 0.7 * grid.x);
     vec2 s = vec2(0.5 + 0.84 * sunTurn, 0.42 - 0.34 * sin(clamp(sunUp / 40.0, -0.2, 1.0) * 0.25 * TAU));
-    if (sunUp > -6.0 && length(c - s * grid) <= 0.055 * big) v = 1.75;
+    if (sunUp > -6.0 && length(c - s * grid) <= 0.055 * big) { v = 1.75; ink = mix(vec3(1.0, 0.84, 0.38), vec3(1.0, 0.56, 0.24), dusk); }
     vec2 m = vec2(0.5 + 0.84 * (sunTurn > 0.0 ? sunTurn - 1.0 : sunTurn + 1.0), 0.42 - 0.31 * sin(clamp(-sunUp / 25.0, -0.2, 1.0) * 0.25 * TAU));
-    if (sunUp < 3.0 && length(c - m * grid) <= 0.045 * big && length(c - m * grid - vec2(0.03 * big, -1.0)) > 0.04 * big) v = 1.15;
+    if (sunUp < 3.0 && length(c - m * grid) <= 0.045 * big && length(c - m * grid - vec2(0.03 * big, -1.0)) > 0.04 * big) { v = 1.15; ink = vec3(1.0, 0.90, 0.66); }
 }
 
 // where one house ends and the next begins; every other one is a little wider
@@ -157,13 +173,15 @@ void main() {
 
     if (c.y >= top && c.x >= left && c.x < right) {
         wall += iron ? 0.04 : 0.0;
+        vec3 brick = BRICKS[int(mod(i, 4.0))] * (0.92 + 0.16 * hash(floor((c.x + mod(floor(c.y / 3.0), 2.0) * 3.0) / 6.0) + 50.0 * i, floor(c.y / 3.0)));
+        ink = brick;
         v = mod(c.y, 3.0) == 0.0 || mod(c.x + mod(floor(c.y / 3.0), 2.0) * 3.0, 6.0) == 0.0 ? wall * 0.6 : wall;
         float columns = max(1.0, floor((right - left - 4.0) / 20.0)), wide = floor((right - left - 5.0) / columns), tall = iron ? 23.0 : 24.0;
         float x0 = left + (iron ? 6.0 : 4.0), y0 = top + 7.0, first = columns > 2.0 ? 1.0 : 0.0;
         float a = x0 + first * wide - 2.0, w = min(wide + 14.0, right - a - 2.0);      // the fire escape
         if (iron) {
             float down = mod(c.y - y0 - 18.0, tall), from = floor((c.y - y0 - 18.0) / tall), j = down / 1.1;
-            if (from >= 0.0 && j < 18.0) box(a + w - 8.0 - (mod(from, 2.0) == 1.0 ? j : 17.0 - j) * 0.8, c.y, 2.0, 1.0, 0.5);
+            if (from >= 0.0 && j < 18.0) box(a + w - 8.0 - (mod(from, 2.0) == 1.0 ? j : 17.0 - j) * 0.8, c.y, 2.0, 1.0, 0.5, IRON);
         }
         vec2 cell = vec2(floor((c.x - x0 + 2.0) / wide), floor((c.y - y0 + 2.0) / tall));
         if (cell.x >= 0.0 && cell.x < columns && cell.y >= 0.0) {
@@ -180,15 +198,16 @@ void main() {
             float kind = float((uint(deal) * 5u + 3u) & 15u ^ uint(four(i, floor(cell.x / 4.0), 200.0 + tonight).x * 16.0)), id = floor(who.x * 64.0);
             if (at.x >= 0.0 && at.y >= 0.0 && at.x < size.x && at.y < size.y) {
                 if (lit) room(kind, id, who.y < 0.25 ? 0.6 : who.y < 0.5 ? 0.75 : who.y < 0.75 ? 0.95 : 1.1); else { asleep(who.z, day); dark = true; }
-                if (iron && odd ? at.x == floor(size.x * 0.5) : at.y == floor(size.y * 0.45)) { v = 0.3 + 0.12 * day; dark = false; }
+                if (iron && odd ? at.x == floor(size.x * 0.5) : at.y == floor(size.y * 0.45)) { v = 0.3 + 0.12 * day; ink = SAND; dark = false; }
             } else {
-                if (lit && kind == 2.0) v += 0.4 * halo(vec2(floor(size.x * 0.5), size.y * 0.4), floor(size.x * 0.7));
+                if (lit && kind == 2.0) ink = mix(ink, SCREEN, 0.5 * halo(vec2(floor(size.x * 0.5), size.y * 0.4), floor(size.x * 0.7))), v += 0.4 * halo(vec2(floor(size.x * 0.5), size.y * 0.4), floor(size.x * 0.7));
                 if (lit && kind == 12.0) v += 0.9 * halo(vec2(size.x - 4.0, 5.0), 9.0);
-                if (at.x >= -1.0 && at.y >= -1.0 && at.x <= size.x && at.y <= size.y) v = (0.3 + 0.12 * day) * (at.y == size.y ? 1.35 : 1.0);
+                if (at.x >= -1.0 && at.y >= -1.0 && at.x <= size.x && at.y <= size.y) ink = SAND, v = (0.3 + 0.12 * day) * (at.y == size.y ? 1.35 : 1.0);
             }
             if (iron) {
                 at = vec2(c.x - a, c.y - corner.y);
                 if (at.x >= 0.0 && at.x < w) {
+                    if (at.y == 13.0 || at.y == 18.0 || at.y > 13.0 && at.y < 18.0 && mod(at.x, 3.0) == 0.0) ink = IRON;
                     if (at.y == 13.0) v = 0.55;
                     if (at.y >= 14.0 && at.y < 18.0 && mod(at.x, 3.0) == 0.0) v = 0.45;
                     if (at.y == 18.0) v = 0.62;
@@ -203,17 +222,17 @@ void main() {
     // (against a bright sky they'd vanish: there the roof's edge catches the light, and what stands on it is dark)
     float bright = max(day, dusk), body = mix(0.3, 0.09, bright), line = mix(0.42, 0.04, bright);
     float edge = left - (i > 0.0 ? 2.0 : 0.0), end = right + (i < n - 1.0 ? 2.0 : 0.0);
-    box(edge, top - 3.0, end - edge, 3.0, 0.36 + 0.26 * bright);
-    if (mod(c.x - edge, 4.0) < 2.0) box(edge, top, end - edge, 2.0, 0.36 + 0.14 * bright);
+    box(edge, top - 3.0, end - edge, 3.0, 0.36 + 0.26 * bright, SAND);
+    if (mod(c.x - edge, 4.0) < 2.0) box(edge, top, end - edge, 2.0, 0.36 + 0.14 * bright, SAND);
     if (!iron) {
         float x = floor(mix(left, right, 0.36));
         if (i < 1.0 || own.y > 0.6) {
-            if (mod(c.x - x, 4.0) == 0.0) box(x, top - 9.0, 13.0, 6.0, line);
-            box(x - 1.0, top - 18.0, 15.0, 9.0, mod(c.x - x + 1.0, 3.0) == 0.0 ? body * 0.67 : body);
-            for (float j = 0.0; j < 5.0; j += 1.0) box(x + j * 1.5 - 1.0, top - 19.0 - j, 15.0 - j * 3.0, 1.0, line);
+            if (mod(c.x - x, 4.0) == 0.0) box(x, top - 9.0, 13.0, 6.0, line, WOOD);
+            box(x - 1.0, top - 18.0, 15.0, 9.0, mod(c.x - x + 1.0, 3.0) == 0.0 ? body * 0.67 : body, WOOD);
+            for (float j = 0.0; j < 5.0; j += 1.0) box(x + j * 1.5 - 1.0, top - 19.0 - j, 15.0 - j * 3.0, 1.0, line, IRON);
         } else {
-            box(x, top - 11.0, 7.0, 8.0, body * 0.8); box(x - 1.0, top - 12.0, 9.0, 1.0, line);
-            box(x + 28.0, top - 8.0, 5.0, 5.0, body * 0.8); box(x + 27.0, top - 9.0, 7.0, 1.0, line);
+            box(x, top - 11.0, 7.0, 8.0, body * 0.8, BRICKS[2]); box(x - 1.0, top - 12.0, 9.0, 1.0, line, SAND);
+            box(x + 28.0, top - 8.0, 5.0, 5.0, body * 0.8, BRICKS[2]); box(x + 27.0, top - 9.0, 7.0, 1.0, line, SAND);
         }
     }
     // light mode, or it would look like a negative: the houses are ink, and a lit window is bare paper with somebody dark in it
@@ -222,12 +241,12 @@ void main() {
     for (float g = max(i, 1.0); g <= min(i + 1.0, n - 1.0); g += 1.0) {
         float x = between(g, n), y = floor(grid.y * 0.5) + (g > 1.0 ? floor(26.0 * own.z) : 0.0);
         y += 58.0 * max(0.0, floor((c.y - y + 4.0) / 58.0));       // more of it further down on tall screens
-        if (c.x >= x - 9.0 && c.x <= x + 7.0) box(c.x, y - 1.0 - floor((c.x - x + 9.0) / 9.0), 1.0, 1.0, 0.55);
-        for (float j = 0.0; j < 3.0; j += 1.0) box(x - 7.0 + j * 5.0, y, 4.0, 5.0 + wave(209.0, j + g) * 1.2, j == 0.0 ? 0.8 : j == 1.0 ? 0.55 : 1.1);
+        if (c.x >= x - 9.0 && c.x <= x + 7.0) box(c.x, y - 1.0 - floor((c.x - x + 9.0) / 9.0), 1.0, 1.0, 0.55, SAND);
+        for (float j = 0.0; j < 3.0; j += 1.0) box(x - 7.0 + j * 5.0, y, 4.0, 5.0 + wave(209.0, j + g) * 1.2, j == 0.0 ? 0.8 : j == 1.0 ? 0.55 : 1.1, j == 0.0 ? CLOTH[int(mod(g - 1.0, 2.0)) * 2] : j == 1.0 ? CLOTH[1] : vec3(0.95, 0.93, 0.88));
     }
 
     // from the drawing's numbers to what dots.frag makes the same colours of
     v = v < 0.3 ? 1.25 * max(v - 0.03, 0.0) : v < 1.0 ? 0.3375 + 0.3425 * (v - 0.3) / 0.7 : min(0.68 + 0.31 * (v - 1.0), 0.985);
     v = -log(1.0 - max(v, 0.0)) / 2.6;
-    fragColor = vec4(mix(v, texture(prev, qt_TexCoord0).r, keep), 0.0, 0.0, 1.0);
+    fragColor = vec4(mix(v, texture(prev, qt_TexCoord0).r, keep), packed_(ink), 1.0);
 }
