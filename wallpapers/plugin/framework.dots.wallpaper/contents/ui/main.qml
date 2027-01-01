@@ -314,7 +314,7 @@ WallpaperItem {
             item.style = Qt.binding(() => root.cfg.DotClockStyle); item.clock = Qt.binding(() => root.cfg.DotClock)
         }
     }
-    Connections { target: overs.item; function onComeChanged() { if (overs.item.come >= 1) Qt.callLater(() => root.greeting = false) }
+    Connections { target: overs.item; function onComeChanged() { if (overs.item.come >= 1) Qt.callLater(() => { if (!overs.item || overs.item.come >= 1) root.greeting = false }) }      // (locked again meanwhile: they wait once more)
         function onPartyingChanged() { if (!overs.item.partying) Qt.callLater(() => { if (!overs.item || !overs.item.partying) root.partying = false }) }
         function onChargingChanged() { if (!overs.item.charging) Qt.callLater(() => { if (!overs.item || !overs.item.charging) root.charging = false }) }
         function onRungChanged() { if (!overs.item.rung) Qt.callLater(() => { if (!overs.item || !overs.item.rung) root.ringing = false }) } }
