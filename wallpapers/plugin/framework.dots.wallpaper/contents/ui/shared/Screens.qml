@@ -18,6 +18,16 @@ QtObject {
         effectAt = Date.now()
         return effect
     }
+    // and one charging animation, never the same one twice running
+    readonly property var charges: ["number", "quiet", "counter", "plant", "chest", "pump"]
+    property int charge: -1
+    property real chargeAt: 0
+    function surpriseCharge() {
+        var n = charges.length
+        if (Math.abs(Date.now() - chargeAt) > 2000) charge = charge < 0 ? Math.floor(Math.random() * n) : (charge + 1 + Math.floor(Math.random() * (n - 1))) % n
+        chargeAt = Date.now()
+        return charges[charge]
+    }
     readonly property int count: Qt.application.screens.length
     onCountChanged: plugged()
 }

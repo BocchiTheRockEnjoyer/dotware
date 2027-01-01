@@ -2252,11 +2252,30 @@ QQC2.ApplicationWindow {
                             }
                             Setting {
                                 shown: clockSets.there && app.s.battery === "yes" && app.s["wp.Charging"] !== undefined; name: "Charging"; also: "plug in charger battery animation"
-                                about: "Plug in the charger, and dots run in from the sides and show how full the battery is. Never behind windows that cover the desktop."
+                                about: "Plug in the charger, and the dots show how full the battery is. Never behind windows that cover the desktop."
+                                Toggle { key: "wp.Charging" }
+                            }
+                            Setting {
+                                shown: clockSets.there && app.s.battery === "yes" && app.on("wp.Charging") && app.s["wp.ChargeLook"] !== undefined; name: "Charging animation"; also: "big number quiet ripple counter plant treasure chest pump surprise"
+                                about: "Surprise me plays another one each time."
                                 RowLayout {
                                     spacing: 10
                                     DotButton { label: "Try it"; Accessible.name: "Try the charging animation"; enabled: app.busy === 0; onClicked: app.set("wp.Show", "charging") }
-                                    Toggle { key: "wp.Charging" }
+                                    QQC2.ComboBox {
+                                        readonly property var values: ["surprise", "number", "quiet", "counter", "plant", "chest", "pump"]
+                                        model: ["Surprise me", "Big number", "Quiet", "Counter", "Plant", "Treasure chest", "Pump"]; implicitWidth: 160; Accessible.name: "Charging animation"
+                                        currentIndex: Math.max(0, values.indexOf(app.s["wp.ChargeLook"])); enabled: app.busy === 0
+                                        onActivated: i => app.set("wp.ChargeLook", values[i])
+                                    }
+                                }
+                            }
+                            Setting {
+                                shown: clockSets.there && app.s.battery === "yes" && app.on("wp.Charging") && ["quiet", "surprise"].includes(app.s["wp.ChargeLook"]) && app.s["wp.ChargeSide"] !== undefined; name: "Charger side"; also: "left right port ripple"
+                                about: "Where you plug in. The ripple in Quiet starts there."
+                                Choice {
+                                    readonly property var values: ["left", "right"]
+                                    names: ["Left", "Right"]; current: Math.max(0, values.indexOf(app.s["wp.ChargeSide"])); enabled: app.busy === 0
+                                    onPicked: i => app.set("wp.ChargeSide", values[i])
                                 }
                             }
                             Setting { name: "Smooth changes"; about: "A new video, web page or scene shows through the old one as it breaks into dots. Never with KDE's animation speed set to instant."; Toggle { key: "wp.Smooth" } }

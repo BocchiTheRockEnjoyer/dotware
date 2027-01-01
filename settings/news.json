@@ -14,7 +14,7 @@
       ["In letters", "Your picture, video, page or scene typed in characters from light to dense, like old ASCII art.", "Wallpaper"]] },
     { "title": "New in 3.3: looking after itself", "text": "The right wallpaper for where you are, and help if something goes wrong.", "items": [
       ["On battery or with a monitor", "Another wallpaper for as long as that lasts. Your usual one comes back afterwards.", "Wallpaper"],
-      ["Charging", "Plug in, and dots run in from the sides and show how full the battery is.", "Wallpaper"],
+      ["Charging", "Plug in, and the dots show how full the battery is. Six animations, and a little battery guy.", "Wallpaper"],
       ["Safe mode", "If Plasma keeps crashing, the moving wallpaper and the window glow go off until you put them back.", "Doctor"],
       ["A weekly check", "The Doctor has a quiet look once a week, and speaks up only if something new is wrong.", "Doctor"]] }] },
   { "version": "3.2", "pages": [

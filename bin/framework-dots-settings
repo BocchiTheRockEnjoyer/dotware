@@ -51,6 +51,7 @@ Keys: glow gaps (on|off)  gap (0-40 px)  fx.dissolve fx.minimize fx.maximize fx.
       wp.Welcome (on|off: the dots fly in and form the picture after you unlock the screen)
       wp.Party (on|off: fireworks at New Year, and when a countdown on the desktop ends)
       wp.Charging (on|off: plug in the charger, and dots show how full the battery is)
+      wp.ChargeLook (surprise|number|quiet|counter|plant|chest|pump)  wp.ChargeSide (left|right: where the charger goes in, for quiet)
       wp.Show (fireworks|charging: shows it once, to try it)
       wp.AutoTall (on|off: a tall screen shows the Jet, whichever pattern is picked)
       wp.PauseGame (on|off: every screen's wallpaper pauses while a game is full screen)
@@ -279,7 +280,7 @@ DENSE_BAR = ["local.dotbatterypercent", "local.dotcenter", "local.dotclock", "lo
 TRAY, KBELL = "org.kde.plasma.systemtray", "org.kde.plasma.notifications"
 WALL = "framework.dots.wallpaper"
 WALL_DEFAULTS = {"Pattern": "blackhole", "SceneTime": "day", "SceneSeason": "real", "SceneWeather": "real", "SceneAnimals": True, "SceneTable": "mug,books,plant,headphones,cat,lamp,scone", "Fps": 20, "Speed": 100, "Brightness": 100, "PauseBattery": False, "HearMusic": True, "ReactPointer": True,
-                 "ShowWeather": False, "FollowDay": False, "DotClock": False, "DotClockStyle": "woven", "DotClockHours": "auto", "DotClockPlace": "centre", "DotClockSize": "medium", "Welcome": True, "Party": True, "Charging": True, "AutoTall": True,
+                 "ShowWeather": False, "FollowDay": False, "DotClock": False, "DotClockStyle": "woven", "DotClockHours": "auto", "DotClockPlace": "centre", "DotClockSize": "medium", "Welcome": True, "Party": True, "Charging": True, "ChargeLook": "surprise", "ChargeSide": "left", "AutoTall": True,
                  "Lyrics": True, "Video": "", "VideoLook": "plain", "VideoColour": "accent", "VideoDots": "normal", "VideoMove": "still", "VideoSound": False, "VideoLevel": True, "Volume": 50, "VideoFrom": 0, "VideoTo": 0, "ShuffleEnd": 0,
                  "Contrast": 100, "Saturation": 100, "Warmth": 0, "Blur": 0,
                  "VideoFit": "fill", "VideoKeep": "middle", "PauseGame": True, "SoundYields": True,
@@ -2171,6 +2172,8 @@ KEYS = {
     "wp.VideoColour": lambda v: wall_set("VideoColour", pick(v, "accent", "own")),
     "wp.VideoDots": lambda v: wall_set("VideoDots", pick(v, "low", "normal", "high", "highest")),
     "wp.SmoothLook": lambda v: wall_set("SmoothLook", pick(v, "dots", "wipe", "spiral", "honeycomb", "surprise")),
+    "wp.ChargeLook": lambda v: wall_set("ChargeLook", pick(v, "surprise", "number", "quiet", "counter", "plant", "chest", "pump")),
+    "wp.ChargeSide": lambda v: wall_set("ChargeSide", pick(v, "left", "right")),
     "wp.DotClockStyle": lambda v: wall_set("DotClockStyle", pick(v, "woven", "starlings", "fireflies")),
     "wp.DotClockHours": lambda v: wall_set("DotClockHours", pick(v, "auto", "12", "24")),
     "wp.DotClockPlace": lambda v: wall_set("DotClockPlace", pick(v, "centre", "top", "low")),

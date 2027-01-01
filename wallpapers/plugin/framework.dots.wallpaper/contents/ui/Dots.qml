@@ -149,6 +149,7 @@ Item {
     property real time2: 3               // the dunes' clock, while diving
     property real step: 1 / rate         // real seconds since the last frame
     property Item over: null             // what lies over the dots (Over.qml), or nothing
+    property bool cleared: false         // and it has the screen to itself
     readonly property alias picture: feedback
     signal ticked(real dt)               // a frame, for what moves along with these
 
@@ -317,6 +318,7 @@ Item {
         property real flash: root.sea ? 0 : root.flash
         property var over: root.over || feedback
         property size overGrid: grid
+        property real cleared: root.cleared ? 1 : 0
         fragmentShader: Qt.resolvedUrl(root.over ? "../shaders/dots-over.frag.qsb" : "../shaders/dots.frag.qsb")
     }
 }

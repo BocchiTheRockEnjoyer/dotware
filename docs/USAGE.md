@@ -223,7 +223,10 @@ touched. `set wp.Welcome off` turns it off. On a wallpaper that isn't in dots, n
 **Fireworks** (on by default): rockets in dots at midnight on New Year's Eve, with the new year under them. If you can't see your desktop then, they wait
 until the first time you do on New Year's Day. A countdown on the desktop gets some too when it ends. `set wp.Party off` turns them off.
 
-**Charging** (on by default): plug in the charger, and dots run in from both sides and show how full the battery is. `set wp.Charging off` turns it off.
+**Charging** (on by default): plug in the charger, and the dots show how full the battery is. There are six animations: a **Big number** that fills up,
+**Quiet** (one ripple from the charger's side and a small number), a **Counter** that rolls up, a **Plant** that grows, and a little battery guy who opens
+a **Treasure chest** or **Pump**s the number up. **Surprise me** plays another one each time. Choose with **Charging animation**, or `set wp.ChargeLook chest`.
+Quiet's ripple starts on the left; if you plug in on the right, set **Charger side** (`set wp.ChargeSide right`). `set wp.Charging off` turns it all off.
 Both are for wallpapers in dots, and never play behind windows that cover the desktop. **Try it** in Dot Settings shows them right away.
 
 **My video:** in Dot Settings → **Wallpaper**, set **Kind of wallpaper** to **My video or picture**. Pick one of your Wallpaper Engine videos or any other video

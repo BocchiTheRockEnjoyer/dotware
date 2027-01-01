@@ -75,12 +75,21 @@ Item {
         partySeed = Math.random(); partyLength = length; bang = 0
         return true
     }
-    // The charger has been plugged in (charge.frag)
+    // The charger has been plugged in: a number, a ripple, a counter or a plant (charge.frag), or the little guy (guy.frag)
     property real plug: -1               // seconds since, or -1
-    readonly property real chargeLength: 4
+    readonly property var chargeLooks: ({ number: [0, 4.6], quiet: [1, 4.6], counter: [2, 4.6], plant: [3, 4.6], chest: [4, 4.5], pump: [5, 4.75] })
+    property int chargeKind: 0
+    property real chargeLength: 4.6
+    property int chargeSide: 0           // the charger's side of the laptop: 0 left, 1 right
     property int percent: 0
     readonly property bool charging: plug >= 0
-    function charge(p) { if (!shown || !moves) return false; percent = Math.max(0, Math.min(100, p)); plug = 0; return true }
+    readonly property bool clears: charging && chargeKind !== 1       // only the quiet one leaves the picture as it is
+    function charge(p, look, side) {
+        if (!shown || !moves) return false
+        var l = chargeLooks[look] || chargeLooks.number
+        chargeKind = l[0]; chargeLength = l[1]; chargeSide = side; percent = Math.max(0, Math.min(100, p)); plug = 0
+        return true
+    }
 
     // The clock. It's drawn once a minute; in between, the wallpaper's own frames carry it along
     property bool clock: false
@@ -185,13 +194,28 @@ Item {
         }
         ShaderEffect {
             anchors.fill: parent
-            visible: over.charging
+            visible: over.charging && over.chargeKind < 4
             property size grid: Qt.size(over.gw, over.gh)
-            property vector4d digits: { var d = String(over.percent).split("").map(Number); return Qt.vector4d(d[0], d.length > 1 ? d[1] : 10, d.length > 2 ? d[2] : 10, d.length) }
-            property real level: over.percent / 100
+            property real kind: over.chargeKind
+            property real percent: over.percent
             property real t: over.plug
             property real len: over.chargeLength
+            property real side: over.chargeSide
+            property real lightness: over.lightness
             fragmentShader: Qt.resolvedUrl("../shaders/charge.frag.qsb")
+        }
+        Loader {
+            anchors.fill: parent
+            active: over.charging && over.chargeKind > 3
+            sourceComponent: ShaderEffect {
+                property size grid: Qt.size(over.gw, over.gh)
+                property real kind: over.chargeKind - 4
+                property real percent: over.percent
+                property real t: over.plug
+                property real lightness: over.lightness
+                property var sheet: Image { visible: false; smooth: false; source: Qt.resolvedUrl("../shaders/guy.png") }
+                fragmentShader: Qt.resolvedUrl("../shaders/guy.frag.qsb")
+            }
         }
     }
     ShaderEffectSource { id: nothing; visible: false; sourceItem: Item { width: 1; height: 1 } }

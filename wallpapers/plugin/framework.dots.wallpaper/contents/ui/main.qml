@@ -289,9 +289,9 @@ WallpaperItem {
             else interval = Math.max(20, Math.min(600000, new Date(y + 1, 0, 1) - now))
         }
     }
-    // The charger plugged in: dots run in and show how full the battery is
+    // The charger plugged in: the dots show how full the battery is
     property bool charging: false
-    function charge(percent) { if (!free || percent < 0) return false; charging = true; return !!overs.item && overs.item.charge(percent) }
+    function charge(percent) { if (!free || percent < 0) return false; charging = true; return !!overs.item && overs.item.charge(percent, root.cfg.ChargeLook === "surprise" ? Shared.Screens.surpriseCharge() : root.cfg.ChargeLook, root.cfg.ChargeSide === "right" ? 1 : 0) }
     Loader { id: plug; active: root.cfg.Charging && root.dotted; source: "Plug.qml" }
     Connections { target: plug.item; function onPlugged() { root.charge(plug.item.percent) } }
     readonly property string show: root.cfg.Show        // "fireworks" or "charging", and when that was asked
@@ -401,7 +401,7 @@ WallpaperItem {
         falling: picked >= 0 || !sky.item ? 0.7 : sky.item.wet
         animals: root.cfg.SceneAnimals
         table: root.cfg.SceneTable
-        over: root.over; hurry: !!(overs.item && overs.item.busy); rush: !!(overs.item && overs.item.rush)
+        over: root.over; cleared: !!(overs.item && overs.item.clears); hurry: !!(overs.item && overs.item.busy); rush: !!(overs.item && overs.item.rush)
         onTicked: dt => { if (overs.item) overs.item.step(dt) }
     }
     }
