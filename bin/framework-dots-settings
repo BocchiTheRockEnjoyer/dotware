@@ -3194,7 +3194,7 @@ def too_new(theme):
     for u in gone:
         units("disable", "--now", u); os.remove(C + "/systemd/user/" + u); mark(C + "/systemd/user/timers.target.wants/" + u, False)
     if "framework-dots-safe.service" in gone:
-        for f in (C + "/systemd/user/plasma-plasmashell.service.d/dot-safe.conf", BIN + "framework-dots-safe"): mark(f, False)
+        for f in (C + "/systemd/user/plasma-plasmashell.service.d/dot-safe.conf", BIN + "framework-dots-safe", SAFE, CRASHES): mark(f, False)      # (it can't end safe mode either: choosing a wallpaper does)
     if gone: units("daemon-reload")
 
 def update_run(back=False):
