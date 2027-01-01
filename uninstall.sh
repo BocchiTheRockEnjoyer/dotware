@@ -336,6 +336,7 @@ done
 # Dot Settings' glow rate and gap size
 kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_glow --key Fps --delete 2>/dev/null || true
 kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_glow --key Beat --delete 2>/dev/null || true
+kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_glow --key Resize --delete 2>/dev/null || true
 kwriteconfig6 --file "$C/kwinrc" --group Script-framework_dots_gaps --key Gap --delete 2>/dev/null || true
 [ -n "${FD_TEST:-}" ] || busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects unloadEffect s framework_dots_focusdim >/dev/null 2>&1 || true
 kwriteconfig6 --file "$C/kwinrc" --group Plugins --key framework_dots_focusdimEnabled --delete 2>/dev/null || true
