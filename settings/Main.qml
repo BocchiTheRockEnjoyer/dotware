@@ -1266,7 +1266,8 @@ QQC2.ApplicationWindow {
             QQC2.SpinBox {
                 id: sb
                 from: wn.from; to: wn.to; editable: true
-                value: Number(app.s[wn.wkey]) || wn.from
+                readonly property int saved: Number(app.s[wn.wkey]) || wn.from
+                value: saved        // (not straight from app.s: each reading of it would take back what you're changing)
                 onValueModified: wait.restart()
                 Timer { id: wait; interval: 700; onTriggered: app.set(wn.wkey, sb.value) }    // once you stop clicking
             }
@@ -1740,7 +1741,7 @@ QQC2.ApplicationWindow {
                                     Layout.topMargin: 2
                                     QQC2.TextField {
                                         id: hex; placeholderText: "#39ff14"; implicitWidth: 110
-                                        text: app.s.accent || ""
+                                        readonly property string saved: app.s.accent || ""; text: saved        // (so that reading app.s again leaves what you're typing)
                                         validator: RegularExpressionValidator { regularExpression: /#?[0-9a-fA-F]{0,6}/ }
                                         onAccepted: apply.clicked()
                                     }
@@ -2376,7 +2377,7 @@ QQC2.ApplicationWindow {
                                 shown: app.s.wallpaper === "dots" || app.alive; name: "Frames per second"; about: app.alive ? "Fewer save battery. The moving dots use the same number." : "Fewer save battery."
                                 QQC2.SpinBox {
                                     from: 10; to: 60; stepSize: 5; editable: true
-                                    value: Number(app.s["wp.Fps"] || 20); enabled: app.busy === 0
+                                    readonly property int saved: Number(app.s["wp.Fps"] || 20); value: saved; enabled: app.busy === 0
                                     onValueModified: fpsApply.restart()
                                     Timer { id: fpsApply; interval: 600; onTriggered: app.set("wp.Fps", parent.value) }
                                 }
@@ -2391,7 +2392,7 @@ QQC2.ApplicationWindow {
                                 warn: cost >= 50 ? (app.screensNow.length > 1 ? "Heavy, all screens together: about " : "Heavy: about ") + cost + "% of one processor core." : ""
                                 QQC2.SpinBox {
                                     from: 10; to: 60; stepSize: 5; editable: true
-                                    value: Number(app.s["wp.WebFps"] || 30); enabled: app.busy === 0
+                                    readonly property int saved: Number(app.s["wp.WebFps"] || 30); value: saved; enabled: app.busy === 0
                                     onValueModified: webFpsApply.restart()
                                     Timer { id: webFpsApply; interval: 600; onTriggered: app.set("wp.WebFps", parent.value) }
                                 }
@@ -2448,7 +2449,7 @@ QQC2.ApplicationWindow {
                                 enabled: app.on("glow")
                                 QQC2.SpinBox {
                                     from: 1; to: 10; editable: true
-                                    value: Number(app.s["glow.fps"] || 2)
+                                    readonly property int saved: Number(app.s["glow.fps"] || 2); value: saved
                                     enabled: app.loaded && app.busy === 0
                                     onValueModified: glowFpsApply.restart()
                                     Timer { id: glowFpsApply; interval: 600; onTriggered: app.set("glow.fps", parent.value) }
@@ -2488,7 +2489,7 @@ QQC2.ApplicationWindow {
                                 enabled: app.on("gaps")
                                 QQC2.SpinBox {
                                     from: 0; to: 40; editable: true
-                                    value: Number(app.s.gap || 10)
+                                    readonly property int saved: Number(app.s.gap || 10); value: saved
                                     enabled: app.loaded && app.busy === 0
                                     onValueModified: gapApply.restart()
                                     Timer { id: gapApply; interval: 600; onTriggered: app.set("gap", parent.value) }
@@ -2964,7 +2965,7 @@ QQC2.ApplicationWindow {
                                 enabled: app.s["dict.fanaccess"] === "yes" && app.s["dict.fan"] !== "no"
                                 QQC2.SpinBox {
                                     from: 20; to: 100; stepSize: 10; editable: true
-                                    value: app.s["dict.fan"] === "no" ? 40 : Number(app.s["dict.fan"] || 40)
+                                    readonly property int saved: app.s["dict.fan"] === "no" ? 40 : Number(app.s["dict.fan"] || 40); value: saved
                                     enabled: app.busy === 0 && parent.parent.enabled
                                     onValueModified: fanApply.restart()
                                     Timer { id: fanApply; interval: 600; onTriggered: app.set("dict.fan", parent.value) }
