@@ -72,6 +72,7 @@ Item {
     readonly property bool partying: bang >= 0
     function party(y, length) {
         if (!shown || !moves) return false
+        if (partying && !y && year.x < 10) return true       // a countdown to New Year ends at the same moment: the long ones with the year go on
         year = y ? Qt.vector4d(Math.floor(y / 1000) % 10, Math.floor(y / 100) % 10, Math.floor(y / 10) % 10, y % 10) : none
         partySeed = Math.random(); partyLength = length; bang = 0
         return true
