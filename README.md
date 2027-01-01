@@ -25,10 +25,6 @@
 <img src="preview/worlds-moving.webp" width="100%" alt="Two moving wallpapers drawn in dots: a city at night with the moon glittering on the river, then a train window with the countryside going by and a cat asleep on the table">
 <p align="center"><sub>Riverwalk and Train window, two of the moving wallpapers</sub></p>
 
-> [!NOTE]
-> **Made with AI.** Dotware was built with [Claude Code](https://claude.com/claude-code). Claude wrote most of the code and helped with the icons and documentation. I designed it
-> and decided what to add, keep and cut. I use it every day on my Framework 13 Pro, and I'll soon be focusing on my desktop.
-
 ![Full desktop in dark mode](preview/desktop-dark.webp)
 
 <p align="center">
@@ -48,7 +44,7 @@ boards and wallpaper.
 
 - **Little worlds for a wallpaper.** Ride a train with a cat asleep on the table. Camp by a lake in the season and weather you're having. Fish come over to see your pointer, and a
   few neighbours dance when you play music.
-- **Window glow that acts like a swarm of bees.** Switch windows and it flies across. Drag a window and it chases after you.
+- **A window swarm.** The glow round your window acts like a swarm of bees. Switch windows and it flies across. Drag a window and it chases after you.
 - **Windows made of dots.** They form, dissolve and pour into the dock.
 - **Boards with character.** Your processor is a city whose windows light up as it works. Your to-do list can be a row of flowers.
 - **A clock in the wallpaper.** The dots tell the time, and can fly off like starlings or fireflies to form the next minute.
@@ -82,17 +78,20 @@ From the Steam Workshop: <a href="https://steamcommunity.com/sharedfiles/filedet
 
 ## Handy too
 
-- **[Dot Search](docs/USAGE.md#dot-search):** Alt+Space finds apps, files, settings and more
-- **[Dictation](docs/USAGE.md#dictation):** talk anywhere and it's typed for you, on your own computer
-- **Doctor:** finds problems and tells you what to do about them
+- **[Dot Search](docs/USAGE.md#dot-search):** an integrated search (Alt+Space) that finds apps, files, settings and much more
+- **[Dictation](docs/USAGE.md#dictation):** talk anywhere and it's typed for you, on your own computer. Nothing is sent online
+- **Doctor:** finds problems for you, and tells you what to do about them
 
 <img src="preview/search.webp" width="100%" alt="Dot Search: typing black lists matching files, apps and settings, with a preview of the picture beside them">
 <p align="center"><sub>Dot Search</sub></p>
 
-**Got an idea?** [Tell me](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new?template=idea.yml). Small ones are welcome too, and a sentence is enough.
+**Missing something?** [Ask for a feature](https://github.com/BocchiTheRockEnjoyer/dotware/issues/new?template=idea.yml). Big and small ideas are all welcome!
 
 > [!TIP]
-> **Really like it?** Please give the repo a ⭐. It helps other people find it.
+> **Really like it?** Please give the repo a ⭐. It helps other people find it!
+
+> [!NOTE]
+> **Made with assistance of AI.** For Transparency, Dotware was built with the assistance of Claude Code. Claude wrote a lot of the code and documentation that I was unable to. In the age of AI slop this is very much my personal project that I would like to share with others! I understand that it being built with the help of AI is a turn-off! But thank you for looking at this page! Thank you to all the talented developers of the Open-Source projects that I used to develop many of the features for this theme!
 
 ## Install
 
@@ -103,12 +102,12 @@ curl -fsSL https://raw.githubusercontent.com/BocchiTheRockEnjoyer/dotware/main/g
 ```
 
 A window opens where you pick everything, with a live picture of your desktop. Nothing changes until you press **Install**, and
-only the extras ask for your password.
+only the extras ask for your password. I designed this to give you ultimate control.
 
 <img src="preview/installer.webp" width="100%" alt="The installer's window: a live picture of the desktop on the left, and wallpapers, their speed and brightness, and song lyrics to pick from on the right">
 
 - **Your things are safe:** your old settings are saved first, and [uninstalling](#uninstall) puts them back. Your own panels stay
-  unless you say otherwise. Widgets on your desktop are taken off unless you untick that.
+  unless you say otherwise. Widgets on your desktop are taken off unless you untick that. So if you don't like it, you can remove it!
 - **Update:** run the same command again, or use **Dot Settings** → **Updates**. It keeps your choices and your own changes.
 
 ## Will it work on my computer?
@@ -118,9 +117,9 @@ Search the app menu for **About this System** and look at **KDE Plasma Version**
 | Distro | Works? |
 |---|---|
 | CachyOS | Yes: made and used on it |
-| NixOS, Fedora KDE, Bazzite, openSUSE Tumbleweed, Kubuntu 26.04, Debian 13 | Yes: tried on each in a virtual machine. A few extras are missing on some: [what's different](docs/USAGE.md#on-your-distro) |
-| Arch, EndeavourOS, Manjaro, Garuda, KDE neon | Should work |
-| Debian 12, Ubuntu/Kubuntu 24.04 | No: still Plasma 5 |
+| NixOS, Fedora KDE, Bazzite, openSUSE Tumbleweed, Kubuntu 26.04, Debian 13 | Yes: it was tested on a virtual machine. A few extras are missing on some: [what's different](docs/USAGE.md#on-your-distro) If you find issues, please report it! I will fix it asap|
+| Arch, EndeavourOS, Manjaro, Garuda, KDE neon | Should work like CachyOS |
+| Debian 12, Ubuntu/Kubuntu 24.04 | No: these distros still run Plasma 5 |
 
 ## Screenshots
 
@@ -161,7 +160,7 @@ Click a line to open it. Tips for every part are in the [guide](docs/USAGE.md).
 
 - **Top bar:** app menu, workspaces, music, clock and weather, focus timer, battery, Wi-Fi, notifications, and Claude Code and Codex
   usage
-- **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser
+- **Desktop boards:** clock, music, weather, calendar, notes, countdown, phone, system and a visualiser (many more to come)
 - **Wallpapers of its own:** the six above, and a black hole, swirl, dunes, jet, Game of Life, rain, a starfield or ocean waves. Many move with
   your music
 - **[Window glow](docs/USAGE.md#window-glow):** light around the window you're using, if you want it
@@ -169,9 +168,9 @@ Click a line to open it. Tips for every part are in the [guide](docs/USAGE.md).
 - **Terminals and apps:** themes for Ghostty, kitty, Konsole, Alacritty, fish, fastfetch, btop, Neovim, Kate, Firefox-based browsers and
   more. It never replaces your own configs
 - **[Looks](docs/USAGE.md#looks):** save your whole setup under a name, switch with one click, or share it as a small file
-- **Backup:** one you can take to another computer
+- **Backup:** one you can take to another computer (with cross-desktop synchronisation in the works)
 - **[Updates](docs/USAGE.md#updates):** from Dot Settings, with a short look at what's new, and a way back to the version you had
-- **Framework Laptop 13 Pro:** clearer speakers, and the touchpad's click force and haptics
+- **Framework Laptop 13 Pro:** clearer speakers with easyeffects, and the touchpad's click force and haptics
 
 </details>
 
@@ -180,12 +179,12 @@ Click a line to open it. Tips for every part are in the [guide](docs/USAGE.md).
 
 - **As it is or in dots:** any of them can be redrawn in dots, in your accent colour or its own. A picture in dots can ripple, or move with your music
 - **Follow the day:** the dots get warmer at dawn and dusk, and dimmer and cooler at night, if you switch it on
-- **Your way:** contrast, saturation, warmth and blur, which part of a video plays, and the same loudness for all of them
+- **Granular Control:** contrast, saturation, warmth and blur, which part of a video plays, and the same loudness for all of them
 - **Wallpaper Engine:** the ones you've downloaded are listed for you. Those made for it follow your mouse and your music, and most of
-  their own settings work too
+  their own settings work too, all integrated into Dot Settings
 - **Favourites:** shuffle through them after a set time or when a video ends, group them in playlists, or keep one for light mode and one for dark
 - **Each screen its own:** or the same on all of them
-- **Matching colours:** the accent can follow the wallpaper
+- **Matching colours:** the accent can follow the wallpaper (with OpenRGB support coming down the line)
 - **Easy on the battery:** they stop behind windows that cover them, behind the lock screen and while a game is full screen. On battery
   they can stop too, or draw fewer frames
 - **Kept apart:** a web page or scene can only read its own folder, and a page gets the internet only if you allow it
@@ -241,7 +240,7 @@ Still stuck? In **Dot Settings** → **Doctor**, press **Report a problem**: it 
 - **Intel graphics:** a Framework Laptop 13 Pro (Intel Arc, 2880x1920 at 200%) with Plasma 6.8.4 on Wayland. Dotware is made and tested on this one.
 - **AMD graphics:** a Radeon RX 570 (4 GB), with an Intel Core i3-7100 and 24 GB of memory, on NixOS with Plasma 6.8.4 on Wayland. Used every
   day just before 3.0. The live wallpapers came after that, so they haven't been tried on AMD yet.
-- **NVIDIA graphics:** nobody has told us yet.
+- **NVIDIA graphics:** not been tested yet, but should be just fine.
 
 The virtual machines had Plasma 6.3 to 6.8. Window animations were tried on some of them, with the Framework's Intel graphics.
 
@@ -259,8 +258,8 @@ tick. The lock and login screens are left alone.
 <details>
 <summary><b>Do I need Wallpaper Engine?</b></summary>
 
-Not for your own pictures, videos and web pages. For scenes you do: buy it on Steam and download some from its Workshop. It doesn't have to be
-running. Most scenes work, but some have parts missing.
+Not for your own pictures, videos and web pages. For scenes you do: buy Wallpaper Engine on Steam and download some from its Workshop. It doesn't have to be
+running. Most scenes work, but some have parts missing. If one doesn't work, please add it as an issue and I will fix it! 
 
 </details>
 
@@ -353,7 +352,6 @@ So far we only know of two real computers it runs on. If you run Dotware on **NV
 - Fonts: [Space Mono](https://fonts.google.com/specimen/Space+Mono), [Newsreader](https://github.com/productiontype/Newsreader)
   by Production Type, and **FD Dots**, modified from [Doto](https://github.com/oliverlalan/Doto) by Óliver Lalan. All SIL Open
   Font License; see each folder in `fonts`.
-- Framework logo shape from [Simple Icons](https://simpleicons.org)
 - The Framework 13 Pro speaker preset is tuned from [stirlingsilver](https://github.com/stirlingsilver/fw13pro-customizations)'s
   V2 Loudness preset, shared on r/framework for others to build on
 
