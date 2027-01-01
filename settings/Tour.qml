@@ -124,12 +124,12 @@ QQC2.ApplicationWindow {
                             }
                         }
                     }
-                    QQC2.ScrollView {      // what's new; it scrolls if the letters are too big for the window
+                    Scroller {      // what's new; it scrolls if the letters are too big for the window
                         id: list
                         visible: app.news
-                        Layout.fillWidth: true; Layout.fillHeight: true; contentWidth: availableWidth; clip: true
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.rightMargin: -14; contentWidth: availableWidth; clip: true
                         ColumnLayout {
-                            width: list.availableWidth; spacing: 16
+                            width: list.availableWidth - 14; spacing: 16
                             Repeater {
                                 model: body.now.items || []
                                 RowLayout {

@@ -781,7 +781,7 @@ Window {
             contentY: app.phase === "working" ? Math.max(0, contentHeight - height) : 0
             Column {
                 id: col
-                width: list.width - (list.contentHeight > list.height ? 12 : 0); spacing: app.now.keys && app.phase === "choose" ? 2 : 10
+                width: list.width; spacing: app.now.keys && app.phase === "choose" ? 2 : 10
                 // the look at this computer: one line if it's all fine, and a line for each thing that isn't
                 Repeater {
                     model: app.phase !== "choose" ? [] : app.page === 0 ? app.checks.filter(c => c[0] !== "ok") : []
@@ -857,7 +857,7 @@ Window {
                 T { visible: app.phase !== "choose" && app.log !== ""; width: parent.width; topPadding: app.phase === "working" ? 0 : 8; font.pixelSize: 12; opacity: 0.6; text: app.phase === "failed" ? app.log.split("\n").slice(-8).join("\n") : app.phase === "working" ? app.log.replace(/^FDX.*\n/gm, "") : app.notes() }
             }
         }
-        Rectangle { visible: list.contentHeight > list.height; anchors { right: parent.right; rightMargin: 0 } width: 4; radius: 2; color: "#555555"; y: list.y + list.visibleArea.yPosition * list.height; height: list.visibleArea.heightRatio * list.height }
+        Rectangle { visible: list.contentHeight > list.height; anchors { right: parent.right; rightMargin: -14 } width: 4; radius: 2; color: "#555555"; y: list.y + list.visibleArea.yPosition * list.height; height: list.visibleArea.heightRatio * list.height }
     }
 
     // a test run (try.sh) says so the whole time

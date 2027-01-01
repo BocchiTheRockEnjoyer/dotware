@@ -526,10 +526,11 @@ QQC2.ApplicationWindow {
             }
             GridView {
                 id: filmGrid
-                Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-                readonly property int across: Math.max(2, Math.floor(width / 170))
-                cellWidth: Math.floor(width / across); cellHeight: 146
-                QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.rightMargin: -filmBar.width; clip: true       // the bar is in the window's edge
+                readonly property real room: width - filmBar.width
+                readonly property int across: Math.max(2, Math.floor(room / 170))
+                cellWidth: Math.floor(room / across); cellHeight: 146
+                QQC2.ScrollBar.vertical: Bar { id: filmBar }
                 ScrollOnly { parent: filmGrid; anchors.fill: parent; z: 5; list: filmGrid }
                 QQC2.Label { parent: filmGrid; anchors.centerIn: parent; visible: app.filmsRead && app.films.length > 0 && filmGrid.count === 0; text: "Nothing by that name."; opacity: 0.6 }
                 model: app.films.filter(f => f.title.toLowerCase().indexOf(filmFind.text.trim().toLowerCase()) >= 0)
@@ -769,16 +770,16 @@ QQC2.ApplicationWindow {
                 text: app.playlists.length ? "Put a favourite in a playlist with the list button on its picture." : "Group your favourites, such as Calm or Anime, and let shuffle keep to one group."
             }
             ListView {
-                Layout.fillWidth: true; implicitHeight: Math.min(contentHeight, 240); clip: true; spacing: 6
+                Layout.fillWidth: true; Layout.rightMargin: -listBar.width; implicitHeight: Math.min(contentHeight, 240); clip: true; spacing: 6
                 model: app.playlists
-                QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                QQC2.ScrollBar.vertical: Bar { id: listBar }
                 property int had: 0         // a new one goes at the end: go there, or Add seems to do nothing
                 onCountChanged: { if (had && count > had) Qt.callLater(positionViewAtEnd); had = count }
                 delegate: RowLayout {
                     id: pl
                     required property var modelData
                     readonly property bool editing: listBox.renaming === modelData.name
-                    width: ListView.view.width; spacing: 8
+                    width: ListView.view.width - listBar.width; spacing: 8
                     function rename() {
                         var to = edit.text.trim()
                         if (to === "" || to === modelData.name) listBox.renaming = ""
@@ -858,7 +859,7 @@ QQC2.ApplicationWindow {
             ListView {
                 id: optList
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 12; boundsBehavior: Flickable.StopAtBounds
-                QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: optBar }
+                QQC2.ScrollBar.vertical: Bar { id: optBar }
                 ScrollOnly { parent: optList; anchors.fill: parent; z: 5; list: optList }
                 readonly property string wanted: optFind.visible ? optFind.text.trim().toLowerCase() : ""
                 model: wanted === "" ? app.optRows : app.optRows.filter(o => o.kind !== "title" && o.name.toLowerCase().indexOf(wanted) >= 0)
@@ -955,20 +956,20 @@ QQC2.ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: 8
             QQC2.Label { text: "What happened?"; font.bold: true }
-            QQC2.ScrollView {
+            Scroller {
                 Layout.fillWidth: true; Layout.preferredHeight: 100
                 QQC2.TextArea {
-                    id: whatText
+                    id: whatText; rightPadding: 16
                     wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; Accessible.name: "What happened?"
                     placeholderText: "What you did, what you expected, and what happened instead"
                     KeyNavigation.priority: KeyNavigation.BeforeItem; KeyNavigation.tab: reportText; KeyNavigation.backtab: cancelReport
                 }
             }
             QQC2.Label { text: "The report. Read it, and delete anything you like."; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            QQC2.ScrollView {
+            Scroller {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 QQC2.TextArea {
-                    id: reportText
+                    id: reportText; rightPadding: 16
                     readOnly: app.problem === null
                     wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; Accessible.name: "The report"
                     font.family: "monospace"; font.pixelSize: 11
@@ -1013,9 +1014,9 @@ QQC2.ApplicationWindow {
                 Layout.fillWidth: true; wrapMode: Text.Wrap
                 text: "1. Save this as <b>dotware.nix</b> beside your configuration.nix (usually in /etc/nixos). It replaces an earlier one.<br>2. Add <b>./dotware.nix</b> to the <b>imports</b> list in configuration.nix.<br>3. Run <b>sudo nixos-rebuild switch</b>, restart, and open this page again: Dotware switches on what you added."
             }
-            QQC2.ScrollView {
+            Scroller {
                 Layout.fillWidth: true; Layout.fillHeight: true
-                QQC2.TextArea { id: nixText; readOnly: true; wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; font.family: "monospace"; font.pixelSize: 11; Accessible.name: "dotware.nix" }
+                QQC2.TextArea { id: nixText; rightPadding: 16; readOnly: true; wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; font.family: "monospace"; font.pixelSize: 11; Accessible.name: "dotware.nix" }
             }
             QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.65; font.pixelSize: 12; text: "With flakes, put it in your flake's folder and run git add on it, or Nix won't see it." }
             RowLayout {
@@ -1427,9 +1428,10 @@ QQC2.ApplicationWindow {
                 }
                 Flickable {
                     id: side
-                    Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                    readonly property real edge: Kirigami.Units.largeSpacing        // the bar is in the margin, clear of the buttons
+                    Layout.fillWidth: true; Layout.fillHeight: true; Layout.rightMargin: -edge; clip: true
                     contentHeight: list.implicitHeight; boundsBehavior: Flickable.StopAtBounds
-                    QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                    QQC2.ScrollBar.vertical: Bar {}
                     ScrollOnly { parent: side; anchors.fill: parent; z: 5; list: side }
                     function show(item) {
                         var y = item.mapToItem(list, 0, 0).y
@@ -1438,7 +1440,7 @@ QQC2.ApplicationWindow {
                     }
                     ColumnLayout {
                         id: list
-                        width: side.width; spacing: 0
+                        width: side.width - side.edge; spacing: 0
                         Repeater {
                             model: app.groups
                             ColumnLayout {
@@ -1508,7 +1510,7 @@ QQC2.ApplicationWindow {
                     QQC2.Button { text: "Close"; onClicked: app.missingWall = null }
                 }
             }
-            QQC2.ScrollView {
+            Scroller {
                 id: scroll
                 Layout.fillWidth: true; Layout.fillHeight: true
                 contentWidth: availableWidth
