@@ -3120,6 +3120,9 @@ def backup_load(path):
         if data["wallpaper_when"]: write(WHENS, json.dumps({**when_read(), **data["wallpaper_when"]}, indent=1) + "\n")
         with shuffle_lock():
             if daynight == "on": write(DAYNIGHT, json.dumps({"now": mode_now(), **notes}) + "\n")
+        if data["wallpaper_when"]:
+            try: situations_tick()                       # (on battery or with a monitor now: that one goes up)
+            except (Fail, OSError): failed.append("wallpaper.battery")
         finish({"shuffle": shuffle}, failed)
         after = state_now(before["new_looks"])
         if older and after == before: put_file(UNDO, older)      # nothing changed: the way back stays the one before
