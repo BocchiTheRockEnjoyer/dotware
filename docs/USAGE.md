@@ -216,7 +216,7 @@ or lower third; while a song's lyrics show in the middle, a clock there makes wa
 `wp.DotClockPlace low`, `wp.DotClockSize large` and `wp.DotClockHours 24`. With animations set to instant, or while the wallpaper is paused on
 battery, the time simply changes. If the wallpaper's lyrics are in the middle too, put the clock at the top.
 
-**Welcome back** (on by default): after you unlock the screen, the dots fly in from everywhere and form the picture, in about two and a half seconds.
+**Welcome back** (on by default): after you unlock the screen, the dots fly in from everywhere and form the picture, in about two seconds.
 Not when windows cover the desktop, while the wallpaper is paused, with animations set to instant, or on Plasma 6.3. The lock screen itself isn't
 touched. `set wp.Welcome off` turns it off. On a wallpaper that isn't in dots, neither of these does anything.
 

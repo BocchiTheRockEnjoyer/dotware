@@ -20,7 +20,7 @@ Item {
     readonly property bool rush: come < 1 && !waiting || wave >= 0 || partying || charging      // moves fast, and not for long: at least 60 frames a second, whatever the wallpaper's own are
     onMovesChanged: if (!moves) rest()
     onShownChanged: { rest(); look(true) }
-    function rest() { come = waiting ? 0 : 1; since = -1; loose = 0; wave = -1; haloTo = 0; halo = 0; bang = -1; plug = -1 }      // everything in its place
+    function rest() { come = waiting ? aloft : 1; since = -1; loose = 0; wave = -1; haloTo = 0; halo = 0; bang = -1; plug = -1 }      // everything in its place
     Timer {
         interval: Math.round(1000 / (over.rush ? Math.max(60, over.fps) : over.fps)); repeat: true; running: over.busy && over.shown && over.moves && !over.driven
         property double last: 0
@@ -48,8 +48,9 @@ Item {
     property bool waiting: false
     property bool hidden: false          // they waited, so the picture needn't fade first
     onComeChanged: if (come >= 1) hidden = false
-    function wait() { waiting = hidden = true; come = 0 }
-    function welcome() { var was = waiting; waiting = false; if (shown && moves) come = 0; else if (was) come = 1 }
+    readonly property real aloft: 0.24   // where they wait: already in the air. From 0 the screen would stay black for half a second after unlocking
+    function wait() { waiting = hidden = true; come = aloft }
+    function welcome() { var was = waiting; waiting = false; if (shown && moves) come = was ? aloft : 0; else if (was) come = 1 }
     function skip() { if (waiting) { waiting = false; come = 1 } }
     Timer { interval: 5000; running: over.come < 1 && !over.waiting; onTriggered: over.come = 1 }      // whatever happens, the wallpaper is back by then
 
