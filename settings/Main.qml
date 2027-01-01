@@ -2269,15 +2269,6 @@ QQC2.ApplicationWindow {
                                     }
                                 }
                             }
-                            Setting {
-                                shown: clockSets.there && app.s.battery === "yes" && app.on("wp.Charging") && ["quiet", "surprise"].includes(app.s["wp.ChargeLook"]) && app.s["wp.ChargeSide"] !== undefined; name: "Charger side"; also: "left right port ripple"
-                                about: "Where you plug in. The ripple in Quiet starts there."
-                                Choice {
-                                    readonly property var values: ["left", "right"]
-                                    names: ["Left", "Right"]; current: Math.max(0, values.indexOf(app.s["wp.ChargeSide"])); enabled: app.busy === 0
-                                    onPicked: i => app.set("wp.ChargeSide", values[i])
-                                }
-                            }
                             Setting { name: "Smooth changes"; about: "A new video, web page or scene shows through the old one as it breaks into dots. Never with KDE's animation speed set to instant."; Toggle { key: "wp.Smooth" } }
                             Setting {
                                 shown: app.on("wp.Smooth") && app.s["wp.SmoothLook"] !== undefined; name: "Change effect"; also: "transition dots wipe spiral honeycomb surprise"

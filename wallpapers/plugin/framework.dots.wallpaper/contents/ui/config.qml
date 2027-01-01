@@ -37,7 +37,6 @@ Kirigami.FormLayout {
     property alias cfg_Party: party.checked; property bool cfg_PartyDefault
     property alias cfg_Charging: charging.checked; property bool cfg_ChargingDefault
     property string cfg_ChargeLook; property string cfg_ChargeLookDefault
-    property string cfg_ChargeSide; property string cfg_ChargeSideDefault
     property int cfg_PartyYear; property int cfg_PartyYearDefault
     property string cfg_Show; property string cfg_ShowDefault
     readonly property bool dotted: !film || cfg_VideoLook === "dots"
@@ -285,12 +284,6 @@ Kirigami.FormLayout {
         model: [{ text: "Surprise me", value: "surprise" }, { text: "Big number", value: "number" }, { text: "Quiet", value: "quiet" }, { text: "Counter", value: "counter" }, { text: "Plant", value: "plant" }, { text: "Treasure chest", value: "chest" }, { text: "Pump", value: "pump" }]
         Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_ChargeLook))
         onActivated: page.cfg_ChargeLook = currentValue
-    }
-    QQC2.ComboBox {
-        visible: page.dotted && charging.checked && (page.cfg_ChargeLook === "quiet" || page.cfg_ChargeLook === "surprise"); textRole: "text"; valueRole: "value"; Kirigami.FormData.label: "Charger plugs in on the:"
-        model: [{ text: "Left", value: "left" }, { text: "Right", value: "right" }]
-        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_ChargeSide))
-        onActivated: page.cfg_ChargeSide = currentValue
     }
     QQC2.CheckBox { id: hear; visible: !page.film || page.living && page.cfg_VideoMove === "music"; Kirigami.FormData.label: "Music:"; text: (page.film ? "Move with the beat (" : "Move with the beat: all but the black hole and Swirl (") + "listens only while music plays and you can see the desktop)" }
     QQC2.CheckBox { id: lyrics; Kirigami.FormData.label: "Lyrics:"; text: "Show the playing song's lyrics (from lrclib.net)" }

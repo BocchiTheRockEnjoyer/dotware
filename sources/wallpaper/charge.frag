@@ -1,6 +1,6 @@
 #version 440
 #extension GL_GOOGLE_include_directive : require
-// Plugged in: how full the battery is, as a big number that fills up, one quiet ripple from the charger's side, a counter that
+// Plugged in: how full the battery is, as a big number that fills up, one quiet ripple from the bottom, a counter that
 // rolls up, or a plant that grows. (The little guy is guy.frag.)
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -12,7 +12,6 @@ layout(std140, binding = 0) uniform buf {
     float percent;   // 0 .. 100
     float t;         // seconds since it was plugged in
     float len;
-    float side;      // the charger's: 0 left, 1 right
     float lightness; // 1 in light mode
 };
 #include "charge.glsl"
@@ -86,7 +85,7 @@ void main() {
             float d = c.y - floor(grid.y - k * k * (grid.y - foot)); if (d >= 0.0 && d < 5.0) put(1.6 * shown * (1.0 - d / 5.0));
         }
     } else if (kind < 1.5) {
-        float from = length(vec2(side > 0.5 ? grid.x + 4.0 - c.x : c.x + 4.0, (c.y - S * 0.72 - top) * 1.05)), b = (t * grid.x * 0.62 - from) / (5.0 + t * 4.0);
+        vec2 away = vec2(c.x + 0.5 - grid.x * 0.5, grid.y + 4.0 - c.y); float far = length(vec2(grid.x * 0.5, grid.y)), b = (t * far * 0.72 - length(away)) / (5.0 + t * 4.0);
         extra = 1.25 * exp(-b * b - t * 0.75) * step(0.03, exp(-b * b - t * 0.75));
         cell = max(1.0, around(S / 112.0)); at = vec2(around((grid.x - span(percent, cell)) * 0.5), floor(S * 0.86) - 8.0 * cell + top);
         if (number(c, percent, at, cell)) put(1.6 * shown);

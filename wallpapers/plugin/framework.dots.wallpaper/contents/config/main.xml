@@ -29,7 +29,6 @@
     <entry name="PartyYear" type="Int"><default>0</default></entry>
     <entry name="Charging" type="Bool"><default>true</default></entry>
     <entry name="ChargeLook" type="String"><default>surprise</default></entry>
-    <entry name="ChargeSide" type="String"><default>left</default></entry>
     <entry name="Show" type="String"><default></default></entry>
     <entry name="Lyrics" type="Bool"><default>true</default></entry>
     <entry name="LyricsPlace" type="String"><default>middle</default></entry>

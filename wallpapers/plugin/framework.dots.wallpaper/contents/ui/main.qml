@@ -291,7 +291,7 @@ WallpaperItem {
     }
     // The charger plugged in: the dots show how full the battery is
     property bool charging: false
-    function charge(percent) { if (!free || percent < 0) return false; charging = true; return !!overs.item && overs.item.charge(percent, root.cfg.ChargeLook === "surprise" ? Shared.Screens.surpriseCharge() : root.cfg.ChargeLook, root.cfg.ChargeSide === "right" ? 1 : 0) }
+    function charge(percent) { if (!free || percent < 0) return false; charging = true; return !!overs.item && overs.item.charge(percent, root.cfg.ChargeLook === "surprise" ? Shared.Screens.surpriseCharge() : root.cfg.ChargeLook) }
     Loader { id: plug; active: root.cfg.Charging && root.dotted; source: "Plug.qml" }
     Connections { target: plug.item; function onPlugged() { root.charge(plug.item.percent) } }
     readonly property string show: root.cfg.Show        // "fireworks" or "charging", and when that was asked

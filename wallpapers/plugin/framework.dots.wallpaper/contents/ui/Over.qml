@@ -80,14 +80,13 @@ Item {
     readonly property var chargeLooks: ({ number: [0, 4.6], quiet: [1, 4.6], counter: [2, 4.6], plant: [3, 4.6], chest: [4, 4.5], pump: [5, 4.75] })
     property int chargeKind: 0
     property real chargeLength: 4.6
-    property int chargeSide: 0           // the charger's side of the laptop: 0 left, 1 right
     property int percent: 0
     readonly property bool charging: plug >= 0
     readonly property bool clears: charging && chargeKind !== 1       // only the quiet one leaves the picture as it is
-    function charge(p, look, side) {
+    function charge(p, look) {
         if (!shown || !moves) return false
         var l = chargeLooks[look] || chargeLooks.number
-        chargeKind = l[0]; chargeLength = l[1]; chargeSide = side; percent = Math.max(0, Math.min(100, p)); plug = 0
+        chargeKind = l[0]; chargeLength = l[1]; percent = Math.max(0, Math.min(100, p)); plug = 0
         return true
     }
 
@@ -200,7 +199,6 @@ Item {
             property real percent: over.percent
             property real t: over.plug
             property real len: over.chargeLength
-            property real side: over.chargeSide
             property real lightness: over.lightness
             fragmentShader: Qt.resolvedUrl("../shaders/charge.frag.qsb")
         }
