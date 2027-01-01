@@ -317,8 +317,8 @@ belongs to it, and comes back when the mode changes, by hand or by itself. From 
 
 **On battery or with a monitor:** choose another wallpaper for while the laptop runs on battery, and one for while a monitor is plugged in (on
 a computer without its own screen, a second one). Both start as **No change**. Pick a pattern, the black hole picture or a favourite; for any
-other wallpaper, show it first and pick **The one showing now**. It takes a few seconds to change, and needs Dotware's battery widget in the
-bar, which notices the charger and the screens (as for looks). Who wins:
+other wallpaper, show it first and pick **The one showing now**. It takes a few seconds to change, and needs Dotware's battery widget, the
+bell or Dot Search in a bar: they notice the charger and the screens (as for looks). Who wins:
 
 - With a monitor plugged in and on battery, the monitor's wallpaper is used
 - It goes over a look's. If a look switches by itself meanwhile, its wallpaper is the one that comes back afterwards

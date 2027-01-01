@@ -1081,6 +1081,8 @@ QQC2.ApplicationWindow {
         // a press stops the rolling, and then goes to what's under it
         acceptedButtons: coast.running ? Qt.AllButtons : Qt.NoButton
         onPressed: m => { coast.stop(); m.accepted = false }
+        readonly property real goal: glide.running ? aim : list.contentY
+        function jump(y) { coast.stop(); aim = within(y); glide.restart() }
         function within(y) { return Math.max(list.originY, Math.min(y, list.originY + list.contentHeight - list.height)) }
         onWheel: w => {
             if (w.pixelDelta.y) follow(-w.pixelDelta.y, Date.now())        // a touchpad
@@ -1419,7 +1421,12 @@ QQC2.ApplicationWindow {
     Shortcut { sequences: [StandardKey.Cancel]; enabled: app.query !== "" && !optBox.visible && !filmBox.visible && !reportBox.visible; onActivated: find.text = "" }
 
     RowLayout {
-        anchors.fill: parent; spacing: 0
+        anchors.fill: parent; spacing: 0; focus: true
+        // the keys that turn pages, when nothing else wants them (Home and End move the cursor while you type)
+        Keys.onPressed: e => {
+            var l = scroll.contentItem, by = l.height * 0.85, to = { [Qt.Key_PageDown]: roller.goal + by, [Qt.Key_PageUp]: roller.goal - by, [Qt.Key_End]: l.contentHeight, [Qt.Key_Home]: l.originY }[e.key]
+            if (to !== undefined && !e.modifiers) { roller.jump(to); e.accepted = true }
+        }
         Rectangle {
             Layout.fillHeight: true; Layout.preferredWidth: 190
             color: Qt.rgba(app.ink.r, app.ink.g, app.ink.b, 0.04)
@@ -1522,7 +1529,7 @@ QQC2.ApplicationWindow {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 contentWidth: availableWidth
                 contentHeight: stack.implicitHeight
-                ScrollOnly { parent: scroll; anchors.fill: parent; z: 5; list: scroll.contentItem }
+                ScrollOnly { id: roller; parent: scroll; anchors.fill: parent; z: 5; list: scroll.contentItem }
                 // only the open page shows, or while searching every page with something found
                 ColumnLayout {
                     id: stack
@@ -2033,7 +2040,7 @@ QQC2.ApplicationWindow {
                         }
                         Section {
                             title: "On battery or with a monitor"
-                            about: "Another wallpaper for as long as that lasts. Afterwards the usual one comes back, on each screen. If you choose one yourself in the meantime, that one stays, also afterwards. With a monitor plugged in on battery, the monitor's is used. Shuffle waits meanwhile."
+                            about: "Another wallpaper for as long as that lasts. Afterwards the usual one comes back, on each screen. If you choose one yourself in the meantime, that one stays, also afterwards. With a monitor plugged in on battery, the monitor's is used. Shuffle waits meanwhile. It switches by itself while Dotware's battery, the bell or Dot Search is in a bar."
                             shown: app.s["wallpaper.monitor"] !== undefined
                             component When: Setting {
                                 id: wh

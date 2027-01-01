@@ -71,6 +71,7 @@ PlasmoidItem {
         }
     }
 
+    PlugWatch { others: ["local.dotbatterypercent", "local.dotcenter"] }
     Component { id: spotComponent; Spot { owner: root; onDone: toggle() } }
     Component { id: dashComponent; Dash { rootModel: apps; runnerModel: runner; systemModel: power; owner: root; onDone: toggle() } }
 

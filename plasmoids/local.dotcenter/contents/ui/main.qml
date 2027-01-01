@@ -27,6 +27,7 @@ PlasmoidItem {
     toolTipSubText: dnd ? "Do not disturb is on" : count === 0 ? "All clear" : count + (count === 1 ? " notification" : " notifications")
 
     Loader { id: notifLoader; source: "Notifs.qml" }
+    PlugWatch {}
     P5Support.DataSource { id: sh; engine: "executable"; onNewData: (s, d) => disconnectSource(s); function run(c) { connectSource(c) } }
     // Pressed again while it's still switching: the last one asked for follows once this one is done
     function toggleMode() { wanted = showDark ? "light" : "dark"; if (!going) switchMode() }
