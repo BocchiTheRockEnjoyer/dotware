@@ -42,6 +42,7 @@ Example: `qsb --glsl "300 es,330" --hlsl 50 --msl 12 -o wallpapers/plugin/framew
 7. Seasons and weather come in as `season`, `outdoors`, `falling` and `animals` (the settings `SceneSeason`, `SceneWeather` and `SceneAnimals`, or the
    real ones from `Day.qml` and `Weather.qml`). A scene that uses them goes into the `scenery` lists in `Dots.qml`, `config.qml` and `settings/Main.qml`,
    and draws its own rain and snow.
+   One with colours of its own (`ScenePaint`) puts them in green and blue, as `packed_()` in `train.frag` does and `own()` in `dots.frag` undoes.
 8. Figures too detailed for bits in a number come from a picture beside the shader, a pixel a dot: `lake.frag`'s people, deer and leafy tree are
    in `lake.png`, made by `python3 sources/wallpaper/lake.py wallpapers/plugin/framework.dots.wallpaper/contents/shaders/lake.png [a bigger copy to look at]`. Where each
    figure sits in it is written in both.

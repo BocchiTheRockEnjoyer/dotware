@@ -29,6 +29,7 @@ layout(std140, binding = 0) uniform buf {
     float weather;  // 0 none, 1 rain, 2 snow
     float wet;      // how heavy, 0..1
     float flash;    // storm lightning, 0..1
+    float paint;    // scenes that say what colour each dot has: 0 yours all the same, 1 theirs
 #ifdef OVER
     vec2 overGrid;  // the size of "over"
     float cleared;  // 1: an animation has the screen to itself, so the black hole makes way
@@ -39,6 +40,12 @@ layout(binding = 2) uniform sampler2D field2;
 #ifdef OVER
 layout(binding = 3) uniform sampler2D over;     // another dot to show here, light to add, and how much to leave out (over.frag)
 #endif
+// a scene's own colour of a dot: hue and saturation in blue, and how bright it is, below a half, in green (packed_() in train.frag)
+vec3 own(vec4 f) {
+    float n = floor(f.b + 0.5) - 1.0, hue = floor(n / 31.0) / 64.0 * 6.0, sat = mod(n, 31.0) / 30.0;
+    vec3 c = clamp(abs(mod(vec3(hue, hue + 4.0, hue + 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+    return f.g / 0.49 * mix(vec3(1.0), c, sat);
+}
 float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 // Rain: columns carry falling streaks of dots, brightest at the head; heavier rain, more columns and more streaks
 float rain(vec2 c) {
@@ -108,8 +115,13 @@ void main() {
     float a = smoothstep(-0.9, 0.9, (r - dd) * pitch * 0.5);        // softly edged dots
     float lt = smoothstep(0.25, 0.75, dot(bg.rgb, vec3(0.333)));
     vec3 off = bg.rgb + vec3(mix(0.11, -0.14, lt)) * unlit;
-    vec3 low = mix(col.rgb * 0.38, mix(bg.rgb, col.rgb, 0.72), lt);
-    vec3 k = v < 0.22 ? mix(off, low, v / 0.22) : v < 0.68 ? mix(low, col.rgb, (v - 0.22) / 0.46) : mix(col.rgb, hot.rgb, (v - 0.68) / 0.32);
+    vec3 mine = col.rgb, most = hot.rgb;
+    if (paint > 0.0 && fa.b > 0.5) {
+        mine = mix(mine, own(fa), paint);
+        most = mix(mix(mine, vec3(1.0), 0.72), mine * 0.6, lt);
+    }
+    vec3 low = mix(mine * 0.38, mix(bg.rgb, mine, 0.72), lt);
+    vec3 k = v < 0.22 ? mix(off, low, v / 0.22) : v < 0.68 ? mix(low, mine, (v - 0.22) / 0.46) : mix(mine, most, (v - 0.68) / 0.32);
 #ifdef OVER
     k = mix(k, fv.g > 0.5 && cleared < 0.5 ? mix(col.rgb, bg.rgb, 0.75) : k * 0.55, lt * min(1.0, o.b * 1.6));      // light mode: what is added is darker than the picture around it, and pale on the black hole
 #endif

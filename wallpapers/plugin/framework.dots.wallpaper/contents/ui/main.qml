@@ -400,7 +400,8 @@ WallpaperItem {
         readonly property int picked: ["clear", "cloudy", "rain", "storm", "snow", "fog"].indexOf(root.cfg.SceneWeather)
         outdoors: picked >= 0 ? picked : sky.item ? sky.item.outdoors : 0
         falling: picked >= 0 || !sky.item ? 0.7 : sky.item.wet
-        animals: root.cfg.SceneAnimals
+        animals: root.cfg.SceneAnimals; cars: root.cfg.SceneCars
+        paint: ({ soft: 0.5, full: 1 })[root.cfg.ScenePaint] || 0
         table: root.cfg.SceneTable
         over: root.over; cleared: !!(overs.item && overs.item.clears); hurry: !!(overs.item && overs.item.busy); rush: !!(overs.item && overs.item.rush)
         onTicked: dt => { if (overs.item) overs.item.step(dt) }

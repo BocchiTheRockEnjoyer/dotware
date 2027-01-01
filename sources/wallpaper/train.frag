@@ -6,6 +6,8 @@
 // Everything outside keeps its place in the land. "way" is how far the train has come: a layer that passes at speed v has moved v * way
 // dots, and whatever it's made of comes round a whole number of times in LONG, so the ride can start over without a jump (fit, ripple,
 // grain and cells see to that). What moves by itself does the same with "time" and LAP.
+// Everything stands on whole dots, and a layer moves on a whole dot at a time (slid). So that it glides all the same, the view is painted
+// twice, one dot apart, and mixed by how far the layer in front is on its way to the next dot ("own" and "deep" say which one that is).
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
@@ -23,6 +25,7 @@ layout(std140, binding = 0) uniform buf {
     float falling;  // how heavy the rain or snow is, 0..1
     float animals;  // 1: sheep and birds
     float things;   // what's on the table, one bit each, in the order of WIDE
+    float cars;     // 1: roads, and who drives on them
     float light;    // 0 dark mode, 1 light mode
 };
 layout(binding = 1) uniform sampler2D prev;
@@ -53,6 +56,11 @@ float up1(float x) { return clamp(x, 0.0, 1.0); }
 
 // ---- painting
 float v;            // the dot being painted
+float mat = 0.0;    // what it's made of, for its colour (tint)
+float haze = 0.0;    // how much of the sky's colour the mountains take on
+float own = 0.0, deep = 0.0, late = 0.0;      // how fast the layer it belongs to goes by, how near that is, and 1 for the second time round
+float slid(float speed) { return floor(way * speed) + late; }
+void made(float was, float of, float speed, float near_) { if (v != was) { mat = of; own = speed; deep = near_; } }
 vec2 at;            // where it is: in the window, or on the screen
 void box(float x, float y, float w, float t, float lit) { if (at.x >= floor(x) && at.x < floor(x + w) && at.y >= floor(y) && at.y < floor(y + t)) v = lit; }
 bool on(float x, float y) { return at.x == floor(x) && at.y == floor(y); }
@@ -88,9 +96,13 @@ float speedAt(float k) { return near((7.0 + max(0.0, k - 0.6) * 62.0) * 16.0) / 
 float among(float x, float n) { return x - n * floor(x / n); }
 float tri(float a) { return 1.0 - abs(mod(a, 2.0) - 1.0); }
 
+float aside(float X, float speed);
+float broad(float k);
+void hillRoad(float X, float line_, float z);
+
 // what's further than the fields: folds in the hills, mist, birds, pines, hedges, sheep, and wind turbines or a village
 void sights(float line_, float field) {
-    float X = at.x + way * 2.0, z = at.y - line_, lit = 1.5 * lamps, wall = s == 3 ? 0.3 : 0.42;
+    float X = at.x + slid(2.0), z = at.y - line_, lit = 1.5 * lamps, wall = s == 3 ? 0.3 : 0.42, was;
     vec3 K = land(X);
     if (K.z >= 0.04) {
         if (at.y >= floor(line_)) {
@@ -102,27 +114,33 @@ void sights(float line_, float field) {
         if (q > -3.0) v = mix(v, 0.46, 0.8 * exp(-q * q) * K.z * up1(grain(at.x + way * 4.4, 0.018, 4.4, 9.0) * 2.4 - 0.7));
     }
     if (animals > 0.5 && !grey && at.y < H * 0.16 + 6.0 && at.y > H * 0.16 - 7.0) {
-        float n = near(1.35 * LONG / (W * 1.9)), wide = 1.35 * LONG / n, D = at.x + way * 1.35;
+        float n = near(1.35 * LONG / (W * 1.9)), wide = 1.35 * LONG / n, D = at.x + slid(1.35); was = v;
         for (float u = floor((D - wide * 0.5 - 24.0) / wide); u <= floor((D + 2.0) / wide); u += 1.0) {
-            float who = among(u, n), x = u * wide + h(who, 61.0) * wide * 0.5 - way * 1.35;
+            float who = among(u, n), x = near(u * wide + h(who, 61.0) * wide * 0.5) - slid(1.35);
             for (float i = 0.0; i < 5.0; i += 1.0) {
                 float a = near(x + i * 5.0), b = near(H * 0.16 + sin(i * 2.0 + who) * 4.0), f = swing(5.0, i) > 0.0 ? 1.0 : 0.0;
                 dot_(a, b, 0.9); dot_(a - 1.0, b - f, 0.7); dot_(a + 1.0, b - f, 0.7);
             }
         }
+        made(was, 2.0, 1.35, 1.35);
     }
+    was = v;
     if (z > -26.0 && z < 12.0) for (float u = floor((X - 5.0) / 4.0); u <= floor((X + 3.0) / 4.0); u += 1.0) {
         float who = among(u, LONG * 0.5), P = u * 4.0 + h(who, 31.0) * 2.0; K = land(P);
         if (grain(P, 0.02, 2.0, 5.0) < 0.42 + 0.2 * K.y || h(who, 34.0) > K.x + 0.35 * K.y + 0.75 * K.z) continue;
-        float tall = 4.0 + floor(5.0 * h(who, 32.0)), j = at.y - near(hill(P) + 1.0 - tall), i = at.x - near(P - way * 2.0), k = floor(j * 0.42);
+        float tall = 4.0 + floor(5.0 * h(who, 32.0)), j = at.y - near(hill(P) + 1.0 - tall), i = at.x + slid(2.0) - near(P), k = floor(j * 0.42);
         if (j >= 0.0 && j < tall && abs(i) <= k) v = s == 3 ? (j < 2.0 || abs(i) > j * 0.42 - 1.0 ? 0.8 : 0.14) : s == 2 && h(who, 33.0) > 0.5 ? 0.6 : i > 0.0 ? 0.17 : 0.07;
     }
-    K = land(X);
+    made(was, s == 3 && v > 0.5 ? 2.0 : s == 2 && v > 0.5 ? 7.0 : 36.0, 2.0, 2.0);
+    K = land(X); was = v;
     if (K.x > 0.0 && at.y >= floor(line_) + 3.0) {
         float k = z / H, a = sin(k * 46.0 + TAU * 147.0 * X / 9600.0), b = sin(TAU * 199.0 * X / 9600.0 + k * 30.0 + floor(k * 7.3) * 2.0);
         if (h(among(floor(X * 0.25), 2400.0), floor(k * 46.0 / PI)) <= K.x * 1.15 && (abs(a) < 0.13 || (abs(b) < 0.07 && mod(floor(k * 7.3), 2.0) == 0.0)))
             v = s == 3 ? 0.2 : h(among(floor(X), 9600.0), at.y) > 0.35 ? 0.05 : 0.16;
     }
+    made(was, 7.0, 2.0, 2.0);
+    if (cars > 0.5) hillRoad(X, line_, K.z);
+    was = v;
     if (animals > 0.5 && z > -H * 0.1 && z < H * 0.3) {
         float n = near(9600.0 / 46.0), wide = 9600.0 / n;
         for (float u = floor((X - 24.0 - wide * 0.5) / wide); u <= floor((X + 1.0) / wide); u += 1.0) {
@@ -130,16 +148,17 @@ void sights(float line_, float field) {
             if (h(who, 44.0) > K.x * 0.9 + K.z * 0.3) continue;
             float y0 = hill(P) + 0.09 * H;
             for (float q = 0.0; q < 4.0; q += 1.0) {
-                float a = near(P - way * 2.0 + q * 6.0 + 3.0 * h(who, q)), y = near(y0 + mod(q, 2.0) * 4.0 + 2.0 * h(q, who));
+                float a = near(P + q * 6.0 + 3.0 * h(who, q)) - slid(2.0), y = near(y0 + mod(q, 2.0) * 4.0 + 2.0 * h(q, who));
                 box(a, y, 3.0, 2.0, s == 3 ? 0.95 : 1.15); dot_(a + (h(who, q + 5.0) > 0.5 ? 3.0 : -1.0), y, 0.05);
             }
         }
     }
-    if (z > -H * 0.24 - 26.0 && z < H * 0.24 + 18.0) for (float u = floor((X + 9.0) / 96.0) - 1.0; u <= floor((X + 9.0) / 96.0); u += 1.0) {
-        float who = among(u, 100.0), P = u * 96.0 + h(who, 21.0) * 48.0, q0 = h(who, 22.0), x = near(P - way * 2.0), i = at.x - x; K = land(P);
+    made(was, 2.0, 2.0, 2.2); was = v;
+    if (z > -H * 0.24 - 26.0 && z < H * 0.24 + 20.0) for (float u = floor((X + 9.0) / 96.0) - 1.0; u <= floor((X + 9.0) / 96.0); u += 1.0) {
+        float who = among(u, 100.0), P = u * 96.0 + h(who, 21.0) * 48.0, q0 = h(who, 22.0), x = near(P) - slid(2.0), i = at.x - x; K = land(P);
         if (q0 < K.y * 0.95) {                                                                      // a village, with its church
             for (float q = max(0.0, floor((i + 1.0) / 7.0) - 1.0); q <= min(7.0, floor((i + 1.0) / 7.0)); q += 1.0) {
-                float o = q * 7.0 + 3.0 * h(who, q), y = near(hill(P + o) + 10.0 + 7.0 * h(q, who)); o = near(x + o);
+                float o = q * 7.0 + 3.0 * h(who, q), y = near(hill(P + o) + 12.0 + 7.0 * h(q, who)); o = near(x + o);
                 if (q == 4.0) {
                     box(o, y - 12.0, 4.0, 12.0, wall); float j = y - 13.0 - at.y; if (j >= 0.0 && j < 6.0) box(near(o + j * 0.4), at.y, near(4.0 - j * 0.8), 1.0, 0.7);
                     box(o + 1.0, y - 9.0, 2.0, 2.0, lit);
@@ -150,7 +169,7 @@ void sights(float line_, float field) {
             }
         } else if (h(who, 23.0) < K.x * 0.3) {        // wind turbines
             for (float q = 0.0; q < 3.0; q += 1.0) {
-                float o = near(x + q * 17.0), y = near(hill(P + q * 17.0) + 2.0), l = 17.0 - q * 2.0;
+                float o = near(x + q * 17.0), y = near(hill(P + q * 17.0) + 1.0), l = 17.0 - q * 2.0;
                 if (abs(at.x - o) > 9.0 || at.y > y || at.y < y - l - 9.0) continue;
                 box(o, y - l, 1.0, l + 1.0, s == 3 ? 0.12 : 0.75);
                 for (float b = 0.0; b < 3.0; b += 1.0) {
@@ -161,6 +180,7 @@ void sights(float line_, float field) {
             }
         }
     }
+    made(was, v > 1.0 ? 1.0 : v > 0.5 && s == 3 ? 2.0 : 9.0, 2.0, 2.2);
 }
 
 // ---- trees, "at" counting from the foot of the trunk (up is minus)
@@ -259,46 +279,193 @@ void house(float kind, float id) {                   // from its bottom left cor
 
 // ---- rows of things that stand at one height in the window, "deep" (0..1) down it
 float pace, wide, many, along;
-void cells(float deep, float apart) { pace = speedAt(deep); many = near(pace * LONG / apart); wide = pace * LONG / many; along = at.x + way * pace; }
-void trees(float deep, float size, float apart, float row, float lakeAt, float lakeWide) {
-    vec2 here = at; cells(deep, apart);
-    float b = near(H * deep), most = H * size * 1.2;
+void cells(float deep, float apart) { pace = speedAt(deep); many = near(pace * LONG / apart); wide = pace * LONG / many; along = at.x + slid(pace); }
+void trees(float down, float size, float apart, float row, float lakeAt, float lakeWide) {
+    vec2 here = at; cells(down, apart);
+    float was = v, b = near(H * down), most = H * size * 1.2;
     if (at.y < b - most * 1.15 || at.y > b + 3.0) return;
     for (float u = floor((along - 0.6 * wide - most * 0.5 - 14.0) / wide); u <= floor((along + most * 0.5 + 4.0) / wide); u += 1.0) {
         float who = among(u, many), id = mod(who, 50.0) + row * 50.0, X = u * wide + h(who, 2.0 + row) * wide * 0.6; vec3 K = landAt(X, pace);
-        if (h(id, 4.0) < (row == 0.0 ? 0.3 : row == 1.0 ? 0.42 : 0.5) + 0.22 * K.y || abs(X - way * pace - lakeAt) < lakeWide) continue;
+        if (h(id, 4.0) < (row == 0.0 ? 0.3 : row == 1.0 ? 0.42 : 0.5) + 0.22 * K.y || abs(X - slid(pace) - lakeAt) < lakeWide) continue;
         float tall = near(H * size * (0.8 + 0.4 * h(id, 5.0)));
-        at = here - vec2(near(X - way * pace), b);
+        if (cars > 0.5 && aside(X, pace) < broad(down) + tall * 0.3 + 4.0) continue;
+        at = here - vec2(near(X) - slid(pace), b);
         if (oval(0.0, 0.0, max(3.0, tall * 0.3), max(1.0, tall * 0.05))) v = s == 3 ? 0.3 : 0.03;
+        made(was, 15.0, pace, pace); was = v;
         if (h(id, 6.0) > 0.3 + 0.66 * K.z) {
             float t = tall * 0.42, j = -at.y;
             if (abs(at.x) < tall * 0.5 + 1.0) leafy(tall, id);
-            petals(tall, id);
+            petals(tall, id); made(was, 7.0, pace, pace); was = v;
             if (j >= 0.0 && j < t) box(j < 2.0 ? -2.0 : -1.0, at.y, j < 2.0 ? 5.0 : row > 0.0 ? 3.0 : 2.0, 1.0, s == 3 ? 0.1 : 0.62 - 0.2 * j / t);
-        } else pine(tall, id);
+            made(was, 37.0, pace, pace);
+        } else { pine(tall, id); made(was, s == 3 && v > 0.45 ? 2.0 : at.y > -3.0 ? 37.0 : 36.0, pace, pace); }
+        was = v;
         float i = floor(at.x + tall * 0.18);
         if (i >= 0.0 && i < tall * 0.35 && at.y == (h(i, id) > 0.5 ? -1.0 : 0.0)) v = s == 3 ? 0.75 : 0.42;
+        made(was, 5.0, pace, pace); was = v;
     }
     at = here;
 }
-void low(float deep, float apart, float row, float big) {
-    vec2 here = at; cells(deep, apart);
-    float b = near(H * deep);
+void low(float down, float apart, float row, float big) {
+    vec2 here = at; cells(down, apart);
+    float was = v, b = near(H * down);
     if (at.y > b || at.y < b - big * 1.5) return;
     for (float u = floor((along - 0.7 * wide - big * 2.2) / wide); u <= floor((along + big * 2.2) / wide); u += 1.0) {
         float who = among(u, many), id = mod(who, 60.0) + row * 60.0, X = u * wide + h(who, row) * wide * 0.7;
-        at = here - vec2(near(X - way * pace), b);
-        if (h(id, 8.0) < landAt(X, pace).z) rock(id, big); else bush(id, big);
+        if (cars > 0.5 && aside(X, pace) < broad(down) + big * 2.0) continue;
+        at = here - vec2(near(X) - slid(pace), b);
+        if (h(id, 8.0) < landAt(X, pace).z) { rock(id, big); made(was, s == 3 && v > 0.8 ? 2.0 : 13.0, pace, pace); } else { bush(id, big); made(was, s == 3 && v > 0.8 ? 2.0 : s < 2 && v > 1.0 ? 23.0 : s == 2 ? 7.0 : 36.0, pace, pace); }
+        was = v;
     }
     at = here;
 }
 
+// ---- roads and cars. A car's "at" counts from its back bottom corner, and it faces right
+float night;
+const float LONGER[7] = float[7](25.0, 30.0, 56.0, 62.0, 30.0, 23.0, 15.0);      // small car, van, bus, lorry, camper, tractor, motorbike
+int pick(float q) { return q < 0.34 ? 0 : int(fract(q * 7.31) * 7.0); }        // small cars come most
+void wheel(float x, float r) { float d = length(at - vec2(x, -r + 0.5) + vec2(0.0, 0.5)); if (d < r + 0.3) { v = d < r * 0.45 ? 0.6 : 0.06; mat = 15.0; } }
+void car(int n, float id) {
+    float L = LONGER[n], paint = 0.42 + 0.4 * h(id, 51.0), glass = night > 0.5 ? 0.34 : 0.16; float keepM = 16.0 + floor(4.0 * h(id, 52.0));
+    if (at.x < -3.0 || at.x > L + 34.0 || at.y < -22.0 || at.y > 2.0) return;
+    if (at.y >= 0.0 && at.y < 1.0 && at.x > 0.0 && at.x < L) { v = 0.03; mat = 15.0; }
+    #define B(x_, y_, w_, t_, lit_) { if (at.x >= (x_) && at.x < (x_) + (w_) && -at.y > (y_) && -at.y <= (y_) + (t_)) { v = lit_; mat = keepM; } }
+    #define G(x_, y_, w_, t_, lit_) { if (at.x >= (x_) && at.x < (x_) + (w_) && -at.y > (y_) && -at.y <= (y_) + (t_)) { v = lit_; mat = 21.0; } }
+    if (n == 0) {
+        B(0.0, 1.0, 25.0, 4.0, paint) B(1.0, 5.0, 23.0, 1.0, paint + 0.15) 
+        for (float j = 0.0; j < 5.0; j += 1.0) { B(3.0 + j * 0.7, 6.0 + j, 15.0 - j * 1.7, 1.0, paint) if (j < 4.0) G(4.5 + j * 0.7, 6.0 + j, 12.0 - j * 1.7, 1.0, glass) }
+        B(10.0, 6.0, 1.0, 4.0, paint) B(10.0, 2.0, 1.0, 3.0, paint - 0.18) B(8.0, 4.0, 1.5, 1.0, paint - 0.25)
+        wheel(5.5, 2.5); wheel(19.5, 2.5);
+    } else if (n == 1) {
+        B(0.0, 1.0, 30.0, 6.0, paint) B(0.0, 7.0, 24.0, 7.0, paint) for (float j = 0.0; j < 6.0; j += 1.0) B(24.0, 7.0 + j, 5.0 - j * 0.8, 1.0, paint)
+        for (float j = 0.0; j < 5.0; j += 1.0) G(19.5, 7.5 + j, 8.0 - j * 0.8, 1.0, glass) B(17.0, 2.0, 1.0, 11.0, paint - 0.2) B(0.0, 5.0, 29.0, 1.0, paint + 0.2)
+        wheel(6.5, 2.6); wheel(23.5, 2.6);
+    } else if (n == 2) {
+        B(0.0, 1.0, 56.0, 17.0, paint) B(1.0, 18.0, 54.0, 1.0, paint - 0.15) B(0.0, 6.0, 56.0, 1.0, paint + 0.25)
+        float u = mod(at.x - 2.0, 7.0); if (at.x >= 2.0 && at.x < 50.0 && u < 6.0 && -at.y > 9.0 && -at.y <= 15.0) { v = night > 0.5 ? 1.15 : 0.2; mat = night > 0.5 ? 1.0 : 21.0; float q = h(floor((at.x - 2.0) / 7.0), id); if (q > 0.4 && ((-at.y <= 12.0 && abs(u - 2.5) < 2.0) || (-at.y <= 14.0 && -at.y > 11.0 && abs(u - 2.5) < 1.0))) { v = 0.1; mat = 15.0; } }
+        G(51.0, 7.0, 5.0, 9.0, glass) G(44.0, 2.0, 5.0, 13.0, glass + 0.08) B(46.0, 2.0, 1.0, 13.0, paint) 
+        wheel(11.0, 2.9); wheel(40.0, 2.9);
+    } else if (n == 3) {
+        B(0.0, 4.0, 44.0, 16.0, paint) B(0.0, 19.0, 44.0, 1.0, paint + 0.2) B(0.0, 4.0, 44.0, 1.0, paint - 0.25) if (mod(at.x, 6.0) < 1.0) B(0.0, 5.0, 44.0, 14.0, paint - 0.07)
+        B(0.0, 2.0, 60.0, 2.0, 0.14) B(47.0, 2.0, 14.0, 9.0, 0.72) B(47.0, 11.0, 12.0, 7.0, 0.72) G(53.0, 10.5, 7.0, 5.5, glass) B(51.0, 3.0, 1.0, 13.0, 0.5) B(47.0, 18.0, 8.0, 2.0, 0.6)
+        wheel(6.0, 2.9); wheel(13.0, 2.9); wheel(54.0, 2.9);
+    } else if (n == 4) {
+        B(0.0, 1.0, 30.0, 6.0, paint - 0.12) B(0.0, 7.0, 30.0, 1.0, 1.1) B(0.5, 8.0, 28.5, 5.0, 0.95) B(1.5, 13.0, 26.0, 1.0, 0.95)
+        if (at.x >= 3.0 && at.x < 23.0 && mod(at.x - 3.0, 7.0) < 5.0) G(3.0, 8.5, 20.0, 4.0, glass) G(24.5, 8.5, 4.0, 4.0, glass)
+        B(3.0, 15.0, 22.0, 1.0, 0.8) B(2.0, 16.0, 20.0, 1.0, 0.4) B(6.0, 14.0, 1.0, 1.0, 0.3) B(20.0, 14.0, 1.0, 1.0, 0.3) 
+        wheel(6.5, 2.6); wheel(23.5, 2.6);
+    } else if (n == 5) {
+        B(11.0, 4.0, 11.0, 5.0, paint) B(12.0, 9.0, 10.0, 1.0, paint + 0.2) B(2.0, 5.0, 10.0, 4.0, paint) B(3.0, 16.0, 10.0, 1.0, paint + 0.2) B(3.0, 9.0, 1.0, 7.0, 0.4) B(12.0, 9.0, 1.0, 7.0, 0.4) G(4.0, 9.0, 8.0, 7.0, glass) B(6.0, 9.0, 3.0, 5.0, 0.07) B(18.0, 10.0, 1.0, 5.0, 0.5)
+        wheel(6.0, 4.6); wheel(19.0, 2.6);
+    } else {
+        B(3.0, 2.0, 9.0, 3.0, paint) B(3.0, 5.0, 7.0, 1.0, 0.2) B(11.0, 3.0, 1.0, 5.0, 0.5) B(5.0, 6.0, 4.0, 5.0, 0.3) B(8.0, 8.0, 3.0, 1.0, 0.3) B(6.0, 11.0, 3.0, 3.0, 0.95) wheel(2.5, 2.4); wheel(12.5, 2.4);
+    }
+    #undef B
+    #undef G
+    // lamps, and their light on the road once it gets dark
+    float y = n == 2 || n == 3 ? 3.0 : n == 5 ? 6.0 : 3.0;
+    if (n == 0 || n == 1 || n == 4) y = 4.0;
+    if (at.x >= L - 1.0 && at.x < L && -at.y > y && -at.y <= y + 2.0) { v = 1.9; mat = 1.0; }
+    if (at.x >= 0.0 && at.x < 1.0 && -at.y > y && -at.y <= y + 2.0) { v = night > 0.5 ? 1.05 : 0.8; mat = 22.0; }
+    float a = at.x - L, k = -at.y - y - 0.5;
+    if (night > 0.3 && a >= 0.0 && a < 30.0 && k < 1.5 + a * 0.05 && k > -1.0 - a * 0.28 && at.y <= 2.0) { float f = (1.0 - a / 30.0); v += night * 0.75 * f * f; if (f > 0.4) mat = 1.0; }
+}
+// cars that go by, "slip" dots for each of the far hills'
+void traffic(float b, float slip, float apart, float row, bool away) {
+    vec2 here = at; float p = slip, n = near(p * LONG / apart), w = p * LONG / n, D = at.x + slid(slip), was = v;
+    if (at.y < b - 23.0 || at.y > b + 2.0) return;
+    for (float u = floor((D - 100.0) / w) - 1.0; u <= floor((D + 40.0) / w); u += 1.0) {
+        float who = among(u, n) + row * 300.0, X = u * w + h(who, 41.0) * max(0.0, w - 100.0) * 0.9, x = near(X) - slid(slip); int k = pick(h(who, 42.0));
+        at = here - vec2(x, b);
+        if (away) at.x = LONGER[k] - 1.0 - at.x;
+        car(k, who);
+    }
+    at = here; if (v != was) { own = slip; deep = 30.0 + row; }
+}
+// a side road that the line crosses now and then: how far its middle is from this place in a layer, and half its width further down
+const float EVERY = 120.0;
+float where(float n) { return (n + 0.3 + 0.4 * h(among(n, LONG / EVERY), 71.0)) * EVERY; }
+bool there(float n) { return h(among(n, LONG / EVERY), 72.0) > 0.2 && land(where(n) * 2.0 + W * 0.5).z < 0.3; }
+float aside(float X, float speed) {
+    float n = floor((X - W * 0.5) / speed / EVERY), d = 1e5;
+    for (float i = n - 1.0; i < n + 2.0; i += 1.0) if (there(i)) d = min(d, abs(X - W * 0.5 - where(i) * speed));
+    return d;
+}
+float broad(float k) { return 4.0 + (k - 0.6) * 60.0; }
+float sideRoad(float n, float k) { return at.x + slid(speedAt(k)) - near(W * 0.5 + where(n) * speedAt(k)); }        // how far right of its middle
+void tarmac(float n, float k) {
+    float i = abs(sideRoad(n, k)), b = floor(broad(k));
+    if (i > b) return;
+    v = i > b - 1.0 ? (s == 3 ? 0.8 : 0.5) : i < 1.0 && mod(at.y, 7.0) < 4.0 ? 0.8 : s == 3 ? 0.17 : 0.11;
+    mat = 14.0; own = deep = speedAt(k);
+}
+void facing(float n, float k, float id) {        // a car on it that comes towards you, and waits
+    float a = abs(sideRoad(n, k) + floor(broad(k) * 0.5)), i = sideRoad(n, k) + floor(broad(k) * 0.5), j = floor(H * k) - at.y, was = v, t = h(id, 42.0) > 0.6 ? 16.0 : 11.0;
+    if (a > 16.0 || j < -3.0 || j > 20.0) return;
+    float side = j < 7.0 ? 7.0 : t > 12.0 ? 6.0 : 6.0 - floor((j - 7.0) * 0.5), paint = 0.42 + 0.35 * h(id, 51.0), of = 16.0 + floor(4.0 * h(id, 52.0));
+    if (j >= 0.0 && j < t && a <= side) {
+        v = j < 2.0 ? (a > 4.0 ? 0.05 : 0.12) : j >= 7.0 && j < t - 1.0 && a < side ? 0.17 : j < 5.0 && j > 2.0 && a < 3.0 ? 0.15 : paint;
+        if (j < 2.0) of = 15.0; else if (v == 0.17) { of = 21.0; if (abs(i + 3.0) < 1.5 && j < 10.0) v = 0.06; }
+    }
+    float d = length(vec2(a - 5.0, j - 4.0));
+    if (d < 1.5) { v = 1.95; of = 1.0; } else if (d < 7.0 && night > 0.3) { v += 0.4 * night * (1.0 - d / 7.0); if (d < 5.0) of = 1.0; }
+    made(was, of, speedAt(k), 22.0);
+}
+void barrier(float n, float k) {
+    float i = sideRoad(n, k), a = abs(i), b = floor(broad(k)) + 3.0, j = floor(H * k) - at.y, was = v, of = 2.0;
+    if (j < 0.0 || j > 21.0 || a > b + 5.0) return;
+    if (j >= 1.0 && j < 3.0 && a < b) { bool red = mod(floor(i / 4.0), 2.0) < 0.5; v = red ? 0.5 : 1.1; if (red) of = 22.0; }
+    i = a - b;
+    if (i >= 0.0 && i < 1.0 && j < 14.0) v = 0.6;
+    if (abs(i) < 5.0 && j >= 14.0 && j < 20.0) {
+        v = 0.06; of = 15.0;
+        if (length(vec2(abs(i) - 2.5, j - 16.5)) < 2.0) { v = (fract(turned(0.9)) < 0.5) == (i < 0.0) ? 1.7 : 0.25; of = 22.0; }
+    }
+    made(was, of, speedAt(k), 23.0);
+}
+// a small road along the hills, just below their tops; where the highlands begin it goes over to the other side
+float over_(float z) { return 2.0 - 9.0 * smoothstep(0.35, 0.65, z); }
+void hillRoad(float X, float line_, float z) {
+    float was = v, off = over_(z), j = at.y - floor(line_) - floor(off), of = 14.0;
+    if (j < -5.0 || j > 4.0 || off < -3.0) return;
+    if (at.y >= floor(line_)) { if (j >= 0.0 && j < 3.0) v = s == 3 ? 0.2 : 0.09; else if (j == 3.0) v = s == 3 ? 0.8 : 0.42; }
+    made(was, 14.0, 2.0, 2.1);
+    for (int q = 0; q < 2; q++) {        // tiny cars, those that come the other way first; each dot of one follows the road
+        float slip = q == 0 ? 3.1 : 1.1, n = near(slip * LONG / (q == 0 ? 58.0 : 46.0)), w = slip * LONG / n, D = at.x + slid(slip), u = floor((D + 9.0) / w);
+        for (float e = u - 1.0; e <= u; e += 1.0) {
+            float who = among(e, n) + 300.0 * float(q), i = D - near(e * w + h(who, 41.0) * (w - 30.0)), L = h(who, 42.0) > 0.75 ? 7.0 : 5.0, t = L > 6.0 ? 3.0 : 2.0, y = (q == 0 ? 1.0 : 2.0) - j;
+            was = v; if (q == 0) i = L - 1.0 - i;
+            if (i < 0.0 || y < 0.0 || y > t || i > L + 8.0) continue;
+            of = 16.0 + floor(4.0 * h(who, 52.0));
+            if (i < L && y < t) v = 0.45 + 0.4 * h(who, 51.0);
+            else if (y == t && i >= 1.0 && i < L - 1.0) { v = 0.2; of = 21.0; }
+            if (y == 0.0 && i == L - 1.0) { v = 1.8; of = 1.0; } else if (y == 0.0 && i == 0.0) { v = 0.8; of = 22.0; }
+            else if (y == 0.0 && i >= L && night > 0.3) { v = max(v, 1.1 * night * (1.0 - (i - L) / 9.0)); of = 1.0; }
+            made(was, of, slip, 2.15);
+        }
+    }
+}
+void mainRoad(float b) {        // the one beside the line, with two lanes
+    float speed = speedAt(0.87), j = at.y - b, X = at.x + slid(speed), n = floor(way / EVERY);
+    if (j >= 0.0 && j < 9.0) {
+        bool open = false;       // where the side road comes out, there's no edge
+        for (float i = n - 1.0; i < n + 2.0; i += 1.0) if (there(i) && abs(sideRoad(i, at.y / H)) < broad(at.y / H)) open = true;
+        v = (s == 3 ? 0.15 : 0.1) + 0.03 * h(among(X, speed * LONG), at.y);
+        if (!open && (j < 1.0 || j >= 8.0)) v = s == 3 ? 0.8 : 0.5;
+        float dash = speed * LONG / near(speed * LONG / 26.0); if (!open && j == 4.0 && mod(X, dash) < 13.0) v = 0.85;
+        mat = 14.0; own = speed; deep = 24.0;
+    }
+    traffic(b + 3.0, 37.0, 330.0, 1.0, true);
+    traffic(b + 7.0, 3.0, 210.0, 2.0, false);
+}
+
 // ---- out of the window
+float flash = 0.0;
 void outside(float day, float dusk, float night) {
-    float X = at.x + way * 2.0, y = at.y, k = y / H, line_ = hill(X), f = line_ / H, flash = 0.0;
-    float field = H * (0.6 + 0.11 * ripple(at.x + way * 7.0, 0.03, 7.0) + 0.1 * grain(at.x + way * 7.0, 0.05, 7.0, 9.0)), n = field / H;
-    float bolt = LAP / 87.0, since = mod(time, bolt), strike = floor(time / bolt);
-    if (outdoors == 3.0) flash = since < 0.12 || (since > 0.24 && since < 0.42) ? 1.0 : since < 0.9 ? max(0.0, 0.5 - since * 0.55) : 0.0;
+    float X = at.x + slid(2.0), y = at.y, k = y / H, line_ = hill(X), f = line_ / H, was;
+    float field = H * (0.6 + 0.11 * ripple(at.x + slid(7.0), 0.03, 7.0) + 0.1 * grain(at.x + slid(7.0), 0.05, 7.0, 9.0)), n = field / H;
+    bool roads = cars > 0.5;
+    mat = 3.0; own = deep = 0.0;
     float light = 0.5 + 0.84 * sunTurn, high = 0.46 - 0.33 * sin(clamp(sunUp / 40.0, -0.4, 1.0) * PI * 0.5), big = min(H * 0.075, W * 0.05);
     bool moon = sunUp < -3.0;
     if (moon) { light = 0.5 + 0.84 * (sunTurn > 0.0 ? sunTurn - 1.0 : sunTurn + 1.0); high = 0.46 - 0.31 * sin(clamp(-sunUp / 25.0, -0.2, 1.0) * PI * 0.5); }
@@ -312,6 +479,7 @@ void outside(float day, float dusk, float night) {
             if (h(at.x, y + 300.0) > 0.99) v = max(v, night * (0.35 + 0.65 * h(y, at.x)) * (0.75 + 0.25 * swing(2.0, h(at.x, y) * TAU)) / air);
         }
     } else if (k < n) {
+        mat = 4.0; own = deep = 2.0;
         float x = among(floor(X), 9600.0);
         bool step_ = sin((k - f) * 70.0 + grain(floor(X), 0.05, 2.0, 2.0) * 5.0) > 0.8;
         v = (s == 3 ? 0.44 - 0.3 * (k - f) : 0.25 - 0.16 * (k - f)) + (step_ ? (s == 3 ? -0.16 : 0.08) : 0.0);
@@ -321,16 +489,18 @@ void outside(float day, float dusk, float night) {
         if (q > 0.988) v = 1.3;
         v += flash * 0.15;
     } else {
-        float pass = speedAt(k), q = h(among(floor(at.x + way * pass), pass * LONG), y);
-        bool row = sin((k - n) * 95.0 + TAU * near(0.02 * 7.0 * LONG / TAU) * (at.x + way * 7.0) / (7.0 * LONG)) > 0.55;
+        float pass = speedAt(k), q = h(among(at.x + slid(pass), pass * LONG), y);
+        mat = 5.0; own = deep = pass;
+        bool row = sin((k - n) * 95.0 + TAU * near(0.02 * 7.0 * LONG / TAU) * (at.x + slid(7.0)) / (7.0 * LONG)) > 0.55;
         v = s == 3 ? 0.52 - 0.42 * (k - n) + 0.06 * q : s == 1 ? 0.09 + (row ? 0.16 : 0.0) + (q > 0.93 ? 0.3 : 0.0)
           : s == 0 ? 0.09 + 0.05 * q + (q > 0.955 ? 0.85 : 0.0) : 0.1 + (row ? 0.13 : 0.0) + (q > 0.965 ? 0.4 : 0.0);
+        if (v > 0.6 && s != 3) mat = 23.0;
         v += flash * 0.15;
     }
     // two ranges of mountains, the further one slower; they grow out of the haze and sink back
     float seen = !grey && length(at - orb) <= big && !(moon && length(at - orb - vec2(big * 0.55, -1.0)) < big * 0.85) ? 1.0 : 0.0;
     if (y < line_) for (int m = 0; m < 2; m++) {
-        float p = m == 0 ? 0.55 : 1.05, far = m == 0 ? 0.62 : 1.0, id = m == 0 ? 11.0 : 37.0, D = at.x + way * p, long_ = p * LONG, slope = m == 0 ? 56.0 : 172.0;
+        float p = m == 0 ? 0.55 : 1.05, far = m == 0 ? 0.62 : 1.0, id = m == 0 ? 11.0 : 37.0, D = at.x + slid(p), long_ = p * LONG, slope = m == 0 ? 56.0 : 172.0;
         float up = near((m == 0 ? 0.0052 : 0.0068) * long_), rise = up1((noise(D * up / long_ + id * 0.37, id, up) - 0.3) * 2.4), hi = landAt(D, p).z;
         float E = max(rise * rise * (3.0 - 2.0 * rise) * 0.45, hi * (0.75 + 0.35 * rise));
         if (E < 0.03) continue;
@@ -340,52 +510,71 @@ void outside(float day, float dusk, float night) {
         seen *= 1.0 - smoothstep(0.05, 0.2, E);
         float body = (z < H * (s == 3 ? 0.11 : 0.035) * E * (0.5 + grain(D, 0.35, p, id)) ? 0.62 * far + 0.1
                       : sin(TAU * near(0.24 * long_ / TAU) * D / long_ + z * 0.32 + 3.0 * grain(D, 0.06, p, id)) > 0.25 ? 0.21 : 0.13) + flash * 0.1;
+        if (E > 0.06) { mat = 6.0; own = deep = p; haze = 1.0 - up1(E * 2.5 - 0.15) * (1.0 - 0.75 * up1(z / (H * 0.3))); }
         v = mix(v, body, up1(E * 1.6) * (1.0 - 0.72 * up1(z / (H * 0.3))) * (grey ? 0.45 : 1.0) * (0.6 + 0.4 * far));
     }
-    if (y < line_) v = mix(v, (moon ? 1.25 : 1.6) / air, seen);
+    if (y < line_ && seen > 0.0) { v = mix(v, (moon ? 1.25 : 1.6) / air, seen); if (seen > 0.3) { mat = 1.0; own = deep = 0.0; } }
     if (y < field) sights(line_, field);
 
     // a lake now and then; the furthest trees keep out of it
     cells(0.765, W * 2.7);
-    float u = floor(along / wide), who = among(u, many), a = W * (0.27 + 0.1 * h(who, 91.0)), c = u * wide + wide * 0.55 - way * pace, b = H * 0.062, x = at.x - c, q = (y - H * 0.735) / b;
-    if (abs(q) <= 1.0) {
+    float u = floor(along / wide), who = among(u, many), a = W * (0.27 + 0.1 * h(who, 91.0)), c = near(u * wide + wide * 0.55) - slid(pace), b = H * 0.062, x = at.x - c, q = (y - H * 0.735) / b;
+    bool dry = roads && aside(c + slid(pace), pace) < a + 24.0;       // (the side road would go through it)
+    was = v;
+    if (abs(q) <= 1.0 && !dry) {
         float w = a * sqrt(1.0 - q * q) * (1.0 + 0.05 * sin(y * 2.1)), rip = noise(x * 0.13 + 40.0 + turned(0.4), y * 1.3 + who, 262.0);
         if (abs(x) <= w) v = w - abs(x) < 2.0 ? (s == 3 ? 0.75 : 0.5) : s == 3 ? 0.62 + (rip > 0.6 ? 0.1 : 0.0)
             : 0.2 + 0.11 * (1.0 - q) + (rip > 0.66 ? 0.42 : 0.0) + (!grey && abs(at.x - orb.x) < 4.0 && rip > 0.4 ? 0.9 : 0.0);
     }
+    made(was, 8.0, pace, pace); was = v;
     float j = near((x + a * 0.8) / 2.2), l = H * 0.735 + b * 0.8 - y;
-    if (j >= 0.0 && j < 9.0 && l >= 0.0 && l < 5.0 + 4.0 * h(j, who) && at.x == floor(c - a * 0.8 + j * 2.2 + swing(1.0, j) * 0.4)) v = 0.5;
+    if (!dry && j >= 0.0 && j < 9.0 && l >= 0.0 && l < 5.0 + 4.0 * h(j, who) && at.x == floor(c - a * 0.8 + j * 2.2 + swing(1.0, j) * 0.4)) v = 0.5;
 
-    trees(0.765, 0.13, 17.0, 0.0, c, a + 3.0);
+    made(was, 7.0, pace, pace);
+    float road = near(H * 0.835) + 1.0, turn = -1.0;       // the main road's top, and the crossing that's in sight
+    if (roads) for (float i = floor(way / EVERY) - 1.0; i < floor(way / EVERY) + 2.0; i += 1.0) if (there(i) && abs(where(i) - way) < W * 0.075 + 6.0) turn = i + 1.0;
+    if (turn >= 0.0 && y >= field && y < road) tarmac(turn - 1.0, k);
+    trees(0.765, 0.13, 17.0, 0.0, dry ? 1e5 : c, a + 3.0);
     trees(0.82, 0.22, 30.0, 1.0, 0.0, -1.0);
     vec2 here = at;
-    cells(0.835, 78.0); b = near(H * 0.835);
+    cells(0.835, 78.0); b = near(H * 0.835); was = v;
     if (y > b - 40.0 && y <= b + 5.0) for (u = floor((along + 4.0) / wide) - 1.0; u <= floor((along + 4.0) / wide); u += 1.0) {
         who = among(u, many); X = u * wide + h(who, 96.0) * wide * 0.5;
-        if (h(who, 95.0) > dot(landAt(X, pace), vec3(0.14, 0.8, 0.05))) continue;
-        at = here - vec2(near(X - way * pace), b); house(mod(who, 3.0), who);
+        if (h(who, 95.0) > dot(landAt(X, pace), vec3(0.14, 0.8, 0.05)) || (roads && aside(X + 15.0, pace) < broad(0.835) + 30.0)) continue;
+        at = here - vec2(near(X) - slid(pace), b); house(mod(who, 3.0), who);
     }
-    at = here;
-    low(0.86, 34.0, 7.0, 5.0);
-    trees(0.9, 0.36, 52.0, 2.0, 0.0, -1.0);
-    low(0.925, 46.0, 8.0, 7.0);
-    if (s < 2) {
+    at = here; made(was, v > 1.0 ? 1.0 : v > 0.55 && s == 3 ? 2.0 : 9.0, pace, pace);
+    low(roads ? 0.835 : 0.86, 34.0, 7.0, roads ? 4.0 : 5.0);
+    if (roads) {
+        if (turn >= 0.0) { float w = (road - 3.0) / H; facing(turn - 1.0, w, turn * 3.0); barrier(turn - 1.0, (road - 1.0) / H); }
+        mainRoad(road);
+        if (turn >= 0.0 && y >= road + 9.0) tarmac(turn - 1.0, k);
+    }
+    if (!roads) { trees(0.9, 0.36, 52.0, 2.0, 0.0, -1.0); low(0.925, 46.0, 8.0, 7.0); }
+    was = v;
+    if (s < 2 && !roads) {
         cells(0.915, 9.0); b = near(H * 0.915); u = floor((along + 1.0) / wide); who = among(u, many);
         float id = mod(who, 60.0) + 540.0, tall = 3.0 + 4.0 * h(id, 5.0), lit = 1.0 + 0.8 * h(id, 6.0);
         X = u * wide + h(who, 9.0) * wide * 0.7;
         if (y <= b && y >= b - 9.0 && h(id, 7.0) >= landAt(X, pace).z * 1.1 && h(floor(id / 5.0), 3.0) >= 0.35) {
-            x = near(X - way * pace); l = b - y;
+            x = near(X) - slid(pace); l = b - y;
             if (at.x == x && l < tall) v = 0.45;
             y = floor(b - tall); spark(x, y, lit); lit *= 0.8; spark(x - 1.0, y, lit); spark(x + 1.0, y, lit); spark(x, y - 1.0, lit); spark(x, y + 1.0, lit);
         }
     }
-    v *= air;
+    made(was, 23.0, pace, pace);
+    v *= air; was = v;
     // beside the line: a rail, and the poles with their wire
-    box(0.0, H * 0.93, W, 1.0, 0.3);
-    many = near(60.0 * LONG / (W * 1.76)); wide = 60.0 * LONG / many; along = at.x + way * 60.0; x = along - wide * floor((along + 4.0) / wide);
+    box(0.0, H * 0.93, W, 1.0, 0.3); made(was, 15.0, 0.0, 50.0); was = v;
+    many = near(60.0 * LONG / (W * 1.76)); wide = 60.0 * LONG / many; along = at.x + slid(60.0); x = along - wide * floor((along + 4.0) / wide);
     if (x >= 0.0 && x < 2.0) v = 0.6;
     if (x >= -4.0 && x < 6.0 && at.y == floor(H * 0.07)) v = 0.6;
     if (at.y == floor(H * (0.09 + 0.05 * abs(sin(along / wide * PI))))) v = 0.4;
+    made(was, 15.0, 60.0, 60.0);
+}
+// the weather, in front of all that
+void falls(float strike) {
+    float x;
 
     if (flash > 0.45 && at.y < H * 0.42) {
         x = W * 0.15 + h(strike, 4.0) * (W + 40.0) * 0.5;
@@ -410,7 +599,7 @@ void outside(float day, float dusk, float night) {
         vec2 p = at + vec2(time * across, -time * down) + i * vec2(7.0, 11.0), cell = mod(floor(p / 20.0), 64.0);
         p = floor(mod(p, 20.0)); float who2 = cell.x + 64.0 * cell.y + 4096.0 * i, w = d > 0.95 ? 2.0 : 1.0;
         vec2 f2 = floor(vec2(h(who2, 1.0) * 18.0, 2.5 + h(who2, 2.0) * 13.0 + swing(2.0, h(who2, 3.0) * TAU) * 2.4));
-        if (h(who2, 4.0) < 0.3 + falling && p.x >= f2.x && p.x < f2.x + w && p.y >= f2.y && p.y < f2.y + w) v = max(v, 0.3 + 0.8 * d);
+        if (h(who2, 4.0) < 0.3 + falling && p.x >= f2.x && p.x < f2.x + w && p.y >= f2.y && p.y < f2.y + w) { v = max(v, 0.3 + 0.8 * d); mat = 2.0; }
     }
     if (outdoors == 5.0) v = mix(v, 0.3, 0.88 * up1(noise(at.x * 0.022 + turned(0.12), at.y * 0.075 + swing(0.1, 0.0) + 2.0, 79.0) * 1.25 - 0.12) * up1(at.y / H * 2.2));
 }
@@ -528,25 +717,55 @@ void thing(int kind) {
 }
 void shine(vec2 c, float r, float lit) { float d = length(at - floor(c)) / floor(r); if (d < 1.0) v = min(2.0, v + lit * (1.0 - d) * (1.0 - d)); }
 
+// what colour each thing has, for those who want more than one (dots.frag mixes it with yours or not)
+vec3 tint(float day, float dusk, float night) {
+    const vec3 HILL[4] = vec3[4](vec3(0.44, 0.68, 0.25), vec3(0.36, 0.60, 0.22), vec3(0.71, 0.54, 0.21), vec3(0.62, 0.71, 0.80));
+    const vec3 FIELD[4] = vec3[4](vec3(0.49, 0.75, 0.29), vec3(0.54, 0.66, 0.23), vec3(0.73, 0.51, 0.23), vec3(0.71, 0.78, 0.85));
+    const vec3 LEAVES[4] = vec3[4](vec3(0.90, 0.56, 0.71), vec3(0.25, 0.60, 0.27), vec3(0.88, 0.44, 0.16), vec3(0.36, 0.50, 0.47));
+    const vec3 REST[38] = vec3[38](vec3(0.55, 0.36, 0.24), vec3(1.0, 0.76, 0.29), vec3(0.87, 0.92, 0.96), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.45, 0.53, 0.68), vec3(0.0),
+        vec3(0.24, 0.56, 0.77), vec3(0.79, 0.55, 0.36), vec3(0.54, 0.35, 0.23), vec3(0.66, 0.23, 0.25), vec3(0.56, 0.34, 0.19), vec3(0.66, 0.60, 0.54), vec3(0.55, 0.54, 0.56), vec3(0.47, 0.45, 0.49),
+        vec3(0.87, 0.23, 0.21), vec3(0.23, 0.49, 0.86), vec3(0.90, 0.73, 0.24), vec3(0.21, 0.66, 0.58), vec3(0.0), vec3(0.50, 0.71, 0.84), vec3(1.0, 0.23, 0.19), vec3(0.95, 0.60, 0.75),
+        vec3(0.25, 0.56, 0.75), vec3(0.79, 0.34, 0.42), vec3(0.29, 0.61, 0.42), vec3(0.60, 0.64, 0.69), vec3(0.30, 0.65, 0.31), vec3(0.71, 0.42, 0.82), vec3(0.91, 0.56, 0.23), vec3(0.94, 0.71, 0.29), vec3(0.85, 0.60, 0.35), vec3(0.50, 0.56, 0.66), vec3(0.31, 0.69, 0.85), vec3(0.78, 0.42, 0.28), vec3(0.22, 0.52, 0.34), vec3(0.56, 0.38, 0.26));
+    int m = int(mat + 0.5);
+    if (m == 3 || m == 6) return mix(s == 3 ? vec3(0.68, 0.76, 0.87) : REST[6], mix(mix(vec3(0.94, 0.46, 0.29), vec3(0.29, 0.64, 0.91), day * (1.0 - dusk)), vec3(0.25, 0.31, 0.69), night), m == 3 ? 1.0 : haze);
+    return m == 4 ? HILL[s] : m == 5 ? FIELD[s] : m == 7 ? LEAVES[s] : REST[m];
+}
+// three numbers in two, as dots.frag reads them: hue and saturation in one, and how bright it is below a half in the other
+vec2 packed_(vec3 c) {
+    float top = max(c.r, max(c.g, c.b)), d = top - min(c.r, min(c.g, c.b)), hue = d <= 0.0 ? 0.0 : top == c.r ? mod((c.g - c.b) / d, 6.0) : top == c.g ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0;
+    return vec2(0.49 * top, 1.0 + 31.0 * mod(near(hue / 6.0 * 64.0), 64.0) + near(d / max(top, 0.001) * 30.0));
+}
+
 void main() {
     vec2 c = floor(qt_TexCoord0 * grid);
+    night = up1(1.0 - sunUp / 6.0);
     bool tall = grid.y > grid.x * 1.05;
     vec2 corner = floor(grid * vec2(0.07, 0.05)); W = floor(grid.x * 0.86); H = floor(grid.y * 0.63);
     s = int(season + 0.5); grey = outdoors > 0.5;
-    float day = clamp(sunUp / 14.0 + 0.35, 0.0, 1.0), dusk = exp(-pow(sunUp / 7.0, 2.0)), night = 1.0 - smoothstep(-10.0, -2.0, sunUp);
-    air = mix(1.0 - 0.28 * night, 1.12, day * (1.0 - dusk)); lamps = mix(1.0, 0.75, day * (1.0 - dusk)) / air;
+    float day = clamp(sunUp / 14.0 + 0.35, 0.0, 1.0), dusk = exp(-pow(sunUp / 7.0, 2.0)), dark = 1.0 - smoothstep(-10.0, -2.0, sunUp);
+    air = mix(1.0 - 0.28 * dark, 1.12, day * (1.0 - dusk)); lamps = mix(1.0, 0.75, day * (1.0 - dusk)) / air;
 
     // the window, round at the corners, in the wall
     float round_ = min(grid.x, grid.y) * 0.09;
     vec2 d = max(max(corner + round_ - c, c - (corner + vec2(W, H) - 1.0 - round_)), 0.0); float o = length(d);
-    if (o <= round_ - 0.5) { at = c - corner; outside(day, dusk, night); at = c; }
-    else v = o > round_ + 3.0 ? 0.07 + 0.025 * mod(c.x + c.y, 2.0) : o > round_ + 1.6 ? 0.3 : 0.6;
+    if (o <= round_ - 0.5) {
+        float bolt = LAP / 87.0, since = mod(time, bolt);
+        if (outdoors == 3.0) flash = since < 0.12 || (since > 0.24 && since < 0.42) ? 1.0 : since < 0.9 ? max(0.0, 0.5 - since * 0.55) : 0.0;
+        at = c - corner; outside(day, dusk, dark);
+        vec4 one = vec4(v, mat, own, deep);
+        late = 1.0; outside(day, dusk, dark);
+        float k = fract(way * (one.w > deep ? one.z : own));
+        if (one.x * (1.0 - k) > v * k) mat = one.y;
+        v = mix(one.x, v, k);
+        falls(floor(time / bolt)); at = c;
+    } else v = o > round_ + 3.0 ? 0.07 + 0.025 * mod(c.x + c.y, 2.0) : o > round_ + 1.6 ? 0.3 : 0.6;
+    if (o > round_ - 0.5) mat = 10.0;
     at = c;
     float a = min(c.x, grid.x - 1.0 - c.x);
-    if (a < grid.x * 0.06 && c.y < grid.y * 0.78) v = 0.16 + 0.13 * sin(a * 1.1 + sin(c.y * 0.05 + TAU * turned(0.6 / TAU)) * 0.8);
+    if (a < grid.x * 0.06 && c.y < grid.y * 0.78) { v = 0.16 + 0.13 * sin(a * 1.1 + sin(c.y * 0.05 + TAU * turned(0.6 / TAU)) * 0.8); mat = 11.0; }
 
     float top = floor(grid.y * (tall ? 0.8 : 0.88)) + near(swing(9.0, 0.0) * 0.4 * (1.0 + thump));
-    if (c.y >= top) v = c.y < top + 2.0 ? 0.62 : c.y > top + 2.0 && noise(c.x * 0.05, c.y * 0.9, 4096.0) > 0.6 ? 0.23 : 0.17;
+    if (c.y >= top) { v = c.y < top + 2.0 ? 0.62 : c.y > top + 2.0 && noise(c.x * 0.05, c.y * 0.9, 4096.0) > 0.6 ? 0.23 : 0.17; mat = 12.0; }
     // as many things as were picked, spread over the table; on a tall screen the low ones in a row of their own in front
     uint picked = uint(things + 0.5), low_ = tall ? 325u : 0u;
     vec2 n = vec2(0.0), sum = vec2(0.0);
@@ -560,7 +779,10 @@ void main() {
         foot = vec2(x[row], top + (row == 1 ? floor(30.0 * z) : 0.0));
         if (i == 7) shine(foot + vec2(18.0, -30.0) * z, 58.0 * z, 0.5);
         if (i == 3) shine(foot + vec2(25.0, -18.0) * z, 36.0 * z, 0.16);
-        if (c.x >= foot.x - 14.0 * z && c.x <= foot.x + (WIDE[i] + 14.0) * z) thing(i);
+        if (c.x >= foot.x - 14.0 * z && c.x <= foot.x + (WIDE[i] + 14.0) * z) {
+            float was = v; thing(i);
+            if (v != was) mat = i == 7 && v > 1.2 ? 1.0 : i == 8 && v > 1.2 ? 2.0 : i == 4 && foot.y - c.y <= 16.0 * z ? 35.0 : 24.0 + float(i);
+        }
         x[row] += WIDE[i] * z + gap[row];
     }
 
@@ -569,5 +791,5 @@ void main() {
     float pale = v < 0.3 ? 1.25 * max(v - 0.03, 0.0) : v < 1.0 ? 0.3375 + 0.3425 * (v - 0.3) / 0.7 : min(0.68 + 0.31 * (v - 1.0), 0.985);
     v = mix(v < 1.0 ? 0.79 * pow(max(v - 0.03, 0.0) / 0.97, 0.4) : min(0.79 + 0.195 * (v - 1.0), 0.985), pale, light);
     v = -log(1.0 - max(v, 0.0)) / 2.6;
-    fragColor = vec4(mix(v, texture(prev, qt_TexCoord0).r, keep), 0.0, 0.0, 1.0);
+    fragColor = vec4(mix(v, texture(prev, qt_TexCoord0).r, keep), packed_(tint(day, dusk, dark)), 1.0);
 }

@@ -197,7 +197,9 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Train window:** a seat by the window on a long ride: countryside, villages, highlands, and back to where it
   began, about two and a half minutes each, one turning slowly into the next. The train goes faster while music plays. It has the day, the season and
   the weather you're having, or the ones you pick: `set wp.SceneTime night`, `set wp.SceneSeason autumn`, `set wp.SceneWeather rain`;
-  `set wp.SceneAnimals off` leaves out the sheep and birds. **On the table** says what you have with you:
+  `set wp.SceneAnimals off` leaves out the sheep and birds. A road runs beside the line and another along the hills, with a level crossing now and
+  then; **Roads and cars** (`set wp.SceneCars off`) takes them away. **Colours** has it in your colour, in **Full paint** (everything its own colour) or
+  in **Soft paint** (those mixed with yours): `set wp.ScenePaint full`. **On the table** says what you have with you:
   `set wp.SceneTable mug,books,cat` (`mug teapot books laptop plant headphones cat lamp scone phone bottle`, or `none`). Its rain and snow are its own,
   so the **Weather** switch below isn't there for it.
 - **Jet:** for portrait screens. A tall screen shows it whichever pattern you pick; turn off **Jet on tall screens** (`set wp.AutoTall off`) to see your own there

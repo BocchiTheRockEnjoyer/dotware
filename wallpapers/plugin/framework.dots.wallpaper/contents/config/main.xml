@@ -7,6 +7,8 @@
     <entry name="SceneSeason" type="String"><default>real</default></entry>
     <entry name="SceneWeather" type="String"><default>real</default></entry>
     <entry name="SceneAnimals" type="Bool"><default>true</default></entry>
+    <entry name="SceneCars" type="Bool"><default>true</default></entry>
+    <entry name="ScenePaint" type="String"><default>yours</default></entry>
     <entry name="SceneTable" type="String"><default>mug,books,plant,headphones,cat,lamp,scone</default></entry>
     <entry name="Speed" type="Int"><default>100</default></entry>
     <entry name="Brightness" type="Int"><default>100</default></entry>

@@ -13,6 +13,8 @@ Kirigami.FormLayout {
     property string cfg_SceneWeather; property string cfg_SceneWeatherDefault
     property string cfg_SceneTable; property string cfg_SceneTableDefault
     property alias cfg_SceneAnimals: animals.checked; property bool cfg_SceneAnimalsDefault
+    property alias cfg_SceneCars: cars.checked; property bool cfg_SceneCarsDefault
+    property string cfg_ScenePaint; property string cfg_ScenePaintDefault
     readonly property bool scenery: !film && ["lake", "train"].indexOf(cfg_Pattern) >= 0        // patterns with seasons and weather of their own
     property alias cfg_Speed: speed.value
     property alias cfg_Brightness: bright.value
@@ -225,6 +227,14 @@ Kirigami.FormLayout {
         onActivated: page.cfg_SceneWeather = currentValue
     }
     QQC2.CheckBox { id: animals; visible: page.scenery; Kirigami.FormData.label: "Animals:"; text: "Those of the season" }
+    QQC2.CheckBox { id: cars; visible: page.scenery && page.cfg_Pattern === "train"; Kirigami.FormData.label: "Roads:"; text: "With cars on them" }
+    QQC2.ComboBox {
+        visible: page.scenery && page.cfg_Pattern === "train"; Kirigami.FormData.label: "Colours:"
+        textRole: "text"; valueRole: "value"
+        model: [{ text: "Your colour", value: "yours" }, { text: "Soft paint", value: "soft" }, { text: "Full paint", value: "full" }]
+        Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_ScenePaint))
+        onActivated: page.cfg_ScenePaint = currentValue
+    }
     GridLayout {
         id: table
         visible: page.scenery && page.cfg_Pattern === "train"; Kirigami.FormData.label: "On the table:"; columns: 3
