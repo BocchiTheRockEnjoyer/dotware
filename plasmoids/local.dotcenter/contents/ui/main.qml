@@ -8,7 +8,11 @@ import org.kde.kirigami as Kirigami
 PlasmoidItem {
     id: root
     readonly property color ink: Kirigami.Theme.textColor
-    readonly property bool dark: { var b = Kirigami.Theme.backgroundColor; return 0.299 * b.r + 0.587 * b.g + 0.114 * b.b < 0.5 }
+    // The mode apps are in. (Not by the theme's colours: in light mode the bar and pop-ups stay dark.)
+    readonly property bool dark: Application.styleHints.colorScheme !== Qt.ColorScheme.Light
+    property string wanted: ""           // "dark" or "light" from a press until the switch is done
+    property string going: ""            // the one being switched to now
+    readonly property bool showDark: wanted ? wanted === "dark" : dark
     readonly property var notifs: notifLoader.item
     readonly property int count: notifs ? notifs.count : 0
     readonly property bool dnd: !!notifs && notifs.dnd
@@ -24,10 +28,16 @@ PlasmoidItem {
 
     Loader { id: notifLoader; source: "Notifs.qml" }
     P5Support.DataSource { id: sh; engine: "executable"; onNewData: (s, d) => disconnectSource(s); function run(c) { connectSource(c) } }
-    function toggleMode() {
-        var k = dark ? "DefaultLightLookAndFeel" : "DefaultDarkLookAndFeel", d = dark ? "org.kde.breeze.desktop" : "org.kde.breezedark.desktop"
-        sh.run("plasma-apply-lookandfeel -a \"$(kreadconfig6 --file kdeglobals --group KDE --key " + k + " --default " + d + ")\"")
+    // Pressed again while it's still switching: the last one asked for follows once this one is done
+    function toggleMode() { wanted = showDark ? "light" : "dark"; if (!going) switchMode() }
+    function switchMode() {
+        going = wanted
+        var l = going === "light"
+        mode.connectSource("plasma-apply-lookandfeel -a \"$(kreadconfig6 --file kdeglobals --group KDE --key " + (l ? "DefaultLightLookAndFeel" : "DefaultDarkLookAndFeel") + " --default " + (l ? "org.kde.breeze.desktop" : "org.kde.breezedark.desktop") + ")\"")
     }
+    P5Support.DataSource { id: mode; engine: "executable"
+        onNewData: s => { disconnectSource(s); if (root.wanted !== root.going) return root.switchMode(); root.going = ""; settle.restart() } }
+    Timer { id: settle; interval: 1000; onTriggered: if (!root.going) root.wanted = "" }      // the colours can come in a moment after
 
     compactRepresentation: MouseArea {
         Layout.minimumWidth: icon.implicitWidth + Kirigami.Units.smallSpacing * 2
@@ -64,7 +74,7 @@ PlasmoidItem {
                 Tile { visible: Plasmoid.configuration.tileQuiet && !!root.notifs; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Quiet"; active: root.dnd; onClicked: root.notifs.setDnd(!root.dnd); glyph: root.bellOff }
                 Tile { visible: Plasmoid.configuration.tileNight && !!night.item && night.item.available; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: "Night"; active: !!night.item && night.item.active; onClicked: night.item.toggle()
                     glyph: ["....###....", "..##.......", ".##........", ".##........", "##.........", "##.........", "##........#", ".##......#.", ".###...##..", "..#######..", "....###...."] }
-                Tile { visible: Plasmoid.configuration.tileDark; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: root.dark ? "Dark" : "Light"; active: false; onClicked: root.toggleMode()
+                Tile { visible: Plasmoid.configuration.tileDark; Layout.fillWidth: true; Layout.preferredWidth: 1; ink: root.ink; label: root.showDark ? "Dark" : "Light"; active: false; onClicked: root.toggleMode()
                     glyph: ["...#####...", ".##..####..", ".#...#####.", "#....######", "#....######", "#....######", "#....######", "#....######", ".#...#####.", ".##..####..", "...#####..."] }
             }
             ColumnLayout {
