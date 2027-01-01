@@ -2064,7 +2064,7 @@ QQC2.ApplicationWindow {
                             shown: app.s.wallpaper === "dots" || app.film
                             about: app.film ? "Look, brightness, sound and the like are remembered for this " + app.filmName + " only." : ""
                             Setting {
-                                shown: app.s.wallpaper === "dots"; name: "Pattern"
+                                shown: app.s.wallpaper === "dots"; name: "Pattern"; also: pat.model.join(" ")
                                 QQC2.ComboBox {
                                     id: pat
                                     readonly property var values: ["blackhole", "swirl", "dunes", "dive", "jet", "life", "rain", "stars", "waves", "houses", "riverwalk", "reef", "deepsea", "lake", "train"]
