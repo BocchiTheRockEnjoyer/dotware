@@ -2110,12 +2110,14 @@ QQC2.ApplicationWindow {
                                     readonly property var there: (app.s["wp.SceneTable"] || "").split(",")
                                     columns: 3; columnSpacing: 12; rowSpacing: 0
                                     Repeater {
+                                        id: things
                                         model: [["mug", "Mug of tea"], ["teapot", "Teapot"], ["books", "Books"], ["laptop", "Laptop"], ["plant", "Plant"], ["headphones", "Headphones"],
                                                 ["cat", "Sleeping cat"], ["lamp", "Lamp"], ["scone", "Scone"], ["phone", "Phone"], ["bottle", "Water bottle"]]
                                         QQC2.CheckBox {
                                             required property var modelData
                                             text: modelData[1]; checked: table.there.indexOf(modelData[0]) >= 0; enabled: app.busy === 0
-                                            onToggled: { var on = table.there.filter(k => k && k !== "none" && k !== modelData[0]); if (checked) on.push(modelData[0]); app.set("wp.SceneTable", on.join(",") || "none") }
+                                            // (by the ticks, not by `there`: that may still be from before the last one)
+                                            onToggled: app.set("wp.SceneTable", things.model.filter((m, i) => things.itemAt(i).checked).map(m => m[0]).join(",") || "none")
                                         }
                                     }
                                 }
