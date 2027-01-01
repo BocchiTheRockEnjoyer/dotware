@@ -173,7 +173,7 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
 - **Dunes:** dotted haze that rises and sparks with the beat
 - **Black hole → Disc:** when music plays you dive into the disc, and rise back out when it stops
 - **Life:** Conway's Game of Life: dots that are born, spread and die by simple rules, with new ones landing on the beat
-- **Rain:** drops falling on wet ground, each leaving a ripple; the pointer is an umbrella. With **Weather** on, it falls harder when it
+- **Rain:** drops falling on wet ground, each leaving a ripple. With **Weather** on, it falls harder when it
   really rains where you are
 - **Starfield:** a slow drift through the stars, with the Milky Way behind them
 - **Ocean waves:** swells rolling in from the horizon under a low sun
@@ -182,8 +182,8 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
   night, and on every screen. The dancers move with your music. **Time of day** makes it follow the day outside (Night Light's place or your clock's city; without either, 7:00 to 19:00) or
   keeps it always night: `set wp.SceneTime night`.
 - **Riverwalk:** a city across a river, with cars, trees and lamps along the wall and a boat going by. The sun and the moon cross the sky as
-  they do outside and glitter on the water, and the windows light up at dusk. The bass ripples the water, and the pointer puts lights
-  on. **Time of day** works here too.
+  they do outside and glitter on the water, and the windows light up at dusk. The bass ripples the water.
+  **Time of day** works here too.
 - **Reef:** fish swimming over a sandy floor with swaying kelp, sea grass and corals, and a crab; light falls in from above
 - **Deep sea:** jellyfish, anglerfish with their lamps, tube worms and smoking vents on the dark sea floor. In both seas the fish come to
   see the pointer when it moves over the desktop, and swim a little faster with your music. No rain or snow falls there.
