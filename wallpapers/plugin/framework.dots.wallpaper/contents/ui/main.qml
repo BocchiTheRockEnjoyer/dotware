@@ -249,6 +249,7 @@ WallpaperItem {
     readonly property bool dotted: Qt.application.name === "plasmashell" && (!video || dottedVideo && !lettered)
     readonly property bool filmed: video && !!film.item
     readonly property bool greets: root.cfg.Welcome && dotted
+    onDottedChanged: if (!dotted) greeting = ringing = partying = charging = false      // whatever was going on went with the dots
     property bool greeting: false
     Connections {
         target: lock.item
