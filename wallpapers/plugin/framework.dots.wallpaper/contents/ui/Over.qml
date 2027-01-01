@@ -38,7 +38,7 @@ Item {
         if (since < scatter) loose = since / scatter
         else if (since < scatter + roam) loose = 1
         else if (since < scatter + roam + gather) { if (was < scatter + roam) put(read()); loose = 1 - ease((since - scatter - roam) / gather) }
-        else { rest(); look(true) }
+        else { since = -1; loose = 0; look(true) }      // (only the clock: fireworks or another animation may be going on)
     }
     function ease(t) { return t * t * (3 - 2 * t) }
 
