@@ -1254,7 +1254,8 @@ Kicker.DashboardWindow {
             property bool late: false
             onTriggered: {
                 if (page.gathers && !late) { late = true; interval = 500; restart(); return }
-                wall.active = true; if (wall.item && wall.item.open(Screen.virtualX, Screen.virtualY, page.box)) opening.restart()
+                // (page.Screen: a timer isn't on any screen, so a plain Screen says the first one)
+                wall.active = true; if (wall.item && wall.item.open(page.Screen.virtualX, page.Screen.virtualY, page.box)) opening.restart()
             }
         }
         // the wallpaper's own file: it knows the wallpapers on every screen (they live in the same Plasma). Without that wallpaper there's no ripple
