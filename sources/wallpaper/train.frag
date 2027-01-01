@@ -88,9 +88,50 @@ float speedAt(float k) { return near((7.0 + max(0.0, k - 0.6) * 62.0) * 16.0) / 
 float among(float x, float n) { return x - n * floor(x / n); }
 float tri(float a) { return 1.0 - abs(mod(a, 2.0) - 1.0); }
 
-// what's further than the fields: folds in the hills, mist, birds, pines, hedges, sheep, and a castle, wind turbines or a village
+// a castle on a crag that grows out of the hill: the same light and haze as the land round it, and pines and mist in front of its foot
+float sky, stone;
+void tower(float i, float j, float x, float w, float t) {        // from x, w wide and t high, lit from the right
+    float u = i - x;
+    if (u < 0.0 || u >= w || j < 0.0 || j >= t || (j >= t - 1.0 && mod(u, 2.0) > 0.5)) return;
+    float lit = u < w * 0.3 ? 0.09 : u >= w - 2.0 ? 0.42 : 0.19;
+    v = mix(lit * stone + (j == t - 2.0 ? 0.08 : 0.0) + (h(u + x, j) > 0.86 ? 0.06 : 0.0), sky, 0.14);
+}
+void roof(float i, float j, float x, float w, float t, float tall) {
+    float k = (j - t) / tall, u = i - x - w * 0.5 + 0.5;
+    if (k >= 0.0 && k < 1.0 && abs(u) <= (w * 0.5 + 0.6) * (1.0 - k)) v = mix(s == 3 ? 0.85 : u > 0.5 ? 0.42 : 0.14, sky, 0.15);
+}
+void castle(float X, float line_) {
+    float z = at.y - line_;
+    if (land(X).z < 0.02 || z > 14.0) return;
+    for (float u = floor((X - 50.0) / 96.0) - 1.0; u <= floor((X + 16.0) / 96.0); u += 1.0) {
+        float who = among(u, 100.0), P = u * 96.0 + h(who, 21.0) * 48.0, q0 = h(who, 22.0); vec3 K = land(P);
+        if (mod(who, 3.0) != 1.0 || q0 < K.y * 0.95 || q0 >= K.y * 0.95 + K.z * 0.9) continue;
+        float i = at.x - near(P - way * 2.0), flat_ = near(min(hill(P + 2.0), min(hill(P + 15.0), hill(P + 28.0)))) - 2.0;
+        if (i < -16.0 || i > 46.0 || flat_ < 24.0) continue;
+        float off = max(0.0, max(-1.0 - i, i - 31.0)), top = flat_ + off * (0.7 + 0.05 * off) + floor(3.0 * h(floor(i * 0.5), who)) * min(1.0, off * 0.5) - (abs(i - 15.0) > 2.0 ? floor(2.9 * h(floor(i / 3.0), who + 1.0)) : 0.0), j = flat_ - 1.0 - at.y;
+        sky = v; stone = s == 3 ? 1.25 : 1.0;
+        if (at.y >= top) {                           // the crag, which fades into the hill
+            if (z > 0.0 && h(i + 20.0, at.y - flat_) < z / 13.0) continue;
+            float crack = sin(i * 0.9 + 2.5 * sin(at.y * 0.55 + who) + (at.y - flat_) * 0.7);
+            v = at.y < top + 1.0 ? (s == 3 ? 0.8 : 0.34) : crack > 0.45 ? (s == 3 ? 0.5 : 0.33) : crack < -0.5 ? 0.12 : s == 3 ? 0.34 : 0.21;
+            if (i >= 13.0 && i < 17.0 + 0.5 * (at.y - flat_) && abs(i - 15.0 - 3.0 * sin((at.y - flat_) * 0.5)) < 1.0) v = s == 3 ? 0.7 : 0.45;      // the way up
+            continue;
+        }
+        if (z >= 0.0) continue;
+        tower(i, j, 11.0, 9.0, 13.0); tower(i, j, 17.0, 4.0, 16.0); roof(i, j, 17.0, 4.0, 16.0, 4.0);
+        tower(i, j, 4.0, 23.0, 6.0); tower(i, j, 0.0, 6.0, 10.0); tower(i, j, 25.0, 6.0, 8.0); roof(i, j, 25.0, 6.0, 8.0, 5.0);
+        if (j >= 0.0 && j < 4.0 && abs(i - 15.0) < (j < 3.0 ? 2.0 : 1.0)) v = lamps > 0.4 ? 0.9 * lamps : 0.06;
+        float lit = max(0.07, 1.5 * lamps);
+        box(at.x - i + 14.0, flat_ - 10.0, 1.0, 2.0, lit); box(at.x - i + 18.0, flat_ - 14.0, 1.0, 2.0, lit); box(at.x - i + 2.0, flat_ - 8.0, 1.0, 2.0, lit); box(at.x - i + 28.0, flat_ - 6.0, 1.0, 2.0, lit);
+        if (i == 2.0 && j >= 10.0 && j < 15.0) v = 0.3;
+        if (i > 2.0 && i < 6.0 && abs(j - 13.5 - 0.5 * swing(3.0, i)) < 1.0) v = 0.8;
+    }
+}
+
+// what's further than the fields: folds in the hills, mist, birds, pines, hedges, sheep, and wind turbines or a village
 void sights(float line_, float field) {
-    float X = at.x + way * 2.0, z = at.y - line_, lit = 1.5 * lamps, dark = s == 3 ? 0.12 : 0.06, wall = s == 3 ? 0.3 : 0.42;
+    float X = at.x + way * 2.0, z = at.y - line_, lit = 1.5 * lamps, wall = s == 3 ? 0.3 : 0.42;
+    castle(X, line_);
     vec3 K = land(X);
     if (K.z >= 0.04) {
         if (at.y >= floor(line_)) {
@@ -148,16 +189,7 @@ void sights(float line_, float field) {
                     box(o + 1.0, y - 3.0, 1.0, 2.0, lit); box(o + 4.0, y - 3.0, 1.0, 2.0, h(q, who + floor(turned(0.15))) > 0.4 ? lit : 0.1);
                 }
             }
-        } else if (q0 < K.y * 0.95 + K.z * (mod(who, 4.0) == 1.0 ? 0.8 : 0.0)) {                    // a castle
-            if (i < -1.0 || i > 28.0) continue;
-            float y = near(hill(P + 12.0) + 2.0), j = at.y - y;
-            box(x, y - 11.0, 6.0, 13.0, dark); box(x + 20.0, y - 15.0, 7.0, 17.0, dark); box(x + 6.0, y - 6.0, 14.0, 8.0, dark);
-            if (mod(i - 7.0, 4.0) < 2.0 && i < 21.0 && i > 6.0) box(at.x, y - 8.0, 1.0, 2.0, dark);
-            box(x, y - 13.0, 2.0, 2.0, dark); box(x + 4.0, y - 13.0, 2.0, 2.0, dark); box(x + 20.0, y - 17.0, 2.0, 2.0, dark); box(x + 25.0, y - 17.0, 2.0, 2.0, dark);
-            box(x + 2.0, y - 7.0, 2.0, 2.0, lit); box(x + 23.0, y - 11.0, 2.0, 2.0, lit); box(x + 12.0, y - 3.0, 2.0, 2.0, lit);
-            box(x + 23.0, y - 23.0, 1.0, 7.0, 0.3); box(x + 24.0, y - 23.0, 3.0, 2.0, 0.9);
-            if (j >= -15.0 && j < 2.0) { box(x + 27.0, at.y, 1.0, 1.0, 0.42); if (j > -11.0) box(x + 6.0, at.y, 1.0, 1.0, j < -6.0 ? 0.42 : 0.2); }
-        } else if (h(who, 23.0) < K.x * 0.3) {                                                      // wind turbines
+        } else if (q0 >= K.y * 0.95 + K.z * (mod(who, 3.0) == 1.0 ? 0.9 : 0.0) && h(who, 23.0) < K.x * 0.3) {                                                      // wind turbines
             for (float q = 0.0; q < 3.0; q += 1.0) {
                 float o = near(x + q * 17.0), y = near(hill(P + q * 17.0) + 2.0), l = 17.0 - q * 2.0;
                 if (abs(at.x - o) > 9.0 || at.y > y || at.y < y - l - 9.0) continue;
@@ -236,25 +268,34 @@ void bush(float id, float big) {
             v = s == 3 ? (j < -r * 0.45 ? 0.9 : 0.24) : (0.3 + 0.25 * q + (j < -r * 0.5 ? 0.22 : 0.0)) * (s == 2 ? 1.35 : 1.0) + (s < 2 && q > 0.93 ? 1.0 : 0.0);
     }
 }
-void house(float kind) {                             // from its bottom left corner
-    float w = kind == 0.0 ? 26.0 : kind == 1.0 ? 34.0 : 18.0, t = kind == 0.0 ? 13.0 : kind == 1.0 ? 11.0 : 12.0, roof = s == 3 ? 0.95 : 0.34, lit = 1.4 * lamps, j, k;
-    box(-1.0, -t, w + 2.0, t, 0.05); box(0.0, -t, w, t, mod(at.x, 3.0) == 0.0 ? 0.48 : 0.58);
+void house(float kind, float id) {                   // from its bottom left corner, lit from the right like the trees
+    float w = kind == 0.0 ? 26.0 : kind == 1.0 ? 34.0 : 18.0, t = kind == 0.0 ? 13.0 : kind == 1.0 ? 11.0 : 12.0, roof = s == 3 ? 0.9 : 0.15 + 0.07 * h(floor((at.x + mod(at.y, 2.0) * 2.0) * 0.25), at.y + id), lit = 1.4 * lamps, j, k;
+    if (oval(w * 0.5 + 3.0, 1.0, w * 0.5 + 12.0, 3.0)) v = s == 3 ? 0.34 : 0.04;      // its shadow on the grass
+    float wall = (s == 3 ? 0.3 : 0.26) + 0.16 * up1(at.x / w) + 0.05 * h(floor(at.x * 0.34) + id, at.y);
+    box(0.0, -t, w, t, mod(at.y, 3.0) == 0.0 ? wall - 0.06 : wall); box(0.0, -t, w, 2.0, 0.12);
     j = -t - 1.0 - at.y; k = j * (kind == 1.0 ? 1.0 : w / 22.0);
-    if (j >= 0.0 && j < 9.0) box(-3.0 + k, at.y, w + 6.0 - 2.0 * k, 1.0, j == 0.0 ? 0.75 : roof);
+    if (j >= 0.0 && j < 9.0) box(-3.0 + k, at.y, w + 6.0 - 2.0 * k, 1.0, j == 0.0 ? (s == 3 ? 0.9 : 0.4) : roof + (at.x > w + 1.0 - k ? 0.2 : 0.0));
     vec3 panes = kind == 0.0 ? vec3(4.0, 18.0, 18.0) : kind == 1.0 ? vec3(5.0, 13.0, 25.0) : vec3(3.0, 11.0, 11.0);
     float y = kind == 0.0 ? -10.0 : kind == 1.0 ? -8.0 : -9.0;
     if (kind == 2.0) {
-        box(w, -24.0, 9.0, 24.0, 0.6); j = -24.0 - at.y; if (j >= 0.0 && j < 11.0) box(w + j * 0.4, at.y, 9.0 - j * 0.8, 1.0, roof);
+        box(w, -24.0, 9.0, 24.0, at.x < w + 2.0 ? 0.16 : at.x > w + 6.0 ? 0.46 : 0.32 + 0.05 * h(at.x, at.y)); j = -24.0 - at.y; if (j >= 0.0 && j < 11.0) box(w + j * 0.4, at.y, 9.0 - j * 0.8, 1.0, s == 3 ? 0.9 : at.x > w + 4.0 ? 0.36 : 0.16);
         box(w + 4.0, -39.0, 1.0, 5.0, 0.7); box(w + 3.0, -37.0, 3.0, 1.0, 0.7); box(w + 3.0, -20.0, 3.0, 5.0, lit);
     }
     for (int n = 0; n < 3; n++) { box(panes[n], y, 4.0, 4.0, lit); box(panes[n] + 2.0, y, 1.0, 4.0, 0.3); }
     if (kind == 0.0) {
-        box(11.0, -8.0, 5.0, 8.0, 0.15); box(20.0, -t - 12.0, 3.0, 8.0, 0.6);
+        box(11.0, -8.0, 5.0, 8.0, 0.15); box(20.0, -t - 12.0, 3.0, 8.0, at.x > 21.0 ? 0.45 : 0.25);
         k = (-t - 13.0 - at.y) / 13.0;
         if (k >= -0.08 && k < 1.0) for (float i = 0.0; i < 16.0; i += 1.0) { float u = fract(turned(0.25) + i / 16.0); spark(21.0 + u * 16.0 + sin(u * 8.0 + i) * 2.0, -t - 13.0 - u * 13.0, 0.55 * (1.0 - u)); }
     }
     if (kind == 1.0) { if (at.x >= w + 3.0 && at.x < w + 21.0 && mod(at.x - w - 3.0, 4.0) == 0.0) box(at.x, -5.0, 1.0, 5.0, 0.5); box(w + 3.0, -4.0, 18.0, 1.0, 0.45); }
-    box(-4.0, 0.0, w + 14.0, 1.0, s == 3 ? 0.7 : 0.4);
+    // shrubs by the walls and grass over their foot, and a path from the door
+    for (float i = 0.0; i < 5.0; i += 1.0) {
+        float R = 2.0 + 2.5 * h(id, i), X = i * (w + 10.0) * 0.25 - 4.0 + 3.0 * h(i, id), q = h(at.x + id, at.y + i);
+        if (kind == 0.0 && abs(X - 13.5) < R + 3.0) continue;
+        if (at.y <= 0.0 && length(vec2(at.x - floor(X), at.y * 1.2)) < R * (0.8 + 0.35 * q)) v = s == 3 ? (at.y < -R * 0.4 ? 0.85 : 0.25) : 0.2 + 0.28 * q + (at.x > X ? 0.1 : 0.0) + (s < 2 && q > 0.92 ? 0.9 : 0.0);
+    }
+    if (at.x >= -6.0 && at.x < w + 12.0 && at.y <= 0.0 && at.y > -1.0 - 2.0 * h(at.x + id, 3.0) && h(at.x, id) > 0.35) v = s == 3 ? 0.7 : 0.22 + 0.2 * h(at.x, id + 1.0);
+    if (kind == 0.0 && at.y > 0.0 && at.y < 5.0 && abs(at.x - 13.5 + at.y) < 2.0 + at.y * 0.3) v = s == 3 ? 0.6 : 0.3;
 }
 
 // ---- rows of things that stand at one height in the window, "deep" (0..1) down it
@@ -360,10 +401,10 @@ void outside(float day, float dusk, float night) {
     trees(0.82, 0.22, 30.0, 1.0, 0.0, -1.0);
     vec2 here = at;
     cells(0.835, 78.0); b = near(H * 0.835);
-    if (y > b - 40.0 && y <= b) for (u = floor((along + 4.0) / wide) - 1.0; u <= floor((along + 4.0) / wide); u += 1.0) {
+    if (y > b - 40.0 && y <= b + 5.0) for (u = floor((along + 4.0) / wide) - 1.0; u <= floor((along + 4.0) / wide); u += 1.0) {
         who = among(u, many); X = u * wide + h(who, 96.0) * wide * 0.5;
         if (h(who, 95.0) > dot(landAt(X, pace), vec3(0.14, 0.8, 0.05))) continue;
-        at = here - vec2(near(X - way * pace), b); house(mod(who, 3.0));
+        at = here - vec2(near(X - way * pace), b); house(mod(who, 3.0), who);
     }
     at = here;
     low(0.86, 34.0, 7.0, 5.0);
@@ -475,13 +516,12 @@ void thing(int kind) {
         float i = 13.0 - p.y; if (i >= -0.5 && i < 13.0 && p.x >= 13.0 + i * 0.22 && p.x < 30.0 - i * 0.22) v = 0.68 - (mod(floor(i), 4.0) == 3.0 ? 0.12 : 0.0);
         R(12.0, 13.0, 19.0, 3.0, 0.95);
     } else if (kind == 5) {
-        if (E(18.0, 17.0, 15.0, 17.0) && length(e) >= 0.8) v = e.y > 0.05 ? 0.0 : e.x < 0.0 ? 0.85 : 0.6;
+        if (E(18.0, 17.0, 15.0, 17.0) && length(e) >= 0.8 && e.y <= 0.05) v = e.x < 0.0 ? 0.85 : 0.6;
         for (float n = 0.0; n < 2.0; n += 1.0) {
             float x = n > 0.5 ? 26.0 : 3.0;
             R(x + 1.0, 0.0, 7.0, 17.0, 0.62); R(x, 2.0, 9.0, 13.0, 0.62); R(n > 0.5 ? x - 1.0 : x + 8.0, 2.0, 3.0, 13.0, 0.3); R(n > 0.5 ? x + 6.0 : x + 1.0, 4.0, 2.0, 9.0, 1.05);
             O(x + (n > 0.5 ? 5.0 : 4.0), 8.5, 1.6, 2.4, 0.25);
         }
-        R(9.0, 31.5, 18.0, 1.6, 0.3);
         float big = z > 1.6 ? 2.0 : 1.0;
         for (float i = 0.0; i < 3.0; i += 1.0) {
             float u = fract(turned(0.17) + i / 3.0);
