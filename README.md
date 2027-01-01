@@ -22,9 +22,6 @@
   <a href="#uninstall"><b>Uninstall</b></a>
 </p>
 
-> [!NOTE]
-> **Made with assistance of AI.** Dotware was built with [Claude Code](https://claude.com/claude-code) as a tool. Claude wrote a lot of the code and documentation.
-
 ![Full desktop in dark mode](preview/desktop-dark.webp)
 
 <p align="center">
@@ -36,6 +33,9 @@
 
 > [!TIP]
 > **Really like it?** Please give the repo a ⭐. It helps other people find it!.
+>
+> [!NOTE]
+> **Made with assistance of AI.** For Transparency, Dotware was built with the assistance of Claude Code. Claude wrote a lot of the code and documentation that I was unable to. In the age of AI slop this is very much my personal project that I would like to share with others! I understand that it being built with the help of AI is a turn-off! But thank you for looking at this page! Thank you to all the talented developers Open-Source projects that I used to develop many of the features for this theme! 
 
 ## Install
 
