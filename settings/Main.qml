@@ -222,7 +222,7 @@ QQC2.ApplicationWindow {
         run(tool + at + " get", (code, out) => {
             if (at !== onScreen || n !== asks) return          // you've picked another screen or changed something since
             var silent = "Plasma isn't answering. This window tries again by itself."
-            if (code !== 0) { message = silent; return }
+            if (code !== 0) { message = silent; again.restart(); return }
             if (message === silent) message = ""
             var o = {}
             out.split("\n").forEach(l => { var i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1) })
@@ -247,6 +247,9 @@ QQC2.ApplicationWindow {
         onTriggered: app.run("busctl --user emit /KIconLoader org.kde.KIconLoader iconChanged i 0; busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 0 0", () => { if (app.busy === 0) app.refresh() })
     }
     onActiveChanged: if (active && loaded && busy === 0) refresh()      // shuffle may have changed the wallpaper meanwhile
+    readonly property int plugged: Qt.application.screens.length
+    onPluggedChanged: if (loaded) again.restart()
+    Timer { id: again; interval: 3000; onTriggered: if (app.busy === 0) app.refresh(); else restart() }      // once Plasma has settled, or answers again
     // Opened again while open: that `framework-dots-settings` writes its number and a section into this pipe and
     // raises the window itself. cat sleeps until then, and goes when the window does.
     property int waits: 0
