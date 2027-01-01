@@ -2303,8 +2303,8 @@ def look_read(path):
     try:
         if os.path.getsize(path) > 65536: return None
         with open(path, encoding="utf-8") as f: d = json.load(f)["look"]
-        # (short words and numbers only: whatever else is in a file somebody sent is left out)
-        return {k: str(d[k]) for k in LOOK_KEYS if k in d and type(d[k]) in (str, int) and len(str(d[k])) <= 40} or None
+        # (short words and numbers only, the longest what's on the train's table: whatever else is in a file somebody sent is left out)
+        return {k: str(d[k]) for k in LOOK_KEYS if k in d and type(d[k]) in (str, int) and len(str(d[k])) <= 80} or None
     except (OSError, ValueError, LookupError, TypeError, RecursionError): return None
 
 def looks():
@@ -2934,7 +2934,7 @@ def clean_setups(d):
 
 def clean_values(d, allowed):
     """settings by name; change() checks each value itself, all but the accent, which goes straight to its own tool"""
-    return {k: v for k, v in as_dict(d).items() if allowed(k) and plain(v) and v not in ("", "none", "mixed", "other", "edited")
+    return {k: v for k, v in as_dict(d).items() if allowed(k) and plain(v, 80) and v not in ("", "none", "mixed", "other", "edited")
             and (k != "accent" or re.fullmatch("#[0-9a-fA-F]{6}", v))}
 
 def clean_looks(d):
