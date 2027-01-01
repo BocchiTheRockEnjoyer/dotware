@@ -88,50 +88,9 @@ float speedAt(float k) { return near((7.0 + max(0.0, k - 0.6) * 62.0) * 16.0) / 
 float among(float x, float n) { return x - n * floor(x / n); }
 float tri(float a) { return 1.0 - abs(mod(a, 2.0) - 1.0); }
 
-// a castle on a crag that grows out of the hill: the same light and haze as the land round it, and pines and mist in front of its foot
-float sky, stone;
-void tower(float i, float j, float x, float w, float t) {        // from x, w wide and t high, lit from the right
-    float u = i - x;
-    if (u < 0.0 || u >= w || j < 0.0 || j >= t || (j >= t - 1.0 && mod(u, 2.0) > 0.5)) return;
-    float lit = u < w * 0.3 ? 0.09 : u >= w - 2.0 ? 0.42 : 0.19;
-    v = mix(lit * stone + (j == t - 2.0 ? 0.08 : 0.0) + (h(u + x, j) > 0.86 ? 0.06 : 0.0), sky, 0.14);
-}
-void roof(float i, float j, float x, float w, float t, float tall) {
-    float k = (j - t) / tall, u = i - x - w * 0.5 + 0.5;
-    if (k >= 0.0 && k < 1.0 && abs(u) <= (w * 0.5 + 0.6) * (1.0 - k)) v = mix(s == 3 ? 0.85 : u > 0.5 ? 0.42 : 0.14, sky, 0.15);
-}
-void castle(float X, float line_) {
-    float z = at.y - line_;
-    if (land(X).z < 0.02 || z > 14.0) return;
-    for (float u = floor((X - 50.0) / 96.0) - 1.0; u <= floor((X + 16.0) / 96.0); u += 1.0) {
-        float who = among(u, 100.0), P = u * 96.0 + h(who, 21.0) * 48.0, q0 = h(who, 22.0); vec3 K = land(P);
-        if (mod(who, 3.0) != 1.0 || q0 < K.y * 0.95 || q0 >= K.y * 0.95 + K.z * 0.9) continue;
-        float i = at.x - near(P - way * 2.0), flat_ = near(min(hill(P + 2.0), min(hill(P + 15.0), hill(P + 28.0)))) - 2.0;
-        if (i < -16.0 || i > 46.0 || flat_ < 24.0) continue;
-        float off = max(0.0, max(-1.0 - i, i - 31.0)), top = flat_ + off * (0.7 + 0.05 * off) + floor(3.0 * h(floor(i * 0.5), who)) * min(1.0, off * 0.5) - (abs(i - 15.0) > 2.0 ? floor(2.9 * h(floor(i / 3.0), who + 1.0)) : 0.0), j = flat_ - 1.0 - at.y;
-        sky = v; stone = s == 3 ? 1.25 : 1.0;
-        if (at.y >= top) {                           // the crag, which fades into the hill
-            if (z > 0.0 && h(i + 20.0, at.y - flat_) < z / 13.0) continue;
-            float crack = sin(i * 0.9 + 2.5 * sin(at.y * 0.55 + who) + (at.y - flat_) * 0.7);
-            v = at.y < top + 1.0 ? (s == 3 ? 0.8 : 0.34) : crack > 0.45 ? (s == 3 ? 0.5 : 0.33) : crack < -0.5 ? 0.12 : s == 3 ? 0.34 : 0.21;
-            if (i >= 13.0 && i < 17.0 + 0.5 * (at.y - flat_) && abs(i - 15.0 - 3.0 * sin((at.y - flat_) * 0.5)) < 1.0) v = s == 3 ? 0.7 : 0.45;      // the way up
-            continue;
-        }
-        if (z >= 0.0) continue;
-        tower(i, j, 11.0, 9.0, 13.0); tower(i, j, 17.0, 4.0, 16.0); roof(i, j, 17.0, 4.0, 16.0, 4.0);
-        tower(i, j, 4.0, 23.0, 6.0); tower(i, j, 0.0, 6.0, 10.0); tower(i, j, 25.0, 6.0, 8.0); roof(i, j, 25.0, 6.0, 8.0, 5.0);
-        if (j >= 0.0 && j < 4.0 && abs(i - 15.0) < (j < 3.0 ? 2.0 : 1.0)) v = lamps > 0.4 ? 0.9 * lamps : 0.06;
-        float lit = max(0.07, 1.5 * lamps);
-        box(at.x - i + 14.0, flat_ - 10.0, 1.0, 2.0, lit); box(at.x - i + 18.0, flat_ - 14.0, 1.0, 2.0, lit); box(at.x - i + 2.0, flat_ - 8.0, 1.0, 2.0, lit); box(at.x - i + 28.0, flat_ - 6.0, 1.0, 2.0, lit);
-        if (i == 2.0 && j >= 10.0 && j < 15.0) v = 0.3;
-        if (i > 2.0 && i < 6.0 && abs(j - 13.5 - 0.5 * swing(3.0, i)) < 1.0) v = 0.8;
-    }
-}
-
 // what's further than the fields: folds in the hills, mist, birds, pines, hedges, sheep, and wind turbines or a village
 void sights(float line_, float field) {
     float X = at.x + way * 2.0, z = at.y - line_, lit = 1.5 * lamps, wall = s == 3 ? 0.3 : 0.42;
-    castle(X, line_);
     vec3 K = land(X);
     if (K.z >= 0.04) {
         if (at.y >= floor(line_)) {
@@ -189,7 +148,7 @@ void sights(float line_, float field) {
                     box(o + 1.0, y - 3.0, 1.0, 2.0, lit); box(o + 4.0, y - 3.0, 1.0, 2.0, h(q, who + floor(turned(0.15))) > 0.4 ? lit : 0.1);
                 }
             }
-        } else if (q0 >= K.y * 0.95 + K.z * (mod(who, 3.0) == 1.0 ? 0.9 : 0.0) && h(who, 23.0) < K.x * 0.3) {                                                      // wind turbines
+        } else if (h(who, 23.0) < K.x * 0.3) {        // wind turbines
             for (float q = 0.0; q < 3.0; q += 1.0) {
                 float o = near(x + q * 17.0), y = near(hill(P + q * 17.0) + 2.0), l = 17.0 - q * 2.0;
                 if (abs(at.x - o) > 9.0 || at.y > y || at.y < y - l - 9.0) continue;

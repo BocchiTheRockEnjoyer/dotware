@@ -194,7 +194,7 @@ Right-click the desktop and choose **Desktop and Wallpaper** to change the patte
   set a city), the weather by your weather board, without which it's clear. Or pick one: `set wp.SceneSeason winter`, `set wp.SceneWeather snow`;
   `set wp.SceneAnimals off` leaves the animals out. **Time of day** is as for the houses. Its rain and snow are its own, so the
   **Weather** switch below isn't there for it.
-- **Train window:** a seat by the window on a long ride: countryside, villages, highlands with a castle now and then, and back to where it
+- **Train window:** a seat by the window on a long ride: countryside, villages, highlands, and back to where it
   began, about two and a half minutes each, one turning slowly into the next. The train goes faster while music plays. It has the day, the season and
   the weather you're having, or the ones you pick: `set wp.SceneTime night`, `set wp.SceneSeason autumn`, `set wp.SceneWeather rain`;
   `set wp.SceneAnimals off` leaves out the sheep and birds. **On the table** says what you have with you:
