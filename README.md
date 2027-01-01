@@ -39,8 +39,8 @@ boards and wallpaper.
 
 ## The fun part
 
-<img src="preview/worlds.webp" width="100%" alt="Six wallpapers drawn in dots: a train window with a sleeping cat on the table, a camp by a lake, a city at night, brick houses with lit windows, a reef full of fish, and jellyfish in the deep sea">
-<p align="center"><sub>Six of the 15 moving wallpapers: Train window, Lake camp, Riverwalk, Old brick houses, Reef and Deep sea</sub></p>
+<img src="preview/worlds.webp" width="100%" alt="Six wallpapers drawn in dots: a train window with a sleeping cat on the table, a camp by a lake, a city at night, brick houses with lit windows, a reef full of colourful fish, and jellyfish over glowing corals in the deep sea">
+<p align="center"><sub>Six of the 15 moving wallpapers, here in <b>Full paint</b>: Train window, Lake camp, Riverwalk, Old brick houses, Reef and Deep sea. They can also wear your accent colour</sub></p>
 
 - **Little worlds for a wallpaper.** Ride a train with a cat asleep on the table. Camp by a lake in the season and weather you're having. Fish come over to see your pointer, and a
   few neighbours dance when you play music.
