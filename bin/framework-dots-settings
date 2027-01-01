@@ -195,6 +195,8 @@ def running(name):   # NixOS runs programs through a wrapper: there easyeffects 
     return quiet("pgrep", "-u", str(os.getuid()), "-x", r"\.?%s(-wr[a-z]*)?" % name) == 0
 
 def is_light():
+    """by the window colour, as apps and the bell have it: the look's name stays when only the colours are changed"""
+    if mode_now(): return mode_now() == "light"
     return kread("kdeglobals", "KDE", "LookAndFeelPackage") == kread("kdeglobals", "KDE", "DefaultLightLookAndFeel", "org.kde.breeze.desktop")
 
 def find_qml():   # the same places as find_qml in common.sh
