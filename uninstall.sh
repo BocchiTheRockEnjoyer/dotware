@@ -111,6 +111,14 @@ if [ -d "$state/match" ]; then
   cp -a "$state/match" "$bak/match"
 fi
 
+# A wallpaper that's only for on battery or with a monitor: the usual one comes back first, as that's what the rest goes by
+when="$C/framework-dots/wallpaper-when.json"
+if [ -e "$when" ] || [ -e "$state/wallpaper-when-on.json" ]; then
+  [ ! -e "$when" ] || cp -a "$when" "$bak/"
+  for x in battery monitor; do "$HOME/.local/bin/framework-dots-settings" set wallpaper.$x off >/dev/null 2>&1 || true; done
+  rm -f "$when"
+fi
+
 # Back to the original files, so everything below recognises them
 rm -f "$C/framework-dots/logo"
 if [ -x "$HOME/.local/bin/framework-dots-accent" ]; then "$HOME/.local/bin/framework-dots-accent" reset --files-only --quiet; fi
@@ -317,6 +325,7 @@ fi
 rm -f "$S"/applications/framework.dots.install.*.desktop      # a window that was cut off leaves this
 rm -f "$C/systemd/user/plasma-plasmashell.service.d/dot-osd.conf" "$C/systemd/user/plasma-plasmashell.service.d/dot-web.conf" "$C/systemd/user/plasma-plasmashell.service.d/dot-safe.conf" "$C"/systemd/user/framework-dots-mode.path "$C"/systemd/user/framework-dots-mode.service "$C/systemd/user/framework-dots-dictate.service" "$C/systemd/user/framework-dots-beat.socket" "$C/systemd/user/framework-dots-beat.service" "$C/systemd/user/framework-dots-wallaccent.path" "$C/systemd/user/framework-dots-wallaccent.service" "$C/systemd/user/framework-dots-looks.service" "$C/systemd/user/framework-dots-looks.timer" "$C/systemd/user/framework-dots-shuffle.service" "$C/systemd/user/framework-dots-shuffle.timer" "$C/systemd/user/framework-dots-doctor.service" "$C/systemd/user/framework-dots-doctor.timer" "$C/systemd/user/framework-dots-safe.service"
 rmdir "$C/systemd/user/plasma-plasmashell.service.d" 2>/dev/null
+rm -f "$S/systemd/timers/stamp-framework-dots-doctor.timer"      # when systemd last ran the weekly check
 for x in glow gaps swipe; do
   [ -e "$S/kwin/scripts/framework_dots_$x" ] || continue
   kwriteconfig6 --file "$C/kwinrc" --group Plugins --key framework_dots_${x}Enabled --delete 2>/dev/null || true
