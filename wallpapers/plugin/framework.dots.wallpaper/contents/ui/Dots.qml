@@ -167,7 +167,7 @@ Item {
             }
         }
         onTriggered: {
-            var n = Date.now(), dt = last ? Math.min(0.1, (n - last) / 1000) : 1 / root.rate; last = n
+            var n = Date.now(), dt = last && n > last ? Math.min(0.1, (n - last) / 1000) : 1 / root.rate; last = n      // (the clock can be set back: a step below zero would black out the picture for good)
             root.gale += ((root.music ? 1 : 0) - root.gale) * Math.min(1, dt / 2.5)
             root.ear += ((root.heard ? 1 : 0) - root.ear) * Math.min(1, dt / 1.5)
             root.lvl += (root.level - root.lvl) * Math.min(1, dt * 6)

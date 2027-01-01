@@ -25,7 +25,7 @@ Item {
         interval: Math.round(1000 / (over.rush ? Math.max(60, over.fps) : over.fps)); repeat: true; running: over.busy && over.shown && over.moves && !over.driven
         property double last: 0
         onRunningChanged: last = 0
-        onTriggered: { var n = Date.now(); over.step(last ? Math.min(0.1, (n - last) / 1000) : 1 / over.fps); last = n }
+        onTriggered: { var n = Date.now(); over.step(last && n > last ? Math.min(0.1, (n - last) / 1000) : 1 / over.fps); last = n }
     }
     function step(dt) {
         if (come < 1 && !waiting) come = Math.min(1, come + dt / 2.5)

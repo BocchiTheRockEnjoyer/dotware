@@ -35,7 +35,7 @@ ShaderEffect {
         property double last: 0
         onRunningChanged: last = 0
         onTriggered: {
-            var n = Date.now(), dt = last ? Math.min(0.1, (n - last) / 1000) : 1 / root.fps; last = n
+            var n = Date.now(), dt = last && n > last ? Math.min(0.1, (n - last) / 1000) : 1 / root.fps; last = n
             root.waves = root.near(root.waves, root.sings ? 0 : 1, dt * 1.5)
             if (root.waves > 0) root.turn = (root.turn + dt * root.speed * 2 * Math.PI / 120) % (2 * Math.PI)
             var loud = root.sings && root.heard ? 0.5 * root.level + 0.5 * root.bass : 0
