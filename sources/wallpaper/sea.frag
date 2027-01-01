@@ -1,6 +1,6 @@
 #version 440
 // build: see SHADERS.md (integer hashing, which GLSL 100 es lacks). Built twice: as reef.frag.qsb, and with DEEP defined as deepsea.frag.qsb
-// Under the sea. Reef: kelp, sea grass, corals and a crab on a sandy floor, light from above, fish, a moray and garden eels. Deep sea: six kinds of jellyfish,
+// Under the sea. Reef: kelp, sea grass, corals and a crab on a sandy floor, light from above, fish and garden eels. Deep sea: six kinds of jellyfish,
 // smoking vents, tube worms, a gulper eel and anglerfish with their lamps. "Scenes" in SHADERS.md says how such patterns are made.
 // How lit a dot is counts as in the drawing: 0 unlit, 1 the accent, 2 nearly white. Later things are painted over earlier ones.
 // Nothing is remembered from frame to frame: where a fish is follows from the time. All of it goes round a whole number of times in
@@ -217,38 +217,6 @@ void bubbles(float x) {
         if (c.y == floor(grid.y - mod(time * rise + i * grid.y / 5.0 + x, grid.y))) { if (s == 0.0) v = max(v, 0.85); else if (mod(i, 2.0) == 1.0) v = max(v, 0.6); }
     made(was, vec3(0.76, 0.92, 1.0));
 }
-vec2 den_(float f) { return vec2((spot(f) - c.x) * (mod(bed, 2.0) == 1.0 ? -1.0 : 1.0), floor(ground + 0.07 * unit) - c.y); }
-// The moray lives in a hole in a rock: it looks out, gapes, and goes back in. First the rock, and once the plants round it are there, the eel
-void den(float f) {
-    vec2 q = den_(f);
-    if (abs(q.x) > 28.0 || q.y < 0.0 || q.y > 30.0) return;
-    float high = 25.0 * sqrt(max(0.0, 1.0 - q.x * q.x / 784.0)) * (0.78 + 0.34 * noise(vec2(q.x * 0.17 + 30.0, 3.0), 4096.0)), crack = noise(vec2(q.x * 0.2 + q.y * 0.12 + 40.0, q.y * 0.22 - q.x * 0.05 + 9.0), 4096.0);
-    if (abs(q.x) < 28.0 && q.y < high) put(high - q.y < 1.3 ? 0.8 : (abs(crack - 0.5) < 0.05 ? 0.14 : 0.3 + 0.22 * q.y / 25.0 + 0.07 * hash(q.x + 90.0, q.y)), ROCK);
-    float hole = length((q - vec2(9.0, 10.0)) / vec2(8.0, 7.0)); if (hole < 1.0) put(0.0, ROCK); else if (hole < 1.2) put(0.75, ROCK);
-}
-void moray(float f) {
-    const vec3 SKIN = vec3(0.66, 0.84, 0.32), FLECK = vec3(1.0, 0.88, 0.44);
-    vec2 q = den_(f);
-    if (q.x < 0.0 || q.x > 58.0 || q.y < 0.0 || q.y > 52.0) return;
-    float hole = length((q - vec2(9.0, 10.0)) / vec2(8.0, 7.0));
-    float out_ = smoothstep(-0.85, -0.1, wave(29.0, 0.6 + 2.0 * bed) + 0.25 * wave(71.0, 0.0)), len = 4.0 + 29.0 * out_, s = q.x - 5.0, k = clamp(s / 32.0, 0.0, 1.0);
-    float mid = 10.0 + 17.0 * k * k * (3.0 - 2.0 * k) * (0.75 + 0.25 * wave(41.0, 1.0)) + wave(83.0, -k * 2.0) * 1.6 * k, d = q.y - mid, e = s - len, g = (0.25 + 0.75 * (0.5 + 0.5 * wave(125.0, 0.0))) * out_;
-    float thick = 4.4 + 1.1 * smoothstep(-12.0, -5.0, e);
-    if (s >= 0.0 && e < 0.0 && abs(d) <= thick && (hole < 1.0 || q.x > 12.0)) {
-        float dots_ = noise(vec2((e + 160.0) * 0.55, d * 0.6 + 70.0), 4096.0);
-        put(d > thick - 1.2 ? 1.1 : d < 1.6 - thick ? 0.5 : dots_ > 0.6 ? 1.15 : 0.68, dots_ > 0.6 ? FLECK : SKIN);
-    }
-    if (e >= 0.0 && e < 12.0) {     // jaws
-        float t = e / 12.0, slit = 5.5 * g * t, top = 5.5 * sqrt(1.0 - t * t) * 0.85 + 0.8 + slit * 0.6, low = -5.0 * sqrt(1.0 - t * t) * 0.8 - 0.6 - slit * 0.9;
-        if (d <= top && d >= low) {
-            bool open_ = d < slit * 0.8 && d > -slit * 0.9;
-            if (open_) { put(0.35, vec3(0.96, 0.38, 0.44)); if (mod(floor(e), 2.0) == 1.0 && e > 2.0 && (slit * 0.8 - d < 1.6 || d + slit * 0.9 < 1.3)) put(1.6, vec3(1.0)); }
-            else put(d > top - 1.2 ? 1.1 : abs(d) < 0.6 ? 0.25 : 0.75, SKIN);
-        }
-    }
-    vec2 eye = vec2(floor(e) - 1.0, floor(d) - 2.0);
-    if (e < 5.0 && s > 4.0 && eye.x >= 0.0 && eye.x < 3.0 && eye.y >= 0.0 && eye.y < 2.0) put(eye.x == 1.0 ? 0.0 : 1.8, vec3(1.0, 0.95, 0.7));
-}
 // Garden eels: a crowd of thin ones standing in the sand. Each goes down into its hole now and then, and all near the pointer do when it comes
 void garden(float f) {
     float base = floor(ground + 0.11 * unit), n = clamp(floor(stretch / 26.0), 5.0, 11.0), x0 = spot(f);
@@ -266,13 +234,12 @@ void garden(float f) {
     }
 }
 void plants() {
-    den(0.47);
     kelp(0.035, 0.62, 1.0); kelp(0.075, 0.45, 2.0); kelp(0.27, 0.36, 3.0); kelp(0.75, 0.5, 4.0); kelp(0.785, 0.66, 5.0); kelp(0.96, 0.55, 6.0);
     grass(0.15, 9.0, 15.0); grass(0.34, 12.0, 12.0); grass(0.45, 8.0, 18.0); grass(0.69, 11.0, 16.0); grass(0.88, 10.0, 13.0);
-    rock(0.1, 9.0, 2.2); rock(0.3, 6.0, 5.0); rock(0.72, 8.0, 3.0); rock(0.92, 10.0, 6.0);
+    rock(0.1, 9.0, 2.2); rock(0.3, 6.0, 5.0); rock(0.47, 11.0, 7.0); rock(0.72, 8.0, 3.0); rock(0.92, 10.0, 6.0);
     coral(0.2, 3.0, -1.5, 0.085, 0.55, 4); coral(0.62, 4.0, -1.65, 0.1, 0.5, 5); coral(0.85, 2.0, -1.4, 0.075, 0.62, 4);
     brain(0.38, 8.0); brain(0.78, 7.0); fan(0.54); anemone(0.05, 5.0, 8.0, 8.0, 0.6); anemone(0.54, 7.0, 9.0, 7.0, 0.75);
-    moray(0.47); garden(0.82);
+    garden(0.82);
 }
 void scene() {
     // light from above
